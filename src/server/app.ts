@@ -1,0 +1,106 @@
+import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import fastifyStatic from '@fastify/static'
+import Fastify, { type FastifyInstance } from 'fastify'
+import { ZodError, z } from 'zod'
+import { AssetStatusSchema, FaceBoxSchema } from '../shared/schema.ts'
+import { ComfyOfflineError } from './comfy/client.ts'
+import { doctor } from './comfy/workflow.ts'
+import { InvalidError, NotFoundError } from './errors.ts'
+import { EXPRESSIONS, SAMPLES } from './prompts.ts'
+import { DEFAULT_CHANNEL, type Services } from './services.ts'
+import { ConflictError } from './store.ts'
+
+const DIST = fileURLToPath(new URL('../../dist/', import.meta.url))
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
+const isLocal = (url: string) => URL.canParse(url) && LOCAL_HOSTS.has(new URL(url).hostname)
+
+const Rev = z.number().int()
+const Note = z.string().optional()
+const Bodies = {
+  addStyle: z.object({ name: z.string(), prompt: z.string(), refs: z.array(z.string()).default([]) }),
+  lock: z.object({ palette: z.array(z.string()).min(1), lineWeight: z.string().min(1), headBodyRatio: z.string().min(1) }),
+  character: z.object({ name: z.string(), description: z.string().optional() }),
+  options: z.object({ note: Note, count: z.number().optional() }),
+  base: z.object({ assetId: z.string(), rev: Rev }),
+  faceBox: z.object({ box: FaceBoxSchema, rev: Rev }),
+  expression: z.object({ note: Note }),
+  review: z.object({
+    target: z.union([z.object({ assetId: z.string() }), z.object({ expression: z.string(), index: z.number().int() })]),
+    status: AssetStatusSchema, note: Note, rev: Rev,
+  }),
+}
+
+function statusOf(error: unknown): number {
+  if (error instanceof ZodError || error instanceof InvalidError) return 400
+  if (error instanceof NotFoundError) return 404
+  if (error instanceof ConflictError) return 409
+  if (error instanceof ComfyOfflineError) return 503
+  return (error as { statusCode?: number }).statusCode ?? 500
+}
+
+export function createApp({ client, queue, styles, characters, store }: Omit<Services, 'start'>): FastifyInstance {
+  const app = Fastify()
+  const channel = DEFAULT_CHANNEL.slug
+  type Id = { Params: { id: string } }
+  type Slug = { Params: { slug: string } }
+
+  // Server chạy trên máy cá nhân: chặn trang web khác mượn trình duyệt để gọi vào.
+  app.addHook('onRequest', async (req, reply) => {
+    const { host, origin } = req.headers
+    if (!isLocal(`http://${host}`) || (origin && !isLocal(origin))) return reply.code(403).send({ error: 'Chỉ dùng được từ máy này' })
+  })
+  app.setErrorHandler((error, _req, reply) => {
+    const code = statusOf(error)
+    if (code >= 500 && code !== 503) console.error(error)
+    const message = error instanceof ZodError
+      ? `Dữ liệu gửi lên không đúng: ${error.issues.map((i) => i.path.join('.') || 'nội dung').join(', ')}`
+      : (error as Error).message
+    return reply.code(code).send({ error: message })
+  })
+
+  app.get('/api/meta', () => ({ samples: SAMPLES, expressions: EXPRESSIONS }))
+  app.get('/api/doctor', () => doctor(client))
+  app.get('/api/jobs', () => queue.list())
+  app.post<Id>('/api/jobs/:id/retry', (req) => queue.retry(req.params.id))
+
+  app.get('/api/styles', async () => ({ candidates: await styles.list(channel), active: await styles.active(channel) }))
+  app.post('/api/styles', (req) => styles.add(channel, Bodies.addStyle.parse(req.body)))
+  app.post('/api/styles/seed', () => styles.seed(channel))
+  app.post<Id>('/api/styles/:id/generate', (req) => styles.generate(channel, req.params.id))
+  app.post<Id>('/api/styles/:id/lock', (req) => styles.lock(channel, req.params.id, Bodies.lock.parse(req.body)))
+
+  app.get('/api/characters', () => characters.list())
+  app.post('/api/characters', (req) => characters.create(channel, Bodies.character.parse(req.body)))
+  app.get<Slug>('/api/characters/:slug', (req) => characters.get(req.params.slug))
+  app.post<Slug>('/api/characters/:slug/options', (req) => characters.generateOptions(req.params.slug, Bodies.options.parse(req.body ?? {})))
+  app.post<Slug>('/api/characters/:slug/base', (req) => {
+    const { assetId, rev } = Bodies.base.parse(req.body)
+    return characters.chooseBase(req.params.slug, assetId, rev)
+  })
+  app.post<Slug>('/api/characters/:slug/face-box', (req) => {
+    const { box, rev } = Bodies.faceBox.parse(req.body)
+    return characters.setFaceBox(req.params.slug, box, rev)
+  })
+  app.post<{ Params: { slug: string; name: string } }>('/api/characters/:slug/expressions/:name', (req) =>
+    characters.generateExpression(req.params.slug, req.params.name, Bodies.expression.parse(req.body ?? {})))
+  app.post<Slug>('/api/characters/:slug/review', (req) => {
+    const { target, status, note, rev } = Bodies.review.parse(req.body)
+    return characters.review(req.params.slug, target, status, note, rev)
+  })
+
+  app.get<{ Params: { '*': string } }>('/media/*', async (req, reply) => {
+    const rel = req.params['*']
+    try {
+      if (!rel.endsWith('.png')) throw new Error()
+      const image = await readFile(store.mediaPath(rel))
+      // Hình không bao giờ bị ghi đè nên trình duyệt giữ lại được.
+      return await reply.type('image/png').header('cache-control', 'public, max-age=31536000, immutable').send(image)
+    } catch {
+      throw new NotFoundError('Không có hình này')
+    }
+  })
+  if (existsSync(DIST)) app.register(fastifyStatic, { root: DIST })
+  return app
+}

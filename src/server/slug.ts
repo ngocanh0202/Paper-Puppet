@@ -1,3 +1,5 @@
+import { InvalidError } from './errors.ts'
+
 export function slugify(name: string): string {
   const slug = name
     .replace(/[đĐ]/g, 'd')
@@ -6,7 +8,7 @@ export function slugify(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-  if (!slug) throw new Error('Tên không hợp lệ: cần có ít nhất một chữ hoặc số')
+  if (!slug) throw new InvalidError('Tên không hợp lệ: cần có ít nhất một chữ hoặc số')
   return slug
 }
 

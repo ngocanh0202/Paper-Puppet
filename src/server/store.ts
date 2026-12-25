@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve, sep } from 'node:path'
 import type { ZodType } from 'zod'
+import { InvalidError } from './errors.ts'
 
 export class ConflictError extends Error {
   constructor() {
@@ -70,7 +71,7 @@ export class Store {
 
   mediaPath(rel: string): string {
     const path = resolve(this.root, rel)
-    if (isAbsolute(rel) || !path.startsWith(this.root + sep)) throw new Error('Đường dẫn không hợp lệ')
+    if (isAbsolute(rel) || !path.startsWith(this.root + sep)) throw new InvalidError('Đường dẫn không hợp lệ')
     return path
   }
 
