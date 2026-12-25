@@ -1,0 +1,87 @@
+import { useState } from 'react'
+import type { ImageAsset, ItemKind, LibraryItem } from '../shared/schema.ts'
+import type { Act, Data } from './App.tsx'
+import { api, media, type Job } from './api.ts'
+
+const TITLE: Record<ItemKind, string> = { background: 'Nền', prop: 'Đạo cụ' }
+const KINDS = Object.keys(TITLE) as ItemKind[]
+const approved = (item: LibraryItem) => item.options.find((o) => o.status === 'approved')
+
+export function LibraryTab({ data, act, active }: { data: Data; act: Act; active: Job[] }) {
+  const [picked, setPicked] = useState<{ kind: ItemKind; slug: string } | null>(null)
+  const all = KINDS.flatMap((kind) => data.library[kind])
+  const current = all.find((x) => x.kind === picked?.kind && x.slug === picked.slug) ?? all[0]
+  if (!data.active) return <main className="empty"><p>Hãy chốt style trước. Nền và đạo cụ vẽ theo style đó để hợp với nhân vật.</p></main>
+  return (
+    <main className="split">
+      <aside>
+        {KINDS.map((kind) => (
+          <div key={kind}>
+            <h2>{TITLE[kind]}</h2>
+            {data.library[kind].map((x) => (
+              <button key={x.slug} className="item" aria-current={x === current} onClick={() => setPicked({ kind, slug: x.slug })}>
+                {x.name}<small>{approved(x) ? 'Đã duyệt' : x.options.length ? 'Chờ duyệt' : 'Chưa vẽ'}</small>
+              </button>
+            ))}
+            <NewItem kind={kind} act={act} onCreated={(slug) => setPicked({ kind, slug })} />
+          </div>
+        ))}
+      </aside>
+      {current
+        ? <Detail key={`${current.kind}/${current.slug}`} item={current} act={act}
+            drawing={active.filter((j) => j.target.kind === 'item' && j.target.itemKind === current.kind && j.target.item === current.slug).length} />
+        : <div className="page"><p className="dim">Kho còn trống. Thêm nền hoặc đạo cụ ở bên trái, hoặc nhờ agent thêm theo mục "Cần vẽ" của storyboard.</p></div>}
+    </main>
+  )
+}
+
+function NewItem({ kind, act, onCreated }: { kind: ItemKind; act: Act; onCreated: (slug: string) => void }) {
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  return (
+    <details>
+      <summary>Thêm {TITLE[kind].toLowerCase()}</summary>
+      <form onSubmit={async (e) => {
+        e.preventDefault()
+        if (await act(async () => onCreated((await api.createItem(kind, name, description)).slug))) {
+          setName('')
+          setDescription('')
+        }
+      }}>
+        <label>Tên, đúng như trong storyboard<input required value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label>Mô tả, nên viết tiếng Anh<textarea required value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+        <button>Thêm</button>
+      </form>
+    </details>
+  )
+}
+
+function Detail({ item, act, drawing }: { item: LibraryItem; act: Act; drawing: number }) {
+  const [note, setNote] = useState('')
+  const review = (o: ImageAsset, status: 'approved' | 'rejected') => act(() => api.reviewItem(item, o.id, status))
+  return (
+    <div className="page">
+      <section>
+        <h2>{TITLE[item.kind]}: {item.name}</h2>
+        <p className="dim">{item.description}</p>
+        <div className={item.kind === 'background' ? 'row wide' : 'row'}>
+          {item.options.toReversed().map((o) => (
+            <figure key={o.id} className={o.status === 'approved' ? 'chosen' : ''}>
+              <img src={media(o.cutoutFile ?? o.file)} alt={`Phương án của ${item.name}`} />
+              {o.warning && <p className="warning">{o.warning}</p>}
+              {o.status !== 'pending' && <figcaption>{o.status === 'approved' ? 'Đang dùng' : 'Đã loại'}</figcaption>}
+              <div className="line">
+                {o.status !== 'approved' && <button className="main" disabled={item.kind === 'prop' && !o.cutoutFile} onClick={() => review(o, 'approved')}>Duyệt</button>}
+                {o.status !== 'rejected' && <button onClick={() => review(o, 'rejected')}>Loại</button>}
+              </div>
+            </figure>
+          ))}
+        </div>
+        <div className="line">
+          <input aria-label="Nhận xét để vẽ thêm" placeholder="Nhận xét, ví dụ: darker sky, fewer trees" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button disabled={drawing > 0} onClick={async () => (await act(() => api.drawItem(item, note))) && setNote('')}>{drawing ? `Đang vẽ ${drawing} hình` : 'Vẽ thêm 2 phương án'}</button>
+        </div>
+      </section>
+    </div>
+  )
+}

@@ -1,5 +1,5 @@
 import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView } from '../shared/episode.ts'
-import type { AssetStatus, Character, FaceBox, StyleCandidate, StyleSet } from '../shared/schema.ts'
+import type { AssetStatus, Character, FaceBox, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import type { Job } from '../server/jobs.ts'
 
 export type { Job }
@@ -26,6 +26,7 @@ async function call<T>(path: string, body?: object): Promise<T> {
 }
 
 const character = (slug: string) => `/api/characters/${encodeURIComponent(slug)}`
+const item = (x: LibraryItem) => `/api/library/${x.kind}/${encodeURIComponent(x.slug)}`
 const episode = (slug: string, rest = '') => `/api/episodes/${encodeURIComponent(slug)}${rest}`
 /** Các thao tác trên lời và cảnh luôn gửi kèm rev của bản đang xem. */
 const onBeat = (d: EpisodeDetail, id: string, action: string, body: object = {}) =>
@@ -52,6 +53,11 @@ export const api = {
   express: (slug: string, name: string, note?: string) => call<Job[]>(`${character(slug)}/expressions/${name}`, { note }),
   review: (c: Character, target: ReviewTarget, status: AssetStatus, note?: string) =>
     call<Character>(`${character(c.slug)}/review`, { target, status, note, rev: c.rev }),
+
+  library: (kind: ItemKind) => call<LibraryItem[]>(`/api/library/${kind}`),
+  createItem: (kind: ItemKind, name: string, description: string) => call<LibraryItem>(`/api/library/${kind}`, { name, description }),
+  drawItem: (x: LibraryItem, note?: string) => call<Job[]>(`${item(x)}/draw`, { note }),
+  reviewItem: (x: LibraryItem, assetId: string, status: AssetStatus) => call<LibraryItem>(`${item(x)}/review`, { assetId, status, rev: x.rev }),
 
   addShort: (d: EpisodeDetail, title: string, lineIds: string[]) => call<ShortsView>(episode(d.episode.slug, '/shorts'), { title, lineIds }),
   editShort: (d: EpisodeDetail, id: string, change: { title?: string; lineIds?: string[] }) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/edit`), { ...change, rev: d.shorts.rev }),

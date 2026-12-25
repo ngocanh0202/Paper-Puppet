@@ -1,7 +1,9 @@
 import { StoryboardSchema, type BeatView, type BoardBeat, type BoardView, type Needs, type Scene, type SceneInput, type ScriptView, type Storyboard } from '../shared/episode.ts'
 import { mutate } from './assets.ts'
 import type { CharacterService } from './characters.ts'
+import { sameName } from '../shared/names.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
+import type { LibraryService } from './library.ts'
 import { EXPRESSIONS } from './prompts.ts'
 import { clearAnswered, hash, newId, putNote, type ScriptService } from './script.ts'
 import { ConflictError, type Store } from './store.ts'
@@ -32,7 +34,7 @@ function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: Script
 }
 
 export class StoryboardService {
-  constructor(private readonly store: Store, private readonly script: ScriptService, private readonly characters: CharacterService) {}
+  constructor(private readonly store: Store, private readonly script: ScriptService, private readonly characters: CharacterService, private readonly library: LibraryService) {}
 
   /** Chỉ hiện các ý đang có trong kịch bản; cảnh của ý đã bỏ vẫn nằm trong file. */
   async get(slug: string): Promise<BoardView> {
@@ -111,19 +113,21 @@ export class StoryboardService {
 
   async needs(slug: string): Promise<Needs> {
     const script = await this.script.get(slug)
-    const [board, known] = await Promise.all([this.read(slug), this.characters.list()])
+    const [board, known, backgrounds, props] = await Promise.all([
+      this.read(slug), this.characters.list(), this.library.approvedNames('background'), this.library.approvedNames('prop'),
+    ])
     const needs: Needs = { characters: [], expressions: [], backgrounds: [], props: [] }
-    const gather = (list: Needs['props'], text: string, beatId: string) => {
+    const gather = (list: Needs['props'], text: string, beatId: string, have: string[]) => {
       const description = text.trim().replace(/\s+/g, ' ')
-      if (!description) return
-      const same = list.find((x) => x.description.toLowerCase() === description.toLowerCase())
+      if (!description || have.some((name) => sameName(name, description))) return
+      const same = list.find((x) => sameName(x.description, description))
       if (!same) list.push({ description, beatIds: [beatId] })
       else if (!same.beatIds.includes(beatId)) same.beatIds.push(beatId)
     }
     for (const { id } of script?.beats ?? []) {
-      for (const { background, props, actors } of board.beats[id]?.current?.scenes ?? []) {
-        gather(needs.backgrounds, background, id)
-        for (const prop of props) gather(needs.props, prop, id)
+      for (const { background, props: wanted, actors } of board.beats[id]?.current?.scenes ?? []) {
+        gather(needs.backgrounds, background, id, backgrounds)
+        for (const prop of wanted) gather(needs.props, prop, id, props)
         for (const { character, expression } of actors) {
           const drawn = known.find((c) => c.slug === character)
           if (!drawn) {

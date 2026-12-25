@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { ZodError, z } from 'zod'
-import { AssetStatusSchema, FaceBoxSchema } from '../shared/schema.ts'
+import { AssetStatusSchema, FaceBoxSchema, ITEM_KINDS } from '../shared/schema.ts'
 import { ComfyOfflineError } from './comfy/client.ts'
 import { doctor } from './comfy/workflow.ts'
 import { OWNER_ONLY, episodeRoutes } from './episodeRoutes.ts'
@@ -45,6 +45,8 @@ const Bodies = {
   options: z.object({ note: Note, count: z.number().optional() }),
   base: z.object({ assetId: z.string(), rev: Rev }),
   faceBox: z.object({ box: FaceBoxSchema, rev: Rev }),
+  item: z.object({ name: z.string(), description: z.string() }),
+  reviewItem: z.object({ assetId: z.string(), status: AssetStatusSchema, rev: Rev }),
   expression: z.object({ note: Note }),
   review: z.object({
     target: z.union([z.object({ assetId: z.string() }), z.object({ expression: z.string(), index: z.number().int() })]),
@@ -61,7 +63,7 @@ function statusOf(error: unknown): number {
 }
 
 export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULTS): FastifyInstance {
-  const { client, queue, styles, characters, store, ownerActions } = services
+  const { client, queue, styles, characters, library, store, ownerActions } = services
   const app = Fastify()
   app.decorate('apiRoutes', [])
   app.addHook('onRoute', ({ method, url }) => {
@@ -133,6 +135,16 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
   app.post<Slug>('/api/characters/:slug/review', OWNER_ONLY, (req) => {
     const { target, status, note, rev } = Bodies.review.parse(req.body)
     return characters.review(req.params.slug, target, status, note, rev)
+  })
+
+  type Item = { Params: { kind: string; slug: string } }
+  const kindOf = (kind: string) => z.enum(ITEM_KINDS).parse(kind)
+  app.get<Item>('/api/library/:kind', (req) => library.list(kindOf(req.params.kind)))
+  app.post<Item>('/api/library/:kind', (req) => library.create(channel, kindOf(req.params.kind), Bodies.item.parse(req.body)))
+  app.post<Item>('/api/library/:kind/:slug/draw', (req) => library.draw(kindOf(req.params.kind), req.params.slug, Bodies.options.parse(req.body ?? {})))
+  app.post<Item>('/api/library/:kind/:slug/review', OWNER_ONLY, (req) => {
+    const { assetId, status, rev } = Bodies.reviewItem.parse(req.body)
+    return library.review(kindOf(req.params.kind), req.params.slug, assetId, status, rev)
   })
 
   episodeRoutes(app, services)

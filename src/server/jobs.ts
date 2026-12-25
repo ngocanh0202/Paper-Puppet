@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
+import { ITEM_KINDS } from '../shared/schema.ts'
 import { ComfyOfflineError, type ComfyClient } from './comfy/client.ts'
 import { buildGraph } from './comfy/workflow.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
@@ -13,6 +14,7 @@ export const JobTargetSchema = z.discriminatedUnion('kind', [
     kind: z.literal('expression'), character: z.string(), expression: z.string(),
     mouth: z.enum(['closed', 'open']), index: z.number(),
   }),
+  z.object({ kind: z.literal('item'), itemKind: z.enum(ITEM_KINDS), item: z.string() }),
 ])
 export type JobTarget = z.infer<typeof JobTargetSchema>
 

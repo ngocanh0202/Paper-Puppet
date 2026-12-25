@@ -42,10 +42,20 @@ const REFERENCE_PROMPT =
 const FRAMING =
   'Full body, single character, standing, three-quarter view facing right, arms slightly away from body, neutral expression, mouth closed, centered with margin on all sides, flat solid pure magenta #FF00FF background, no shadow, no ground, no text.'
 
+export const ITEM_SIZE = { background: { width: 1344, height: 768 }, prop: { width: 832, height: 832 } }
+const ITEM_FRAMING = {
+  background: 'Wide empty scenery, eye level, open space in the lower middle, no people, no animals, no text, fills the whole frame.',
+  prop: 'One single object, whole object visible, centered with margin on all sides, no people, no text, no shadow, no ground, flat solid pure magenta #FF00FF background.',
+}
+
 const withNote = (prompt: string, note?: string) => (note?.trim() ? `${prompt} ${note.trim()}` : prompt)
 
 export function characterPrompt(style: string, description: string, hasRefs: boolean, note?: string): string {
   return withNote(`${hasRefs ? REFERENCE_PROMPT : ''}${style}. ${description}. ${FRAMING}`, note)
+}
+
+export function itemPrompt(kind: 'background' | 'prop', style: string, description: string, note?: string): string {
+  return withNote(`Use exactly the same drawing style, line weight and colors as the reference image. Do not draw the reference character. ${style}. ${description}. ${ITEM_FRAMING[kind]}`, note)
 }
 
 export function expressionPrompt(expression: string, mouth: 'closed' | 'open', note?: string): string {

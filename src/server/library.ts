@@ -1,0 +1,92 @@
+import { existsSync } from 'node:fs'
+import { randomInt } from 'node:crypto'
+import { LibraryItemSchema, type AssetStatus, type ImageAsset, type ItemKind, type LibraryItem } from '../shared/schema.ts'
+import { sameName } from '../shared/names.ts'
+import { mutate, saveAsset } from './assets.ts'
+import { InvalidError, NotFoundError } from './errors.ts'
+import type { Job, JobQueue } from './jobs.ts'
+import { ITEM_SIZE, itemPrompt } from './prompts.ts'
+import { uniqueSlug } from './slug.ts'
+import { ConflictError, type Store } from './store.ts'
+import type { StyleService } from './styles.ts'
+
+const MAX_OPTIONS = 8
+const FOLDER: Record<ItemKind, string> = { background: 'library/backgrounds', prop: 'library/props' }
+
+/** Kho nền và đạo cụ, dùng chung cho mọi tập. Tên trong kho khớp với chữ ghi trong storyboard. */
+export class LibraryService {
+  constructor(private readonly store: Store, private readonly queue: JobQueue, private readonly styles: StyleService) {}
+
+  async create(channel: string, kind: ItemKind, input: { name: string; description: string }): Promise<LibraryItem> {
+    const style = await this.styles.active(channel)
+    if (!style) throw new InvalidError('Kênh chưa chốt style. Hãy chốt style trước khi vẽ nền và đạo cụ.')
+    const name = input.name.trim()
+    if (!name || !input.description.trim()) throw new InvalidError('Cần có tên và mô tả để vẽ')
+    if ((await this.list(kind)).some((x) => sameName(x.name, name))) throw new InvalidError(`Trong kho đã có "${name}"`)
+    const slug = uniqueSlug(name, await this.store.list(FOLDER[kind]))
+    return this.store.write<LibraryItem>(this.path(kind, slug), { rev: 0, channel, kind, slug, name, description: input.description.trim(), styleVersion: style.version, options: [] }, 0)
+  }
+
+  async list(kind: ItemKind): Promise<LibraryItem[]> {
+    const found = await Promise.all((await this.store.list(FOLDER[kind])).map(async (slug) =>
+      existsSync(this.store.mediaPath(this.path(kind, slug))) ? [await this.get(kind, slug)] : []))
+    return found.flat()
+  }
+
+  async get(kind: ItemKind, slug: string): Promise<LibraryItem> {
+    const found = await this.store.read(this.path(kind, slug), LibraryItemSchema)
+    if (!found) throw new NotFoundError(`Trong kho không có "${slug}"`)
+    return found
+  }
+
+  async draw(kind: ItemKind, slug: string, { note, count = 2 }: { note?: string; count?: number }): Promise<Job[]> {
+    if (!Number.isInteger(count) || count < 1 || count > MAX_OPTIONS) throw new InvalidError(`Số phương án phải từ 1 đến ${MAX_OPTIONS}`)
+    const item = await this.get(kind, slug)
+    const style = await this.styles.version(item.channel, item.styleVersion)
+    const jobs: Job[] = []
+    for (let i = 0; i < count; i++) {
+      jobs.push(await this.queue.add({
+        workflow: style.workflows.edit,
+        params: { prompt: itemPrompt(kind, style.prompt, item.description, note), seed: randomInt(1, 2 ** 47), ...ITEM_SIZE[kind], refs: [] },
+        refFiles: style.refs,
+        target: { kind: 'item', itemKind: kind, item: slug },
+      }))
+    }
+    return jobs
+  }
+
+  async receive(job: Job, image: Buffer): Promise<void> {
+    if (job.target.kind !== 'item') return
+    const { itemKind, item: slug } = job.target
+    const { styleVersion } = await this.get(itemKind, slug)
+    const asset = await saveAsset(this.store, `${FOLDER[itemKind]}/${slug}`, job, image, { styleVersion }, itemKind === 'prop')
+    await mutate(this.store, this.path(itemKind, slug), LibraryItemSchema, ({ options }) => {
+      if (!options.some((o) => o.id === asset.id)) options.push(asset)
+    })
+  }
+
+  /** Mỗi thứ chỉ có một hình đang dùng: duyệt hình khác thì hình cũ về lại chờ duyệt. */
+  async review(kind: ItemKind, slug: string, assetId: string, status: AssetStatus, rev: number): Promise<LibraryItem> {
+    const item = await this.get(kind, slug)
+    if (item.rev !== rev) throw new ConflictError()
+    const chosen = item.options.find((o) => o.id === assetId)
+    if (!chosen) throw new NotFoundError('Không có hình này')
+    if (status === 'approved') {
+      if (kind === 'prop' && !chosen.cutoutFile) throw new InvalidError('Hình này chưa tách được nền nên không dùng được. Hãy vẽ lại.')
+      for (const o of item.options) if (o.status === 'approved') o.status = 'pending'
+    }
+    chosen.status = status
+    return this.store.write(this.path(kind, slug), item, rev)
+  }
+
+  async approved(kind: ItemKind, name: string): Promise<ImageAsset | undefined> {
+    return (await this.list(kind)).find((x) => sameName(x.name, name))?.options.find((o) => o.status === 'approved')
+  }
+
+  /** Tên của mọi thứ đã có hình duyệt. */
+  async approvedNames(kind: ItemKind): Promise<string[]> {
+    return (await this.list(kind)).filter((x) => x.options.some((o) => o.status === 'approved')).map((x) => x.name)
+  }
+
+  private path = (kind: ItemKind, slug: string) => `${FOLDER[kind]}/${slug}/item.json`
+}

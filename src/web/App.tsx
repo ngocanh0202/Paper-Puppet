@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Character, StyleCandidate, StyleSet } from '../shared/schema.ts'
+import type { Character, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import { ApiError, api, type Doctor, type Job, type Meta } from './api.ts'
 import { CharacterTab } from './CharacterTab.tsx'
+import { LibraryTab } from './LibraryTab.tsx'
 import { ScriptTab } from './script/ScriptTab.tsx'
 import { StyleTab } from './StyleTab.tsx'
 
@@ -11,6 +12,7 @@ export interface Data {
   candidates: StyleCandidate[]
   active: StyleSet | null
   characters: Character[]
+  library: Record<ItemKind, LibraryItem[]>
 }
 /** Chạy một thao tác, báo lỗi nếu có, rồi tải lại dữ liệu. Trả về true khi thành công. */
 export type Act = (work: () => Promise<unknown>) => Promise<boolean>
@@ -18,7 +20,7 @@ export type Act = (work: () => Promise<unknown>) => Promise<boolean>
 const isActive = (j: Job) => j.state === 'queued' || j.state === 'waiting' || j.state === 'running'
 
 export function App() {
-  const [tab, setTab] = useState<'script' | 'style' | 'character'>('script')
+  const [tab, setTab] = useState<'script' | 'style' | 'character' | 'library'>('script')
   const [data, setData] = useState<Data | null>(null)
   const [doctor, setDoctor] = useState<Doctor | string | null>(null)
   const [message, setMessage] = useState('')
@@ -26,8 +28,10 @@ export function App() {
 
   const refresh = useCallback(async () => {
     try {
-      const [meta, jobs, styles, characters] = await Promise.all([api.meta(), api.jobs(), api.styles(), api.characters()])
-      setData({ meta, jobs, ...styles, characters })
+      const [meta, jobs, styles, characters, background, prop] = await Promise.all([
+        api.meta(), api.jobs(), api.styles(), api.characters(), api.library('background'), api.library('prop'),
+      ])
+      setData({ meta, jobs, ...styles, characters, library: { background, prop } })
       setOffline('')
     } catch (e) {
       setOffline((e as Error).message)
@@ -67,6 +71,7 @@ export function App() {
           <button aria-current={tab === 'script'} onClick={() => setTab('script')}>Kịch bản</button>
           <button aria-current={tab === 'style'} onClick={() => setTab('style')}>Style</button>
           <button aria-current={tab === 'character'} onClick={() => setTab('character')}>Nhân vật</button>
+          <button aria-current={tab === 'library'} onClick={() => setTab('library')}>Nền, đạo cụ</button>
         </nav>
         {active.length > 0 && <span className="busy">Đang vẽ, còn {active.length} hình <button onClick={() => act(api.cancelAll)}>Dừng hết</button></span>}
         <span className={connected ? 'online' : 'offline'}>
@@ -92,7 +97,8 @@ export function App() {
       )}
       {data && (tab === 'script' ? <ScriptTab data={data} act={act} /> : tab === 'style'
         ? <StyleTab data={data} act={act} isDrawing={(id) => active.some((j) => j.target.kind === 'style' && j.target.candidateId === id)} />
-        : <CharacterTab data={data} act={act} active={active} />)}
+        : tab === 'library' ? <LibraryTab data={data} act={act} active={active} />
+          : <CharacterTab data={data} act={act} active={active} />)}
     </>
   )
 }

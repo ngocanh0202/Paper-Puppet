@@ -6,16 +6,17 @@ import type { Job } from './jobs.ts'
 import { ConflictError, type Store } from './store.ts'
 
 /** Lưu hình của một job. Dùng `job.id` làm tên nên nhận lại cùng job không tạo hình thứ hai. */
-export async function saveAsset(store: Store, dir: string, job: Job, image: Buffer, extra: Pick<ImageAsset, 'styleVersion' | 'warning'>): Promise<ImageAsset> {
+export async function saveAsset(store: Store, dir: string, job: Job, image: Buffer, extra: Pick<ImageAsset, 'styleVersion' | 'warning'>, cut = true): Promise<ImageAsset> {
   const asset: ImageAsset = {
     id: job.id, file: `${dir}/${job.id}.png`, status: 'pending', seed: job.params.seed,
     prompt: job.params.prompt, workflow: job.workflow, createdAt: new Date().toISOString(), ...extra,
   }
   await saveOnce(store, asset.file, image)
+  if (!cut) return asset
   try {
-    const cut = await cutout(image)
+    const cutImage = await cutout(image)
     asset.cutoutFile = `${dir}/${job.id}.cut.png`
-    await saveOnce(store, asset.cutoutFile, cut)
+    await saveOnce(store, asset.cutoutFile, cutImage)
   } catch (e) {
     if (!(e instanceof BadBackgroundError)) throw e
     asset.warning = e.message

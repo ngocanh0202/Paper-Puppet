@@ -189,7 +189,7 @@ function NeedsList({ detail: { needs, script }, data, act }: { detail: EpisodeDe
         {backgrounds.map((b) => <li key={b.description}>Nền <b>{b.description}</b> <span className="dim">{beatNumbers(b.beatIds)}</span></li>)}
         {props.map((p) => <li key={p.description}>Đạo cụ <b>{p.description}</b> <span className="dim">{beatNumbers(p.beatIds)}</span></li>)}
       </ul>
-      {(backgrounds.length > 0 || props.length > 0) && <p className="dim">Nền và đạo cụ sẽ được vẽ ở mốc dựng video.</p>}
+      {(backgrounds.length > 0 || props.length > 0) && <p className="dim">Thêm và duyệt nền, đạo cụ ở tab Nền, đạo cụ. Đặt tên đúng như trên đây.</p>}
     </section>
   )
 }

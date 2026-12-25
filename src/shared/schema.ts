@@ -82,6 +82,21 @@ export const CharacterSchema = z.object({
 })
 export type Character = z.infer<typeof CharacterSchema>
 
+export const ITEM_KINDS = ['background', 'prop'] as const
+export type ItemKind = (typeof ITEM_KINDS)[number]
+/** Một nền hoặc đạo cụ trong kho. `name` là đúng chữ dùng trong storyboard. */
+export const LibraryItemSchema = z.object({
+  rev: z.number(),
+  channel: z.string(),
+  kind: z.enum(ITEM_KINDS),
+  slug: z.string(),
+  name: z.string(),
+  description: z.string(),
+  styleVersion: z.number(),
+  options: z.array(ImageAssetSchema),
+})
+export type LibraryItem = z.infer<typeof LibraryItemSchema>
+
 export const ChannelSchema = z.object({
   rev: z.number(),
   slug: z.string(),

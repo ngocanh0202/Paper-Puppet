@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { coreExpressions, request, requestImage } from '../client/request.ts'
+import { ITEM_KINDS } from '../shared/schema.ts'
 import { EPISODE_INSTRUCTIONS, addEpisodeTools } from './episodeTools.ts'
 import { OWNER_INSTRUCTIONS, addOwnerTools } from './ownerTools.ts'
 
@@ -99,6 +100,14 @@ export function createMcpServer(baseUrl: string): McpServer {
     const names = expression === 'all' ? await coreExpressions(baseUrl) : [expression]
     return drawAll(names.map((n) => at('characters', slug, `/expressions/${encodeURIComponent(n)}`)), { note })
   })
+
+  const Kind = z.enum(ITEM_KINDS)
+  tool('list_library', 'Kho nền (background) hoặc đạo cụ (prop), kèm mọi hình đã vẽ và trạng thái duyệt.', { kind: Kind }, true, ({ kind }) => get(`/api/library/${kind}`))
+  tool('create_library_item', 'Thêm một nền hoặc đạo cụ vào kho, theo style đã khóa. name phải đúng chữ trong storyboard (xem get_drawing_needs).', {
+    kind: Kind, name: Id, description: Id.describe('Tả cảnh hoặc đồ vật bằng tiếng Anh, không tả người'),
+  }, false, ({ kind, ...item }) => post(`/api/library/${kind}`, item))
+  tool('draw_library_item', 'Vẽ thêm phương án cho một nền hoặc đạo cụ.', { kind: Kind, slug: Id, note: Note, count: z.number().int().min(1).max(8).optional() }, false, ({ kind, slug, note, count }) =>
+    drawAll([`/api/library/${kind}/${encodeURIComponent(slug)}/draw`], { note, count }))
 
   addEpisodeTools(tool, { get, post })
   addOwnerTools(tool, { get, post })

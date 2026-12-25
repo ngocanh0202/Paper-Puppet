@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { LineSchema, ProfileSchema, SceneSchema } from '../shared/episode.ts'
-import { AssetStatusSchema } from '../shared/schema.ts'
+import { AssetStatusSchema, ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, Tool } from './episodeTools.ts'
 
 export const OWNER_INSTRUCTIONS = `
@@ -70,6 +70,10 @@ export function addOwnerTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post
   owner('review_image', 'Duyệt, loại, hoặc đưa về chờ duyệt một phương án (assetId) hay một lượt vẽ biểu cảm (expression và index). Có thể kèm nhận xét.', {
     slug: Id, target: z.union([z.object({ assetId: Id }), z.object({ expression: Id, index: z.number().int() })]), status: AssetStatusSchema, note: z.string().optional(),
   }, ({ slug, target, status, note }) => [`/api/characters/${id(slug)}/review`, { target, status, note }])
+
+  owner('review_library_item', 'Duyệt, loại, hoặc đưa về chờ duyệt một hình nền hay đạo cụ. Mỗi thứ chỉ có một hình được duyệt; duyệt hình khác thì hình cũ về chờ duyệt.', {
+    kind: z.enum(ITEM_KINDS), slug: Id, assetId: Id, status: AssetStatusSchema,
+  }, ({ kind, slug, assetId, status }) => [`/api/library/${kind}/${id(slug)}/review`, { assetId, status }])
 
   tool('read_episode', 'Cả tập ở dạng Markdown để đọc một mạch.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'markdown')))
   tool('list_owner_actions', 'Nhật ký các việc của chủ kênh mà agent đã làm thay, kèm câu chủ kênh đã nói.', {}, true, () => get('/api/owner-actions'))
