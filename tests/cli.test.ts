@@ -1,3 +1,6 @@
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { runCli } from '../src/cli/run.ts'
@@ -7,9 +10,11 @@ import { startKit, type Kit } from './kit.ts'
 let kit: Kit
 let app: FastifyInstance
 let url: string
+let results: string
 beforeEach(async () => {
   kit = await startKit()
-  app = createApp(kit)
+  results = await mkdtemp(join(tmpdir(), 'pup-results-'))
+  app = createApp(kit, results)
   url = await app.listen({ port: 0, host: '127.0.0.1' })
 })
 afterEach(async () => {
@@ -41,6 +46,10 @@ test('trộn style với nhiều --ref', async () => {
   const files = Object.values((await kit.styles.get('lich-su-hai', 'dong-ho')).images).map((a) => a[0]!.file)
   const made = await pup('style', 'add', '--name', 'Trộn', '--prompt', 'mix', '--ref', files[0]!, '--ref', files[1]!)
   expect(made).toMatchObject({ id: 'tron', refs: [files[0], files[1]] })
+})
+
+test('share ghi kết quả ra thư mục', async () => {
+  expect(await pup('share')).toEqual({ folder: results, files: ['report.json'] })
 })
 
 test('không có lệnh duyệt', async () => {

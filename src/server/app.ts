@@ -10,9 +10,11 @@ import { doctor } from './comfy/workflow.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { EXPRESSIONS, SAMPLES } from './prompts.ts'
 import { DEFAULT_CHANNEL, type Services } from './services.ts'
+import { share } from './share.ts'
 import { ConflictError } from './store.ts'
 
 const DIST = fileURLToPath(new URL('../../dist/', import.meta.url))
+const RESULTS = fileURLToPath(new URL('../../results/', import.meta.url))
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
 const isLocal = (url: string) => URL.canParse(url) && LOCAL_HOSTS.has(new URL(url).hostname)
 
@@ -40,7 +42,8 @@ function statusOf(error: unknown): number {
   return (error as { statusCode?: number }).statusCode ?? 500
 }
 
-export function createApp({ client, queue, styles, characters, store }: Omit<Services, 'start'>): FastifyInstance {
+export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULTS): FastifyInstance {
+  const { client, queue, styles, characters, store } = services
   const app = Fastify()
   const channel = DEFAULT_CHANNEL.slug
   type Id = { Params: { id: string } }
@@ -64,6 +67,8 @@ export function createApp({ client, queue, styles, characters, store }: Omit<Ser
   app.get('/api/doctor', () => doctor(client))
   app.get('/api/jobs', () => queue.list())
   app.post<Id>('/api/jobs/:id/retry', (req) => queue.retry(req.params.id))
+
+  app.post('/api/share', async () => ({ folder: resultsDir, files: await share(services, resultsDir) }))
 
   app.get('/api/styles', async () => ({ candidates: await styles.list(channel), active: await styles.active(channel) }))
   app.post('/api/styles', (req) => styles.add(channel, Bodies.addStyle.parse(req.body)))

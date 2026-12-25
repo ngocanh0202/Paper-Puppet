@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util'
 
 export const USAGE = `Cách dùng: npm run pup -- <lệnh>
-  doctor | jobs | retry <id>
+  doctor | jobs | retry <id> | share
   style list | seed | generate <id|all>
   style add --name <tên> --prompt <mô tả tiếng Anh> [--ref <file>] [--ref <file>]
   style lock <id> --palette <#màu,#màu> --line <độ dày nét> --ratio <tỉ lệ đầu:thân>
@@ -47,6 +47,7 @@ export async function runCli(argv: string[], baseUrl: string): Promise<unknown> 
   switch (`${group} ${action}`.trim()) {
     case 'doctor': return send('/api/doctor')
     case 'jobs': return send('/api/jobs')
+    case 'share': return send('/api/share', {})
     case 'style list': return send('/api/styles')
     case 'style seed': return send('/api/styles/seed', {})
     case 'style add': return send('/api/styles', { name: need(values.name, '--name'), prompt: need(values.prompt, '--prompt'), refs: values.ref ?? [] })
