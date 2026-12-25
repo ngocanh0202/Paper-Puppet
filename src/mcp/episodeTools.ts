@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { AngleSchema, CastMemberSchema, CitationSchema, FactSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail } from '../shared/episode.ts'
 
 export const EPISODE_INSTRUCTIONS = `
-Làm kịch bản (không cần ComfyUI). Bạn chỉ đề xuất; chủ kênh chọn, sửa và duyệt ở tab Kịch bản.
+Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn, sửa và duyệt ở tab Kịch bản, hoặc bảo bạn làm thay.
 - Đọc get_channel_profile trước: giọng kể, kiểu hài, điều cần tránh.
 - Mở nguồn ra đọc rồi mới ghi sự kiện; quote chép nguyên văn từ nguồn. Không mở được thì không dùng, không tìm ra thì nói là không tìm ra.
 - Đưa 3 góc kể khác nhau thật sự (khác người kể, câu hỏi hoặc mâu thuẫn), rồi mời chủ kênh chọn.
@@ -12,8 +12,8 @@ Làm kịch bản (không cần ComfyUI). Bạn chỉ đề xuất; chủ kênh 
 - Dừng lại ở ba chỗ: chọn góc kể, duyệt lời, duyệt cảnh. Chỉ chia cảnh cho ý đã duyệt lời.
 - Video dài nằm ngang, từ 10 phút trở lên. Bản short dọc cắt từ chính video đó: chọn 2-4 đoạn tự đứng được, có câu mở gây tò mò và câu chốt.`
 
-type Tool = <S extends z.ZodRawShape>(name: string, description: string, inputSchema: S, readOnlyHint: boolean, run: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) => void
-interface Api { get: (path: string) => Promise<any>; post: (path: string, body?: object) => Promise<any> }
+export type Tool = <S extends z.ZodRawShape>(name: string, description: string, inputSchema: S, readOnlyHint: boolean, run: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) => void
+export interface Api { get: (path: string) => Promise<any>; post: (path: string, body?: object, ownerSaid?: string) => Promise<any> }
 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập, xem list_episodes')
@@ -22,10 +22,10 @@ const AnsweredNote = z.string().optional().describe('Chép nguyên văn note c�
 
 function part({ episode, research, script, board, shorts }: EpisodeDetail, name: 'research' | 'script' | 'storyboard' | 'shorts'): object {
   if (name === 'research') return { episode, ...research }
-  if (!script) return { episode, message: 'Chưa có kịch bản: chủ kênh cần chọn góc kể trên trang.' }
-  if (name === 'script') return { episode, ...script, beats: script.beats.map(({ approvedBasis, previousLines, lineSeconds, ...beat }) => beat) }
-  if (name === 'shorts') return { episode, shorts: shorts.shorts.map(({ approvedBasis, ...short }) => short) }
-  return { episode, cast: script.cast, beats: board.beats.map(({ basis, approvedBasis, ...beat }) => beat) }
+  if (!script) return { episode, message: 'Chưa có kịch bản: chủ kênh cần chọn góc kể trên trang, hoặc bảo bạn chọn thay (choose_angle).' }
+  if (name === 'script') return { episode, researchRev: research.rev, ...script, beats: script.beats.map(({ approvedBasis, previousLines, lineSeconds, ...beat }) => beat) }
+  if (name === 'shorts') return { episode, rev: shorts.rev, shorts: shorts.shorts.map(({ approvedBasis, ...short }) => short) }
+  return { episode, rev: board.rev, cast: script.cast, beats: board.beats.map(({ basis, approvedBasis, ...beat }) => beat) }
 }
 
 export function addEpisodeTools(tool: Tool, { get, post }: Api): void {

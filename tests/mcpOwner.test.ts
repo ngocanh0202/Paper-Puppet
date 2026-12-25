@@ -1,0 +1,156 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import type { FastifyInstance } from 'fastify'
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, test } from 'vitest'
+import { createMcpServer } from '../src/mcp/server.ts'
+import { createApp } from '../src/server/app.ts'
+import { CHANNEL, startKit, type Kit } from './kit.ts'
+import { research, scene, soldier, staging } from './episodeKit.ts'
+
+let kit: Kit
+let app: FastifyInstance
+let client: Client
+const used = new Set<string>()
+beforeEach(async () => {
+  used.clear()
+  kit = await startKit()
+  app = createApp(kit, await mkdtemp(join(tmpdir(), 'pup-results-')))
+  app.addHook('onResponse', async (req, reply) => { if (reply.statusCode < 400) used.add(`${req.method} ${req.routeOptions.url}`) })
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  client = new Client({ name: 'test', version: '1' })
+  await Promise.all([createMcpServer(await app.listen({ port: 0, host: '127.0.0.1' })).connect(a), client.connect(b)])
+})
+afterEach(async () => {
+  await client.close()
+  await app.close()
+  await kit.close()
+})
+const call = async (name: string, args: Record<string, unknown> = {}) => {
+  const res = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] }
+  return { isError: Boolean(res.isError), text: res.content[0]!.text }
+}
+const json = async (name: string, args = {}) => {
+  const { isError, text } = await call(name, args)
+  if (isError) throw new Error(`${name}: ${text}`)
+  return JSON.parse(text)
+}
+const ownerSaid = 'duyệt hết đi'
+
+test('MCP làm được mọi việc của trang: không đường dẫn API nào thiếu công cụ', async () => {
+  // Kịch bản
+  const profile = await json('get_channel_profile')
+  await json('update_profile', { voice: 'Tỉnh bơ', rev: profile.rev, ownerSaid })
+  expect((await json('get_channel_profile'))).toMatchObject({ voice: 'Tỉnh bơ', humor: profile.humor })
+  const { slug } = await json('create_episode', { title: 'Bạch Đằng', topic: '938' })
+  await json('add_research', { slug, ...research() })
+  await json('correct_fact', { slug, id: 'f1', disputed: true })
+  const part = (name: string) => json('get_episode', { slug, part: name })
+  await json('choose_angle', { slug, angleId: 'g1', rev: (await part('research')).rev, ownerSaid })
+  let s = await part('script')
+  await json('set_beats', { slug, beats: s.beats.slice(0, 2).map(({ id, factIds }: any, i: number) => ({ id, factIds, idea: `Ý ${i}` })), rev: s.rev, ownerSaid })
+  s = await part('script')
+  expect(s.beats.map((b: any) => b.idea)).toEqual(['Ý 0', 'Ý 1'])
+  const beat = s.beats[0].id
+  await json('propose_stagings', { slug, beat, stagings: [staging(), staging('Bản hai')], cast: [soldier] })
+  s = await part('script')
+  await json('choose_staging', { slug, beat, stagingId: s.beats[0].stagings[0].id, rev: s.rev, ownerSaid })
+  s = await part('script')
+  const lines = s.beats[0].lines.map((l: any, i: number) => (i ? l : { ...l, text: 'Nước rút.' }))
+  await json('edit_lines', { slug, beat, lines, rev: s.rev, ownerSaid })
+  s = await part('script')
+  await json('choose_staging', { slug, beat, stagingId: s.beats[0].stagings[1].id, discardEdits: true, rev: s.rev, ownerSaid })
+  await json('undo_lines', { slug, beat, rev: (await part('script')).rev, ownerSaid })
+  s = await part('script')
+  expect(s.beats[0].lines[0].text).toBe('Nước rút.')
+  await json('write_note', { slug, part: 'script', beat, note: 'Ngắn hơn', rev: s.rev, ownerSaid })
+  s = await part('script')
+  expect(s.beats[0].note).toBe('Ngắn hơn')
+  await json('approve', { slug, part: 'script', id: beat, approved: true, rev: s.rev, researchRev: s.researchRev, ownerSaid })
+  s = await part('script')
+  expect(s.beats[0].approved).toBe(true)
+  // Cảnh
+  const ids = s.beats[0].lines.map((l: any) => l.id)
+  await json('propose_scenes', { slug, beat, scenes: [scene(ids)] })
+  await json('propose_scenes', { slug, beat, scenes: [scene(ids, { background: 'Trại' })] })
+  let b = await part('storyboard')
+  await json('answer_scene_proposal', { slug, beat, accept: true, proposalId: b.beats[0].proposal.id, rev: b.rev, ownerSaid })
+  await json('propose_scenes', { slug, beat, scenes: [scene(ids, { background: 'Rừng' })] })
+  b = await part('storyboard')
+  await json('answer_scene_proposal', { slug, beat, accept: false, note: 'Giữ trại', proposalId: b.beats[0].proposal.id, rev: b.rev, ownerSaid })
+  b = await part('storyboard')
+  expect(b.beats[0]).toMatchObject({ current: { scenes: [{ background: 'Trại' }] }, note: 'Giữ trại' })
+  await json('edit_scenes', { slug, beat, scenes: b.beats[0].current.scenes.map((x: any) => ({ ...x, background: 'Trại đêm' })), rev: b.rev, ownerSaid })
+  await json('write_note', { slug, part: 'storyboard', beat, note: '', rev: (await part('storyboard')).rev, ownerSaid })
+  await json('approve', { slug, part: 'storyboard', id: beat, approved: true, rev: (await part('storyboard')).rev, ownerSaid })
+  expect((await part('storyboard')).beats[0]).toMatchObject({ approved: true, current: { scenes: [{ background: 'Trại đêm' }] } })
+  // Short
+  await json('propose_short', { slug, title: 'Ngắn', lineIds: [ids[0]] })
+  let c = await part('shorts')
+  const id = c.shorts[0].id
+  await json('edit_short', { slug, id, title: 'Tên mới', rev: c.rev, ownerSaid })
+  await json('approve', { slug, part: 'shorts', id, approved: true, rev: (await part('shorts')).rev, ownerSaid })
+  c = await part('shorts')
+  expect(c.shorts[0]).toMatchObject({ title: 'Tên mới', approved: true })
+  await json('remove_short', { slug, id, rev: c.rev, ownerSaid })
+  expect((await json('read_episode', { slug })).markdown).toContain('Nước rút.')
+  await json('list_episodes')
+  await json('get_drawing_needs', { slug })
+  // Style và nhân vật
+  await json('check_comfyui')
+  await json('seed_styles')
+  await json('add_style', { name: 'Thử', prompt: 'thick ink' })
+  kit.comfy.failNext('XPU out of memory')
+  await json('generate_style', { id: 'net-tho' })
+  await kit.queue.idle()
+  await json('retry_job', { id: (await json('list_jobs')).failed[0].id })
+  await kit.queue.idle()
+  const style = (await json('list_styles')).candidates.find((x: any) => x.id === 'net-tho')
+  const image = style.images['hoang-thao'][0]
+  await json('pick_style_image', { id: 'net-tho', sample: 'hoang-thao', assetId: image.id, rev: style.rev, ownerSaid })
+  await json('lock_style', { id: 'net-tho' })
+  const made = await json('create_character', { name: 'Hoằng Tháo' })
+  await json('draw_options', { slug: made.slug, count: 1 })
+  await kit.queue.idle()
+  let who = await json('get_character', { slug: made.slug })
+  await json('choose_base', { slug: made.slug, assetId: who.options[0].id, rev: who.rev, ownerSaid })
+  await json('set_face_box', { slug: made.slug, x: 50, y: 40, w: 90, h: 80 })
+  await json('draw_expressions', { slug: made.slug, expression: 'all' })
+  await kit.queue.idle()
+  who = await json('get_character', { slug: made.slug })
+  await json('review_image', { slug: made.slug, target: { expression: 'so', index: 0 }, status: 'approved', rev: who.rev, ownerSaid })
+  expect((await json('list_characters'))[0].approved).toEqual(['so'])
+  await call('view_image', { file: image.file })
+  await json('share_results')
+  await json('cancel_jobs', { id: 'all' })
+  await json('cancel_jobs', { id: (await kit.queue.list())[0]!.id })
+  // Nhật ký các việc làm thay
+  const log = (await json('list_owner_actions')).actions
+  expect(log[0]).toMatchObject({ ownerSaid, action: '/api/profile', at: expect.any(String) })
+  expect(log.some((x: any) => x.action === `/api/episodes/${slug}/beats/${beat}/approve`)).toBe(true)
+
+  const missing = app.apiRoutes.filter((r) => !used.has(r))
+  expect(missing, 'Đường dẫn API chưa có công cụ MCP. Thêm công cụ rồi gọi nó trong test này').toEqual([])
+  expect(app.apiRoutes.length).toBeGreaterThan(40)
+})
+
+test('việc của chủ kênh phải kèm lời chủ kênh đã nói; thiếu hoặc để trống thì bị từ chối', async () => {
+  const { slug } = await kit.episodes.create(CHANNEL, { title: 'A', topic: 'b' })
+  const { rev } = await kit.research.add(slug, research())
+  for (const extra of [{}, { ownerSaid: '  ' }]) expect((await call('choose_angle', { slug, angleId: 'g1', rev, ...extra })).isError).toBe(true)
+  expect(await kit.script.get(slug)).toBeNull()
+  expect((await json('list_owner_actions')).actions).toEqual([])
+})
+
+test('bản đã đổi sau khi agent đọc: bị từ chối, không đè chữ chủ kênh, không ghi nhật ký', async () => {
+  const { slug } = await kit.episodes.create(CHANNEL, { title: 'A', topic: 'b' })
+  const r = await kit.research.add(slug, research())
+  const s = await kit.script.start(slug, 'g1', {}, r.rev)
+  const beat = s.beats[0]!.id
+  await kit.script.setNote(slug, beat, 'Của chủ kênh', s.rev)
+  expect((await call('write_note', { slug, part: 'script', beat, note: 'Của agent', rev: s.rev, ownerSaid })).isError).toBe(true)
+  expect((await kit.script.get(slug))!.beats[0]!.note).toBe('Của chủ kênh')
+  expect((await json('list_owner_actions')).actions).toEqual([])
+})

@@ -1,14 +1,15 @@
 export const DEFAULT_URL = 'http://127.0.0.1:4310'
 
-/** CLI và MCP luôn xưng là agent, nên server từ chối các việc dành riêng cho chủ kênh. */
+/** CLI và MCP luôn xưng là agent. Việc dành riêng cho chủ kênh chỉ qua được khi kèm lời chủ kênh đã nói. */
 const AGENT = { 'x-paper-puppet-actor': 'agent' }
 
-async function send(url: string, body?: object): Promise<Response> {
+async function send(url: string, body?: object, ownerSaid?: string): Promise<Response> {
+  const headers = { ...AGENT, ...(ownerSaid && { 'x-paper-puppet-owner-said': encodeURIComponent(ownerSaid) }) }
   let res: Response
   try {
     res = await fetch(url, body
-      ? { method: 'POST', headers: { ...AGENT, 'content-type': 'application/json' }, body: JSON.stringify(body) }
-      : { headers: AGENT })
+      ? { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) }
+      : { headers })
   } catch {
     throw new Error('Chưa bật Paper Puppet. Chạy: npm start')
   }
@@ -20,8 +21,8 @@ async function send(url: string, body?: object): Promise<Response> {
 }
 
 /** Có `body` thì là POST, không thì là GET. */
-export async function request(baseUrl: string, path: string, body?: object): Promise<any> {
-  const res = await send(baseUrl + path, body)
+export async function request(baseUrl: string, path: string, body?: object, ownerSaid?: string): Promise<any> {
+  const res = await send(baseUrl + path, body, ownerSaid)
   return res.json()
 }
 

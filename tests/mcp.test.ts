@@ -72,15 +72,16 @@ test('view_image trả hình thu nhỏ kèm kích thước gốc để đặt kh
   expect((await call('view_image', { file: '../../package.json' })).isError).toBe(true)
 })
 
-test('không có công cụ nào để duyệt hay chọn hình gốc', async () => {
-  const names = (await client.listTools()).tools.map((t) => t.name)
-  expect(names).toHaveLength(27)
-  expect(names.filter((n) => /approve|review|base|duyet/.test(n))).toEqual([])
+test('mọi công cụ làm việc của chủ kênh đều bắt buộc có ownerSaid', async () => {
+  const { tools } = await client.listTools()
+  const owner = tools.filter((t) => 'ownerSaid' in (t.inputSchema.properties ?? {}))
+  expect(owner.map((t) => t.name).sort()).toEqual(['answer_scene_proposal', 'approve', 'choose_angle', 'choose_base', 'choose_staging', 'edit_lines', 'edit_scenes', 'edit_short', 'pick_style_image', 'remove_short', 'review_image', 'set_beats', 'undo_lines', 'update_profile', 'write_note'])
+  for (const t of owner) expect(t.inputSchema.required, t.name).toContain('ownerSaid')
 })
 
 test('công cụ chỉ đọc được đánh dấu để agent không hỏi phép thừa', async () => {
   const readOnly = (await client.listTools()).tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort()
-  expect(readOnly).toEqual(['check_comfyui', 'get_channel_profile', 'get_character', 'get_drawing_needs', 'get_episode', 'list_characters', 'list_episodes', 'list_jobs', 'list_styles', 'view_image'])
+  expect(readOnly).toEqual(['check_comfyui', 'get_channel_profile', 'get_character', 'get_drawing_needs', 'get_episode', 'list_characters', 'list_episodes', 'list_jobs', 'list_owner_actions', 'list_styles', 'read_episode', 'view_image'])
 })
 
 test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớt kết nối', async () => {
@@ -95,7 +96,7 @@ test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớ
 test('chạy thật qua stdio từ thư mục khác', async () => {
   const c = new Client({ name: 'test', version: '1' })
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../scripts/mcp.mjs', import.meta.url))], cwd: tmpdir() }))
-  expect((await c.listTools()).tools).toHaveLength(27)
+  expect((await c.listTools()).tools).toHaveLength(44)
   expect(c.getInstructions()).toContain('chủ kênh')
   await c.close()
 })

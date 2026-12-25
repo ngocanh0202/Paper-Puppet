@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import fastifyStatic from '@fastify/static'
-import Fastify, { type FastifyInstance } from 'fastify'
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { ZodError, z } from 'zod'
 import { AssetStatusSchema, FaceBoxSchema } from '../shared/schema.ts'
 import { ComfyOfflineError } from './comfy/client.ts'
@@ -21,6 +21,17 @@ const isLocal = (url: string) => URL.canParse(url) && LOCAL_HOSTS.has(new URL(ur
 
 declare module 'fastify' {
   interface FastifyContextConfig { ownerOnly?: boolean }
+  /** Mọi đường dẫn API, để test đối chiếu với công cụ MCP. */
+  interface FastifyInstance { apiRoutes: string[] }
+}
+
+/** Lời chủ kênh đã nói, do agent chép lại khi làm thay. */
+function ownerSaid(headers: Record<string, unknown>): string {
+  try {
+    return decodeURIComponent(String(headers['x-paper-puppet-owner-said'] ?? '')).trim()
+  } catch {
+    return ''
+  }
 }
 
 const Rev = z.number().int()
@@ -50,9 +61,14 @@ function statusOf(error: unknown): number {
 }
 
 export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULTS): FastifyInstance {
-  const { client, queue, styles, characters, store } = services
+  const { client, queue, styles, characters, store, ownerActions } = services
   const app = Fastify()
+  app.decorate('apiRoutes', [])
+  app.addHook('onRoute', ({ method, url }) => {
+    if (method !== 'HEAD' && url.startsWith('/api/')) app.apiRoutes.push(`${method} ${url}`)
+  })
   const channel = DEFAULT_CHANNEL.slug
+  const byAgent = (req: FastifyRequest) => req.headers['x-paper-puppet-actor'] === 'agent' && Boolean(req.routeOptions.config.ownerOnly)
   type Id = { Params: { id: string } }
   type Slug = { Params: { slug: string } }
 
@@ -61,9 +77,12 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
     const { host, origin } = req.headers
     if (!isLocal(`http://${host}`) || (origin && !isLocal(origin))) return reply.code(403).send({ error: 'Chỉ dùng được từ máy này' })
     // Rào chống agent làm nhầm việc của chủ kênh, không phải bảo mật.
-    if (req.headers['x-paper-puppet-actor'] === 'agent' && req.routeOptions.config.ownerOnly) {
-      return reply.code(403).send({ error: 'Việc này chỉ chủ kênh làm được trên trang' })
+    if (byAgent(req) && !ownerSaid(req.headers)) {
+      return reply.code(403).send({ error: 'Việc này của chủ kênh: chủ kênh làm trên trang, hoặc bảo agent làm thay qua MCP' })
     }
+  })
+  app.addHook('onSend', async (req, reply) => {
+    if (byAgent(req) && reply.statusCode < 400) await ownerActions.add(req.url, ownerSaid(req.headers))
   })
   app.setErrorHandler((error, _req, reply) => {
     const code = statusOf(error)
@@ -75,6 +94,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
   })
 
   app.get('/api/meta', () => ({ samples: SAMPLES, expressions: EXPRESSIONS }))
+  app.get('/api/owner-actions', () => ownerActions.list())
   app.get('/api/doctor', () => doctor(client))
   app.get('/api/jobs', () => queue.list())
   app.post('/api/jobs/cancel-all', async () => ({ cancelled: await queue.cancelAll() }))

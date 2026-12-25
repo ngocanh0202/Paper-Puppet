@@ -106,8 +106,9 @@ strata add --type stdio paper-puppet node D:/Paper-Puppet/scripts/mcp.mjs
 
 Bản opencode cũ không có lớp `servers`: đặt `paper-puppet` ngay trong `mcp`.
 
-Agent xem được hình, vẽ style, tạo nhân vật, đặt khung mặt, vẽ biểu cảm, hủy lượt vẽ, tìm tư liệu, đề xuất lời và cảnh. Agent **không** duyệt, không chọn
-hình gốc hay góc kể thay bạn: những việc đó chỉ làm được trên trang.
+Qua MCP, agent làm được mọi việc của trang: vẽ, tìm tư liệu, viết, và cả chọn, sửa, duyệt thay bạn. Với những việc vốn là của bạn, agent phải ghi lại
+đúng câu bạn đã nói, ví dụ *"duyệt cảnh ý 1 tới ý 3"*. Muốn xem agent đã làm thay những gì, nhắn: *liệt kê các việc đã làm thay tôi*. Lưu ý: tool không tự
+kiểm chứng được câu đó có thật hay không, nên hãy chỉ nối những agent bạn tin. Lệnh `pup` vẫn không duyệt thay được.
 
 ## Nghe thử giọng OmniVoice (không bắt buộc)
 

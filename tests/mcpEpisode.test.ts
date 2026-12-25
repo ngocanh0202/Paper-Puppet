@@ -60,11 +60,6 @@ test('agent làm hết phần của mình qua MCP bằng đúng ví dụ trong S
   expect(await json('list_episodes')).toMatchObject([{ slug, title: 'Bạch Đằng' }])
 })
 
-test('không có công cụ chọn góc kể, chọn cách diễn hay duyệt', async () => {
-  const names = (await client.listTools()).tools.map((t) => t.name)
-  expect(names.filter((n) => /approve|choose|accept|angle|note|edit/.test(n))).toEqual([])
-})
-
 test('get_episode trả từng phần; part sai → lỗi', async () => {
   const { slug } = await kit.episodes.create('lich-su-hai', { title: 'A', topic: 'b' })
   expect(await json('get_episode', { slug, part: 'research' })).toMatchObject({ episode: { slug }, sources: [], angles: [] })

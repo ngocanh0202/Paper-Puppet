@@ -35,13 +35,13 @@ Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm,
 - Tập phim: `episodes.ts`, `research.ts` (nguồn, sự kiện, góc kể), `script.ts` (ý, cách diễn, lời), `storyboard.ts` (cảnh), `shorts.ts` (bản dọc cắt từ video dài), `profile.ts` (hồ sơ kênh), `episodeRoutes.ts` (API). Trạng thái "đã cũ" được tính bằng cách so giá trị băm lúc duyệt với hiện tại, không lưu cờ.
 - `src/server/comfy/`: gọi ComfyUI, điền tham số vào `workflows/*.api.json` theo `workflows/manifest.json`.
 - `src/shared/`: schema Zod dùng chung cho server và web.
-- `src/web/`: trang duyệt (React). `src/cli/`: lệnh `pup`. `src/mcp/`: MCP server cho Codex, opencode, Strata.
+- `src/web/`: trang duyệt (React). `src/cli/`: lệnh `pup`. `src/mcp/`: MCP server cho Codex, opencode, Strata; `ownerTools.ts` là các việc làm thay chủ kênh.
 - `tests/kit.ts`: dựng cả hệ thống thật trên thư mục tạm, chỉ giả ComfyUI (`tests/fakeComfy.ts`).
 
 ## Luật không được phá
 
 1. **Chỉ server ghi vào `data/`.** CLI, MCP và web đều đi qua API. Không sửa file trong `data/` bằng tay.
-2. **Chỉ chủ kênh duyệt.** Không thêm lệnh CLI hay công cụ MCP để duyệt hình, chọn hình gốc, duyệt kịch bản. Không gọi thẳng API để duyệt thay. Đường dẫn dành cho chủ kênh gắn `OWNER_ONLY`; CLI và MCP tự xưng là agent nên bị trả 403.
+2. **Chủ kênh quyết, agent làm thay khi được bảo.** Chọn, sửa, duyệt là việc của chủ kênh; đường dẫn đó gắn `OWNER_ONLY`. Agent chỉ làm qua công cụ MCP có `ownerSaid`, khi chủ kênh đã bảo đúng việc đó, và chép nguyên văn câu họ nói. Không bịa câu, không suy từ im lặng, không gọi thẳng API. Phần chủ kênh chưa chọn thì hỏi. Mỗi lần làm thay được ghi vào `data/owner-actions.json`. CLI không có các việc này.
 3. **Không ghi đè việc của chủ kênh.** Tài liệu JSON có `rev`: thao tác của người gửi kèm `rev` và nhận 409 nếu cũ; thao tác của hệ thống dùng `mutate()` để đọc lại rồi thử lại.
 4. **Không ghi đè hay xóa hình.** Vẽ lại là thêm hình mới. Style đã khóa thì chỉ tạo phiên bản mới.
 5. **Thân nhân vật giống từng pixel giữa các biểu cảm.** Chỉ vùng trong khung mặt được thay. Màu `#FF00FF` dành riêng cho nền.
@@ -49,6 +49,16 @@ Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm,
 7. Không dùng node hoặc model chỉ chạy CUDA: máy vẽ là Intel Arc B580 12 GB, chạy XPU.
 8. Kiểm tra giấy phép thương mại của mọi model. OmniVoice là CC-BY-NC, không dùng cho video kiếm tiền.
 9. Không tải model hay cài node khi chủ kênh chưa đồng ý.
+10. **MCP làm được mọi việc của tool.** Xem mục dưới.
+
+## MCP đi song song với tool
+
+Người dùng MCP phải điều khiển được toàn bộ tool như đang ngồi trước trang duyệt. Thêm hay đổi chức năng nào thì làm MCP của nó **trong cùng một commit**:
+
+1. Đường dẫn API mới thì có công cụ MCP gọi tới nó: việc của agent ở `server.ts` hoặc `episodeTools.ts`, việc của chủ kênh ở `ownerTools.ts` (dùng `owner(...)`, tự có `rev` và `ownerSaid`).
+2. Gọi công cụ đó trong `tests/mcpOwner.test.ts`. Test này đối chiếu với mọi đường dẫn `/api/` và báo đỏ nếu còn thiếu. Không bỏ qua hay loại trừ đường dẫn nào để test xanh.
+3. Việc chỉ có trên trang (kéo thả, xem thử, thu giọng) cũng cần đường tương đương: nhận số liệu hoặc file, và trả về thứ agent xem được, như hình chụp khung.
+4. Công cụ chỉ đọc đánh dấu `readOnlyHint`. Kết quả gọn, không trả dữ liệu nội bộ. Cập nhật phần hướng dẫn trong `server.ts` khi quy trình đổi.
 
 ## Viết code
 

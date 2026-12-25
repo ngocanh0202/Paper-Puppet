@@ -99,7 +99,7 @@ test('mọi đường dẫn của chủ kênh trả 403 khi agent gọi, và d�
       rev: path.includes('board') || path === '/profile' ? 0 : path.endsWith('angle') ? before.research.rev : s.rev,
     }
     const res = await call(path.replace('SLUG', kit.slug).replace('BEAT', beat!.id), body, { 'x-paper-puppet-actor': 'agent' })
-    expect(res, path).toEqual({ status: 403, body: { error: 'Việc này chỉ chủ kênh làm được trên trang' } })
+    expect(res, path).toEqual({ status: 403, body: { error: expect.stringContaining('Việc này của chủ kênh') } })
   }
   expect(await ok(`/episodes/${kit.slug}`)).toEqual(before)
   expect((await kit.profiles.get('lich-su-hai')).rev).toBe(0)

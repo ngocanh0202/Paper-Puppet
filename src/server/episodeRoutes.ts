@@ -31,7 +31,7 @@ const Bodies = {
     .refine((b) => !b.approved || b.researchRev !== undefined, { path: ['researchRev'] }),
 }
 
-/** Đánh dấu đường dẫn chỉ chủ kênh được dùng; `app.ts` từ chối agent ở các đường dẫn này. */
+/** Đánh dấu việc của chủ kênh; ở các đường dẫn này `app.ts` chỉ nhận agent khi có kèm lời chủ kênh đã nói. */
 export const OWNER_ONLY = { config: { ownerOnly: true } }
 
 export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {

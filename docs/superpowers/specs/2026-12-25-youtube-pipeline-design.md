@@ -63,6 +63,7 @@ Trang duyệt (trình duyệt) ──────┘        │
 - **Server cục bộ** là nơi duy nhất ghi file dự án. Trang duyệt và agent đều đi qua nó.
 - **Trang duyệt** có ba tab: Kịch bản, Nhân vật, Dựng video. Tự chỉnh, xem và xuất video được cả khi Claude Code tắt.
 - **Agent** là Claude Code cùng các skill của dự án (nghiên cứu, viết kịch bản, nhân vật, dựng cảnh, xử lý ghim), thao tác qua lệnh CLI.
+- **MCP** điều khiển được toàn bộ công cụ như người ngồi trước trang duyệt, và được phát triển song song với từng chức năng. Agent chọn, sửa, duyệt thay khi chủ kênh đã bảo, kèm nguyên văn câu họ nói. [Bạn, 2026-12-25]
 - **Công nghệ** [Đề xuất]: TypeScript, React, Remotion. Cùng một đoạn code vẽ khung hình cho cả xem trước và xuất file, nên hai bên khớp nhau. Cần kiểm tra điều khoản giấy phép Remotion trước khi dùng.
 
 ## 6. Quy trình

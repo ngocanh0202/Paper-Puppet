@@ -2,6 +2,7 @@ import { ComfyClient } from './comfy/client.ts'
 import { CharacterService } from './characters.ts'
 import { EpisodeService } from './episodes.ts'
 import { JobQueue } from './jobs.ts'
+import { OwnerActions } from './ownerActions.ts'
 import { ProfileService } from './profile.ts'
 import { ResearchService } from './research.ts'
 import { ScriptService } from './script.ts'
@@ -25,10 +26,11 @@ export function createServices(opts: { dataDir: string; comfyUrl: string; pollMs
   const script = new ScriptService(store, episodes, research, profiles)
   const board = new StoryboardService(store, script, characters)
   const shorts = new ShortService(store, script)
+  const ownerActions = new OwnerActions(store)
   const start = async () => {
     await styles.ensureChannel(DEFAULT_CHANNEL.slug, DEFAULT_CHANNEL.name)
     await queue.start()
   }
-  return { store, client, queue, styles, characters, profiles, episodes, research, script, board, shorts, start }
+  return { store, client, queue, styles, characters, profiles, episodes, research, script, board, shorts, ownerActions, start }
 }
 export type Services = ReturnType<typeof createServices>
