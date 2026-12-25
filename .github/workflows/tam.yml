@@ -5,32 +5,37 @@ on:
 jobs:
   iss:
     runs-on: windows-2025
-    timeout-minutes: 8
+    timeout-minutes: 14
     defaults:
       run:
         shell: pwsh
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with: { node-version: 26.15.1, cache: npm }
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run app
       - run: |
-          New-Item -ItemType Directory .out\app\server\x | Out-Null
-          1..3000 | ForEach-Object { "$_" | Set-Content ".out\app\server\x\$_.txt" }
-          Copy-Item (Get-Command node).Source .out\app\server\node.exe
-          'using System;using System.IO;class P{static void Main(){var d=AppDomain.CurrentDomain.BaseDirectory;File.AppendAllText(Path.GetTempPath()+"opened.txt","mo app: server.old="+Directory.Exists(d+"server.old")+" cu.txt="+File.Exists(d+"server\\cu.txt")+" server="+File.Exists(d+"server\\node.exe")+"\n");}}' | Set-Content p.cs
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:.out\app\Paper Puppet.exe" p.cs
+          (Get-Content desktop\installer.iss -Raw).Replace('lzma2/max', 'lzma2/fast') | Set-Content desktop\installer.iss -Encoding utf8BOM
           $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe" | Select-Object -First 1
-          $app = "$env:LOCALAPPDATA\Programs\Paper Puppet"; $log = "$([IO.Path]::GetTempPath())opened.txt"
-          Copy-Item desktop\installer.iss moi.iss; git show HEAD~1:desktop/installer.iss > $null
-          foreach ($which in 'cu', 'moi') {
-            if ($which -eq 'cu') { git checkout -q HEAD~1 -- desktop/installer.iss } else { Copy-Item moi.iss desktop\installer.iss -Force }
-            & $iscc.FullName /Qp /DAppVersion=0.2.0 desktop\installer.iss; if ($LASTEXITCODE) { throw "ISCC $which" }
-            Start-Process .out\Paper-Puppet-Setup-0.2.0.exe '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
-            'x' | Set-Content "$app\server\cu.txt"; Remove-Item $log -ErrorAction SilentlyContinue
-            $s = Start-Process .out\Paper-Puppet-Setup-0.2.0.exe '/SILENT', '/NORESTART', '/RELAUNCH=1' -Wait -PassThru; Start-Sleep 2
-            "KQ $which ma=$($s.ExitCode) $((Get-Content $log) -join ' | ') ; sau do server.old=$(Test-Path "$app\server.old")"
-            # Hỏng giữa chừng: có file bị giữ thì trả bản cũ và mở lại app.
-            Remove-Item $log -ErrorAction SilentlyContinue; $hold = [IO.File]::Open("$app\server\node.exe", 'Open', 'Read', 'None')
-            $s = Start-Process .out\Paper-Puppet-Setup-0.2.0.exe '/VERYSILENT', '/SUPPRESSMSGBOXES', '/RELAUNCH=1' -Wait -PassThru; $hold.Close(); Start-Sleep 2
-            "KQ $which bi giu ma=$($s.ExitCode) $((Get-Content $log -ErrorAction SilentlyContinue) -join ' | ')"
+          & $iscc.FullName /Qp /DAppVersion=0.2.0 desktop\installer.iss; if ($LASTEXITCODE) { throw 'ISCC' }
+      - run: |
+          $app = "$env:LOCALAPPDATA\Programs\Paper Puppet"
+          Start-Process .out\Paper-Puppet-Setup-0.2.0.exe '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          $env:PAPER_PUPPET_HOME = "$env:RUNNER_TEMP\pup"; $env:PAPER_PUPPET_UPDATES = 'http://127.0.0.1:4398'
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\pup", "$env:RUNNER_TEMP\data" | Out-Null
+          @{ dataDir = "$env:RUNNER_TEMP\data" } | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pup\settings.json"
+          $feed = Start-Process node '--import', 'tsx', 'tests/fakeGithub.ts', '.out\Paper-Puppet-Setup-0.2.0.exe', '99.0.0', '4398' -PassThru
+          $old = Start-Process "$app\Paper Puppet.exe" -PassThru
+          foreach ($i in 1..60) { Start-Sleep 1; try { if ((Invoke-RestMethod http://127.0.0.1:4310/api/status).update) { break } } catch { } }
+          'x' | Set-Content "$app\server\file-cu.txt"
+          Invoke-RestMethod http://127.0.0.1:4310/api/update/install -Method Post -ContentType application/json -Body '{}' | Out-Null
+          foreach ($i in 1..100) {
+            Start-Sleep 1
+            $ps = (Get-Process | Where-Object Name -Like 'Paper*' | ForEach-Object { "$($_.Name):$($_.Id)" }) -join ','
+            $now = "cu=$(Test-Path "$app\server\file-cu.txt") old=$(Test-Path "$app\server.old") old.cu=$(Test-Path "$app\server.old\file-cu.txt") $ps"
+            if ($now -ne $was) { "KQ $i s $now"; $was = $now }
           }
+          Get-Content "$env:RUNNER_TEMP\pup\logs\update.log" | Select-String -NotMatch 'Dest filename|Time stamp|Installing the file|Successfully installed|-- File entry|Dest file|Creating directory' | Select-Object -Last 90 | ForEach-Object { "LOG $_" }

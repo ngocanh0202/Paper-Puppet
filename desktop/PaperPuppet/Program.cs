@@ -13,7 +13,7 @@ public static class Program
     {
         // Còn tên này thì bộ cài tưởng app đang mở.
         running?.Dispose();
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(installer) { UseShellExecute = false, ArgumentList = { "/SILENT", "/NORESTART", "/RELAUNCH=1" } })?.Dispose();
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(installer) { UseShellExecute = false, ArgumentList = { "/SILENT", "/NORESTART", "/RELAUNCH=1", $"/LOG={Path.Combine(Path.GetDirectoryName(Places.Log)!, "update.log")}" } })?.Dispose();
     }
 
     [STAThread]

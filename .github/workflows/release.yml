@@ -94,7 +94,7 @@ jobs:
           Invoke-RestMethod http://127.0.0.1:4310/api/update/install -Method Post -ContentType application/json -Body '{}' | Out-Null
           Wait-For 'app không tự đóng để cập nhật' 60 { $old.HasExited }
           Wait-For 'app không tự mở lại sau khi cập nhật' 120 { (Get-Process 'Paper Puppet' | Where-Object Id -NE $old.Id) -and (Invoke-RestMethod http://127.0.0.1:4310/api/status).version -eq $env:VERSION }
-          if ((Test-Path "$app\server\file-cu.txt") -or (Test-Path "$app\server.old")) { Get-ChildItem $app; throw 'App mở lại mà còn file của bản cũ' }
+          if ((Test-Path "$app\server\file-cu.txt") -or (Test-Path "$app\server.old")) { Get-ChildItem $app; Get-Content "$env:RUNNER_TEMP\pup\logs\update.log" | Select-String -NotMatch 'Dest filename|Time stamp|Installing the file|Successfully installed|-- File entry|Dest file' | Select-Object -Last 80; throw 'App mở lại mà còn file của bản cũ' }
           Get-Process 'Paper Puppet' | Stop-Process -Force
           Stop-Process -Id $feed.Id -Force
           Start-Sleep 3
