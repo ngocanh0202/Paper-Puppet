@@ -13,7 +13,7 @@ Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn
 - Video dài nằm ngang, từ 10 phút trở lên. Bản short dọc cắt từ chính video đó: chọn 2-4 đoạn tự đứng được, có câu mở gây tò mò và câu chốt.`
 
 export type Tool = <S extends z.ZodRawShape>(name: string, description: string, inputSchema: S, readOnlyHint: boolean, run: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) => void
-export interface Api { get: (path: string) => Promise<any>; post: (path: string, body?: object, ownerSaid?: string) => Promise<any> }
+export interface Api { get: (path: string) => Promise<any>; post: (path: string, body?: object, ownerSaid?: string) => Promise<any>; upload: (path: string, data: Buffer) => Promise<any> }
 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập, xem list_episodes')
@@ -28,7 +28,7 @@ function part({ episode, research, script, board, shorts }: EpisodeDetail, name:
   return { episode, rev: board.rev, cast: script.cast, beats: board.beats.map(({ basis, approvedBasis, ...beat }) => beat) }
 }
 
-export function addEpisodeTools(tool: Tool, { get, post }: Api): void {
+export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post'>): void {
   const at = (slug: string, rest = '') => `/api/episodes/${encodeURIComponent(slug)}${rest}`
   const beatAt = (slug: string, beat: string, rest: string) => at(slug, `/beats/${encodeURIComponent(beat)}/${rest}`)
   const saved = { saved: true, next: 'Mời chủ kênh xem ở tab Kịch bản trên trang.' }

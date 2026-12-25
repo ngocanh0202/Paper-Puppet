@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { basename, dirname, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
@@ -13,9 +13,11 @@ import { EXPRESSIONS, SAMPLES } from './prompts.ts'
 import { DEFAULT_CHANNEL, type Services } from './services.ts'
 import { share } from './share.ts'
 import { ConflictError } from './store.ts'
+import { videoRoutes } from './videoRoutes.ts'
 
 const DIST = fileURLToPath(new URL('../../dist/', import.meta.url))
 const RESULTS = fileURLToPath(new URL('../../results/', import.meta.url))
+const MEDIA = new Set(['.png', '.wav', '.mp4'])
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
 const isLocal = (url: string) => URL.canParse(url) && LOCAL_HOSTS.has(new URL(url).hostname)
 
@@ -89,7 +91,8 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
   app.setErrorHandler((error, _req, reply) => {
     const code = statusOf(error)
     if (code >= 500 && code !== 503) console.error(error)
-    const message = error instanceof ZodError
+    const message = code === 413 ? 'File quá lớn. Mỗi bản thu tối đa 20 MB'
+      : error instanceof ZodError
       ? `Dữ liệu gửi lên không đúng: ${error.issues.map((i) => i.path.join('.') || 'nội dung').join(', ')}`
       : (error as Error).message
     return reply.code(code).send({ error: message })
@@ -148,18 +151,23 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
   })
 
   episodeRoutes(app, services)
+  videoRoutes(app, services)
 
   app.get<{ Params: { '*': string } }>('/media/*', async (req, reply) => {
     const rel = req.params['*']
-    try {
-      if (!rel.endsWith('.png')) throw new Error()
-      const image = await readFile(store.mediaPath(rel))
-      // Hình không bao giờ bị ghi đè nên trình duyệt giữ lại được.
-      return await reply.type('image/png').header('cache-control', 'public, max-age=31536000, immutable').send(image)
-    } catch {
-      throw new NotFoundError('Không có hình này')
-    }
+    const path = MEDIA.has(extname(rel)) ? mediaFile(rel) : undefined
+    if (!path) throw new NotFoundError('Không có file này')
+    // File không bao giờ bị ghi đè nên trình duyệt giữ lại được. sendFile tự lo Range để tua tiếng và video.
+    return reply.sendFile(basename(path), dirname(path), { immutable: true, maxAge: '365d' })
   })
-  if (existsSync(DIST)) app.register(fastifyStatic, { root: DIST })
+  const mediaFile = (rel: string) => {
+    try {
+      const path = store.mediaPath(rel)
+      return existsSync(path) ? path : undefined
+    } catch {
+      return undefined
+    }
+  }
+  app.register(fastifyStatic, { root: DIST, serve: existsSync(DIST) })
   return app
 }

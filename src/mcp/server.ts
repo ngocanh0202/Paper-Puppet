@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { coreExpressions, request, requestImage } from '../client/request.ts'
 import { ITEM_KINDS } from '../shared/schema.ts'
 import { EPISODE_INSTRUCTIONS, addEpisodeTools } from './episodeTools.ts'
+import { VIDEO_INSTRUCTIONS, addVideoTools } from './videoTools.ts'
 import { OWNER_INSTRUCTIONS, addOwnerTools } from './ownerTools.ts'
 
 const MAX_VIEW = 1024
@@ -15,6 +16,7 @@ const INSTRUCTIONS = `Paper Puppet giúp làm video YouTube cắt giấy: viết
 - Gọi list_characters trước khi tạo, để không tạo trùng nhân vật.
 - Mô tả và nhận xét gửi cho model vẽ nên viết bằng tiếng Anh, cụ thể. Không tả nét vẽ hay màu nền: style đã khóa lo phần đó. Tránh trang phục màu hồng cánh sen vì màu đó dùng để tách nền.
 ${EPISODE_INSTRUCTIONS}
+${VIDEO_INSTRUCTIONS}
 ${OWNER_INSTRUCTIONS}`
 
 const Id = z.string().min(1)
@@ -110,6 +112,7 @@ export function createMcpServer(baseUrl: string): McpServer {
     drawAll([`/api/library/${kind}/${encodeURIComponent(slug)}/draw`], { note, count }))
 
   addEpisodeTools(tool, { get, post })
+  addVideoTools(tool, { get, post, upload: post })
   addOwnerTools(tool, { get, post })
 
   server.registerTool('view_image', {

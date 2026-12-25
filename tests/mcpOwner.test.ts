@@ -1,13 +1,14 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { FastifyInstance } from 'fastify'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createMcpServer } from '../src/mcp/server.ts'
 import { createApp } from '../src/server/app.ts'
 import { CHANNEL, startKit, type Kit } from './kit.ts'
+import { sound } from './sounds.ts'
 import { research, scene, soldier, staging } from './episodeKit.ts'
 
 let kit: Kit
@@ -97,6 +98,13 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('remove_short', { slug, id, rev: c.rev, ownerSaid })
   expect((await json('read_episode', { slug })).markdown).toContain('Nước rút.')
   await json('list_episodes')
+  // Giọng
+  const file = join(await mkdtemp(join(tmpdir(), 'pup-sound-')), 'cau.wav')
+  await writeFile(file, sound([0.5, 0.5]))
+  await json('add_voice_file', { slug, lineId: ids[0], path: file })
+  const spoken = await json('add_voice_file', { slug, lineId: ids[0], path: file })
+  await json('choose_take', { slug, lineId: ids[0], takeId: spoken.takes[1].id, rev: (await json('get_voice', { slug })).rev, ownerSaid })
+  expect((await json('get_voice', { slug })).lines[0]).toMatchObject({ chosen: spoken.takes[1].id, stale: false })
   await json('get_drawing_needs', { slug })
   // Style và nhân vật
   await json('check_comfyui')

@@ -75,6 +75,9 @@ export function addOwnerTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post
     kind: z.enum(ITEM_KINDS), slug: Id, assetId: Id, status: AssetStatusSchema,
   }, ({ kind, slug, assetId, status }) => [`/api/library/${kind}/${id(slug)}/review`, { assetId, status }])
 
+  owner('choose_take', 'Chọn bản thu dùng cho một câu. rev lấy ở get_voice.', { slug: Slug, lineId: Id, takeId: Id },
+    ({ slug, lineId, takeId }) => [at(slug, `voice/${id(lineId)}/choose`), { takeId }])
+
   tool('read_episode', 'Cả tập ở dạng Markdown để đọc một mạch.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'markdown')))
   tool('list_owner_actions', 'Nhật ký các việc của chủ kênh mà agent đã làm thay, kèm câu chủ kênh đã nói.', {}, true, () => get('/api/owner-actions'))
 }

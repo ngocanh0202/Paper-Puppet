@@ -193,7 +193,7 @@ export class ScriptService {
       }
     })
     const seconds = beats.reduce((sum, b) => sum + b.seconds, 0)
-    return { ...script, beats, seconds, tooShort: seconds < SHORT_SECONDS }
+    return { ...script, beats, seconds, pauseSeconds: profile.pauseSeconds, tooShort: seconds < SHORT_SECONDS }
   }
 
   private changeBeat(slug: string, beatId: string, rev: number, edit: (beat: Beat, script: Script, research: Research) => void): Promise<ScriptView> {
