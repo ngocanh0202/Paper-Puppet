@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
 import { CharacterSchema, type AssetStatus, type Character, type Expression, type FaceBox } from '../shared/schema.ts'
@@ -35,7 +36,9 @@ export class CharacterService {
   }
 
   async list(): Promise<Character[]> {
-    return Promise.all((await this.store.list('library/characters')).map((slug) => this.get(slug)))
+    const found = await Promise.all((await this.store.list('library/characters')).map(async (slug) =>
+      existsSync(this.store.mediaPath(this.path(slug))) ? [await this.get(slug)] : []))
+    return found.flat()
   }
 
   async get(slug: string): Promise<Character> {

@@ -2,6 +2,14 @@ import type { AddressInfo } from 'node:net'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { Graph } from '../src/server/comfy/client.ts'
 
+/** Đúng dạng ComfyUI thật trả về khi kiểm tra workflow không đạt. */
+export const REJECTION = {
+  unet: {
+    class_type: 'UNETLoader', dependent_outputs: ['save'],
+    errors: [{ type: 'value_not_in_list', message: 'Value not in list', details: "unet_name: 'a.safetensors' not in []", extra_info: {} }],
+  },
+}
+
 export interface FakeComfy {
   url: string
   submitted: Graph[]
@@ -13,6 +21,12 @@ export interface FakeComfy {
   /** Lượt vẽ kế tiếp kết thúc bằng lỗi này. */
   failNext(message: string): void
   forgetHistory(): void
+  /** Lần tải hình kế tiếp bị cắt giữa chừng. */
+  cutNextDownload(): void
+  /** Nhận prompt này xong là quên ngay, như ComfyUI bị sập rồi mở lại. */
+  crashOn(prompt: string): void
+  interrupts: number
+  deleted: string[]
   objectInfo: Record<string, unknown>
   device: { name: string; type: string; vram_total: number; vram_free: number }
   close(): Promise<void>
@@ -26,6 +40,8 @@ export async function startFakeComfy(port = 0): Promise<FakeComfy> {
   let make: (graph: Graph) => Buffer | Promise<Buffer> = () => Buffer.from('hình-giả')
   let held = false
   let nextError: string | undefined
+  let cut = false
+  let crash: string | undefined
   let app: FastifyInstance | undefined
 
   const fake: FakeComfy = {
@@ -46,6 +62,10 @@ export async function startFakeComfy(port = 0): Promise<FakeComfy> {
     hold: (on) => void (held = on),
     failNext: (message) => void (nextError = message),
     forgetHistory: () => prompts.clear(),
+    crashOn: (prompt) => void (crash = prompt),
+    cutNextDownload: () => void (cut = true),
+    interrupts: 0,
+    deleted: [],
     close: () => fake.setOnline(false),
   }
 
@@ -64,12 +84,23 @@ export async function startFakeComfy(port = 0): Promise<FakeComfy> {
     server.post('/prompt', async (req, reply) => {
       const { prompt } = req.body as { prompt: Graph }
       if (Object.keys(prompt).length === 0) {
-        return reply.code(400).send({ error: { message: 'Prompt has no outputs' }, node_errors: { save: 'thiếu' } })
+        return reply.code(400).send({ error: { message: 'Prompt has no outputs' }, node_errors: REJECTION })
       }
       const id = `p${submitted.push(prompt)}`
       prompts.set(id, { graph: prompt, error: nextError })
       nextError = undefined
+      if (crash && prompt.pos?.inputs.text === crash) prompts.delete(id)
       return { prompt_id: id, number: submitted.length, node_errors: {} }
+    })
+    server.post('/queue', (req) => {
+      const ids = (req.body as { delete?: string[] }).delete ?? []
+      fake.deleted.push(...ids)
+      ids.forEach((id) => prompts.delete(id))
+      return {}
+    })
+    server.post('/interrupt', () => {
+      fake.interrupts++
+      return {}
     })
     server.get('/queue', () => ({
       queue_running: [],
@@ -79,7 +110,7 @@ export async function startFakeComfy(port = 0): Promise<FakeComfy> {
       const found = prompts.get(id)
       if (!found || held) return {}
       if (found.error) {
-        const messages = [['execution_error', { exception_message: found.error }]]
+        const messages = [['execution_error', { node_id: 'sample', node_type: 'SamplerCustomAdvanced', exception_message: found.error }]]
         return { [id]: { outputs: {}, status: { status_str: 'error', completed: false, messages } } }
       }
       const images = [{ filename: `${id}.png`, subfolder: '', type: 'output' }]
@@ -88,6 +119,14 @@ export async function startFakeComfy(port = 0): Promise<FakeComfy> {
     server.get<{ Querystring: { filename: string } }>('/view', async (req, reply) => {
       const found = prompts.get(req.query.filename.replace('.png', ''))
       if (!found) return reply.code(404).send()
+      if (cut) {
+        cut = false
+        reply.hijack()
+        reply.raw.writeHead(200, { 'content-type': 'image/png', 'content-length': '1000' })
+        reply.raw.write('nửa')
+        setTimeout(() => reply.raw.destroy(), 20)
+        return
+      }
       return reply.type('image/png').send(await make(found.graph))
     })
     await server.listen({ port, host: '127.0.0.1' })

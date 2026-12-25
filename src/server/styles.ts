@@ -1,14 +1,16 @@
 import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import {
-  ChannelSchema, StyleCandidateSchema, StyleSetSchema,
+  ChannelSchema, StyleCandidateSchema, StyleSetSchema, pickedImage,
   type Channel, type ImageAsset, type StyleCandidate, type StyleSet,
 } from '../shared/schema.ts'
 import { mutate, saveAsset } from './assets.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
+import { dominantColors } from './images.ts'
 import type { Job, JobQueue } from './jobs.ts'
 import { REFERENCE_SAMPLE, SAMPLES, SEED_STYLES, SIZE, characterPrompt } from './prompts.ts'
 import { slugify, uniqueSlug } from './slug.ts'
-import type { Store } from './store.ts'
+import { ConflictError, type Store } from './store.ts'
 
 const WORKFLOW_BY_REFS = ['create', 'edit-1ref', 'edit-2ref']
 const FIRST_SEED = 938
@@ -24,7 +26,7 @@ export class StyleService {
   async seed(channel: string): Promise<StyleCandidate[]> {
     for (const { id, name, prompt } of SEED_STYLES) {
       if (!(await this.store.read(this.path(channel, id), StyleCandidateSchema))) {
-        await this.store.write(this.path(channel, id), { rev: 0, id, name, prompt, refs: [], images: {} }, 0)
+        await this.store.write(this.path(channel, id), { rev: 0, id, name, prompt, refs: [], images: {}, picks: {} }, 0)
       }
     }
     return this.list(channel)
@@ -38,7 +40,7 @@ export class StyleService {
       if (!existsSync(this.store.mediaPath(ref))) throw new InvalidError(`Không có hình "${ref}"`)
     }
     const id = uniqueSlug(input.name, (await this.list(channel)).map((s) => s.id))
-    return this.store.write(this.path(channel, id), { rev: 0, id, ...input, images: {} }, 0)
+    return this.store.write(this.path(channel, id), { rev: 0, id, ...input, images: {}, picks: {} }, 0)
   }
 
   async list(channel: string): Promise<StyleCandidate[]> {
@@ -52,10 +54,13 @@ export class StyleService {
     return found
   }
 
-  async generate(channel: string, id: string): Promise<Job[]> {
+  /** Vẽ cả 3 nhân vật mẫu, hoặc chỉ một nếu có `only`. */
+  async generate(channel: string, id: string, only?: string): Promise<Job[]> {
     const style = await this.get(channel, id)
+    if (only !== undefined && !Object.hasOwn(SAMPLES, only)) throw new InvalidError(`Không có nhân vật mẫu "${only}"`)
     const jobs: Job[] = []
     for (const [sample, { description }] of Object.entries(SAMPLES)) {
+      if (only !== undefined && sample !== only) continue
       const waiting = this.queue.list().filter((j) =>
         j.target.kind === 'style' && j.target.channel === channel && j.target.candidateId === id && j.target.sample === sample && j.state !== 'done')
       jobs.push(await this.queue.add({
@@ -82,18 +87,29 @@ export class StyleService {
     })
   }
 
-  async lock(channel: string, id: string, info: { palette: string[]; lineWeight: string; headBodyRatio: string }): Promise<StyleSet> {
+  async pick(channel: string, id: string, sample: string, assetId: string, rev: number): Promise<StyleCandidate> {
+    const style = await this.get(channel, id)
+    if (style.rev !== rev) throw new ConflictError()
+    const asset = style.images[sample]?.find((a) => a.id === assetId)
+    if (!asset) throw new NotFoundError('Không có hình này trong style')
+    if (!asset.cutoutFile) throw new InvalidError('Hình này chưa tách được nền nên không dùng được')
+    return this.store.write(this.path(channel, id), { ...style, picks: { ...style.picks, [sample]: assetId } }, rev)
+  }
+
+  async lock(channel: string, id: string, info: { palette?: string[]; lineWeight?: string; headBodyRatio?: string }): Promise<StyleSet> {
     const style = await this.get(channel, id)
     const samples: Record<string, ImageAsset> = {}
     for (const [slug, { name }] of Object.entries(SAMPLES)) {
-      const latest = style.images[slug]?.at(-1)
+      const latest = pickedImage(style, slug)
       if (!latest) throw new InvalidError(`Style "${style.name}" chưa đủ hình: thiếu ${name}`)
       if (!latest.cutoutFile) throw new InvalidError(`Hình ${name} chưa tách được nền, hãy vẽ lại trước khi chốt`)
       samples[slug] = latest
     }
     const version = 1 + Math.max(0, ...(await this.versions(channel)))
     const locked = await this.store.write<StyleSet>(this.versionPath(channel, version), {
-      rev: 0, version, name: style.name, prompt: style.prompt, ...info,
+      rev: 0, version, name: style.name, prompt: style.prompt,
+      palette: info.palette ?? await this.paletteOf(Object.values(samples)),
+      lineWeight: info.lineWeight ?? 'theo hình mẫu', headBodyRatio: info.headBodyRatio ?? 'theo hình mẫu',
       refs: [samples[REFERENCE_SAMPLE]!.file], samples,
       workflows: { create: 'create', edit: 'edit-1ref' }, lockedAt: new Date().toISOString(),
     }, 0)
@@ -110,6 +126,10 @@ export class StyleService {
     const found = await this.store.read(this.versionPath(channel, version), StyleSetSchema)
     if (!found) throw new NotFoundError(`Không có style phiên bản ${version}`)
     return found
+  }
+
+  private async paletteOf(images: ImageAsset[]): Promise<string[]> {
+    return dominantColors(await Promise.all(images.map((a) => readFile(this.store.mediaPath(a.cutoutFile!)))), 8)
   }
 
   private async versions(channel: string): Promise<number[]> {

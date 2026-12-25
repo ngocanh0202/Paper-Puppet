@@ -52,6 +52,13 @@ test('share ghi kết quả ra thư mục', async () => {
   expect(await pup('share')).toEqual({ folder: results, files: ['report.json'] })
 })
 
+test('hủy tất cả lượt vẽ', async () => {
+  kit.comfy.hold(true)
+  await pup('style', 'seed')
+  await pup('style', 'generate', 'net-tho')
+  expect(await pup('cancel', 'all')).toEqual({ cancelled: 3 })
+})
+
 test('không có lệnh duyệt', async () => {
   await expect(pup('char', 'approve', 'x')).rejects.toThrow('Không có lệnh "char approve"')
   await expect(pup()).rejects.toThrow('Không có lệnh')

@@ -1,7 +1,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import type { ImageAsset } from '../shared/schema.ts'
+import { pickedImage, type ImageAsset } from '../shared/schema.ts'
 import { doctor } from './comfy/workflow.ts'
 import { EXPRESSIONS, SAMPLES } from './prompts.ts'
 import { DEFAULT_CHANNEL, type Services } from './services.ts'
@@ -18,7 +18,7 @@ export async function share({ store, client, queue, styles, characters }: Omit<S
   const [candidates, active, people] = await Promise.all([styles.list(channel), styles.active(channel), characters.list()])
   const sheets = {
     'styles.jpg': candidates.filter((s) => Object.keys(s.images).length).map((s) =>
-      Object.entries(SAMPLES).map(([id, sample]): Tile => ({ label: `${s.name}: ${sample.name}`, asset: s.images[id]?.at(-1) }))),
+      Object.entries(SAMPLES).map(([id, sample]): Tile => ({ label: `${s.name}: ${sample.name}`, asset: pickedImage(s, id) }))),
     'characters.jpg': people.filter((c) => c.baseId).map((c) => [
       { label: `${c.name}: gốc`, asset: c.options.find((o) => o.id === c.baseId) },
       ...Object.entries(EXPRESSIONS).flatMap(([id, { name }]): Tile[] => {

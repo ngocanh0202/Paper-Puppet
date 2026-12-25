@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, expect, test } from 'vitest'
@@ -68,4 +68,24 @@ test('đọc dồn dập trong lúc ghi không làm hỏng lần ghi nào', asyn
     await Promise.all(readers)
   }
   expect((await store.read('doc.json', Doc))!.rev).toBe(101)
+})
+
+test('ghi hình dở dang không để lại file hỏng ở đường dẫn thật', async () => {
+  const bad = { length: 10 } as unknown as Buffer
+  await expect(store.saveMedia('m/b.png', bad)).rejects.toThrow()
+  await store.saveMedia('m/b.png', Buffer.from('đủ'))
+  expect(await store.list('m')).toEqual(['b.png'])
+})
+
+test('file chỉ xuất hiện khi đã ghi xong', async () => {
+  const big = Buffer.alloc(30_000_000, 1)
+  const saving = store.saveMedia('m/to.png', big)
+  let partial = 0
+  let done = false
+  void saving.then(() => (done = true))
+  while (!done) {
+    const size = await stat(join(root, 'm/to.png')).then((s) => s.size, () => null)
+    if (size !== null && size !== big.length) partial++
+  }
+  expect(partial).toBe(0)
 })

@@ -66,11 +66,14 @@ export function App() {
           <button aria-current={tab === 'style'} onClick={() => setTab('style')}>Style</button>
           <button aria-current={tab === 'character'} onClick={() => setTab('character')}>Nhân vật</button>
         </nav>
-        {active.length > 0 && <span className="busy">Đang vẽ, còn {active.length} hình</span>}
+        {active.length > 0 && <span className="busy">Đang vẽ, còn {active.length} hình <button onClick={() => act(api.cancelAll)}>Dừng hết</button></span>}
         <span className={connected ? 'online' : 'offline'}>
           {doctor === null ? 'Đang kiểm tra ComfyUI' : connected ? `Đã nối: ${doctor.device}` : `Mất kết nối ComfyUI, việc đang chờ: ${active.length}`}
         </span>
       </header>
+      {typeof doctor === 'string' && !offline && (
+        <p className="notice">{doctor} Nếu ComfyUI dùng cổng khác, ghi địa chỉ vào file <code>config.local.json</code> theo README.</p>
+      )}
       {offline && <p className="notice" role="alert">{offline}</p>}
       {message && <p className="notice" role="alert">{message} <button onClick={() => setMessage('')}>Đóng</button></p>}
       {connected && doctor.problems.length > 0 && (

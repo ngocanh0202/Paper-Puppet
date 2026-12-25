@@ -58,7 +58,7 @@ test('list_jobs tóm tắt, không trả prompt dài của mọi lượt vẽ', 
   await json('generate_style', { id: 'all' })
   await kit.queue.idle()
   const { text } = await call('list_jobs')
-  expect(JSON.parse(text)).toMatchObject({ counts: { done: 14, failed: 1 }, active: [], failed: [{ error: 'XPU out of memory' }] })
+  expect(JSON.parse(text)).toMatchObject({ counts: { done: 14, failed: 1 }, active: [], failed: [{ error: 'SamplerCustomAdvanced: XPU out of memory' }] })
   expect(text.length).toBeLessThan(1000)
 })
 
@@ -74,7 +74,7 @@ test('view_image trả hình thu nhỏ kèm kích thước gốc để đặt kh
 
 test('không có công cụ nào để duyệt hay chọn hình gốc', async () => {
   const names = (await client.listTools()).tools.map((t) => t.name)
-  expect(names).toHaveLength(16)
+  expect(names).toHaveLength(17)
   expect(names.filter((n) => /approve|review|base|duyet/.test(n))).toEqual([])
 })
 
@@ -95,7 +95,7 @@ test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớ
 test('chạy thật qua stdio từ thư mục khác', async () => {
   const c = new Client({ name: 'test', version: '1' })
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../scripts/mcp.mjs', import.meta.url))], cwd: tmpdir() }))
-  expect((await c.listTools()).tools).toHaveLength(16)
+  expect((await c.listTools()).tools).toHaveLength(17)
   expect(c.getInstructions()).toContain('chủ kênh')
   await c.close()
 })

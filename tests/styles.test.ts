@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { SAMPLES, SEED_STYLES } from '../src/server/prompts.ts'
+import { puppet } from './drawing.ts'
 import { CHANNEL, startKit, type Kit } from './kit.ts'
 
 const lockInfo = { palette: ['#111111'], lineWeight: 'dày', headBodyRatio: '1:2' }
@@ -62,4 +63,48 @@ test('khóa lần hai tạo version 2, version 1 không đổi, kênh dùng bả
   expect([v1.version, v2.version]).toEqual([1, 2])
   expect(await kit.styles.version(CHANNEL, 1)).toEqual(v1)
   expect((await kit.styles.active(CHANNEL))?.version).toBe(2)
+})
+
+test('vẽ lại riêng một nhân vật mẫu, hai hình kia giữ nguyên', async () => {
+  const [a] = await kit.styles.seed(CHANNEL)
+  await kit.styles.generate(CHANNEL, a!.id)
+  await kit.queue.idle()
+  expect(await kit.styles.generate(CHANNEL, a!.id, 'hoang-thao')).toHaveLength(1)
+  await kit.queue.idle()
+  const { images } = await kit.styles.get(CHANNEL, a!.id)
+  expect(Object.fromEntries(Object.entries(images).map(([k, v]) => [k, v.length]))).toEqual({ 'nguoi-dan-chuyen': 1, 'hoang-thao': 2, 'linh-nam-han': 1 })
+  await expect(kit.styles.generate(CHANNEL, a!.id, 'la-hoac')).rejects.toThrow('nhân vật mẫu')
+})
+
+test('khóa style dùng đúng hình chủ kênh đã chọn ở lượt cũ', async () => {
+  const [a] = await kit.styles.seed(CHANNEL)
+  await kit.styles.generate(CHANNEL, a!.id)
+  await kit.queue.idle()
+  await kit.styles.generate(CHANNEL, a!.id)
+  await kit.queue.idle()
+  const style = await kit.styles.get(CHANNEL, a!.id)
+  const [old, latest] = style.images['hoang-thao']!
+  await kit.styles.pick(CHANNEL, a!.id, 'hoang-thao', old!.id, style.rev)
+  const locked = await kit.styles.lock(CHANNEL, a!.id, {})
+  expect(locked.samples['hoang-thao']!.id).toBe(old!.id)
+  expect(locked.samples['hoang-thao']!.id).not.toBe(latest!.id)
+  await expect(kit.styles.pick(CHANNEL, a!.id, 'hoang-thao', 'khong-co', style.rev + 1)).rejects.toThrow('Không có hình')
+})
+
+test('lượt vẽ lại bị hỏng nền thì vẫn khóa được bằng hình tốt trước đó', async () => {
+  const [a] = await kit.styles.seed(CHANNEL)
+  await kit.styles.generate(CHANNEL, a!.id)
+  await kit.queue.idle()
+  kit.comfy.setImage(() => puppet({ background: '#ffffff' }))
+  await kit.styles.generate(CHANNEL, a!.id, 'hoang-thao')
+  await kit.queue.idle()
+  const locked = await kit.styles.lock(CHANNEL, a!.id, {})
+  expect(locked.samples['hoang-thao']!.cutoutFile).toBeTruthy()
+})
+
+test('khóa style không cần nhập gì: bảng màu tự đọc từ hình', async () => {
+  const [a] = await kit.styles.seed(CHANNEL)
+  await kit.styles.generate(CHANNEL, a!.id)
+  await kit.queue.idle()
+  expect((await kit.styles.lock(CHANNEL, a!.id, {})).palette).toContain('#ffffff')
 })

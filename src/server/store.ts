@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve, sep } from 'node:path'
 import type { ZodType } from 'zod'
@@ -65,8 +66,17 @@ export class Store {
   async saveMedia(rel: string, data: Buffer): Promise<string> {
     const path = this.mediaPath(rel)
     await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, data, { flag: 'wx' })
-    return rel
+    const temp = `${path}.${randomUUID()}.tmp`
+    return this.locked(path, async () => {
+      if (existsSync(path)) throw Object.assign(new Error(`Đã có file ${rel}`), { code: 'EEXIST' })
+      try {
+        await writeFile(temp, data)
+        await replaceFile(temp, path)
+      } finally {
+        await rm(temp, { force: true })
+      }
+      return rel
+    })
   }
 
   mediaPath(rel: string): string {

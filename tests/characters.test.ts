@@ -167,3 +167,9 @@ test('hình về cùng lúc với thao tác của chủ kênh: không mất bên
   expect(c.options).toHaveLength(5)
   expect(c.faceBox!.w).toBeGreaterThan(60)
 })
+
+test('file lạ trong thư mục nhân vật không làm hỏng danh sách', async () => {
+  const { slug } = await kit.readyCharacter()
+  await kit.store.saveMedia('library/characters/desktop.ini', Buffer.from('x'))
+  expect((await kit.characters.list()).map((c) => c.slug)).toEqual([slug])
+})

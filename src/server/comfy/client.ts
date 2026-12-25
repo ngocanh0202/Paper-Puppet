@@ -23,10 +23,28 @@ export class ComfyRejectedError extends Error {
 
 interface HistoryEntry {
   outputs: Record<string, { images?: OutputFile[]; audio?: OutputFile[] }>
-  status?: { status_str: string; messages: [string, { exception_message?: string }][] }
+  status?: { status_str: string; messages: [string, { exception_message?: string; node_type?: string }][] }
+}
+
+interface Reply { ok: boolean; status: number; body: Buffer }
+
+/** Gom lý do từ chối của từng node, để người ở xa chỉ đọc lời báo cũng biết sai chỗ nào. */
+function rejectionReason(body: any, status: number): string {
+  const perNode = Object.values<any>(body.node_errors ?? {}).flatMap((node) =>
+    (node.errors ?? []).map((e: any) => `${node.class_type}: ${[e.message, e.details].filter(Boolean).join(', ')}`))
+  if (perNode.length) return perNode.join('; ')
+  return [body.error?.message ?? `HTTP ${status}`, body.error?.details].filter(Boolean).join(', ')
 }
 
 const TIMEOUT_MS = 15_000
+
+function parseJson(body: Buffer): any {
+  try {
+    return JSON.parse(body.toString('utf8'))
+  } catch {
+    return null
+  }
+}
 
 export class ComfyClient {
   readonly baseUrl: string
@@ -63,15 +81,26 @@ export class ComfyClient {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ prompt: graph, client_id: this.clientId }),
     })
-    const body = (await res.json().catch(() => ({}))) as any
-    if (!res.ok) throw new ComfyRejectedError(body.error?.message ?? `HTTP ${res.status}`, body.node_errors)
-    return body.prompt_id
+    if (!res.ok) {
+      const body = parseJson(res.body) ?? {}
+      throw new ComfyRejectedError(rejectionReason(body, res.status), body.node_errors)
+    }
+    return parseJson(res.body).prompt_id
+  }
+
+  /** Bỏ lượt vẽ khỏi hàng đợi, hoặc dừng nếu đang vẽ. */
+  async cancel(promptId: string): Promise<void> {
+    const queue = await this.queue()
+    const post = (path: string, body: object) =>
+      this.request(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    if (queue.queue_running.some((item) => item[1] === promptId)) await post('/interrupt', { prompt_id: promptId })
+    else await post('/queue', { delete: [promptId] })
   }
 
   async status(promptId: string): Promise<PromptState> {
     const finished = await this.finished(promptId)
     if (finished) return finished
-    const queue = await this.json<{ queue_running: unknown[][]; queue_pending: unknown[][] }>('/queue')
+    const queue = await this.queue()
     if ([...queue.queue_running, ...queue.queue_pending].some((item) => item[1] === promptId)) return { state: 'pending' }
     // Có thể vừa xong giữa hai lần hỏi.
     return (await this.finished(promptId)) ?? { state: 'missing' }
@@ -80,7 +109,11 @@ export class ComfyClient {
   async download(file: OutputFile): Promise<Buffer> {
     const res = await this.request(`/view?${new URLSearchParams({ ...file })}`)
     if (!res.ok) throw new Error(`Không tải được hình ${file.filename} từ ComfyUI (HTTP ${res.status})`)
-    return Buffer.from(await res.arrayBuffer())
+    return res.body
+  }
+
+  private queue() {
+    return this.json<{ queue_running: unknown[][]; queue_pending: unknown[][] }>('/queue')
   }
 
   private async finished(promptId: string): Promise<PromptState | null> {
@@ -89,7 +122,8 @@ export class ComfyClient {
     if (!entry) return null
     if (entry.status?.status_str === 'error') {
       const failure = entry.status.messages.find(([kind]) => kind === 'execution_error')
-      return { state: 'error', message: failure?.[1].exception_message?.trim() || 'ComfyUI báo lỗi không rõ nguyên nhân' }
+      const { node_type, exception_message } = failure?.[1] ?? {}
+      return { state: 'error', message: [node_type, exception_message?.trim()].filter(Boolean).join(': ') || 'ComfyUI báo lỗi không rõ nguyên nhân' }
     }
     return { state: 'done', files: Object.values(entry.outputs).flatMap((o) => [...(o.images ?? []), ...(o.audio ?? [])]) }
   }
@@ -97,12 +131,14 @@ export class ComfyClient {
   private async json<T>(path: string, init?: RequestInit): Promise<T> {
     const res = await this.request(path, init)
     if (!res.ok) throw new Error(`ComfyUI trả lỗi HTTP ${res.status} ở ${path}`)
-    return (await res.json()) as T
+    return parseJson(res.body)
   }
 
-  private async request(path: string, init: RequestInit = {}): Promise<Response> {
+  private async request(path: string, init: RequestInit = {}): Promise<Reply> {
     try {
-      return await fetch(this.baseUrl + path, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) })
+      // Đọc hết nội dung ở đây, vì kết nối cũng có thể đứt giữa lúc tải.
+      const res = await fetch(this.baseUrl + path, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) })
+      return { ok: res.ok, status: res.status, body: Buffer.from(await res.arrayBuffer()) }
     } catch {
       throw new ComfyOfflineError(this.baseUrl)
     }

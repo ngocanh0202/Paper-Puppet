@@ -1,11 +1,11 @@
 import { parseArgs } from 'node:util'
 import { request } from '../client/request.ts'
 
-export const USAGE = `Cách dùng: npm run pup -- <lệnh>
-  doctor | jobs | retry <id> | share
-  style list | seed | generate <id|all>
+export const USAGE = `Cách dùng: pup <lệnh>
+  doctor | jobs | retry <id> | cancel <id|all> | share
+  style list | seed | generate <id|all> [--sample <nhân vật mẫu>]
   style add --name <tên> --prompt <mô tả tiếng Anh> [--ref <file>] [--ref <file>]
-  style lock <id> --palette <#màu,#màu> --line <độ dày nét> --ratio <tỉ lệ đầu:thân>
+  style lock <id> [--palette <#màu,#màu>] [--line <độ dày nét>] [--ratio <tỉ lệ đầu:thân>]
   char list | show <slug>
   char create --name <tên> [--desc <mô tả tiếng Anh>]
   char options <slug> [--note <nhận xét tiếng Anh>] [--count <số>]
@@ -19,7 +19,7 @@ export async function runCli(argv: string[], baseUrl: string): Promise<unknown> 
     options: {
       name: { type: 'string' }, prompt: { type: 'string' }, ref: { type: 'string', multiple: true },
       palette: { type: 'string' }, line: { type: 'string' }, ratio: { type: 'string' },
-      desc: { type: 'string' }, note: { type: 'string' }, count: { type: 'string' },
+      desc: { type: 'string' }, note: { type: 'string' }, count: { type: 'string' }, sample: { type: 'string' },
     },
   })
   const [group = '', action = '', target, ...rest] = positionals
@@ -44,11 +44,10 @@ export async function runCli(argv: string[], baseUrl: string): Promise<unknown> 
     case 'style add': return send('/api/styles', { name: need(values.name, '--name'), prompt: need(values.prompt, '--prompt'), refs: values.ref ?? [] })
     case 'style generate': {
       const ids = id() === 'all' ? (await send('/api/styles')).candidates.map((s: { id: string }) => s.id) : [id()]
-      return each(ids, (s) => `/api/styles/${s}/generate`, {})
+      return each(ids, (s) => `/api/styles/${s}/generate`, { sample: values.sample })
     }
     case 'style lock': return send(`/api/styles/${id()}/lock`, {
-      palette: need(values.palette, '--palette').split(',').map((c) => c.trim()).filter(Boolean),
-      lineWeight: need(values.line, '--line'), headBodyRatio: need(values.ratio, '--ratio'),
+      palette: values.palette?.split(',').map((c) => c.trim()).filter(Boolean), lineWeight: values.line, headBodyRatio: values.ratio,
     })
     case 'char list': return send('/api/characters')
     case 'char show': return send(`/api/characters/${id()}`)
@@ -66,6 +65,7 @@ export async function runCli(argv: string[], baseUrl: string): Promise<unknown> 
       return each(names, (n) => `/api/characters/${id()}/expressions/${encodeURIComponent(n)}`, { note: values.note })
     }
     default:
+      if (group === 'cancel' && action) return send(action === 'all' ? '/api/jobs/cancel-all' : `/api/jobs/${encodeURIComponent(action)}/cancel`, {})
       if (group === 'retry' && action) return send(`/api/jobs/${encodeURIComponent(action)}/retry`, {})
       throw new Error(`Không có lệnh "${positionals.slice(0, 2).join(' ')}"\n${USAGE}`)
   }

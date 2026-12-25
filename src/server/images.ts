@@ -11,6 +11,8 @@ const MAX_BORDER_OUTLIERS = 0.05
 const BACKGROUND_DISTANCE = 40
 const FRINGE = 3
 const FEATHER = 12
+const MAX_LEFTOVER = 0.003
+const MIN_FIGURE = 0.01
 
 export class BadBackgroundError extends Error {
   constructor(reason: string) {
@@ -58,6 +60,8 @@ export async function cutout(png: Buffer): Promise<Buffer> {
     return false
   }
   const bgTint = Math.min(bg.r, bg.b) - bg.g
+  let figure = 0
+  let leftover = 0
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const i = (y * width + x) * 4
     if (isBackground[y * width + x]) {
@@ -65,7 +69,11 @@ export async function cutout(png: Buffer): Promise<Buffer> {
       continue
     }
     const tint = Math.min(data[i]!, data[i + 2]!) - data[i + 1]!
-    if (tint <= 0 || !nearBackground(x, y)) continue
+    figure++
+    const near = nearBackground(x, y)
+    // Còn mảng hồng đậm hoặc nhạt nằm xa nền đã tách: model vẽ bóng đổ, quầng sáng hoặc nền loang.
+    if (!near && tint > 70 && Math.abs(data[i]! - data[i + 2]!) < 60) leftover++
+    if (tint <= 0 || !near) continue
     // Pixel mép là hỗn hợp a*nhân vật + (1-a)*nền. Độ hồng cho biết phần nền lẫn vào.
     const alpha = Math.max(0, 1 - tint / bgTint)
     if (alpha < 0.05) {
@@ -78,7 +86,25 @@ export async function cutout(png: Buffer): Promise<Buffer> {
     data[i + 2] = unmix(data[i + 2]!, bg.b)
     data[i + 3] = Math.round(alpha * 255)
   }
+  if (figure < isBackground.length * MIN_FIGURE) throw new BadBackgroundError('không thấy nhân vật nào trên nền')
+  if (leftover > isBackground.length * MAX_LEFTOVER) throw new BadBackgroundError('nền có bóng đổ hoặc loang màu quanh nhân vật')
   return toPng(raw)
+}
+
+/** Những màu chiếm nhiều diện tích nhất trên các hình đã tách nền. */
+export async function dominantColors(cutouts: Buffer[], count: number): Promise<string[]> {
+  const buckets = new Map<number, { n: number; r: number; g: number; b: number }>()
+  for (const { data } of await Promise.all(cutouts.map(toRaw))) {
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3]! < 255) continue
+      const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!]
+      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4)
+      const bucket = buckets.get(key) ?? { n: 0, r: 0, g: 0, b: 0 }
+      buckets.set(key, { n: bucket.n + 1, r: bucket.r + r, g: bucket.g + g, b: bucket.b + b })
+    }
+  }
+  const hex = (sum: number, n: number) => Math.round(sum / n).toString(16).padStart(2, '0')
+  return [...buckets.values()].sort((a, b) => b.n - a.n).slice(0, count).map(({ n, r, g, b }) => `#${hex(r, n)}${hex(g, n)}${hex(b, n)}`)
 }
 
 export function validateFaceBox(box: FaceBox, width: number, height: number): void {

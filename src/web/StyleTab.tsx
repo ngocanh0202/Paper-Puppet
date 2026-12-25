@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ImageAsset } from '../shared/schema.ts'
+import { pickedImage, type ImageAsset } from '../shared/schema.ts'
 import type { Act, Data } from './App.tsx'
 import { api, media } from './api.ts'
 
@@ -35,19 +35,34 @@ export function StyleTab({ data, act, isDrawing }: { data: Data; act: Act; isDra
               <th scope="row">
                 <span>{style.name}</span>
                 <button disabled={isDrawing(style.id)} onClick={() => act(() => api.generateStyle(style.id))}>
-                  {isDrawing(style.id) ? 'Đang vẽ' : Object.keys(style.images).length ? 'Vẽ lại' : 'Vẽ thử'}
+                  {isDrawing(style.id) ? 'Đang vẽ' : Object.keys(style.images).length ? 'Vẽ lại cả 3' : 'Vẽ thử'}
                 </button>
-                <button className="main" disabled={samples.some(([id]) => !style.images[id]?.length)} onClick={() => setChosen(style.name)}>Chọn style này</button>
-                {chosen === style.name && <p className="tell">Nhắn Claude Code:<br /><code>chốt style {style.name}</code></p>}
+                {chosen === style.id
+                  ? <div className="confirm">
+                      <p>Chốt rồi không sửa được. Mọi nhân vật sau sẽ vẽ theo style này.</p>
+                      <button className="main" onClick={async () => (await act(() => api.lockStyle(style.id))) && setChosen(null)}>Chốt</button>
+                      <button onClick={() => setChosen(null)}>Chưa</button>
+                    </div>
+                  : <button className="main" disabled={samples.some(([id]) => !pickedImage(style, id)?.cutoutFile)} onClick={() => setChosen(style.id)}>Chọn style này</button>}
               </th>
               {samples.map(([id, sample]) => {
-                const image = style.images[id]?.at(-1)
+                const image = pickedImage(style, id)
+                const rounds = style.images[id] ?? []
                 return (
                   <td key={id}>
                     {image
                       ? <button className="picture" onClick={() => setZoom(image)}><img src={media(image.cutoutFile ?? image.file)} alt={`${sample.name}, ${style.name}`} /></button>
                       : <div className="picture blank">Chưa vẽ</div>}
                     {image?.warning && <p className="warning">{image.warning}</p>}
+                    {image && (
+                      <div className="rounds">
+                        {rounds.length > 1 && rounds.map((r, i) => (
+                          <button key={r.id} aria-pressed={r.id === image.id} disabled={!r.cutoutFile} title={r.warning ?? `Dùng hình lượt ${i + 1}`}
+                            onClick={() => act(() => api.pickSample(style, id, r.id))}><img src={media(r.cutoutFile ?? r.file)} alt={`Lượt ${i + 1}`} /></button>
+                        ))}
+                        <button disabled={isDrawing(style.id)} onClick={() => act(() => api.generateStyle(style.id, id))}>Vẽ lại hình này</button>
+                      </div>
+                    )}
                   </td>
                 )
               })}

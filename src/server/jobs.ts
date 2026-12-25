@@ -18,7 +18,7 @@ export type JobTarget = z.infer<typeof JobTargetSchema>
 
 export const JobSchema = z.object({
   id: z.string(),
-  state: z.enum(['queued', 'waiting', 'running', 'done', 'failed']),
+  state: z.enum(['queued', 'waiting', 'running', 'done', 'failed', 'cancelled']),
   workflow: z.string(),
   params: z.object({ prompt: z.string(), seed: z.number(), width: z.number(), height: z.number(), refs: z.array(z.string()) }),
   refFiles: z.array(z.string()),
@@ -27,6 +27,8 @@ export const JobSchema = z.object({
   error: z.string().optional(),
   createdAt: z.string(),
   ms: z.number().optional(),
+  /** Số lần đã gửi sang ComfyUI. */
+  attempts: z.number().default(0),
 })
 export type Job = z.infer<typeof JobSchema>
 export type JobState = Job['state']
@@ -34,6 +36,8 @@ export type JobState = Job['state']
 const FILE = 'jobs.json'
 const FileSchema = z.object({ rev: z.number(), jobs: z.array(JobSchema) })
 const KEEP_FINISHED = 200
+const MAX_ATTEMPTS = 3
+const isCancelled = (job: Job) => job.state === 'cancelled'
 const isActive = (job: Job) => job.state === 'queued' || job.state === 'waiting' || job.state === 'running'
 
 /**
@@ -72,9 +76,14 @@ export class JobQueue {
   }
 
   async add(input: Pick<Job, 'workflow' | 'params' | 'refFiles' | 'target'>): Promise<Job> {
-    const job: Job = { ...input, id: randomUUID(), state: 'queued', createdAt: new Date().toISOString() }
+    const job: Job = { ...input, attempts: 0, id: randomUUID(), state: 'queued', createdAt: new Date().toISOString() }
     this.jobs.push(job)
-    await this.save()
+    try {
+      await this.save()
+    } catch (e) {
+      this.jobs = this.jobs.filter((j) => j !== job)
+      throw e
+    }
     this.wake()
     return structuredClone(job)
   }
@@ -82,13 +91,36 @@ export class JobQueue {
   async retry(id: string): Promise<Job> {
     const job = this.jobs.find((j) => j.id === id)
     if (!job) throw new NotFoundError('Không tìm thấy lượt vẽ này')
-    if (job.state !== 'failed') throw new InvalidError('Chỉ vẽ lại được lượt vẽ đã bị lỗi')
+    if (job.state !== 'failed' && job.state !== 'cancelled') throw new InvalidError('Chỉ vẽ lại được lượt vẽ đã bị lỗi hoặc đã hủy')
     job.state = 'queued'
+    job.attempts = 0
     delete job.error
     delete job.promptId
     await this.save()
     this.wake()
     return structuredClone(job)
+  }
+
+  async cancel(id: string): Promise<void> {
+    const job = this.jobs.find((j) => j.id === id)
+    if (!job) throw new NotFoundError('Không tìm thấy lượt vẽ này')
+    if (isActive(job)) await this.cancelJobs([job])
+  }
+
+  async cancelAll(): Promise<number> {
+    const active = this.jobs.filter(isActive)
+    await this.cancelJobs(active)
+    return active.length
+  }
+
+  private async cancelJobs(jobs: Job[]): Promise<void> {
+    for (const job of jobs) job.state = 'cancelled'
+    await this.save()
+    this.wake()
+    for (const { promptId } of jobs) {
+      // ComfyUI đang tắt thì không còn gì để dừng.
+      if (promptId) await this.client.cancel(promptId).catch((e) => { if (!(e instanceof ComfyOfflineError)) throw e })
+    }
   }
 
   list(): Job[] {
@@ -109,8 +141,20 @@ export class JobQueue {
         continue
       }
       try {
+        await this.attempt(job)
+      } catch (e) {
+        // Không ghi được hàng đợi (ổ đĩa đầy, file bị khóa): giữ server sống và thử lại sau.
+        console.error('Hàng đợi gặp lỗi, sẽ thử lại:', e)
+        await this.sleep(this.pollMs ?? 5000)
+      }
+    }
+  }
+
+  private async attempt(job: Job): Promise<void> {
+      try {
         await this.process(job)
       } catch (e) {
+        if (isCancelled(job)) return
         if (e instanceof ComfyOfflineError) {
           if (job.state !== 'waiting') await this.update(job, { state: 'waiting' })
           await this.sleep(this.pollMs ?? 5000)
@@ -118,21 +162,24 @@ export class JobQueue {
           await this.update(job, { state: 'failed', error: e instanceof Error ? e.message : String(e) })
         }
       }
-    }
   }
 
   private async process(job: Job): Promise<void> {
     if (!job.promptId) {
+      if (job.attempts >= MAX_ATTEMPTS) throw new Error(`ComfyUI đã làm mất lượt vẽ này ${MAX_ATTEMPTS} lần, có thể nó bị sập vì hết bộ nhớ`)
       const refs: string[] = []
       for (const [i, file] of job.refFiles.entries()) {
         refs.push(await this.client.uploadImage(`pup-${job.id}-${i + 1}.png`, await readFile(this.store.mediaPath(file))))
       }
-      const promptId = await this.client.submit(await buildGraph(job.workflow, { ...job.params, refs }))
-      await this.update(job, { state: 'running', promptId })
+      if (isCancelled(job)) return
+      job.promptId = await this.client.submit(await buildGraph(job.workflow, { ...job.params, refs }))
+      if (isCancelled(job)) return this.client.cancel(job.promptId)
+      await this.update(job, { state: 'running', attempts: job.attempts + 1 })
     }
     const startedAt = Date.now()
     while (!this.stopping) {
       const status = await this.client.status(job.promptId!)
+      if (isCancelled(job)) return
       if (job.state === 'waiting') await this.update(job, { state: 'running' })
       if (status.state === 'error') throw new Error(status.message)
       if (status.state === 'missing') {
@@ -142,7 +189,9 @@ export class JobQueue {
       if (status.state === 'done') {
         const file = status.files[0]
         if (!file) throw new Error('ComfyUI chạy xong nhưng không trả về hình')
-        await this.onImage(structuredClone(job), await this.client.download(file))
+        const image = await this.client.download(file)
+        if (isCancelled(job)) return
+        await this.onImage(structuredClone(job), image)
         return this.update(job, { state: 'done', ms: Date.now() - startedAt })
       }
       await this.sleep(this.pollMs ?? 1000)

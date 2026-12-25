@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { ComfyClient, ComfyOfflineError, ComfyRejectedError, type Graph } from '../src/server/comfy/client.ts'
-import { startFakeComfy, type FakeComfy } from './fakeComfy.ts'
+import { REJECTION, startFakeComfy, type FakeComfy } from './fakeComfy.ts'
 
 const graph: Graph = { save: { class_type: 'SaveImage', inputs: {} } }
 let comfy: FakeComfy
@@ -49,7 +49,8 @@ test('server tắt thì mọi lời gọi báo ComfyOfflineError', async () => {
 test('ComfyUI từ chối graph thì có nodeErrors', async () => {
   const error = await client.submit({}).catch((e) => e)
   expect(error).toBeInstanceOf(ComfyRejectedError)
-  expect(error.nodeErrors).toEqual({ save: 'thiếu' })
+  expect(error.nodeErrors).toEqual(REJECTION)
+  expect(error.message).toContain("UNETLoader: Value not in list, unet_name: 'a.safetensors' not in []")
 })
 
 test('promptId lạ là missing', async () => {
@@ -59,5 +60,11 @@ test('promptId lạ là missing', async () => {
 test('lượt vẽ lỗi trả về lời báo của ComfyUI', async () => {
   comfy.failNext('XPU out of memory')
   const id = await client.submit(graph)
-  expect(await client.status(id)).toEqual({ state: 'error', message: 'XPU out of memory' })
+  expect(await client.status(id)).toEqual({ state: 'error', message: 'SamplerCustomAdvanced: XPU out of memory' })
+})
+
+test('mất kết nối giữa lúc tải hình cũng là ComfyOfflineError', async () => {
+  const id = await client.submit(graph)
+  comfy.cutNextDownload()
+  await expect(client.download({ filename: `${id}.png`, subfolder: '', type: 'output' })).rejects.toBeInstanceOf(ComfyOfflineError)
 })

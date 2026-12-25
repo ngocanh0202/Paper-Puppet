@@ -25,8 +25,15 @@ export const StyleCandidateSchema = z.object({
   prompt: z.string(),
   refs: z.array(z.string()),
   images: z.record(z.string(), z.array(ImageAssetSchema)),
+  /** Hình chủ kênh đã chọn cho từng nhân vật mẫu; chưa chọn thì dùng hình tốt mới nhất. */
+  picks: z.record(z.string(), z.string()).default({}),
 })
 export type StyleCandidate = z.infer<typeof StyleCandidateSchema>
+
+export function pickedImage(style: StyleCandidate, sample: string): ImageAsset | undefined {
+  const images = style.images[sample] ?? []
+  return images.find((a) => a.id === style.picks[sample]) ?? images.findLast((a) => a.cutoutFile) ?? images.at(-1)
+}
 
 export const StyleSetSchema = z.object({
   rev: z.number(),

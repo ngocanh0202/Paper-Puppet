@@ -35,29 +35,63 @@ ComfyUI Desktop dùng cổng 8000 và tool nối sẵn vào đó. Nếu ComfyUI 
 
 ## Làm mốc 1
 
-1. Tab **Style**: bấm *Tạo 5 style mẫu*, rồi *Vẽ thử* từng style.
-2. Chọn style ưng ý, rồi nhắn Claude Code `chốt style <tên>`. Không mở Claude Code trên máy này thì chạy:
-   `npm run pup -- style lock <id> --palette "#a8463a,#4f7480" --line "dày" --ratio "1:2"`
-   (`<id>` xem bằng `npm run pup -- style list`)
+1. Tab **Style**: bấm *Tạo 5 style mẫu*, rồi *Vẽ thử* từng style. Hình nào chưa ưng thì *Vẽ lại hình này*, rồi chọn lượt đẹp nhất.
+2. Bấm *Chọn style này* rồi *Chốt*. Bảng màu được tự đọc từ hình.
 3. Tab **Nhân vật**: thêm 3 nhân vật mẫu, chọn hình gốc, khoanh vùng mặt, vẽ rồi duyệt biểu cảm.
 4. Xem hàng **Soi cạnh nhau**: ba nhân vật có giống như cùng một người vẽ không?
 
 ## Gửi kết quả lên GitHub
 
 ```
-npm run pup -- share
+.\pup share
 git add results
-git commit -m "results: thử style trên B580"
+git commit -m "results: style tests on B580"
 git push
 ```
 
-`results/` chỉ có hình thu nhỏ, thời gian vẽ và lỗi nếu có.
+`results/` có hình thu nhỏ, mô tả nhân vật, nhận xét của bạn, thời gian vẽ và lời báo lỗi. Hình gốc không nằm trong đó.
 
 ## Card Intel Arc
 
 - Trang phải hiện tên card Arc ở góc phải. Nếu báo ComfyUI chạy bằng CPU thì ComfyUI chưa nhận card. Arc B-Series chạy qua PyTorch XPU:
   làm theo mục Intel trong [hướng dẫn cài tay của ComfyUI](https://docs.comfy.org/installation/manual_install), và cập nhật driver Intel.
 - Hết bộ nhớ khi vẽ: khởi động ComfyUI với `--lowvram`, chưa đủ thì đổi thành `--novram` (chậm hơn).
+
+- Vẽ nhầm nhiều hình thì bấm *Dừng hết* trên trang, hoặc chạy `.\pup cancel all`.
+
+## Điều khiển qua MCP (opencode, Codex, Strata)
+
+Paper Puppet có MCP server chạy ngay trên máy. Hãy bật `npm start` trước. Trong các mẫu dưới đây, đổi `D:/Paper-Puppet` thành thư mục
+bạn đã clone, và dùng dấu `/`.
+
+**Codex**
+
+```
+codex mcp add paper-puppet -- node D:/Paper-Puppet/scripts/mcp.mjs
+```
+
+**Strata**
+
+```
+strata add --type stdio paper-puppet node D:/Paper-Puppet/scripts/mcp.mjs
+```
+
+**opencode**, trong `opencode.json`:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "paper-puppet": { "type": "local", "command": ["node", "D:/Paper-Puppet/scripts/mcp.mjs"] }
+    }
+  }
+}
+```
+
+Bản opencode cũ không có lớp `servers`: đặt `paper-puppet` ngay trong `mcp`.
+
+Agent xem được hình, vẽ style, tạo nhân vật, đặt khung mặt, vẽ biểu cảm và hủy lượt vẽ. Agent **không** duyệt hình và không chọn hình gốc
+thay bạn: hai việc đó chỉ làm được trên trang.
 
 ## Nghe thử giọng OmniVoice (không bắt buộc)
 

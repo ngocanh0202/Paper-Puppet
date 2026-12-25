@@ -5,7 +5,7 @@ description: Dùng khi chủ kênh muốn chọn, trộn hoặc chốt style v�
 
 # Style và nhân vật của Paper Puppet
 
-Mọi thao tác đi qua `npm run -s pup -- <lệnh>`. Server phải đang chạy (`npm start`). Trang duyệt: http://127.0.0.1:4310
+Mọi thao tác đi qua `npx tsx src/cli/main.ts <lệnh>`, dưới đây viết tắt là `pup <lệnh>`. Server phải đang chạy (`npm start`). Trang duyệt: http://127.0.0.1:4310
 
 ## Luật
 - Không tự duyệt, không tự chọn hình gốc. Đó là việc của chủ kênh trên trang.
@@ -22,8 +22,10 @@ Mọi thao tác đi qua `npm run -s pup -- <lệnh>`. Server phải đang chạy
 2. Mời chủ kênh xem tab Style. Muốn trộn ("nét của A, màu của B"): lấy `file` trong `pup style list`, rồi
    `pup style add --name "Trộn A B" --prompt "<mô tả tiếng Anh>" --ref <file A> --ref <file B>` và `pup style generate <id>`.
    Tối đa 2 hình `--ref`.
-3. Khi chủ kênh chốt: mở 3 hình của style đó để đọc bảng màu, độ dày nét, tỉ lệ đầu và thân, rồi
-   `pup style lock <id> --palette "#a8463a,#4f7480" --line "viền đen dày, run tay" --ratio "1:2"`.
+3. Một hình hỏng thì vẽ lại riêng hình đó: `pup style generate <id> --sample <nguoi-dan-chuyen|hoang-thao|linh-nam-han>`.
+   Chủ kênh chọn lượt đẹp nhất trên trang.
+4. Chủ kênh tự chốt trên trang, hoặc bảo bạn: `pup style lock <id>`. Bảng màu tự đọc từ hình.
+5. Vẽ nhầm: `pup cancel <id|all>`.
 
 ## Nhân vật
 1. `pup char list` trước. Đã có nhân vật thì dùng lại, không tạo bản thứ hai.

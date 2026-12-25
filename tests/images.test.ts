@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { expect, test } from 'vitest'
-import { BadBackgroundError, compositeFace, cutout, validateFaceBox } from '../src/server/images.ts'
+import { BadBackgroundError, compositeFace, cutout, dominantColors, validateFaceBox } from '../src/server/images.ts'
 import { H, W, pixels, puppet } from './drawing.ts'
 
 const box = { x: 50, y: 40, w: 90, h: 80 }
@@ -77,4 +77,22 @@ test.each([
 
 test('khung mặt sát mép vẫn hợp lệ', () => {
   expect(() => validateFaceBox({ x: 0, y: 0, w: W, h: H }, W, H)).not.toThrow()
+})
+
+test.each([
+  ['bóng đổ dưới chân', '<ellipse cx="95" cy="266" rx="60" ry="14" fill="#b400b4"/>'],
+  ['quầng sáng', '<circle cx="165" cy="60" r="28" fill="#ff78ff"/>'],
+])('nền không phẳng ở giữa hình (%s) thì báo lỗi, không cho ra hình hỏng', async (_name, extra) => {
+  await expect(cutout(await puppet({ extra }))).rejects.toBeInstanceOf(BadBackgroundError)
+})
+
+test('hình chỉ có nền, không có nhân vật thì báo lỗi', async () => {
+  const empty = await sharp({ create: { width: W, height: H, channels: 3, background: '#ff00ff' } }).png().toBuffer()
+  await expect(cutout(empty)).rejects.toThrow('không thấy nhân vật')
+})
+
+test('dominantColors lấy màu chính của nhân vật, bỏ phần trong suốt', async () => {
+  const colors = await dominantColors([await cutout(await puppet({ body: '#a8463a' }))], 2)
+  expect(colors[0]).toBe('#a8463a')
+  expect(colors).toHaveLength(2)
 })

@@ -41,11 +41,14 @@ export function createMcpServer(baseUrl: string): McpServer {
     const view = ({ id, state, error, target }: JobView) => ({ id, state, error, target })
     return {
       counts,
-      active: jobs.filter((j) => !['done', 'failed'].includes(j.state)).map(view),
+      active: jobs.filter((j) => !['done', 'failed', 'cancelled'].includes(j.state)).map(view),
       failed: jobs.filter((j) => j.state === 'failed').map(view),
     }
   })
   tool('retry_job', 'Vẽ lại một lượt vẽ đã bị lỗi.', { id: Id }, false, ({ id }) => post(`/api/jobs/${encodeURIComponent(id)}/retry`))
+
+  tool('cancel_jobs', 'Hủy một lượt vẽ theo id, hoặc mọi lượt đang chờ và đang vẽ nếu id là "all".', { id: Id }, false, ({ id }) =>
+    post(id === 'all' ? '/api/jobs/cancel-all' : `/api/jobs/${encodeURIComponent(id)}/cancel`))
 
   tool('list_styles', 'Các style vẽ thử kèm đường dẫn hình, và style đang được khóa.', {}, true, () => get('/api/styles'))
   tool('seed_styles', 'Tạo 5 style mẫu để vẽ thử. Gọi lại không tạo trùng.', {}, false, () => post('/api/styles/seed'))
@@ -53,13 +56,15 @@ export function createMcpServer(baseUrl: string): McpServer {
     name: z.string(), prompt: z.string().describe('Mô tả nét vẽ bằng tiếng Anh'),
     refs: z.array(z.string()).max(2).optional().describe('Trường "file" của hình trong list_styles'),
   }, false, ({ refs = [], ...style }) => post('/api/styles', { ...style, refs }))
-  tool('generate_style', 'Vẽ 3 nhân vật mẫu theo một style, hoặc mọi style nếu id là "all".', { id: Id }, false, async ({ id }) => {
+  tool('generate_style', 'Vẽ 3 nhân vật mẫu theo một style, hoặc mọi style nếu id là "all". Có sample thì chỉ vẽ lại nhân vật mẫu đó.', {
+    id: Id, sample: z.enum(['nguoi-dan-chuyen', 'hoang-thao', 'linh-nam-han']).optional(),
+  }, false, async ({ id, sample }) => {
     const ids: string[] = id === 'all' ? (await get('/api/styles')).candidates.map((s: { id: string }) => s.id) : [id]
-    return drawAll(ids.map((s) => at('styles', s, '/generate')))
+    return drawAll(ids.map((s) => at('styles', s, '/generate')), { sample })
   })
   tool('lock_style', 'Khóa style cho cả kênh. Không sửa lại được. CHỈ gọi khi chủ kênh đã nói rõ chọn style này. Xem hình bằng view_image để đọc màu và tỉ lệ.', {
-    id: Id, palette: z.array(z.string()).min(1).describe('Mã màu, ví dụ ["#a8463a"]'),
-    line_weight: z.string().min(1), head_body_ratio: z.string().min(1).describe('Ví dụ "1:2"'),
+    id: Id, palette: z.array(z.string()).min(1).optional().describe('Mã màu, bỏ trống thì tự đọc từ hình'),
+    line_weight: z.string().min(1).optional(), head_body_ratio: z.string().min(1).optional().describe('Ví dụ "1:2"'),
   }, false, ({ id, palette, line_weight, head_body_ratio }) =>
     post(at('styles', id, '/lock'), { palette, lineWeight: line_weight, headBodyRatio: head_body_ratio }))
 

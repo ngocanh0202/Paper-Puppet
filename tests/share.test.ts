@@ -45,5 +45,5 @@ test('ghi lại lỗi vẽ', async () => {
   await kit.styles.generate('lich-su-hai', s!.id)
   await kit.queue.idle()
   await share(kit, out)
-  expect((await report()).failures).toEqual([{ workflow: 'create', error: 'XPU out of memory' }])
+  expect((await report()).failures).toEqual([{ workflow: 'create', error: 'SamplerCustomAdvanced: XPU out of memory' }])
 })

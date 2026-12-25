@@ -22,7 +22,9 @@ const Rev = z.number().int()
 const Note = z.string().optional()
 const Bodies = {
   addStyle: z.object({ name: z.string(), prompt: z.string(), refs: z.array(z.string()).default([]) }),
-  lock: z.object({ palette: z.array(z.string()).min(1), lineWeight: z.string().min(1), headBodyRatio: z.string().min(1) }),
+  lock: z.object({ palette: z.array(z.string()).min(1).optional(), lineWeight: z.string().min(1).optional(), headBodyRatio: z.string().min(1).optional() }),
+  generate: z.object({ sample: z.string().optional() }),
+  pick: z.object({ sample: z.string(), assetId: z.string(), rev: Rev }),
   character: z.object({ name: z.string(), description: z.string().optional() }),
   options: z.object({ note: Note, count: z.number().optional() }),
   base: z.object({ assetId: z.string(), rev: Rev }),
@@ -66,6 +68,11 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
   app.get('/api/meta', () => ({ samples: SAMPLES, expressions: EXPRESSIONS }))
   app.get('/api/doctor', () => doctor(client))
   app.get('/api/jobs', () => queue.list())
+  app.post('/api/jobs/cancel-all', async () => ({ cancelled: await queue.cancelAll() }))
+  app.post<Id>('/api/jobs/:id/cancel', async (req) => {
+    await queue.cancel(req.params.id)
+    return { cancelled: 1 }
+  })
   app.post<Id>('/api/jobs/:id/retry', (req) => queue.retry(req.params.id))
 
   app.post('/api/share', async () => ({ folder: resultsDir, files: await share(services, resultsDir) }))
@@ -73,8 +80,12 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
   app.get('/api/styles', async () => ({ candidates: await styles.list(channel), active: await styles.active(channel) }))
   app.post('/api/styles', (req) => styles.add(channel, Bodies.addStyle.parse(req.body)))
   app.post('/api/styles/seed', () => styles.seed(channel))
-  app.post<Id>('/api/styles/:id/generate', (req) => styles.generate(channel, req.params.id))
-  app.post<Id>('/api/styles/:id/lock', (req) => styles.lock(channel, req.params.id, Bodies.lock.parse(req.body)))
+  app.post<Id>('/api/styles/:id/generate', (req) => styles.generate(channel, req.params.id, Bodies.generate.parse(req.body ?? {}).sample))
+  app.post<Id>('/api/styles/:id/pick', (req) => {
+    const { sample, assetId, rev } = Bodies.pick.parse(req.body)
+    return styles.pick(channel, req.params.id, sample, assetId, rev)
+  })
+  app.post<Id>('/api/styles/:id/lock', (req) => styles.lock(channel, req.params.id, Bodies.lock.parse(req.body ?? {})))
 
   app.get('/api/characters', () => characters.list())
   app.post('/api/characters', (req) => characters.create(channel, Bodies.character.parse(req.body)))
