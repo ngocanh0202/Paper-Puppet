@@ -28,6 +28,9 @@ sealed class Browser(string url, string folder)
         core.Settings.IsSwipeNavigationEnabled = false;
         core.Settings.IsPasswordAutosaveEnabled = false;
         core.Settings.IsGeneralAutofillEnabled = false;
+        // Chữ chưa lưu đã được trang giữ lại; không để câu hỏi "rời trang?" chặn việc nạp lại sau khi server bật lại.
+        core.Settings.AreDefaultScriptDialogsEnabled = false;
+        core.ScriptDialogOpening += (_, e) => { if (e.Kind == CoreWebView2ScriptDialogKind.Beforeunload) e.Accept(); };
         core.WebMessageReceived += (_, e) => { if (PageMessage.Parse(url, e.Source, e.WebMessageAsJson) is { } m) Said?.Invoke(m); };
         core.NavigationStarting += (_, e) => { if (!PageMessage.IsOurs(url, e.Uri)) { e.Cancel = true; OpenOutside(e.Uri); } };
         core.NavigationCompleted += (_, e) => { if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) Failed?.Invoke($"Không tải được trang ({e.WebErrorStatus})."); };

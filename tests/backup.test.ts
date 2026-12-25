@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { beforeEach, expect, test } from 'vitest'
 import { backup, readZip } from '../src/server/backup.ts'
 import { Store } from '../src/server/store.ts'
@@ -77,4 +77,22 @@ test('file zip bị hỏng một byte thì kiểm tra phải phát hiện', asyn
   bytes[2_000_000]! ^= 0xff
   await writeFile(file, bytes)
   await expect(readZip(file)).rejects.toThrow()
+})
+
+test('hình thêm vào trong lúc đọc JSON vẫn có trong zip', async () => {
+  const busy = new Store(data)
+  const read = busy.readBytes.bind(busy)
+  busy.readBytes = async (rel) => {
+    await put('library/props/Cọc gỗ/b.png', 'hình mới')
+    return read(rel)
+  }
+  expect([...(await readZip((await backup(busy, data, to, at)).file)).keys()]).toContain('data/library/props/Cọc gỗ/b.png')
+})
+
+test('dọn file dở của lần sao lưu bị tắt giữa chừng, không đụng file khác', async () => {
+  await mkdir(to, { recursive: true })
+  await writeFile(join(to, 'paper-puppet-2026-12-24-0900.zip.4242.part'), 'dở')
+  await writeFile(join(to, 'phim.part'), 'của người khác')
+  const { file } = await backup(store, data, to, at)
+  expect((await readdir(to)).sort()).toEqual([basename(file), 'phim.part'])
 })

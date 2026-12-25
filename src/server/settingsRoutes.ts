@@ -30,9 +30,10 @@ export function settingsRoutes(app: FastifyInstance, services: Omit<Services, 's
     applySettings()
     return settings.view()
   })
+  let saving: Promise<unknown> | null = null
   app.post('/api/settings/data-dir', OWNER_ONLY, async (req, reply) => {
     const { dataDir, rev } = Bodies.dataDir.parse(req.body)
-    const busy = [queue.active() && 'đang vẽ', speech.waiting && 'đang đọc giọng AI', renders.current() && 'đang xuất video'].filter(Boolean)
+    const busy = [queue.active() && 'đang vẽ', speech.waiting && 'đang đọc giọng AI', renders.current() && 'đang xuất video', saving && 'đang sao lưu'].filter(Boolean)
     if (settings.inApp && busy.length) throw new InvalidError(`Chưa đổi được vì ${busy.join(', ')}. Đợi xong hoặc dừng việc đó trước`)
     await settings.moveData(dataDir, rev)
     // Trả lời xong mới bật lại, để trang biết là đã nhận.
@@ -40,7 +41,6 @@ export function settingsRoutes(app: FastifyInstance, services: Omit<Services, 's
     return settings.view()
   })
 
-  let saving: Promise<unknown> | null = null
   app.post('/api/backup', OWNER_ONLY, async (req) => {
     const { folder } = Bodies.backup.parse(req.body ?? {})
     if (saving) throw new InvalidError('Đang sao lưu dở. Đợi xong rồi hãy làm lại')
@@ -66,6 +66,6 @@ export function settingsRoutes(app: FastifyInstance, services: Omit<Services, 's
 
   app.get('/api/status', (): StatusView => ({
     app: 'paper-puppet', version: VERSION, dataDir: settings.dataDir, theme: settings.get().theme, comfy: comfy(),
-    drawing: queue.active(), failed: queue.list().filter((j) => j.state === 'failed').length, speaking: speech.waiting, render: renders.current(), lastRender: renders.last,
+    drawing: queue.active(), failed: queue.list().filter((j) => j.state === 'failed').length, speaking: speech.waiting, render: renders.current(), backingUp: saving !== null, lastRender: renders.last,
   }))
 }

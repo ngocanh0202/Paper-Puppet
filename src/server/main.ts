@@ -35,7 +35,8 @@ async function quit(code: number): Promise<void> {
   process.exit(code)
 }
 
-const url = await serve(app, services.start, port).catch((e: NodeJS.ErrnoException) =>
+const start = () => services.start().catch((e: Error) => fail(EXIT.dataDir, `Không mở được dữ liệu ở ${settings.dataDir}. ${e.message}`))
+const url = await serve(app, start, port).catch((e: NodeJS.ErrnoException) =>
   e.code === 'EADDRINUSE' ? fail(EXIT.portBusy, 'Paper Puppet đang chạy sẵn rồi. Mở http://127.0.0.1:4310') : Promise.reject(e))
 console.log(`Paper Puppet đang chạy tại ${url}. ComfyUI: ${settings.get().comfyUrl}`)
 

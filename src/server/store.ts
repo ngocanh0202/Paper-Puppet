@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve, sep } from 'node:path'
 import type { ZodType } from 'zod'
-import { InvalidError } from './errors.ts'
+import { DamagedError, InvalidError } from './errors.ts'
 
 export class ConflictError extends Error {
   constructor() {
@@ -47,7 +47,11 @@ export class Store {
       if (isMissing(e)) return null
       throw e
     }
-    return schema.parse(JSON.parse(text))
+    try {
+      return schema.parse(JSON.parse(text))
+    } catch (e) {
+      throw new DamagedError(`File ${path} bị hỏng, không đọc được. Lấy lại file này từ bản sao lưu gần nhất`, { cause: e })
+    }
   }
 
   /** Đọc nguyên file, xếp hàng với các lần ghi. */

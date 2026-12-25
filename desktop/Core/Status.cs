@@ -20,10 +20,11 @@ public sealed record StatusView
     public int Failed { get; init; }
     public int Speaking { get; init; }
     public RunningVideo? Render { get; init; }
+    public bool BackingUp { get; init; }
     public RenderedVideo? LastRender { get; init; }
 
-    /// <summary>Việc sẽ mất nếu đóng app: xuất video và đọc giọng không tự chạy lại. Vẽ thì có.</summary>
-    public bool Busy => Render is not null || Speaking > 0;
+    /// <summary>Việc sẽ mất nếu đóng app: xuất video, đọc giọng và sao lưu không tự chạy lại. Vẽ thì có.</summary>
+    public bool Busy => Render is not null || Speaking > 0 || BackingUp;
 }
 
 /// <summary>Một thông báo Windows. Bấm vào thì mở màn <c>Tab</c>.</summary>

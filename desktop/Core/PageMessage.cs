@@ -11,6 +11,8 @@ public abstract record PageMessage
     public sealed record Pick(string Id, string? From) : PageMessage;
     public sealed record Open(string Path) : PageMessage;
     public sealed record Reveal(string File) : PageMessage;
+    /// <summary>Trang đã lưu nốt chữ đang gõ. <c>Unsaved</c>: vẫn còn chữ không lưu được.</summary>
+    public sealed record Settled(bool Unsaved) : PageMessage;
 
     public static readonly string[] Tabs = ["script", "style", "character", "library", "video", "settings"];
     public static readonly string[] Themes = ["system", "light", "dark"];
@@ -33,6 +35,7 @@ public abstract record PageMessage
                 "pick" when Text("id") is { } id => new Pick(id, Text("from")),
                 "open" when Text("path") is { } p => new Open(p),
                 "reveal" when Text("file") is { } f => new Reveal(f),
+                "settled" => new Settled(doc.RootElement.TryGetProperty("unsaved", out var u) && u.ValueKind == JsonValueKind.True),
                 _ => null,
             };
         }

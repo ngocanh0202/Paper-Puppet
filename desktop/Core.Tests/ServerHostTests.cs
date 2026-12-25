@@ -133,6 +133,19 @@ public sealed class ServerHostTests : IDisposable
     }
 
     [Fact]
+    public async Task Can_be_closed_while_it_is_still_starting()
+    {
+        await using var host = new ServerHost(Script("setInterval(() => {}, 1000)", TimeSpan.FromSeconds(60)));
+        var starting = host.StartAsync();
+        await Until(() => host.ProcessId is not null);
+        var id = host.ProcessId!.Value;
+        await host.StopAsync().WaitAsync(TimeSpan.FromSeconds(6), TestContext.Current.CancellationToken);
+        await starting;
+        Assert.Equal(ServerState.Stopped, host.State);
+        Assert.Throws<ArgumentException>(() => Process.GetProcessById(id));
+    }
+
+    [Fact]
     public async Task Says_what_is_missing_when_node_is_not_there()
     {
         await using var host = new ServerHost(new ServerOptions { Node = Path.Combine(home, "khong-co.exe"), Arguments = [], Directory = home, LogFile = Log, Port = port });

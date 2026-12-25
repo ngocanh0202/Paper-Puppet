@@ -48,7 +48,7 @@ jobs:
           & $iscc.FullName /Qp "/DAppVersion=$env:VERSION" desktop\installer.iss
           if ($LASTEXITCODE) { throw "ISCC dừng với mã $LASTEXITCODE" }
       - name: Cài thử rồi mở app đã cài
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: |
           $setup = Start-Process ".out\Paper-Puppet-Setup-$env:VERSION.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
           if ($setup.ExitCode) { throw "Bộ cài dừng với mã $($setup.ExitCode)" }
@@ -67,7 +67,28 @@ jobs:
           Stop-Process -Id $p.Id -Force
           Start-Sleep 3
           if (Get-Process node -ErrorAction SilentlyContinue | Where-Object Path -Like "$app*") { throw 'App tắt rồi mà server còn chạy' }
+          # Cài đè rồi gỡ trong lúc một agent còn nối: tiến trình MCP của nó chạy từ chính thư mục đã cài.
+          function Connect-Agent {
+            $info = [Diagnostics.ProcessStartInfo]::new("$app\server\node.exe")
+            $info.ArgumentList.Add("$app\server\scripts\mcp.mjs")
+            $info.RedirectStandardInput = $info.RedirectStandardOutput = $true
+            $agent = [Diagnostics.Process]::Start($info)
+            Start-Sleep 5
+            if ($agent.HasExited) { throw 'MCP không chạy nên bài thử cài đè vô nghĩa' }
+            $agent
+          }
+          $agent = Connect-Agent
+          "bản cũ" | Set-Content "$app\server\file-cu.txt"
+          $setup = Start-Process ".out\Paper-Puppet-Setup-$env:VERSION.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\setup.log" -Wait -PassThru
+          if ($setup.ExitCode) { Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 60; throw "Cài đè dừng với mã $($setup.ExitCode)" }
+          if (-not $agent.HasExited) { throw 'Cài đè xong mà MCP bản cũ còn chạy' }
+          if ((Test-Path "$app\server\file-cu.txt") -or (Test-Path "$app\server.old")) { throw 'Cài đè còn sót file của bản cũ' }
+          node scripts/smoke.mjs "$app\server"
+          if ($LASTEXITCODE) { throw 'Bản cài đè không chạy đúng' }
+          $agent = Connect-Agent
           Start-Process "$app\unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          foreach ($i in 1..20) { if (-not (Test-Path $app)) { break }; Start-Sleep 1 }
+          if (Test-Path $app) { Get-ChildItem $app -Recurse | Select-Object -First 20 FullName; throw 'Gỡ xong mà thư mục app còn' }
           if (-not (Test-Path "$env:RUNNER_TEMP\data")) { throw 'Gỡ app làm mất dữ liệu' }
       - name: Tính mã SHA-256
         run: |

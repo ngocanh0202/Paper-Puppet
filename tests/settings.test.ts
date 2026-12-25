@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, test } from 'vitest'
+import { spawn } from 'node:child_process'
+import { afterEach, expect, test, vi } from 'vitest'
 import { createApp } from '../src/server/app.ts'
 import { DataDirError, checkDataDir, openSettings } from '../src/server/settings.ts'
 import { startFakeComfy } from './fakeComfy.ts'
@@ -134,4 +135,35 @@ test('trạng thái: đang vẽ mấy hình, và bản xuất gần nhất', asy
   const now = await get('/api/status')
   expect(now.drawing).toBeGreaterThan(0)
   expect(now.comfy).toEqual(expect.any(String))
+})
+
+test('dữ liệu có file hỏng: thoát mã 76 và chỉ ra file nào, để app cho chọn thư mục khác', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'pup-hong-'))
+  await mkdir(join(home, 'data', 'channels'), { recursive: true })
+  await writeFile(join(home, 'data', 'jobs.json'), '{"rev":1,"jobs":[')
+  const child = spawn(process.execPath, ['--import', 'tsx', 'src/server/main.ts'], { env: { ...process.env, PAPER_PUPPET_HOME: home, PAPER_PUPPET_DATA: join(home, 'data'), PAPER_PUPPET_PORT: '4387' } })
+  let said = ''
+  child.stderr.on('data', (d) => { said += d })
+  expect(await new Promise((r) => child.on('exit', r))).toBe(76)
+  expect(said).toContain('jobs.json')
+  expect(said).toContain('sao lưu')
+  expect(said).not.toContain('SyntaxError')
+})
+
+test('đang sao lưu thì trạng thái nói rõ, và chưa cho đổi thư mục dữ liệu', async () => {
+  kit = await startKit({ app: true, restart: () => {} })
+  app = createApp(kit)
+  const { store } = kit
+  const call = (url: string, payload?: object) => app!.inject({ method: payload ? 'POST' : 'GET', url, headers: { host: 'localhost:4310' }, ...(payload && { payload }) })
+  const read = store.readBytes.bind(store)
+  let go = () => {}
+  const held = new Promise<void>((r) => { go = r })
+  store.readBytes = async (rel) => { await held; return read(rel) }
+  const saving = call('/api/backup', { folder: await mkdtemp(join(tmpdir(), 'pup-zip-')) })
+  await vi.waitFor(async () => expect((await call('/api/status')).json().backingUp).toBe(true))
+  const refused = await call('/api/settings/data-dir', { dataDir: join(tmpdir(), 'pup-khac'), rev: (await call('/api/settings')).json().rev })
+  expect([refused.statusCode, refused.json().error]).toEqual([400, expect.stringContaining('đang sao lưu')])
+  go()
+  expect((await saving).statusCode).toBe(200)
+  expect((await call('/api/status')).json().backingUp).toBe(false)
 })

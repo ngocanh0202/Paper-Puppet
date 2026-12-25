@@ -29,6 +29,13 @@ public sealed class StatusWatcherTests
     }
 
     [Fact]
+    public void Counts_a_backup_as_work_that_closing_would_lose()
+    {
+        Assert.True(new StatusView { BackingUp = true }.Busy);
+        Assert.False(View(drawing: 3).Busy);
+    }
+
+    [Fact]
     public void Tells_once_for_each_exported_video()
     {
         var w = new StatusWatcher();
@@ -56,6 +63,7 @@ public sealed class PageMessageTests
         Assert.Equal(new PageMessage.Pick("1", @"D:\a"), Parse("""{"type":"pick","id":"1","from":"D:\\a"}"""));
         Assert.Equal(new PageMessage.Pick("1", null), Parse("""{"type":"pick","id":"1"}"""));
         Assert.Equal(new PageMessage.Open(@"D:\a"), Parse("""{"type":"open","path":"D:\\a"}"""));
+        Assert.Equal(new PageMessage.Settled(true), Parse("""{"type":"settled","unsaved":true}"""));
         Assert.Equal(new PageMessage.Reveal("episodes/a/renders/1.mp4"), Parse("""{"type":"reveal","file":"episodes/a/renders/1.mp4"}"""));
     }
 

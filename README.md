@@ -139,9 +139,9 @@ Model OmniVoice có giấy phép **CC-BY-NC, không cho dùng thương mại**. 
 - **Sáng, tối:** *Cài đặt* → *Giao diện*. *Theo Windows* thì app đổi cùng Windows.
 - **Đổi thư mục dữ liệu:** app chuyển sang *dùng* thư mục khác, dữ liệu cũ vẫn nằm ở chỗ cũ. Muốn dời hẳn thì đóng app, tự chép thư mục, rồi chọn thư mục mới.
 - **Sao lưu:** bấm *Sao lưu ngay*. App gói mọi thứ vào một file zip và đọc lại để kiểm tra; video đã xuất không nằm trong đó vì xuất lại được.
-  Nên lưu sang ổ khác. **Khôi phục:** giải nén ra một thư mục, rồi chọn thư mục đó ở *Thư mục dữ liệu* → *Đổi*.
-- **Cập nhật:** đóng app, tải bộ cài mới và cài đè. Dữ liệu và cài đặt giữ nguyên.
-- **Gỡ:** trong *Settings* của Windows, mục *Apps*. Dữ liệu ở lại; cài đặt và nhật ký cũng ở lại trong `%LOCALAPPDATA%\Paper Puppet`.
+  Nên lưu sang ổ khác. **Khôi phục:** giải nén, rồi chọn thư mục `data` bên trong ở *Thư mục dữ liệu* → *Đổi*.
+- **Cập nhật:** đóng app, tải bộ cài mới và cài đè. Dữ liệu và cài đặt giữ nguyên. Bộ cài tự ngắt các agent đang nối, nên cài xong thì mở lại chúng.
+- **Gỡ:** bấm *Ngắt* ở các agent đang nối, rồi gỡ trong *Settings* của Windows, mục *Apps*. Dữ liệu ở lại; cài đặt và nhật ký cũng ở lại trong `%LOCALAPPDATA%\Paper Puppet`.
 
 ## Khi gặp lỗi
 

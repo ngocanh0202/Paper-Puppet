@@ -45,5 +45,6 @@ export interface StatusView {
   failed: number
   speaking: number
   render: { title: string; progress: number } | null
+  backingUp: boolean
   lastRender: { id: string; title: string; seconds: number; state: 'done' | 'failed' } | null
 }

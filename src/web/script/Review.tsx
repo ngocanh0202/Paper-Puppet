@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useKept } from '../useKept.ts'
-import { afterApproval, type Reviewable } from './review.ts'
+import { afterApproval, mayPress, type Reviewable } from './review.ts'
 
 export interface ReviewItem extends Reviewable { title: string; note?: string }
 
@@ -21,6 +21,7 @@ export function Review({ name, label, items, extra, foot, children }: {
   place.current = known.indexOf(id)
   const pane = useRef<HTMLDivElement>(null)
   const asked = useRef<string | null>(null)
+  const advanced = useRef(-Infinity)
   const pick = (next: string) => {
     asked.current = null
     setPicked(next)
@@ -29,18 +30,25 @@ export function Review({ name, label, items, extra, foot, children }: {
   useEffect(() => {
     const next = afterApproval(asked.current, items)
     if (!next) return
-    const timer = setTimeout(() => { if (asked.current) pick(next) }, STAMP_MS)
+    const timer = setTimeout(() => {
+      if (!asked.current) return
+      if (next !== asked.current) advanced.current = performance.now()
+      pick(next)
+    }, STAMP_MS)
     return () => clearTimeout(timer)
   }, [items.map((x) => `${x.id}${x.approved}${x.stale}`).join()])
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {})
   keys.current = (e) => {
     if (!e.ctrlKey || e.altKey || e.shiftKey) return
+    const field = (e.target as Element).closest?.('input, textarea, select')
+    const elsewhere = document.querySelector('.sheet') !== null || Boolean(field && !field.closest('.review'))
+    if (elsewhere) return
     const step = { ArrowUp: -1, ArrowDown: 1 }[e.key]
     if (step) pick(known[Math.max(0, Math.min(known.length - 1, known.indexOf(id) + step))]!)
     else if (e.key === 'Enter') {
       const button = pane.current?.querySelector<HTMLButtonElement>('[data-approve]:not(:disabled)')
-      if (button && !e.repeat && asked.current !== id) {
+      if (button && asked.current !== id && mayPress({ repeat: e.repeat, elsewhere, sinceAdvance: performance.now() - advanced.current })) {
         asked.current = id
         // Duyệt không được thì ở lại, và lát sau bấm lại được.
         setTimeout(() => { if (asked.current === id) asked.current = null }, REFUSED_MS)

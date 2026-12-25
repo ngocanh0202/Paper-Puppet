@@ -39,6 +39,7 @@ public sealed class ServerHost(ServerOptions options) : IAsyncDisposable
     readonly Lock logLock = new();
     Run? current;
     bool stopping, crashed;
+    TaskCompletionSource stopAsked = new();
 
     public string Url { get; } = $"http://127.0.0.1:{options.Port}";
     public ServerState State { get; private set; }
@@ -63,6 +64,7 @@ public sealed class ServerHost(ServerOptions options) : IAsyncDisposable
         {
             if (State is ServerState.Starting or ServerState.Ready) return;
             stopping = crashed = false;
+            stopAsked = new(TaskCreationOptions.RunContinuationsAsynchronously);
             await LaunchAsync();
         }
         finally { gate.Release(); }
@@ -72,6 +74,7 @@ public sealed class ServerHost(ServerOptions options) : IAsyncDisposable
     public async Task StopAsync()
     {
         stopping = true;
+        stopAsked.TrySetResult();
         if (current is { } early) CloseInput(early);
         await gate.WaitAsync();
         try
@@ -113,11 +116,17 @@ public sealed class ServerHost(ServerOptions options) : IAsyncDisposable
             }
             current = run;
             // Chỉ tin lời của chính tiến trình này: cổng có thể đang do một Paper Puppet khác giữ và trả lời y hệt.
-            await Task.WhenAny(run.Listening.Task, run.Exited, Task.Delay(options.StartTimeout));
+            await Task.WhenAny(run.Listening.Task, run.Exited, stopAsked.Task, Task.Delay(options.StartTimeout));
+            if (stopping)
+            {
+                // Chưa phục vụ ai nên không có gì để mất, khỏi chờ lâu.
+                await EndAsync(run, TimeSpan.FromSeconds(1));
+                Set(ServerState.Stopped);
+                return;
+            }
             if (run.Exited.IsCompleted)
             {
                 current = null;
-                if (stopping) { Set(ServerState.Stopped); return; }
                 if (LastExitCode == Restart) continue;
                 Fail(run);
                 return;

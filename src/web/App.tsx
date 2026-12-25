@@ -7,6 +7,7 @@ import { ScriptTab } from './script/ScriptTab.tsx'
 import { VideoTab } from './video/VideoTab.tsx'
 import { SettingsTab } from './SettingsTab.tsx'
 import { inShell, onShell, tellShell, TABS, type Tab } from './shell.ts'
+import { flush } from './script/drafts.ts'
 import { StyleTab } from './StyleTab.tsx'
 import { followTheme } from './theme.ts'
 import { useLive } from './useLive.ts'
@@ -84,7 +85,10 @@ export function App() {
   }, [tab])
   useEffect(() => {
     tellShell({ type: 'ready', tab })
-    return onShell((m) => { if (m.type === 'go') go(m.tab) })
+    return onShell((m) => {
+      if (m.type === 'go') go(m.tab)
+      else if (m.type === 'closing') void flush().then((unsaved) => tellShell({ type: 'settled', unsaved }))
+    })
   }, [])
   const theme = settings?.theme
   useEffect(() => {

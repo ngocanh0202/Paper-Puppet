@@ -47,6 +47,14 @@ export function settle(...groups: string[]): string | null {
   return null
 }
 
+/** Lưu nốt chữ đang gõ trước khi app đóng. Trả về true nếu vẫn còn chữ chưa lưu được. */
+export async function flush(ms = 3000): Promise<boolean> {
+  const dirty = () => [...fields.values()].filter((f) => f.dirty)
+  for (const f of dirty()) if (!f.conflict) f.commit()
+  for (const end = Date.now() + ms; dirty().some((f) => !f.conflict) && Date.now() < end;) await new Promise((r) => setTimeout(r, 50))
+  return dirty().length > 0
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeunload', (e) => {
     if ([...fields.values()].some((f) => f.dirty)) e.preventDefault()

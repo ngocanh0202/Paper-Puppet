@@ -74,10 +74,6 @@ UninstalledAll=Đã gỡ %1. Dữ liệu của bạn vẫn còn.
 [Tasks]
 Name: desktopicon; Description: "Tạo biểu tượng trên màn hình nền"
 
-[InstallDelete]
-; Bản cũ có thể có file mà bản mới đã bỏ. Dữ liệu không bao giờ nằm ở đây.
-Type: filesandordirs; Name: "{app}\server"
-
 [Files]
 Source: "..\.out\app\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
@@ -85,5 +81,99 @@ Source: "..\.out\app\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdir
 Name: "{userprograms}\Paper Puppet"; Filename: "{app}\Paper Puppet.exe"
 Name: "{userdesktop}\Paper Puppet"; Filename: "{app}\Paper Puppet.exe"; Tasks: desktopicon
 
+[UninstallDelete]
+; Dữ liệu không bao giờ nằm ở đây.
+Type: filesandordirs; Name: "{app}\server"
+Type: filesandordirs; Name: "{app}\server.old"
+
 [Run]
 Filename: "{app}\Paper Puppet.exe"; Description: "Mở Paper Puppet"; Flags: nowait postinstall skipifsilent
+
+[Code]
+var
+  Moved, Installed: Boolean;
+
+{ Agent đang nối thì giữ một tiến trình MCP chạy từ chính thư mục server, nên Windows không cho thay file.
+  Chỉ dừng tiến trình có file chạy nằm trong thư mục đó, không đụng Node của chương trình khác. }
+procedure StopAgents;
+var
+  Service, List, Item: Variant;
+  I: Integer;
+  Dir: String;
+begin
+  Dir := Lowercase(ExpandConstant('{app}\server\'));
+  try
+    Service := CreateOleObject('WbemScripting.SWbemLocator').ConnectServer('.', 'root\CIMV2');
+    List := Service.ExecQuery('SELECT * FROM Win32_Process WHERE ExecutablePath IS NOT NULL');
+    for I := 0 to List.Count - 1 do
+    try
+      Item := List.ItemIndex(I);
+      if Pos(Dir, Lowercase(Item.ExecutablePath)) = 1 then
+      begin
+        Log('Dừng ' + Item.ExecutablePath);
+        Item.Terminate();
+      end;
+    except
+      Log('Bỏ qua một tiến trình: ' + GetExceptionMessage);
+    end;
+  except
+    Log('Không đọc được danh sách tiến trình: ' + GetExceptionMessage);
+  end;
+end;
+
+{ Dời cả thư mục server cũ đi trước khi chép: bản mới không lẫn file cũ, và hỏng giữa chừng thì còn bản cũ để trả lại. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Server: String;
+  Tries: Integer;
+begin
+  Result := '';
+  Server := ExpandConstant('{app}\server');
+  if CheckForMutexes('PaperPuppetApp') then
+  begin
+    Result := 'Paper Puppet đang mở. Hãy đóng app rồi cài lại.';
+    Exit;
+  end;
+  if not DirExists(Server) then Exit;
+  if not FileExists(ExpandConstant('{app}\Paper Puppet.exe')) then
+  begin
+    Result := 'Thư mục này có sẵn một thư mục "server" không phải của Paper Puppet. Hãy quay lại chọn nơi khác để cài.';
+    Exit;
+  end;
+  DelTree(Server + '.old', True, True, True);
+  for Tries := 1 to 20 do
+  begin
+    StopAgents;
+    Moved := RenameFile(Server, Server + '.old');
+    if Moved then Exit;
+    Sleep(500);
+  end;
+  Result := 'Có chương trình đang dùng Paper Puppet, thường là một agent như Claude Code, Codex hay opencode. Hãy đóng agent đó rồi cài lại.';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+  begin
+    Installed := True;
+    DelTree(ExpandConstant('{app}\server.old'), True, True, True);
+  end;
+end;
+
+procedure DeinitializeSetup;
+begin
+  if Moved and not Installed then
+  begin
+    DelTree(ExpandConstant('{app}\server'), True, True, True);
+    if not RenameFile(ExpandConstant('{app}\server.old'), ExpandConstant('{app}\server')) then Log('Không trả lại được server cũ');
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    StopAgents;
+    Sleep(1000);
+  end;
+end;

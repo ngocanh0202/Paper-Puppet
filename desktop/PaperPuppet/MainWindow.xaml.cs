@@ -32,7 +32,8 @@ public sealed partial class MainWindow : Window
     StatusView? status;
     string tab = "script";
     string theme = "system";
-    bool picking, asking, closing, polling;
+    bool picking, asking, deciding, closing, polling;
+    TaskCompletionSource<bool>? settled;
 
     public MainWindow()
     {
@@ -226,6 +227,7 @@ public sealed partial class MainWindow : Window
                 break;
             case PageMessage.Tab m: SetTab(m.Name); break;
             case PageMessage.Theme m: SetTheme(m.Name); break;
+            case PageMessage.Settled m: settled?.TrySetResult(m.Unsaved); break;
             case PageMessage.Pick m:
                 var path = await PickFolderAsync(m.From);
                 browser?.Tell(new { type = "picked", id = m.Id, path });
@@ -327,13 +329,14 @@ public sealed partial class MainWindow : Window
         {
             null => "",
             { Render: { } r } => $"Đang xuất {Math.Floor(r.Progress * 100)}%",
+            { BackingUp: true } => "Đang sao lưu",
             { Speaking: > 0 } => $"Đang đọc giọng, còn {now.Speaking} câu",
             { Drawing: > 0, Comfy: null } => $"Chờ ComfyUI để vẽ {now.Drawing} hình",
             { Drawing: > 0 } => $"Đang vẽ, còn {now.Drawing} hình",
             { Comfy: { } card } => $"Đã nối ComfyUI: {card}",
             _ => "Chưa nối ComfyUI",
         };
-        var working = now is { Render: not null } or { Speaking: > 0 } or { Drawing: > 0, Comfy: not null };
+        var working = now is { Render: not null } or { Speaking: > 0 } or { BackingUp: true } or { Drawing: > 0, Comfy: not null };
         Worker.Visibility = working ? Visibility.Visible : Visibility.Collapsed;
         Worker.Talking = working;
     }
@@ -402,8 +405,15 @@ public sealed partial class MainWindow : Window
     async void OnClosing(AppWindow sender, AppWindowClosingEventArgs e)
     {
         e.Cancel = true;
-        if (closing || asking) return;
-        if (server.State == ServerState.Ready && (await server.StatusAsync() ?? status) is { Busy: true } now && !await AgreeToStopAsync(now)) return;
+        // Đặt cờ trước lần await đầu tiên: bấm X hai lần không được mở hai hộp thoại.
+        if (closing || asking || deciding) return;
+        deciding = true;
+        try
+        {
+            if (server.State == ServerState.Ready && (await server.StatusAsync() ?? status) is { Busy: true } now && !await AgreeToStopAsync(now)) return;
+            if (await HasUnsavedTextAsync() && !await AskAsync("Còn chữ chưa lưu được", "Có ô chữ chưa lưu, vì bản lưu vừa đổi hoặc máy chủ báo lỗi. Đóng app thì chữ đó mất.", "Đóng, bỏ chữ đó", "Quay lại")) return;
+        }
+        finally { deciding = false; }
         closing = true;
         if (normal is not null) WindowMemory.Write(Places.Home, normal);
         WaitingText.Text = "Đang đóng";
@@ -415,7 +425,23 @@ public sealed partial class MainWindow : Window
         Application.Current.Exit();
     }
 
-    async Task<bool> AgreeToStopAsync(StatusView now)
+    /// <summary>Nhờ trang lưu nốt chữ đang gõ. Trang không trả lời thì thôi, vẫn đóng được.</summary>
+    async Task<bool> HasUnsavedTextAsync()
+    {
+        if (browser is null || server.State != ServerState.Ready || Cover.Opacity > 0) return false;
+        settled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        browser.Tell(new { type = "closing" });
+        return await Task.WhenAny(settled.Task, Task.Delay(4000)) == settled.Task && await settled.Task;
+    }
+
+    Task<bool> AgreeToStopAsync(StatusView now) => now switch
+    {
+        { Render: { } r } => AskAsync($"Đang xuất video, được {Math.Floor(r.Progress * 100)}%", "Đóng app thì bản đang xuất bị bỏ, lần sau phải xuất lại từ đầu.", "Dừng và đóng", "Làm tiếp"),
+        { BackingUp: true } => AskAsync("Đang sao lưu", "Đóng app bây giờ thì chưa có bản sao lưu nào được tạo.", "Dừng và đóng", "Làm tiếp"),
+        _ => AskAsync($"Đang đọc giọng, còn {now.Speaking} câu", "Đóng app thì các câu còn lại sẽ dừng. Câu đã đọc xong vẫn còn.", "Dừng và đóng", "Làm tiếp"),
+    };
+
+    async Task<bool> AskAsync(string title, string text, string yes, string no)
     {
         asking = true;
         try
@@ -423,9 +449,7 @@ public sealed partial class MainWindow : Window
             var dialog = new ContentDialog
             {
                 XamlRoot = Root.XamlRoot, Language = Root.Language, RequestedTheme = Root.ActualTheme,
-                Title = now.Render is { } r ? $"Đang xuất video, được {Math.Floor(r.Progress * 100)}%" : $"Đang đọc giọng, còn {now.Speaking} câu",
-                Content = now.Render is null ? "Đóng app thì các câu còn lại sẽ dừng. Câu đã đọc xong vẫn còn." : "Đóng app thì bản đang xuất bị bỏ, lần sau phải xuất lại từ đầu.",
-                PrimaryButtonText = "Dừng và đóng", CloseButtonText = "Làm tiếp", DefaultButton = ContentDialogButton.Close,
+                Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, PrimaryButtonText = yes, CloseButtonText = no, DefaultButton = ContentDialogButton.Close,
             };
             return await dialog.ShowAsync() == ContentDialogResult.Primary;
         }

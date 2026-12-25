@@ -21,10 +21,18 @@ const stamp = (d: Date) => {
 /** Gói cả thư mục dữ liệu vào một file zip, mở lại kiểm tra rồi mới đặt tên thật. */
 export async function backup(store: Store, dataDir: string, toDir: string, now = new Date()): Promise<Backup> {
   if (isInside(toDir, dataDir)) throw new InvalidError('Hãy chọn nơi sao lưu nằm ngoài thư mục dữ liệu')
-  const found = await readdir(dataDir, { recursive: true, withFileTypes: true })
-  const files = found.filter((f) => f.isFile()).map((f) => relative(dataDir, join(f.parentPath, f.name)).split(sep).join('/')).filter((rel) => !skipped(rel)).sort()
-  if (!files.length) throw new InvalidError('Chưa có gì để sao lưu')
   await mkdir(toDir, { recursive: true })
+  const list = async (json: boolean) => (await readdir(dataDir, { recursive: true, withFileTypes: true }))
+    .filter((f) => f.isFile()).map((f) => relative(dataDir, join(f.parentPath, f.name)).split(sep).join('/')).filter((rel) => !skipped(rel) && rel.endsWith('.json') === json).sort()
+  // JSON có thể đang được ghi nên đọc qua hàng đợi của Store. Đọc JSON trước, liệt kê hình và tiếng sau:
+  // hình thêm vào giữa chừng thì thừa một file, chứ không bao giờ có JSON nhắc tới hình không có trong zip.
+  const texts: [string, Buffer][] = []
+  for (const rel of await list(true)) texts.push([rel, await store.readBytes(rel)])
+  const media = await list(false)
+  const files = texts.length + media.length
+  if (!files) throw new InvalidError('Chưa có gì để sao lưu')
+  // File dở của lần sao lưu trước, khi app bị tắt giữa chừng.
+  for (const old of await readdir(toDir)) if (/^paper-puppet-[\d-]+\.zip\.\d+\.part$/.test(old)) await rm(join(toDir, old), { force: true })
   const name = (n: number) => join(toDir, `paper-puppet-${stamp(now)}${n ? `-${n + 1}` : ''}.zip`)
   let n = 0
   while (existsSync(name(n))) n++
@@ -35,11 +43,9 @@ export async function backup(store: Store, dataDir: string, toDir: string, now =
     const failed = new Promise<never>((_, reject) => zip.on('error', reject))
     const written = pipeline(zip.outputStream, createWriteStream(part))
     const add = async () => {
-      for (const rel of files) {
-        // JSON có thể đang được ghi nên đọc qua hàng đợi của Store. Hình và tiếng không bao giờ bị ghi đè.
-        if (rel.endsWith('.json')) zip.addBuffer(await store.readBytes(rel), `data/${rel}`)
-        else zip.addFile(store.mediaPath(rel), `data/${rel}`, { compress: false })
-      }
+      for (const [rel, data] of texts) zip.addBuffer(data, `data/${rel}`)
+      // Hình và tiếng không bao giờ bị ghi đè nên đọc thẳng được.
+      for (const rel of media) zip.addFile(store.mediaPath(rel), `data/${rel}`, { compress: false })
       zip.end()
       await written
     }
@@ -53,9 +59,9 @@ export async function backup(store: Store, dataDir: string, toDir: string, now =
     }
     let read = 0
     await eachEntry(part, async () => void read++)
-    if (read !== files.length) throw new Error('Bản sao lưu bị thiếu file. Hãy thử lại')
+    if (read !== files) throw new Error('Bản sao lưu bị thiếu file. Hãy thử lại')
     await replaceFile(part, file)
-    return { file, files: files.length, bytes: (await stat(file)).size }
+    return { file, files, bytes: (await stat(file)).size }
   } finally {
     await rm(part, { force: true })
   }
