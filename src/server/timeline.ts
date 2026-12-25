@@ -135,6 +135,25 @@ function draftOf(script: ScriptView, board: BoardView, voice: VoiceView): Draft 
   return { scenes, pause, unplaced, basis: hash([scenes, pause]) }
 }
 
+const SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88]
+/** Chỗ đứng cho `count` đạo cụ sao cho cách người và cách nhau xa nhất, ưu tiên gần giữa khung. */
+function freeSpots(people: number[], count: number): number[] {
+  if (count > 4) return Array.from({ length: count }, (_, i) => (i + 1) / (count + 1))
+  let best = { room: -1, spots: [] as number[] }
+  const search = (spots: number[], from: number, room: number) => {
+    if (spots.length === count) {
+      if (room > best.room + 0.03) best = { room, spots }
+      return
+    }
+    for (let i = from; i < SPOTS.length; i++) {
+      const x = SPOTS[i]!
+      search([...spots, x], i + 1, Math.min(room, ...[...people, ...spots].map((t) => Math.abs(t - x))))
+    }
+  }
+  search([], 0, 1)
+  return best.spots.sort((a, b) => a - b)
+}
+
 function draftScene(scene: Scene, beatId: string, voice: VoiceView, before: string[], tail: number): TimelineScene {
   const clips: Clip[] = []
   const used = new Set<string>()
@@ -146,7 +165,8 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, before: stri
   }
   const place = (x: number, y: number, scale: number, flip = false): Place => ({ x, y, scale, rotate: 0, flip })
   add('background', scene.background.trim(), { effects: [{ name: 'zoom-in', start: 0, duration: 0 }] })
-  scene.props.forEach((prop, i) => add('prop', prop.trim(), { place: place((i + 1) / (scene.props.length + 1), 0.95, 0.32), layer: 10 }))
+  const spots = freeSpots(scene.actors.map((a) => X[a.position]), scene.props.length)
+  scene.props.forEach((prop, i) => add('prop', prop.trim(), { place: place(spots[i]!, 0.95, 0.32), layer: 10 }))
   for (const [i, { character, expression, position }] of scene.actors.entries()) {
     const group = scene.actors.filter((a) => a.position === position)
     const order = scene.actors.slice(0, i).filter((a) => a.position === position).length

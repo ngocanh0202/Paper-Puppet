@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import sharp from 'sharp'
 import { z } from 'zod'
-import { coreExpressions, request, requestImage } from '../client/request.ts'
+import { coreExpressions, request, requestBinary, requestImage } from '../client/request.ts'
 import { ITEM_KINDS } from '../shared/schema.ts'
 import { EPISODE_INSTRUCTIONS, addEpisodeTools } from './episodeTools.ts'
 import { VIDEO_INSTRUCTIONS, addVideoTools } from './videoTools.ts'
@@ -115,6 +115,15 @@ export function createMcpServer(baseUrl: string): McpServer {
   addVideoTools(tool, { get, post, upload: post })
   addOwnerTools(tool, { get, post })
 
+  server.registerTool('view_frame', {
+    description: 'Xem một khung hình nháp của video, đúng như lúc xuất: vị trí, chữ, biểu cảm, hiệu ứng. Hình chưa vẽ thì có khung thế chỗ. at là giây tính từ đầu video hoặc đầu bản short.',
+    inputSchema: { slug: Id, at: z.number().min(0), shortId: z.string().optional().describe('Có thì xem bản dọc của short này'), width: z.number().int().min(160).max(1920).optional() },
+    annotations: { readOnlyHint: true },
+  }, async ({ slug, at: second, shortId, width }) => {
+    const query = new URLSearchParams({ at: String(second), ...(shortId && { short: shortId }), ...(width && { width: String(width) }) })
+    const image = await requestBinary(`${baseUrl}/api/episodes/${encodeURIComponent(slug)}/frame?${query}`)
+    return { content: [{ type: 'image' as const, data: image.toString('base64'), mimeType: 'image/png' }] }
+  })
   server.registerTool('view_image', {
     description: 'Xem một hình theo đường dẫn "file" hoặc "cutoutFile". Hình có thể được thu nhỏ; kích thước thật nằm ở original.',
     inputSchema: { file: z.string().min(1) }, annotations: { readOnlyHint: true },

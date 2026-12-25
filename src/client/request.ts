@@ -33,7 +33,9 @@ export async function coreExpressions(baseUrl: string): Promise<string[]> {
   return Object.keys(expressions).filter((id) => expressions[id].core)
 }
 
-export async function requestImage(baseUrl: string, file: string): Promise<Buffer> {
-  const res = await send(`${baseUrl}/media/${file.split('/').map(encodeURIComponent).join('/')}`)
-  return Buffer.from(await res.arrayBuffer())
+export async function requestBinary(url: string): Promise<Buffer> {
+  return Buffer.from(await (await send(url)).arrayBuffer())
 }
+
+export const requestImage = (baseUrl: string, file: string): Promise<Buffer> =>
+  requestBinary(`${baseUrl}/media/${file.split('/').map(encodeURIComponent).join('/')}`)

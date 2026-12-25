@@ -43,8 +43,11 @@ export interface VoiceLineView {
 /** `seconds` gồm cả khoảng nghỉ sau mỗi câu. */
 export interface VoiceView { rev: number; seconds: number; pauseSeconds: number; recorded: number; lines: VoiceLineView[] }
 
+/** Những gì cần để vẽ và phát một tập. Khóa hình theo `imageKey`, giọng theo id câu. */
+export interface VideoAssets { images: Record<string, string>; mouths: Record<string, string>; voices: Record<string, string>; names: Record<string, string>; missing: string[] }
+
 export interface TtsVoice { name: string; description: string }
 export interface TtsStatus { online: boolean; voices: TtsVoice[]; waiting: number; failed: { slug: string; lineId: string; error: string }[] }
 
 export const plainText = (text: string) => text.trim().replace(/\s+/g, ' ')
-export const chosenTake = ({ takes, chosen }: VoiceLine) => takes.find((t) => t.id === chosen)
+export const chosenTake = ({ takes, chosen }: Pick<VoiceLine, 'takes' | 'chosen'>) => takes.find((t) => t.id === chosen)

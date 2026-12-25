@@ -11,6 +11,7 @@ const Bodies = {
   speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), voice: z.string().optional() }),
   edit: z.object({ patches: z.array(ClipPatchSchema).min(1), rev: Rev }),
   rev: z.object({ rev: Rev }),
+  frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional() }),
   choose: z.object({ takeId: z.string(), rev: Rev }),
 }
 
@@ -26,7 +27,7 @@ export function ownerSaid(headers: Record<string, unknown>): string {
 export const isAgent = (req: FastifyRequest) => req.headers['x-paper-puppet-actor'] === 'agent'
 
 export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { voice, speech, timeline } = services
+  const { voice, speech, timeline, frames } = services
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
@@ -48,6 +49,11 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
 
   const cut = '/api/episodes/:slug/timeline'
   app.get<Slug>(cut, (req) => timeline.get(req.params.slug).then((v) => v ?? { timeline: null }))
+  app.get<Slug>('/api/episodes/:slug/assets', (req) => frames.assets(req.params.slug))
+  app.get<Slug>('/api/episodes/:slug/frame', async (req, reply) => {
+    const { at, short, width } = Bodies.frame.parse(req.query)
+    return reply.type('image/png').send(await frames.snapshot(req.params.slug, { at, shortId: short, width }))
+  })
   app.post<Slug>(`${cut}/build`, (req) => timeline.build(req.params.slug))
   app.post<Slug>(`${cut}/edit`, OWNER_MAY, (req) => {
     const { patches, rev } = Bodies.edit.parse(req.body)

@@ -1,0 +1,315 @@
+import { NARRATOR } from './episode.ts'
+import { nameKey } from './names.ts'
+import type { Context2D, Sprite } from './sprite.ts'
+import { layoutTimes, type Clip, type Effect, type Place, type Timeline, type TimelineScene } from './timeline.ts'
+import { MOUTH_FPS } from './voice.ts'
+
+export const FONT = 'Be Vietnam Pro'
+const PAPER = '#d9cdb4'
+/** Phần khung luôn nhìn thấy: khung dọc bị giao diện Shorts và TikTok che trên và dưới. */
+const SAFE = { wide: { side: 0.05, top: 0.05, bottom: 0.95 }, tall: { side: 0.05, top: 0.12, bottom: 0.8 } }
+
+export interface Images { get(key: string): Sprite | undefined }
+export interface FrameInput {
+  timeline: Timeline
+  images: Images
+  /** Khung miệng của bản thu đang dùng, theo id câu. */
+  mouths: Record<string, string>
+  /** Tên hiển thị của nhân vật, theo slug. */
+  names: Record<string, string>
+  width: number
+  height: number
+  draft: boolean
+}
+
+export function imageKey(clip: Pick<Clip, 'track' | 'ref' | 'expression'>, mouth: 'open' | 'closed' = 'closed'): string | null {
+  if (clip.track === 'background') return `bg:${nameKey(clip.ref ?? '')}`
+  if (clip.track === 'prop') return `prop:${nameKey(clip.ref ?? '')}`
+  return clip.track === 'actor' ? `actor:${clip.ref}:${clip.expression}:${mouth}` : null
+}
+export const imageKeys = ({ scenes }: Pick<Timeline, 'scenes'>): string[] => [...new Set(scenes.flatMap((s) =>
+  s.clips.flatMap((c) => (c.track === 'actor' ? [imageKey(c)!, imageKey(c, 'open')!] : imageKey(c) ?? []))))]
+
+const clamp = (v: number) => Math.min(1, Math.max(0, v))
+const easeOut = (p: number) => 1 - (1 - p) ** 3
+
+/** Dời (theo bề rộng và chiều cao khung), phóng, xoay (độ) và độ rõ của một khối ở giây `t` tính từ đầu khối. */
+export function effectAt(effects: Effect[], t: number, clipSeconds: number): { dx: number; dy: number; scale: number; rotate: number; alpha: number } {
+  const out = { dx: 0, dy: 0, scale: 1, rotate: 0, alpha: 1 }
+  for (const { name, start, duration } of effects) {
+    const length = duration || Math.max(0.001, clipSeconds - start)
+    const x = t - start
+    const p = clamp(x / length)
+    // Lên dần rồi xuống dần ở hai đầu để không giật.
+    const active = x > 0 && x < length ? Math.min(1, x / 0.1, (length - x) / 0.1) : 0
+    if (name === 'slide-left') out.dx -= (1 - easeOut(p)) * 0.8
+    else if (name === 'slide-right') out.dx += (1 - easeOut(p)) * 0.8
+    else if (name === 'slide-up') out.dy += 1 - easeOut(p)
+    else if (name === 'fade-in') out.alpha *= p
+    else if (name === 'fade-out') out.alpha *= 1 - p
+    else if (name === 'zoom-in') out.scale *= 1 + 0.08 * p
+    else if (name === 'zoom-out') out.scale *= 1.08 - 0.08 * p
+    else if (name === 'bob') {
+      out.dy -= Math.abs(Math.sin(x * Math.PI * 2.4)) * 0.014 * active
+      out.rotate += Math.sin(x * Math.PI * 2.4) * 1.2 * active
+    } else if (name === 'shake') {
+      out.dx += Math.sin(x * 47) * 0.006 * active
+      out.dy += Math.sin(x * 61) * 0.006 * active
+    } else if (name === 'tilt') out.rotate += Math.sin((x * Math.PI * 2) / 1.6) * 4 * active
+  }
+  // Cộng trừ số thực để lại sai số cực nhỏ, và -0.
+  out.dx ||= 0
+  out.dy ||= 0
+  return out
+}
+
+const isTall = ({ width, height }: { width: number; height: number }) => height > width
+const TALL_SPLIT = { actor: 0.46, prop: 0.18, propY: 0.33 }
+const PLACEHOLDER = { actor: 0.48, prop: 1 }
+const aspect = (clip: Clip, images: Images) => {
+  const box = images.get(imageKey(clip)!)?.box
+  return box ? box.w / box.h : PLACEHOLDER[clip.track as 'actor'] ?? 1
+}
+
+/** Vị trí thật của một hình trong khung đang vẽ. Khung dọc tự xếp lại cho vừa bề ngang, trừ những gì đã chỉnh trong `tall`. */
+export function placeOf(clip: Clip, scene: TimelineScene, input: Pick<FrameInput, 'images' | 'width' | 'height'>): Place {
+  const base = clip.place ?? (clip.track === 'background' || clip.track === 'caption'
+    ? { x: 0.5, y: 0.5, scale: 1, rotate: 0, flip: false } : { x: 0.5, y: 0.95, scale: 0.5, rotate: 0, flip: false })
+  if (!isTall(input)) return base
+  if (clip.track !== 'actor' && clip.track !== 'prop') return { ...base, ...clip.tall }
+  const x = (c: Clip) => c.place?.x ?? 0.5
+  const row = scene.clips.filter((c) => c.track === clip.track).sort((a, b) => x(a) - x(b) || (a.id < b.id ? -1 : 1))
+  const has = (track: Clip['track']) => scene.clips.some((c) => c.track === track)
+  const slot = 1 / row.length
+  // Có cả người lẫn đạo cụ thì đạo cụ nằm phía trên, người thấp lại, để không che nhau.
+  const mixed = clip.track === 'prop' ? has('actor') : has('prop')
+  const want = clip.track === 'actor' ? Math.min(base.scale * 0.92, mixed ? TALL_SPLIT.actor : 1) : Math.min(base.scale * 0.6, TALL_SPLIT.prop)
+  const widest = (slot * 0.9 * input.width) / (aspect(clip, input.images) * input.height)
+  return { ...base, x: (row.indexOf(clip) + 0.5) * slot, y: mixed && clip.track === 'prop' ? TALL_SPLIT.propY : SAFE.tall.bottom, scale: Math.min(want, widest), ...clip.tall }
+}
+
+/** Khung chữ nhật (điểm ảnh) mà hình chiếm, chưa tính xoay. Trang dùng để bắt chuột. */
+export function boundsOf(clip: Clip, scene: TimelineScene, input: Pick<FrameInput, 'images' | 'width' | 'height'>) {
+  const place = placeOf(clip, scene, input)
+  const h = place.scale * input.height
+  const w = h * aspect(clip, input.images)
+  return { x: place.x * input.width - w / 2, y: place.y * input.height - h, w, h }
+}
+
+function isSpeaking(clip: Clip, scene: TimelineScene, mouths: FrameInput['mouths'], t: number): boolean {
+  return scene.clips.some((v) => {
+    if (v.track !== 'voice' || v.speaker !== clip.ref || t < v.start || t >= v.start + v.duration) return false
+    const frame = Math.floor((t - v.start + (v.offset ?? 0)) * MOUTH_FPS)
+    const mouth = mouths[v.ref ?? '']
+    // Chưa có giọng: mấp máy đều để xem nháp.
+    return mouth === undefined ? frame % 4 < 2 : mouth[frame] === '1'
+  })
+}
+
+export function wrapCaption(measure: (s: string) => number, text: string, maxWidth: number): string[] {
+  const lines: string[] = []
+  let line = ''
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    if (line && measure(`${line} ${word}`) <= maxWidth) {
+      line += ` ${word}`
+      continue
+    }
+    if (line) lines.push(line)
+    line = word
+    while (measure(line) > maxWidth && line.length > 1) {
+      let fit = line.length - 1
+      while (fit > 1 && measure(line.slice(0, fit)) > maxWidth) fit--
+      lines.push(line.slice(0, fit))
+      line = line.slice(fit)
+    }
+  }
+  return line ? [...lines, line] : lines
+}
+
+const captionSize = (clip: Clip, width: number, height: number) => Math.round((height > width ? width * 0.066 : height * 0.052) * (clip.size ?? 1))
+const captionFont = (px: number) => `700 ${px}px "${FONT}", sans-serif`
+
+/** Chia chữ thành các lượt tối đa 2 dòng; mỗi lượt hiện lâu theo số chữ của nó. Giờ tính từ đầu khối. */
+export function captionPages(ctx: Context2D, clip: Clip, width: number, height: number): { lines: string[]; start: number; end: number }[] {
+  ctx.font = captionFont(captionSize(clip, width, height))
+  const lines = wrapCaption((s) => ctx.measureText(s).width, clip.text ?? '', width * (height > width ? 0.84 : 0.78))
+  const pages = Array.from({ length: Math.ceil(lines.length / 2) }, (_, i) => lines.slice(i * 2, i * 2 + 2))
+  const words = (page: string[]) => page.join(' ').split(' ').length
+  const total = pages.reduce((n, p) => n + words(p), 0)
+  let seen = 0
+  return pages.map((page) => {
+    const start = (seen / total) * clip.duration
+    seen += words(page)
+    return { lines: page, start, end: (seen / total) * clip.duration }
+  })
+}
+
+function drawCaption(ctx: Context2D, clip: Clip, input: FrameInput, t: number, alpha: number): void {
+  const { width, height, names } = input
+  const page = captionPages(ctx, clip, width, height).find((p) => t < p.end + 1e-6)
+  if (!page) return
+  const px = captionSize(clip, width, height)
+  const safe = isTall(input) ? SAFE.tall : SAFE.wide
+  const place = isTall(input) && clip.tall ? { ...clip.place, ...clip.tall } : clip.place
+  const lineHeight = px * 1.28
+  const x = (place?.x ?? 0.5) * width
+  // Chừa chỗ cho đuôi chữ và viền, để không chạm mép vùng an toàn.
+  const bottom = (place?.y ?? safe.bottom) * height - px * 0.42
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  ctx.lineJoin = 'round'
+  const write = (text: string, y: number, color: string) => {
+    ctx.strokeStyle = '#1b1712'
+    ctx.strokeText(text, x, y)
+    ctx.fillStyle = color
+    ctx.fillText(text, x, y)
+  }
+  ctx.lineWidth = px * 0.2
+  page.lines.forEach((line, i) => write(line, bottom - (page.lines.length - 1 - i) * lineHeight, '#ffffff'))
+  const name = clip.speaker && clip.speaker !== NARRATOR ? names[clip.speaker] ?? clip.speaker : ''
+  if (name) {
+    ctx.font = captionFont(Math.round(px * 0.62))
+    ctx.lineWidth = px * 0.14
+    write(name, bottom - page.lines.length * lineHeight, '#ffd76a')
+  }
+  ctx.restore()
+}
+
+const TINTS = ['#8a9a8c', '#a08a78', '#7f8ea3', '#a3917f', '#8d8399', '#94996f']
+const tint = (name: string) => TINTS[[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % TINTS.length]!
+
+/** Chữ nhỏ dần tới khi vừa bề ngang. */
+function label(ctx: Context2D, text: string, x: number, y: number, maxWidth: number, px: number): void {
+  ctx.font = `600 ${px}px "${FONT}", sans-serif`
+  const width = ctx.measureText(text).width
+  if (width > maxWidth) ctx.font = `600 ${Math.max(6, Math.floor((px * maxWidth) / width))}px "${FONT}", sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, x, y)
+}
+
+/** Khung thế chỗ cho hình chưa có, vẽ quanh gốc tọa độ là chân hình. */
+function placeholder(ctx: Context2D, clip: Clip, name: string, w: number, h: number, open: boolean): void {
+  ctx.fillStyle = tint(clip.ref ?? '')
+  ctx.strokeStyle = '#2b2620'
+  ctx.lineWidth = Math.max(1, h * 0.008)
+  if (clip.track === 'prop') {
+    ctx.fillRect(-w / 2, -h, w, h)
+    ctx.fillStyle = '#2b2620'
+    return label(ctx, name, 0, -h / 2, w * 0.92, h * 0.16)
+  }
+  const head = w * 0.36
+  ctx.beginPath()
+  ctx.moveTo(-w * 0.3, -h + head * 1.8)
+  ctx.lineTo(w * 0.3, -h + head * 1.8)
+  ctx.lineTo(w * 0.42, 0)
+  ctx.lineTo(-w * 0.42, 0)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(0, -h + head, head, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#2b2620'
+  for (const x of [-0.35, 0.35]) {
+    ctx.beginPath()
+    ctx.arc(x * head, -h + head * 0.85, head * 0.09, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.beginPath()
+  ctx.ellipse(0, -h + head * 1.4, head * 0.24, head * (open ? 0.2 : 0.03), 0, 0, Math.PI * 2)
+  ctx.fill()
+  label(ctx, name, 0, -h * 0.45, w * 0.6, h * 0.06)
+  if (clip.expression) label(ctx, clip.expression, 0, -h * 0.36, w * 0.5, h * 0.045)
+}
+
+function missing(clip: Clip, names: FrameInput['names']): Error {
+  const what = clip.track === 'background' ? 'nền' : clip.track === 'prop' ? 'đạo cụ' : `biểu cảm "${clip.expression}" của`
+  return new Error(`Thiếu hình đã duyệt: ${what} "${names[clip.ref ?? ''] ?? clip.ref}"`)
+}
+
+function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, t: number): void {
+  const { width, height, images, draft } = input
+  const { dx, dy, scale, rotate, alpha } = effectAt(clip.effects, t, clip.duration)
+  const sprite = images.get(imageKey(clip)!)
+  if (!sprite && !draft) throw missing(clip, input.names)
+  const place = placeOf(clip, scene, input)
+  ctx.save()
+  ctx.globalAlpha = alpha
+  if (sprite) {
+    // Rung thì phóng thêm một chút để không lộ mép.
+    const zoom = Math.max(width / sprite.width, height / sprite.height) * scale * place.scale * (1 + 2.2 * Math.max(Math.abs(dx), Math.abs(dy)))
+    ctx.translate((place.x + dx) * width, (place.y + dy) * height)
+    ctx.rotate(((place.rotate + rotate) * Math.PI) / 180)
+    ctx.scale(place.flip ? -zoom : zoom, zoom)
+    ctx.drawImage(sprite.source, -sprite.width / 2, -sprite.height / 2)
+  } else {
+    ctx.fillStyle = tint(clip.ref ?? '')
+    ctx.globalAlpha = alpha * 0.55
+    ctx.fillRect(0, 0, width, height)
+    ctx.globalAlpha = alpha
+    ctx.fillStyle = '#2b2620'
+    label(ctx, `Nền: ${clip.ref}`, width / 2, height * (isTall(input) ? 0.17 : 0.1), width * 0.8, Math.min(width, height) * 0.04)
+  }
+  ctx.restore()
+}
+
+function drawPuppet(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number): void {
+  const { width, height, images, draft, names } = input
+  const { dx, dy, scale, rotate, alpha } = effectAt(clip.effects, t, clip.duration)
+  if (alpha <= 0) return
+  const open = clip.track === 'actor' && isSpeaking(clip, scene, input.mouths, sceneT)
+  const sprite = images.get(imageKey(clip, open ? 'open' : 'closed')!)
+  if (!sprite && !draft) throw missing(clip, names)
+  const place = placeOf(clip, scene, input)
+  const h = place.scale * scale * height
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.translate((place.x + dx) * width, (place.y + dy) * height)
+  ctx.rotate(((place.rotate + rotate) * Math.PI) / 180)
+  if (sprite) {
+    const { box } = sprite
+    const k = h / box.h
+    ctx.scale(place.flip ? -k : k, k)
+    ctx.drawImage(sprite.source, -(box.x + box.w / 2), -(box.y + box.h))
+  } else {
+    placeholder(ctx, clip, names[clip.ref ?? ''] ?? clip.ref ?? '', h * PLACEHOLDER[clip.track as 'actor'], h, open)
+  }
+  ctx.restore()
+}
+
+/** Vẽ một khung hình ở giây `t`. Cùng đầu vào luôn cho cùng hình: không dùng đồng hồ hay số ngẫu nhiên. */
+export function drawFrame(ctx: Context2D, input: FrameInput, t: number): void {
+  const { timeline, width, height, draft } = input
+  ctx.globalAlpha = 1
+  ctx.fillStyle = PAPER
+  ctx.fillRect(0, 0, width, height)
+  const times = layoutTimes(timeline)
+  const index = Math.max(0, times.findLastIndex((x) => x.start <= t + 1e-6))
+  const scene = timeline.scenes[index]
+  if (scene) {
+    const { start, seconds } = times[index]!
+    const local = Math.max(0, Math.min(t - start, seconds - 0.001))
+    const shown = scene.clips.filter((c) => local >= c.start - 1e-6 && local < c.start + c.duration)
+    const layer = (c: Clip) => c.layer ?? (c.track === 'actor' ? 20 : 10)
+    for (const c of shown) if (c.track === 'background') drawBackground(ctx, c, scene, input, local - c.start)
+    for (const c of shown.filter((x) => x.track === 'actor' || x.track === 'prop').sort((a, b) => layer(a) - layer(b))) {
+      drawPuppet(ctx, c, scene, input, local - c.start, local)
+    }
+    for (const c of shown) if (c.track === 'caption') drawCaption(ctx, c, input, local - c.start, effectAt(c.effects, local - c.start, c.duration).alpha)
+  }
+  if (draft) {
+    const px = Math.round(Math.min(width, height) * 0.04)
+    ctx.save()
+    ctx.globalAlpha = 0.75
+    ctx.fillStyle = '#b3261e'
+    ctx.font = `700 ${px}px "${FONT}", sans-serif`
+    ctx.textAlign = 'right'
+    ctx.textBaseline = 'top'
+    ctx.fillText('NHÁP', width - px, isTall(input) ? height * SAFE.tall.top : px)
+    ctx.restore()
+  }
+}

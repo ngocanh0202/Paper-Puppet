@@ -78,6 +78,23 @@ describe('TimelineService', () => {
     expect(find(t, 0, 'actor').duration).toBeCloseTo(sceneSeconds(t.scenes[0]!))
   })
 
+  test('đạo cụ đứng ở chỗ trống, không nấp sau người', async () => {
+    const { timeline: t } = await build()
+    for (const s of t.scenes) {
+      const [who, prop] = ['actor', 'prop'].map((track) => s.clips.find((c) => c.track === track)!.place!.x)
+      expect(Math.abs(who! - prop!)).toBeGreaterThan(0.25)
+    }
+  })
+
+  test('hai đạo cụ giữa hai người: không ai đè lên ai', async () => {
+    const beatId = (await kit.script.get(kit.slug))!.beats[2]!.id
+    const actors = (['left', 'right'] as const).map((position, i) => ({ character: ['linh-nam-han', 'nguoi-dan-chuyen'][i]!, expression: 'so', position }))
+    await kit.board.propose(kit.slug, beatId, [scene(lineIds[2]!, { actors, props: ['Thuyền', 'Mái chèo'] })])
+    const xs = (await build()).timeline.scenes[3]!.clips.flatMap((c) => c.place?.x ?? []).sort((a, b) => a - b)
+    expect(xs).toHaveLength(4)
+    xs.slice(1).forEach((x, i) => expect(x - xs[i]!).toBeGreaterThan(0.15))
+  })
+
   test('thu một câu dài hơn 2 giây: cảnh sau lùi đúng 2 giây, khối tự chỉnh giữ thời điểm so với đầu cảnh', async () => {
     await record(lineIds[0]![0]!, 1)
     let { timeline: t } = await build()

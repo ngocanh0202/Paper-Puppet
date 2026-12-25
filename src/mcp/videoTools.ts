@@ -11,6 +11,7 @@ Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu,
 - Chỉ dùng giọng của chính chủ kênh hoặc giọng được phép dùng. Không nhân bản giọng người khác.
 - Giọng AI chạy trên máy này: gọi check_voice trước speak_lines. Đọc chạy nền, xem tiến độ bằng check_voice. Tắt thì báo chủ kênh cách bật, không tự cài hay tải model.
 - build_timeline dựng nháp từ cảnh và giọng, gọi lại được bất cứ lúc nào: mọi chỗ đã chỉnh vẫn giữ. Chưa có giọng thì dùng độ dài ước tính.
+- Chỉnh xong thì xem lại bằng view_frame ở đầu, giữa và cuối cảnh.
 - Đọc chỉ dẫn action, motion trong storyboard rồi chỉnh bằng edit_timeline. Trường trong locked là chủ kênh đã tự chỉnh, đừng đụng tới.
 - Hiệu ứng: ${Object.entries(EFFECTS).map(([k, v]) => `${k} (${v})`).join(', ')}. duration 0 là tới hết khối.
 - Bản thu của chủ kênh luôn được ưu tiên: file hay giọng AI bạn thêm sau không thay nó.`
@@ -58,6 +59,10 @@ export function addVideoTools(tool: Tool, { get, post, upload }: Api): void {
   tool('get_timeline', 'Timeline của tập. Mặc định là tóm tắt từng cảnh; có sceneId thì trả đủ mọi khối của cảnh đó.', { slug: Slug, sceneId: Id.optional() }, true, async ({ slug, sceneId }) => {
     const view = await get(at(slug, 'timeline'))
     return view.timeline ? timelineView(view, sceneId) : { message: 'Chưa dựng timeline. Gọi build_timeline.' }
+  })
+  tool('get_video_assets', 'Hình đã duyệt và giọng đang dùng của tập, và danh sách hình video còn thiếu.', { slug: Slug }, true, async ({ slug }) => {
+    const { missing, images, voices } = await get(at(slug, 'assets'))
+    return { missing, images, voices }
   })
   tool('build_timeline', 'Dựng timeline nháp, hoặc cập nhật theo giọng, lời và cảnh mới. Không đè chỗ đã chỉnh.', { slug: Slug }, false, async ({ slug }) => timelineView(await post(at(slug, 'timeline/build'))))
   tool('edit_timeline', 'Chỉnh khối trên timeline: thời điểm, vị trí, biểu cảm, hiệu ứng, chữ, âm lượng. Trường chủ kênh đã khóa thì cả lô bị từ chối.', {
