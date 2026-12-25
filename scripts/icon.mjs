@@ -40,3 +40,5 @@ images.forEach((data, i) => {
   offset += data.length
 })
 writeFileSync(new URL('../desktop/PaperPuppet/Assets/app.ico', import.meta.url), Buffer.concat([head, ...images]))
+// Cho thanh tiêu đề và thông báo Windows.
+writeFileSync(new URL('../desktop/PaperPuppet/Assets/icon.png', import.meta.url), images.at(-1))

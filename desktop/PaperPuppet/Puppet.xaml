@@ -1,0 +1,28 @@
+<UserControl x:Class="PaperPuppet.Puppet" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AutomationProperties.AccessibilityView="Raw">
+  <UserControl.Resources>
+    <!-- Hai nấc như cắt giấy, không trượt mượt. -->
+    <Storyboard x:Name="Talk" RepeatBehavior="Forever">
+      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Jaw" Storyboard.TargetProperty="Y">
+        <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0" />
+        <DiscreteDoubleKeyFrame KeyTime="0:0:0.18" Value="16" />
+        <DiscreteDoubleKeyFrame KeyTime="0:0:0.36" Value="4" />
+        <DiscreteDoubleKeyFrame KeyTime="0:0:0.54" Value="16" />
+        <DiscreteDoubleKeyFrame KeyTime="0:0:0.72" Value="0" />
+        <DiscreteDoubleKeyFrame KeyTime="0:0:1.3" Value="0" />
+      </DoubleAnimationUsingKeyFrames>
+    </Storyboard>
+  </UserControl.Resources>
+  <!-- Cùng hình với assets/icon.svg. -->
+  <Viewbox>
+    <Canvas Width="256" Height="256">
+      <Rectangle Canvas.Left="12" Canvas.Top="12" Width="232" Height="232" RadiusX="52" RadiusY="52" Fill="#E2583E" />
+      <Path Fill="#F5ECD6" Data="M62 122C62 76 90 50 128 50s66 26 66 72v16H62Z" />
+      <Path Fill="#2A2320" Data="M62 134h132v36H62Z" />
+      <Path Fill="#F5ECD6" Data="M62 160l132-12v14c0 34-26 52-66 52-36 0-62-14-66-42Z">
+        <Path.RenderTransform><TranslateTransform x:Name="Jaw" /></Path.RenderTransform>
+      </Path>
+      <Ellipse Canvas.Left="90" Canvas.Top="92" Width="24" Height="24" Fill="#2A2320" />
+      <Ellipse Canvas.Left="142" Canvas.Top="92" Width="24" Height="24" Fill="#2A2320" />
+    </Canvas>
+  </Viewbox>
+</UserControl>

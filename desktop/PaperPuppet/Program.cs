@@ -1,0 +1,29 @@
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
+
+namespace PaperPuppet;
+
+public static class Program
+{
+    [STAThread]
+    static void Main()
+    {
+        WinRT.ComWrappersSupport.InitializeComWrappers();
+        var mine = AppInstance.FindOrRegisterForKey("paper-puppet:" + Places.Home.ToLowerInvariant());
+        if (!mine.IsCurrent)
+        {
+            // Đang có cửa sổ rồi: nhường quyền hiện lên trước rồi thoát. Không được đợi thẳng trên luồng STA.
+            Native.AllowSetForegroundWindow((int)mine.ProcessId);
+            var asked = AppInstance.GetCurrent().GetActivatedEventArgs();
+            Task.Run(() => mine.RedirectActivationToAsync(asked).AsTask()).Wait(TimeSpan.FromSeconds(5));
+            return;
+        }
+        mine.Activated += (_, _) => (Application.Current as App)?.BringToFront();
+        Application.Start(start =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+            _ = new App();
+        });
+    }
+}
