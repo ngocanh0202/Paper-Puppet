@@ -1,6 +1,7 @@
 import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView } from '../shared/episode.ts'
 import type { AssetStatus, Character, FaceBox, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
-import type { TtsStatus, VoiceView } from '../shared/voice.ts'
+import type { TimelineView } from '../shared/timeline.ts'
+import type { TtsStatus, VideoAssets, VoiceView } from '../shared/voice.ts'
 import type { Job } from '../server/jobs.ts'
 
 export type { Job }
@@ -74,6 +75,10 @@ export const api = {
   tts: () => call<TtsStatus>('/api/tts'),
   speak: (slug: string, lineIds?: string[]) => call<{ queued: number }>(episode(slug, '/voice/speak'), { lineIds }),
   cancelSpeaking: () => call<{ cancelled: number }>('/api/tts/cancel', {}),
+
+  timeline: (slug: string) => call<TimelineView | { timeline: null }>(episode(slug, '/timeline')),
+  buildTimeline: (slug: string) => call<TimelineView>(episode(slug, '/timeline/build'), {}),
+  assets: (slug: string) => call<VideoAssets>(episode(slug, '/assets')),
 
   profile: () => call<Profile>('/api/profile'),
   saveProfile: (p: Profile) => call<Profile>('/api/profile', p),

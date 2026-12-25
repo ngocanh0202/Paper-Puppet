@@ -1,0 +1,14 @@
+@font-face { font-family: 'Be Vietnam Pro'; font-weight: 600; src: url('../../../assets/fonts/BeVietnamPro-SemiBold.ttf'); }
+@font-face { font-family: 'Be Vietnam Pro'; font-weight: 700; src: url('../../../assets/fonts/BeVietnamPro-Bold.ttf'); }
+.video { padding: 12px 18px 18px; }
+.video select { font: inherit; color: var(--text); background: #1a1d20; border: 1px solid var(--line); border-radius: 6px; padding: 6px; max-width: 100%; }
+.video nav { flex-wrap: wrap; }
+.desk { display: grid; grid-template-columns: 210px minmax(0, 1fr) 270px; gap: 14px; height: 50vh; min-height: 330px; }
+.scenelist { overflow-y: auto; padding-right: 4px; }
+.scenelist .item { font-size: 13px; padding: 5px 9px; }
+.preview { display: flex; flex-direction: column; min-width: 0; min-height: 0; align-items: center; }
+.screen { position: relative; flex: 1 1 0; min-height: 0; aspect-ratio: 16 / 9; max-width: 100%; align-self: center; touch-action: none; }
+.screen.tall { aspect-ratio: 9 / 16; }
+.screen canvas { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 4px; background: #000; }
+.preview > .line { width: 100%; margin-top: 8px; }
+.clock { font-variant-numeric: tabular-nums; min-width: 9em; }

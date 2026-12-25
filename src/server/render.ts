@@ -5,12 +5,13 @@ import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
-import { effectAt, imageKeys } from '../shared/draw.ts'
+import { imageKeys } from '../shared/draw.ts'
+import { soundParts } from '../shared/mix.ts'
 import { RenderSchema, type Render, type RenderCheck, type RenderIssue, type RenderView } from '../shared/render.ts'
-import { FPS, layoutTimes, totalSeconds, type Timeline } from '../shared/timeline.ts'
+import { FPS, totalSeconds, type Timeline } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
 import { mutate } from './assets.ts'
-import { ffmpeg, mixAudio, probe, type SoundPart } from './audio.ts'
+import { ffmpeg, mixAudio, probe } from './audio.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import type { FrameService } from './frames.ts'
 import type { Chunk, WorkerInput, WorkerReply } from './renderWorker.ts'
@@ -27,13 +28,13 @@ const THREADS = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 3)))
 const TSX = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href
 const DIED = 'Server đã tắt giữa chừng. Hãy xuất lại'
 
-interface Task { slug: string; render: Render; input: WorkerInput; voices: Record<string, string>; chunkSeconds: number; threads: number; abort: AbortController }
+interface Task { slug: string; render: Render; input: WorkerInput; voices: Record<string, string>; sounds: Record<string, string>; chunkSeconds: number; threads: number; abort: AbortController }
 
 const linesOf = (t: Timeline) => new Set(t.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'voice').map((c) => c.ref)))
 /** Chỉ tính hình và giọng mà timeline này thật sự dùng. */
-function basisOf(timeline: Timeline, { images, voices }: VideoAssets): string {
+function basisOf(timeline: Timeline, { images, voices, sounds }: VideoAssets): string {
   const pick = (all: Record<string, string>, keys: Iterable<string | undefined>) => [...keys].map((k) => all[k ?? ''] ?? null)
-  return hash([timeline.scenes, pick(images, imageKeys(timeline)), pick(voices, linesOf(timeline))])
+  return hash([timeline.scenes, pick(images, imageKeys(timeline)), pick(voices, linesOf(timeline)), pick(sounds, timeline.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'sound').map((c) => c.ref)))])
 }
 
 /** Xuất MP4, mỗi lần một video. */
@@ -95,7 +96,7 @@ export class RenderService {
     }, 0)
     const absolute = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([k, f]) => [k, this.store.mediaPath(f)]))
     this.tasks.push({
-      slug, render, voices: absolute(assets.voices), abort: new AbortController(), threads: speed.threads ?? THREADS, chunkSeconds: speed.chunkSeconds ?? CHUNK_SECONDS,
+      slug, render, voices: absolute(assets.voices), sounds: absolute(assets.sounds), abort: new AbortController(), threads: speed.threads ?? THREADS, chunkSeconds: speed.chunkSeconds ?? CHUNK_SECONDS,
       input: { timeline, files: absolute(assets.images), mouths: assets.mouths, names: assets.names, width, height, draft },
     })
     const saved = structuredClone(render)
@@ -196,7 +197,7 @@ export class RenderService {
     const both = new AbortController()
     const stop = AbortSignal.any([signal, both.signal])
     const audio = join(dir, 'audio.m4a')
-    const work = [this.draw(task, chunks, frames, stop), mixAudio(soundParts(input.timeline, task.voices), frames / FPS, audio, stop)]
+    const work = [this.draw(task, chunks, frames, stop), mixAudio(soundParts(input.timeline, task), frames / FPS, audio, stop)]
     await Promise.all(work).catch(async (e) => {
       both.abort()
       await Promise.allSettled(work)
@@ -264,15 +265,4 @@ export class RenderService {
 
   private temp = (slug: string, id: string) => `episodes/${slug}/renders/${id}.tmp`
   private path = (slug: string, id: string) => `episodes/${slug}/renders/${id}.json`
-}
-
-/** Giọng (và sau này là nhạc) đặt theo giờ của cả video. */
-function soundParts(timeline: Timeline, voices: Record<string, string>): SoundPart[] {
-  const times = layoutTimes(timeline)
-  return timeline.scenes.flatMap((scene, i) => scene.clips.flatMap((clip): SoundPart[] => {
-    const file = clip.track === 'voice' ? voices[clip.ref ?? ''] : undefined
-    if (!file) return []
-    const volume = clip.volume ?? 1
-    return [{ file, at: times[i]!.start + clip.start, offset: clip.offset ?? 0, duration: clip.duration, gain: (t) => volume * effectAt(clip.effects, t, clip.duration).alpha }]
-  }))
 }

@@ -4,6 +4,7 @@ import { ApiError, api, type Doctor, type Job, type Meta } from './api.ts'
 import { CharacterTab } from './CharacterTab.tsx'
 import { LibraryTab } from './LibraryTab.tsx'
 import { ScriptTab } from './script/ScriptTab.tsx'
+import { VideoTab } from './video/VideoTab.tsx'
 import { StyleTab } from './StyleTab.tsx'
 
 export interface Data {
@@ -20,7 +21,7 @@ export type Act = (work: () => Promise<unknown>) => Promise<boolean>
 const isActive = (j: Job) => j.state === 'queued' || j.state === 'waiting' || j.state === 'running'
 
 export function App() {
-  const [tab, setTab] = useState<'script' | 'style' | 'character' | 'library'>('script')
+  const [tab, setTab] = useState<'script' | 'style' | 'character' | 'library' | 'video'>('script')
   const [data, setData] = useState<Data | null>(null)
   const [doctor, setDoctor] = useState<Doctor | string | null>(null)
   const [message, setMessage] = useState('')
@@ -46,7 +47,7 @@ export function App() {
     return () => timers.forEach(clearInterval)
   }, [refresh])
 
-  const act: Act = async (work) => {
+  const act: Act = useCallback(async (work) => {
     setMessage('')
     try {
       await work()
@@ -58,10 +59,11 @@ export function App() {
     } finally {
       await refresh()
     }
-  }
+  }, [refresh])
 
   const active = data?.jobs.filter(isActive) ?? []
   const failed = data?.jobs.filter((j) => j.state === 'failed') ?? []
+  const drawing = tab !== 'script' && tab !== 'video'
   const connected = doctor !== null && typeof doctor !== 'string'
   return (
     <>
@@ -72,18 +74,19 @@ export function App() {
           <button aria-current={tab === 'style'} onClick={() => setTab('style')}>Style</button>
           <button aria-current={tab === 'character'} onClick={() => setTab('character')}>Nhân vật</button>
           <button aria-current={tab === 'library'} onClick={() => setTab('library')}>Nền, đạo cụ</button>
+          <button aria-current={tab === 'video'} onClick={() => setTab('video')}>Dựng video</button>
         </nav>
         {active.length > 0 && <span className="busy">Đang vẽ, còn {active.length} hình <button onClick={() => act(api.cancelAll)}>Dừng hết</button></span>}
         <span className={connected ? 'online' : 'offline'}>
           {doctor === null ? 'Đang kiểm tra ComfyUI' : connected ? `Đã nối: ${doctor.device}` : `Mất kết nối ComfyUI, việc đang chờ: ${active.length}`}
         </span>
       </header>
-      {tab !== 'script' && typeof doctor === 'string' && !offline && (
+      {drawing && typeof doctor === 'string' && !offline && (
         <p className="notice">{doctor} Nếu ComfyUI dùng cổng khác, ghi địa chỉ vào file <code>config.local.json</code> theo README.</p>
       )}
       {offline && <p className="notice" role="alert">{offline}</p>}
       {message && <p className="notice" role="alert">{message} <button onClick={() => setMessage('')}>Đóng</button></p>}
-      {tab !== 'script' && connected && doctor.problems.length > 0 && (
+      {drawing && connected && doctor.problems.length > 0 && (
         <details className="notice" open>
           <summary>ComfyUI chưa sẵn sàng: {doctor.problems.length} việc cần làm</summary>
           <ul>{doctor.problems.map((p) => <li key={p}>{p}</li>)}</ul>
@@ -95,7 +98,7 @@ export function App() {
           <ul>{failed.map((j) => <li key={j.id}>{j.error} <button onClick={() => act(() => api.retry(j.id))}>Vẽ lại</button></li>)}</ul>
         </details>
       )}
-      {data && (tab === 'script' ? <ScriptTab data={data} act={act} /> : tab === 'style'
+      {data && (tab === 'script' ? <ScriptTab data={data} act={act} /> : tab === 'video' ? <VideoTab data={data} act={act} /> : tab === 'style'
         ? <StyleTab data={data} act={act} isDrawing={(id) => active.some((j) => j.target.kind === 'style' && j.target.candidateId === id)} />
         : tab === 'library' ? <LibraryTab data={data} act={act} active={active} />
           : <CharacterTab data={data} act={act} active={active} />)}

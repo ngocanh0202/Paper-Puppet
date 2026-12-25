@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import ffmpegPath from 'ffmpeg-static'
+import type { SoundPart } from '../shared/mix.ts'
 import { MOUTH_FPS } from '../shared/voice.ts'
 import { InvalidError } from './errors.ts'
 
@@ -159,8 +160,6 @@ export async function toWav(input: Buffer): Promise<{ wav: Buffer; seconds: numb
   }
 }
 
-/** Một mẩu tiếng đặt lên video. Giờ tính bằng giây; `gain` là độ to theo giờ tính từ đầu mẩu. */
-export interface SoundPart { file: string; at: number; offset: number; duration: number; gain: (t: number) => number }
 const HEADER = 44
 /** Độ to đổi theo từng bước nhỏ 5 mili giây. */
 const GAIN_STEP = RATE / 200

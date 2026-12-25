@@ -58,7 +58,7 @@ export class FrameService {
     })
     return {
       names, images, missing: [...missing.values()],
-      mouths: Object.fromEntries(takes.map(([id, t]) => [id, t.mouth])), voices: Object.fromEntries(takes.map(([id, t]) => [id, t.file])),
+      mouths: Object.fromEntries(takes.map(([id, t]) => [id, t.mouth])), voices: Object.fromEntries(takes.map(([id, t]) => [id, t.file])), sounds: {},
     }
   }
 
