@@ -14,7 +14,7 @@ Trả lời chủ kênh bằng **tiếng Việt**, dễ hiểu, ít thuật ng�
 | Tìm tư liệu, viết kịch bản, chia cảnh | `.claude/skills/paper-puppet-script/SKILL.md` |
 | Cài đặt, chạy, MCP | `README.md` |
 
-**Tiến độ:** mốc 1 (style, nhân vật) đã có code, đang chờ chạy thử trên ComfyUI thật. Mốc 2 (kịch bản, storyboard) đã có code, chờ viết thử tập đầu cùng chủ kênh. Mốc 3-5: giọng và timeline, ghim cho AI, tập đầu.
+**Tiến độ:** mốc 1 (style, nhân vật) đã có code, đang chờ chạy thử trên ComfyUI thật. Mốc 2 (kịch bản, storyboard, short) đã có code, tập đầu Bạch Đằng 938 đã có lời, cảnh và short chờ chủ kênh duyệt. Mốc 3 (giọng, dựng video) đã có kế hoạch, chờ duyệt. Mốc 4-5: ghim cho AI, hoàn thiện tập đầu.
 
 ## Lệnh
 
