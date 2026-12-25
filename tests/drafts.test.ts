@@ -20,6 +20,16 @@ test('mergeDraft: dấu cách thừa không tính là đang sửa, nhưng vẫn 
   expect(mergeDraft({ base: 'a', draft: 'a ', saved: 'a' })).toEqual({ value: 'a ', conflict: false })
 })
 
+const list = (text: string) => text.split(',').map((x) => x.trim()).filter(Boolean).join(', ')
+test('mergeDraft: ô danh sách được server dọn lại thì không phải xung đột', () => {
+  expect(mergeDraft({ base: 'cọc', draft: 'cọc, thuyền, trống', saved: 'cọc, thuyền', sent: 'cọc, thuyền, ', clean: list })).toEqual({ value: 'cọc, thuyền, trống', conflict: false })
+  expect(mergeDraft({ base: 'cọc', draft: 'cọc,thuyền', saved: 'cọc, thuyền', sent: 'cọc,thuyền', clean: list })).toEqual({ value: 'cọc,thuyền', conflict: false })
+})
+
+test('mergeDraft: xóa lại chữ vừa gõ trong lúc đang lưu thì giữ ý định mới nhất', () => {
+  expect(mergeDraft({ base: 'a', draft: 'a', saved: 'ab', sent: 'ab' })).toEqual({ value: 'a', conflict: false })
+})
+
 const scenes = (...groups: string[][]): Scene[] => groups.map((lineIds, i) => SceneSchema.parse({ id: `c${i}`, background: 'x', props: [], actors: [], lineIds }))
 const groups = (list: Scene[]) => list.map((s) => s.lineIds)
 

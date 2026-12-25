@@ -65,9 +65,10 @@ export const api = {
   editLines: (d: EpisodeDetail, id: string, lines: Line[]) => onBeat(d, id, 'lines', { lines }),
   undoLines: (d: EpisodeDetail, id: string) => onBeat(d, id, 'undo'),
   noteBeat: (d: EpisodeDetail, id: string, note: string) => onBeat(d, id, 'note', { note }),
-  approveBeat: (d: EpisodeDetail, id: string, approved: boolean) => onBeat(d, id, 'approve', { approved }),
-  acceptScenes: (d: EpisodeDetail, id: string) => onScenes(d, id, 'accept'),
-  declineScenes: (d: EpisodeDetail, id: string) => onScenes(d, id, 'decline'),
+  /** `researchRev` là bản tư liệu đang hiện lúc bấm, để không duyệt nhầm sự kiện vừa đổi. */
+  approveBeat: (d: EpisodeDetail, id: string, approved: boolean, researchRev?: number) => onBeat(d, id, 'approve', { approved, researchRev }),
+  acceptScenes: (d: EpisodeDetail, id: string, proposalId: string) => onScenes(d, id, 'accept', { proposalId }),
+  declineScenes: (d: EpisodeDetail, id: string, proposalId: string) => onScenes(d, id, 'decline', { proposalId }),
   editScenes: (d: EpisodeDetail, id: string, scenes: Scene[]) => onScenes(d, id, 'scenes', { scenes }),
   noteScenes: (d: EpisodeDetail, id: string, note: string) => onScenes(d, id, 'note', { note }),
   approveScenes: (d: EpisodeDetail, id: string, approved: boolean) => onScenes(d, id, 'approve', { approved }),

@@ -21,9 +21,12 @@ const Bodies = {
   lines: z.object({ lines: z.array(LineSchema), rev: Rev }),
   rev: z.object({ rev: Rev }),
   note: z.object({ note: z.string(), rev: Rev }),
-  decline: z.object({ note: z.string().optional(), rev: Rev }),
+  accept: z.object({ proposalId: z.string(), rev: Rev }),
+  decline: z.object({ proposalId: z.string(), note: z.string().optional(), rev: Rev }),
   scenes: z.object({ scenes: z.array(SceneSchema), rev: Rev }),
   approve: z.object({ approved: z.boolean(), rev: Rev }),
+  approveBeat: z.object({ approved: z.boolean(), researchRev: Rev.optional(), rev: Rev })
+    .refine((b) => !b.approved || b.researchRev !== undefined, { path: ['researchRev'] }),
 }
 
 /** Đánh dấu đường dẫn chỉ chủ kênh được dùng; `app.ts` từ chối agent ở các đường dẫn này. */
@@ -79,15 +82,18 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     return script.setNote(req.params.slug, req.params.id, note, rev)
   })
   app.post<Item>(`${beat}/approve`, OWNER_ONLY, (req) => {
-    const { approved, rev } = Bodies.approve.parse(req.body)
-    return script.approve(req.params.slug, req.params.id, approved, rev)
+    const { approved, researchRev, rev } = Bodies.approveBeat.parse(req.body)
+    return script.approve(req.params.slug, req.params.id, approved, rev, researchRev)
   })
 
   const scenesOf = '/api/episodes/:slug/board/:id'
-  app.post<Item>(`${scenesOf}/accept`, OWNER_ONLY, (req) => board.acceptProposal(req.params.slug, req.params.id, Bodies.rev.parse(req.body).rev))
+  app.post<Item>(`${scenesOf}/accept`, OWNER_ONLY, (req) => {
+    const { proposalId, rev } = Bodies.accept.parse(req.body)
+    return board.acceptProposal(req.params.slug, req.params.id, rev, proposalId)
+  })
   app.post<Item>(`${scenesOf}/decline`, OWNER_ONLY, (req) => {
-    const { note, rev } = Bodies.decline.parse(req.body)
-    return board.declineProposal(req.params.slug, req.params.id, note, rev)
+    const { proposalId, note, rev } = Bodies.decline.parse(req.body)
+    return board.declineProposal(req.params.slug, req.params.id, note, rev, proposalId)
   })
   app.post<Item>(`${scenesOf}/scenes`, OWNER_ONLY, (req) => {
     const { scenes, rev } = Bodies.scenes.parse(req.body)

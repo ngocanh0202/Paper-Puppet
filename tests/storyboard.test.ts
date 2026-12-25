@@ -67,6 +67,16 @@ test('đề xuất thứ hai không đụng cảnh hiện tại; nhận thì tha
   await expect(kit.board.acceptProposal(kit.slug, ids[0]!, await rev())).rejects.toThrow(InvalidError)
 })
 
+test('đề xuất bị thay trong lúc chủ kênh đang xem → nhận hay từ chối đều báo xung đột', async () => {
+  await propose()
+  await propose(0, { background: 'Bản đã xem' })
+  const seen = (await board()).proposal!.id
+  await propose(0, { background: 'Bản chưa xem' })
+  await expect(kit.board.acceptProposal(kit.slug, ids[0]!, await rev(), seen)).rejects.toThrow(ConflictError)
+  await expect(kit.board.declineProposal(kit.slug, ids[0]!, undefined, await rev(), seen)).rejects.toThrow(ConflictError)
+  expect((await board()).proposal!.scenes[0]!.background).toBe('Bản chưa xem')
+})
+
 test('đề xuất cũ không khớp lời mới thì không nhận được', async () => {
   await propose()
   await propose()

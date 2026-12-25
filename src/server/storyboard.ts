@@ -64,18 +64,21 @@ export class StoryboardService {
     return this.get(slug)
   }
 
-  acceptProposal(slug: string, beatId: string, rev: number): Promise<BoardView> {
+  /** `seen`: id của đề xuất chủ kênh đang xem, vì agent có thể vừa thay nó. */
+  acceptProposal(slug: string, beatId: string, rev: number, seen?: string): Promise<BoardView> {
     return this.change(slug, beatId, rev, (entry, beat, script) => {
       const { proposal } = entry
       if (!proposal) throw new InvalidError('Ý này không có đề xuất đang chờ')
+      if (seen && proposal.id !== seen) throw new ConflictError()
       checkScenes(proposal.scenes, beat, script)
       Object.assign(entry, { current: proposal, basis: linesBasis(beat), edited: false })
       delete entry.proposal
     })
   }
 
-  declineProposal(slug: string, beatId: string, note: string | undefined, rev: number): Promise<BoardView> {
+  declineProposal(slug: string, beatId: string, note: string | undefined, rev: number, seen?: string): Promise<BoardView> {
     return this.change(slug, beatId, rev, (entry) => {
+      if (seen && entry.proposal?.id !== seen) throw new ConflictError()
       delete entry.proposal
       if (note?.trim()) putNote(entry, note)
     })

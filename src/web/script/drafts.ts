@@ -1,31 +1,69 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Scene } from '../../shared/episode.ts'
 
-interface Draft { base: string; draft: string; saved: string; sent?: string }
+/** Cách server dọn chữ trước khi lưu. Hai bản dọn xong giống nhau thì coi là một. */
+export type Clean = (text: string) => string
+const trim: Clean = (text) => text.trim()
 
-const isOwn = (saved: string, sent?: string) => sent !== undefined && (saved === sent || saved === sent.trim())
+interface Draft { base: string; draft: string; saved: string; sent?: string; clean?: Clean }
 
-/** `sent` là bản mình vừa gửi đi: server trả đúng bản đó (có thể đã bỏ khoảng trắng thừa) thì không phải xung đột. */
-export function mergeDraft({ base, draft, saved, sent }: Draft): { value: string; conflict: boolean } {
-  const origin = isOwn(saved, sent) ? saved : base
-  if (draft === base || draft === saved) return { value: saved, conflict: false }
-  if (draft.trim() === base.trim()) return { value: saved === base ? draft : saved, conflict: false }
-  return { value: draft, conflict: origin !== saved }
+/** `sent` là bản mình vừa gửi đi: server trả đúng bản đó thì không phải xung đột. */
+export function mergeDraft({ base, draft, saved, sent, clean = trim }: Draft): { value: string; conflict: boolean } {
+  if (draft === saved) return { value: saved, conflict: false }
+  if (saved !== base && isOwn(saved, sent, clean)) return { value: clean(draft) === clean(saved) || draft !== sent ? draft : saved, conflict: false }
+  if (draft === base) return { value: saved, conflict: false }
+  if (clean(draft) === clean(base)) return { value: saved === base ? draft : saved, conflict: false }
+  return { value: draft, conflict: base !== saved }
 }
 
+const isOwn = (saved: string, sent: string | undefined, clean: Clean) => sent !== undefined && (saved === sent || saved === clean(sent))
+
 const IDLE_MS = 1000
+const STORAGE = 'paper-puppet-draft:'
+interface Kept { base: string; draft: string; group: string }
+
+/** Chữ chưa lưu được giữ lại khi ô chữ bị đóng, đổi bước hay tải lại trang. */
+const kept = {
+  get(id: string): Kept | null {
+    const text = sessionStorage.getItem(STORAGE + id)
+    return text ? JSON.parse(text) : null
+  },
+  set: (id: string, value: Kept) => sessionStorage.setItem(STORAGE + id, JSON.stringify(value)),
+  drop: (id: string) => sessionStorage.removeItem(STORAGE + id),
+  groups: () => Object.keys(sessionStorage).filter((k) => k.startsWith(STORAGE)).map((k) => (JSON.parse(sessionStorage.getItem(k)!) as Kept).group),
+}
+
+interface Field { group: string; dirty: boolean; conflict: boolean; commit: () => void }
+/** Các ô chữ đang mở. */
+const fields = new Map<string, Field>()
+
+export const hasKept = (group: string) => kept.groups().includes(group)
+
+/** Gọi trước khi duyệt hoặc thay nội dung: gửi nốt chữ đang gõ. Trả về lời báo nếu có ô đang xung đột, vì khi đó chữ trên màn hình chưa được lưu. */
+export function settle(...groups: string[]): string | null {
+  const open = [...fields.values()].filter((f) => groups.includes(f.group) && f.dirty)
+  if (open.some((f) => f.conflict)) return 'Có ô chữ chưa lưu vì bản lưu vừa đổi. Hãy chọn giữ bản nào trước.'
+  for (const f of open) f.commit()
+  return null
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', (e) => {
+    if ([...fields.values()].some((f) => f.dirty)) e.preventDefault()
+  })
+}
 
 /** Giữ chữ đang gõ trong khi trang tải lại liên tục, và tự lưu khi dừng gõ hoặc rời ô. */
-export function useDraft(key: string, saved: string, save: (text: string) => Promise<boolean>) {
-  const [state, setState] = useState<{ key: string; base: string; draft: string; sent?: string }>({ key, base: saved, draft: saved })
+export function useDraft({ id, group, saved, save, clean = trim }: { id: string; group: string; saved: string; save: (text: string) => Promise<boolean>; clean?: Clean }) {
+  const [state, setState] = useState<{ base: string; draft: string; sent?: string }>(() => kept.get(id) ?? { base: saved, draft: saved })
   const [failed, setFailed] = useState(false)
-  const current = state.key === key ? state : { key, base: saved, draft: saved }
-  const { value, conflict } = mergeDraft({ ...current, saved })
-  // Bản lưu đã bằng chữ trong ô: lấy nó làm gốc mới.
-  if (state.key !== key || (value === saved && (state.base !== saved || state.draft !== saved))) setState({ key, base: saved, draft: saved })
-  else if (state.base !== saved && isOwn(saved, state.sent)) setState({ ...state, base: saved })
+  const { value, conflict } = mergeDraft({ ...state, saved, clean })
+  if (value === saved) {
+    // Bản lưu đã bằng chữ trong ô: lấy nó làm gốc mới.
+    if (state.base !== saved || state.draft !== saved) setState({ base: saved, draft: saved })
+  } else if (state.base !== saved && isOwn(saved, state.sent, clean)) setState({ ...state, base: saved })
 
-  const dirty = value.trim() !== saved.trim()
+  const dirty = clean(value) !== clean(saved)
   const inFlight = useRef<string | null>(null)
   const commit = async (force = false) => {
     if (!dirty || (conflict && !force) || inFlight.current === value) return
@@ -36,7 +74,13 @@ export function useDraft(key: string, saved: string, save: (text: string) => Pro
     setFailed(!ok)
   }
   const latest = useRef(commit)
-  latest.current = commit
+  useEffect(() => {
+    latest.current = commit
+    fields.set(id, { group, dirty, conflict, commit: () => void latest.current() })
+    if (dirty) kept.set(id, { base: state.base, draft: value, group })
+    else kept.drop(id)
+  })
+  useEffect(() => () => void fields.delete(id), [id])
   useEffect(() => {
     if (!dirty || conflict) return
     const timer = setTimeout(() => latest.current(), IDLE_MS)
@@ -45,8 +89,8 @@ export function useDraft(key: string, saved: string, save: (text: string) => Pro
 
   return {
     value, conflict, failed: failed && dirty, commit,
-    change: (draft: string) => setState((s) => ({ ...s, key, draft, base: s.draft === s.base ? saved : s.base })),
-    takeSaved: () => setState({ key, base: saved, draft: saved }),
+    change: (draft: string) => setState((s) => ({ ...s, draft })),
+    takeSaved: () => setState({ base: saved, draft: saved }),
   }
 }
 

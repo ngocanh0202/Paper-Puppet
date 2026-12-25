@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { EpisodeDetail, Research } from '../../shared/episode.ts'
 import type { Act } from '../App.tsx'
 import { api } from '../api.ts'
-import { useDraft } from './drafts.ts'
+import { settle, useDraft, type Clean } from './drafts.ts'
 
 /** Chạy lần lượt từng thao tác trên bản mới nhất. Thao tác trước hỏng thì các thao tác đang xếp hàng sau nó dừng lại. */
 export type Run = (work: (detail: EpisodeDetail) => Promise<unknown>) => Promise<boolean>
@@ -45,11 +45,17 @@ export function useEpisode(slug: string, act: Act): { detail: EpisodeDetail | nu
   return { detail, run }
 }
 
-/** Ô chữ tự lưu. */
-export function DraftText({ id, saved, save, label, placeholder, rows = 1 }: {
-  id: string; saved: string; save: (text: string) => Promise<boolean>; label: string; placeholder?: string; rows?: number
+/** Việc dựa trên nội dung đang thấy (duyệt, thay lời, nhận cảnh): lưu nốt chữ đang gõ trước, và không chạy khi còn ô xung đột. */
+export function runSettled(run: Run, groups: string[], work: Parameters<Run>[0]): Promise<boolean> {
+  const problem = settle(...groups)
+  return run(problem ? async () => { throw new Error(problem) } : work)
+}
+
+/** Ô chữ tự lưu. `group` là phần nội dung mà ô này thuộc về. */
+export function DraftText({ id, group, saved, save, clean, label, placeholder, rows = 1 }: {
+  id: string; group: string; clean?: Clean; saved: string; save: (text: string) => Promise<boolean>; label: string; placeholder?: string; rows?: number
 }) {
-  const { value, conflict, failed, commit, change, takeSaved } = useDraft(id, saved, save)
+  const { value, conflict, failed, commit, change, takeSaved } = useDraft({ id, group, saved, save, clean })
   return (
     <div className="draft">
       <textarea aria-label={label} placeholder={placeholder} rows={rows} value={value} onChange={(e) => change(e.target.value)} onBlur={() => commit()} />

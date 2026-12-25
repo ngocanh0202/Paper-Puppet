@@ -77,6 +77,25 @@ test('đổi cách diễn khi đã sửa lời: bị chặn, cho phép rõ ràng
   await expect(kit.script.undoLines(kit.slug, id, s.rev)).rejects.toThrow(InvalidError)
 })
 
+test('bấm lại cách diễn đang dùng thì không đổi gì, để cảnh không bị báo cũ', async () => {
+  s = await propose(0, [staging('A')])
+  const { id, stagings } = s.beats[0]!
+  s = await kit.script.choose(kit.slug, id, stagings[0]!.id, {}, s.rev)
+  const { lines } = s.beats[0]!
+  s = await kit.script.choose(kit.slug, id, stagings[0]!.id, {}, s.rev)
+  expect(s.beats[0]!.lines).toEqual(lines)
+})
+
+test('duyệt khi tư liệu vừa đổi mà chủ kênh chưa thấy → ConflictError', async () => {
+  const id = s.beats[0]!.id
+  s = await kit.script.editLines(kit.slug, id, [line('x')], s.rev)
+  const seen = (await kit.research.get(kit.slug)).rev
+  const { rev } = await kit.research.correctFact(kit.slug, 'f2', { text: 'Khác' })
+  await expect(kit.script.approve(kit.slug, id, true, s.rev, seen)).rejects.toThrow(ConflictError)
+  expect((await load()).beats[0]!.approved).toBe(false)
+  expect((await kit.script.approve(kit.slug, id, true, s.rev, rev)).beats[0]!.approved).toBe(true)
+})
+
 test('lấy lại bản cũ khi bản mới cũng đã sửa: không mất bản nào', async () => {
   s = await propose(0, [staging('A')])
   const { id, stagings } = s.beats[0]!

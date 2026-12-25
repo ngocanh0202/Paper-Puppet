@@ -24,8 +24,12 @@ export function ScriptTab({ data, act }: { data: Data; act: Act }) {
     localStorage.setItem(REMEMBERED, next)
     setSlug(next)
   }
+  const current = episodes?.find((e) => e.slug === slug) ?? episodes?.[0]
+  // Nhớ ngay tập đang mở, để agent tạo tập khác không làm trang nhảy đi.
+  useEffect(() => {
+    if (current) open(current.slug)
+  }, [current?.slug])
   if (!episodes) return null
-  const current = episodes.find((e) => e.slug === slug) ?? episodes[0]
   const toggle = (name: 'new' | 'profile') => setPanel(panel === name ? null : name)
   return (
     <main className="script">

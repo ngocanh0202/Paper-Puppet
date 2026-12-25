@@ -117,6 +117,7 @@ export class ScriptService {
     return this.changeBeat(slug, beatId, rev, (beat) => {
       const staging = beat.stagings.find((x) => x.id === stagingId)
       if (!staging) throw new NotFoundError('Không có cách diễn này')
+      if (beat.chosen === stagingId && !beat.edited) return
       if (beat.edited) {
         if (!discardEdits) throw new InvalidError('Bạn đã sửa lời của ý này. Đổi cách diễn sẽ thay bản đã sửa.')
         beat.previousLines = beat.lines
@@ -167,10 +168,12 @@ export class ScriptService {
     })
   }
 
-  approve(slug: string, beatId: string, approved: boolean, rev: number): Promise<ScriptView> {
+  /** `researchRev`: bản tư liệu chủ kênh đang thấy. Sự kiện đổi sau đó thì phải xem lại trước khi duyệt. */
+  approve(slug: string, beatId: string, approved: boolean, rev: number, researchRev?: number): Promise<ScriptView> {
     return this.changeBeat(slug, beatId, rev, (beat, _script, research) => {
       if (!approved) return void delete beat.approvedBasis
       if (!beat.lines.some((l) => l.text.trim())) throw new InvalidError('Ý này chưa có lời để duyệt')
+      if (researchRev !== undefined && researchRev !== research.rev) throw new ConflictError()
       checkClaims(beat.lines, beat)
       beat.approvedBasis = beatBasis(beat, research)
     })

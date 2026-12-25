@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { BeatView, BoardView, EpisodeDetail, Scene, SceneActor, ScriptView } from '../../shared/episode.ts'
 import type { Act, Data } from '../App.tsx'
 import { api, media } from '../api.ts'
-import { DraftText, Status, type Run } from './common.tsx'
-import { fitLines, moveLine } from './drafts.ts'
+import { DraftText, Status, runSettled, type Run } from './common.tsx'
+import { fitLines, hasKept, moveLine, settle } from './drafts.ts'
 
 const POSITIONS = { left: 'Trái', center: 'Giữa', right: 'Phải' }
 type Entry = BoardView['beats'][number]
@@ -14,14 +14,19 @@ export function StoryboardStep({ detail, data, run, act }: { detail: EpisodeDeta
   return (
     <>
       {board.beats.every((b) => !b.current) && <p className="dim">Duyệt lời ở bước 2, rồi nhắn agent: <code>chia cảnh cho tập {detail.episode.title}</code></p>}
-      {script.beats.map((beat, i) => <BeatScenes key={beat.id} beat={beat} entry={board.beats[i]!} index={i} script={script} data={data} run={run} />)}
+      {script.beats.map((beat, i) => {
+        const entry = board.beats.find((b) => b.beatId === beat.id)
+        return entry && <BeatScenes key={beat.id} beat={beat} entry={entry} index={i} script={script} data={data} run={run} />
+      })}
       <NeedsList detail={detail} data={data} act={act} />
     </>
   )
 }
 
 function BeatScenes({ beat, entry, index, script, data, run }: { beat: BeatView; entry: Entry; index: number; script: ScriptView; data: Data; run: Run }) {
-  const [editing, setEditing] = useState(false)
+  const group = `${beat.id}-scenes`
+  // Còn chữ chưa lưu từ lần trước thì mở sẵn khung sửa để chủ kênh thấy.
+  const [editing, setEditing] = useState(() => hasKept(group))
   const { current, proposal } = entry
   const lineIds = beat.lines.map((l) => l.id)
   /** Sửa trên bản mới nhất, và luôn xếp lại câu cho khớp với lời hiện tại. */
@@ -30,16 +35,27 @@ function BeatScenes({ beat, entry, index, script, data, run }: { beat: BeatView;
     const lines = d.script!.beats.find((b) => b.id === beat.id)!.lines.map((l) => l.id)
     return api.editScenes(d, beat.id, fitLines(edit(scenes), lines))
   })
+  /** Lời đổi làm cách chia câu đổi theo: phải xếp lại và cho xem trước, không duyệt luôn. */
+  const unplaced = beat.lines.filter((l) => !current?.scenes.some((s) => s.lineIds.includes(l.id)))
+  const misfit = current && current.scenes.flatMap((s) => s.lineIds).join() !== lineIds.join()
   const approve = async () => {
-    if (entry.stale) void save((scenes) => scenes)
-    await run((d) => api.approveScenes(d, beat.id, true))
+    if (entry.stale) {
+      // Gửi nguyên cách chia đang thấy; lời vừa đổi thêm thì server từ chối.
+      const shown = current!.scenes
+      void runSettled(run, [group], (d) => api.editScenes(d, beat.id, shown))
+    }
+    await runSettled(run, [group], (d) => api.approveScenes(d, beat.id, true))
+  }
+  const toggleEditing = () => {
+    if (editing && settle(group)) return void runSettled(run, [group], async () => {})
+    setEditing(!editing)
   }
   return (
     <article className="beat">
       <header>
         <b>Ý {index + 1}</b><span className="grow">{beat.idea}</span>
         <Status approved={entry.approved} stale={entry.stale} ready={Boolean(current)} />
-        {current && <button aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? 'Xong' : 'Sửa cảnh'}</button>}
+        {current && <button aria-pressed={editing} onClick={toggleEditing}>{editing ? 'Xong' : 'Sửa cảnh'}</button>}
       </header>
       {!current && (beat.approved
         ? <p className="dim">Chưa chia cảnh. <button onClick={() => save(() => [{ id: crypto.randomUUID().slice(0, 8), background: 'Nền chưa đặt tên', props: [], actors: [], lineIds }])}>Tự tạo cảnh đầu tiên</button></p>
@@ -52,7 +68,7 @@ function BeatScenes({ beat, entry, index, script, data, run }: { beat: BeatView;
               {current.scenes.map((s, n) => (
                 <div key={s.id}>
                   <Frame scene={s} beat={beat} script={script} data={data} />
-                  {editing && <SceneEditor scene={s} index={n} count={current.scenes.length} script={script} data={data} save={save} />}
+                  {editing && <SceneEditor group={group} scene={s} index={n} count={current.scenes.length} script={script} data={data} save={save} />}
                 </div>
               ))}
             </div>
@@ -63,15 +79,17 @@ function BeatScenes({ beat, entry, index, script, data, run }: { beat: BeatView;
           <div className="proposal">
             <h3>Đề xuất mới của AI</h3>
             <div className="scenes">{proposal.scenes.map((s) => <Frame key={s.id} scene={s} beat={beat} script={script} data={data} />)}</div>
-            <button className="main" onClick={() => run((d) => api.acceptScenes(d, beat.id))}>Nhận</button> <button onClick={() => run((d) => api.declineScenes(d, beat.id))}>Từ chối</button>
+            <button className="main" onClick={() => runSettled(run, [group], (d) => api.acceptScenes(d, beat.id, proposal.id))}>Nhận</button> <button onClick={() => run((d) => api.declineScenes(d, beat.id, proposal.id))}>Từ chối</button>
           </div>
         )}
       </div>
+      {current && unplaced.length > 0 && <div className="warning">Câu chưa nằm trong cảnh nào:{unplaced.map((l) => <p key={l.id}>{l.text}</p>)}</div>}
       {current && (
         <div className="line">
-          <DraftText id={`${beat.id}-scene-note`} label={`Nhận xét cho AI về cảnh của ý ${index + 1}`} placeholder="Nhận xét cho AI về cảnh" saved={entry.note ?? ''} save={(note) => run((d) => api.noteScenes(d, beat.id, note))} />
+          <DraftText group={group} id={`${beat.id}-scene-note`} label={`Nhận xét cho AI về cảnh của ý ${index + 1}`} placeholder="Nhận xét cho AI về cảnh" saved={entry.note ?? ''} save={(note) => run((d) => api.noteScenes(d, beat.id, note))} />
           {entry.approved
             ? <button onClick={() => run((d) => api.approveScenes(d, beat.id, false))}>Bỏ duyệt</button>
+            : misfit ? <button className="main" onClick={() => save((scenes) => scenes)}>Xếp lại câu vào cảnh</button>
             : <button className="main" disabled={!beat.approved || Boolean(proposal)} title={!beat.approved ? 'Duyệt lời ở bước 2 trước' : proposal ? 'Nhận hoặc từ chối đề xuất trước' : ''} onClick={approve}>{entry.stale ? 'Vẫn ổn, duyệt lại' : 'Duyệt cảnh'}</button>}
         </div>
       )}
@@ -110,29 +128,31 @@ function Puppet({ actor, name, data }: { actor: SceneActor; name: string; data: 
   return file ? <img src={media(file)} alt={`${name}, ${mood}`} /> : <span className="shadow"><b>{name}</b>{mood}</span>
 }
 
-function SceneEditor({ scene, index, count, script, data, save }: {
-  scene: Scene; index: number; count: number; script: ScriptView; data: Data; save: (edit: (scenes: Scene[]) => Scene[]) => Promise<boolean>
+const cleanList = (text: string) => text.split(',').map((p) => p.trim()).filter(Boolean)
+
+function SceneEditor({ group, scene, index, count, script, data, save }: {
+  group: string; scene: Scene; index: number; count: number; script: ScriptView; data: Data; save: (edit: (scenes: Scene[]) => Scene[]) => Promise<boolean>
 }) {
   const patch = (change: Partial<Scene> | ((s: Scene) => Partial<Scene>)) =>
     save((scenes) => scenes.map((s) => (s.id === scene.id ? { ...s, ...(typeof change === 'function' ? change(s) : change) } : s)))
   const actor = (i: number, change: Partial<SceneActor>) => patch((s) => ({ actors: s.actors.map((a, k) => (k === i ? { ...a, ...change } : a)) }))
   return (
     <div className="editor">
-      <DraftText id={`${scene.id}-bg`} label={`Nền cảnh ${index + 1}`} placeholder="Nền" saved={scene.background} save={(background) => patch({ background })} />
-      <DraftText id={`${scene.id}-props`} label={`Đạo cụ cảnh ${index + 1}`} placeholder="Đạo cụ, cách nhau bằng dấu phẩy" saved={scene.props.join(', ')} save={(text) => patch({ props: text.split(',').map((p) => p.trim()).filter(Boolean) })} />
-      <DraftText id={`${scene.id}-motion`} label={`Chuyển động cảnh ${index + 1}`} placeholder="Chuyển động" saved={scene.motion ?? ''} save={(motion) => patch({ motion })} />
+      <DraftText group={group} id={`${scene.id}-bg`} label={`Nền cảnh ${index + 1}`} placeholder="Nền" saved={scene.background} save={(background) => patch({ background })} />
+      <DraftText group={group} clean={(text) => cleanList(text).join(', ')} id={`${scene.id}-props`} label={`Đạo cụ cảnh ${index + 1}`} placeholder="Đạo cụ, cách nhau bằng dấu phẩy" saved={scene.props.join(', ')} save={(text) => patch({ props: cleanList(text) })} />
+      <DraftText group={group} id={`${scene.id}-motion`} label={`Chuyển động cảnh ${index + 1}`} placeholder="Chuyển động" saved={scene.motion ?? ''} save={(motion) => patch({ motion })} />
       {scene.actors.map((a, i) => (
         <div key={i} className="speech">
           <select aria-label="Nhân vật" value={a.character} onChange={(e) => actor(i, { character: e.target.value })}>{script.cast.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
           <select aria-label="Biểu cảm" value={a.expression} onChange={(e) => actor(i, { expression: e.target.value })}>{Object.entries(data.meta.expressions).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}</select>
           <select aria-label="Vị trí" value={a.position} onChange={(e) => actor(i, { position: e.target.value as SceneActor['position'] })}>{Object.entries(POSITIONS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
-          <button aria-label="Bỏ nhân vật này" onClick={() => patch((s) => ({ actors: s.actors.filter((_, k) => k !== i) }))}>✕</button>
+          <button aria-label="Bỏ nhân vật này" onClick={() => patch((s) => ({ actors: s.actors.filter((x, k) => k !== i || x.character !== a.character) }))}>✕</button>
         </div>
       ))}
       <div className="line">
         <button disabled={scene.actors.length >= 4} onClick={() => patch((s) => ({ actors: [...s.actors, { character: script.cast.at(-1)!.slug, expression: 'tinh-bo', position: 'center' }] }))}>+ Nhân vật</button>
-        <button disabled={index === 0 || !scene.lineIds.length} onClick={() => save((scenes) => moveLine(scenes, index, -1))}>Câu đầu ← cảnh trước</button>
-        <button disabled={index === count - 1 || !scene.lineIds.length} onClick={() => save((scenes) => moveLine(scenes, index, 1))}>Câu cuối → cảnh sau</button>
+        <button disabled={index === 0 || !scene.lineIds.length} onClick={() => save((scenes) => moveLine(scenes, scenes.findIndex((s) => s.id === scene.id), -1))}>Câu đầu ← cảnh trước</button>
+        <button disabled={index === count - 1 || !scene.lineIds.length} onClick={() => save((scenes) => moveLine(scenes, scenes.findIndex((s) => s.id === scene.id), 1))}>Câu cuối → cảnh sau</button>
         <button disabled={count === 1} onClick={() => save((scenes) => scenes.filter((s) => s.id !== scene.id))}>Bỏ cảnh</button>
       </div>
     </div>

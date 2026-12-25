@@ -1,9 +1,14 @@
 import { useState } from 'react'
 import { NARRATOR, type BeatView, type EpisodeDetail, type Line, type Staging } from '../../shared/episode.ts'
 import { api } from '../api.ts'
-import { DraftText, Facts, Status, minutes, type Run } from './common.tsx'
+import { DraftText, Facts, Status, minutes, runSettled, type Run } from './common.tsx'
 
-const swap = <T,>(list: T[], i: number, j: number): T[] => list.map((x, k) => (k === i ? list[j]! : k === j ? list[i]! : x))
+/** Dời theo id trên bản mới nhất, nên bấm nhanh nhiều lần vẫn đúng. */
+function shift<T extends { id: string }>(list: T[], id: string, step: 1 | -1): T[] {
+  const i = list.findIndex((x) => x.id === id)
+  const j = i + step
+  return i < 0 || !list[j] ? list : list.map((x, k) => (k === i ? list[j]! : k === j ? list[i]! : x))
+}
 
 export function ScriptStep({ detail, run }: { detail: EpisodeDetail; run: Run }) {
   const { script, episode } = detail
@@ -24,23 +29,24 @@ function BeatCard({ beat, index, detail, run }: { beat: BeatView; index: number;
   const { beats, cast } = detail.script!
   const ready = beat.lines.some((l) => l.text.trim())
 
-  const change = (patch: { idea?: string; factIds?: string[] }) =>
-    run((d) => api.setBeats(d, d.script!.beats.map((b) => (b.id === beat.id ? { ...b, ...patch } : b))))
-  const move = (step: number) => run((d) => api.setBeats(d, swap(d.script!.beats, index, index + step)))
+  const change = (patch: (b: BeatView) => { idea?: string; factIds?: string[] }) =>
+    run((d) => api.setBeats(d, d.script!.beats.map((b) => (b.id === beat.id ? { ...b, ...patch(b) } : b))))
+  const move = (step: 1 | -1) => run((d) => api.setBeats(d, shift(d.script!.beats, beat.id, step)))
+  const approve = () => runSettled(run, [beat.id], (d) => api.approveBeat(d, beat.id, true, research.rev))
   const editLines = (edit: (lines: Line[]) => Line[]) =>
     run((d) => api.editLines(d, beat.id, edit(d.script!.beats.find((b) => b.id === beat.id)?.lines ?? [])))
   const editLine = (id: string, patch: Partial<Line>) => editLines((lines) => lines.map((l) => (l.id === id ? { ...l, ...patch } : l)))
   const choose = async (s: Staging, discardEdits: boolean) => {
     if (beat.edited && !discardEdits) return setAsking(s.id)
     setAsking(null)
-    await run((d) => api.chooseStaging(d, beat.id, s.id, discardEdits))
+    await runSettled(run, [beat.id], (d) => api.chooseStaging(d, beat.id, s.id, discardEdits))
   }
 
   return (
     <article className="beat">
       <header>
         <b>Ý {index + 1}</b>
-        <DraftText id={`${beat.id}-idea`} label={`Nội dung ý ${index + 1}`} saved={beat.idea} save={(idea) => change({ idea })} />
+        <DraftText group={beat.id} id={`${beat.id}-idea`} label={`Nội dung ý ${index + 1}`} saved={beat.idea} save={(idea) => change(() => ({ idea }))} />
         <Facts ids={beat.factIds} research={research} />
         <Status approved={beat.approved} stale={beat.stale} ready={ready} />
         <span className="dim">{minutes(beat.seconds)}</span>
@@ -78,34 +84,34 @@ function BeatCard({ beat, index, detail, run }: { beat: BeatView; index: number;
           <select aria-label={`Người nói câu ${i + 1}`} value={l.speaker} onChange={(e) => editLine(l.id, { speaker: e.target.value, kind: e.target.value === NARRATOR ? 'narration' : 'dialogue' })}>
             {cast.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
           </select>
-          <DraftText id={l.id} label={`Lời câu ${i + 1} của ý ${index + 1}`} saved={l.text} save={(text) => editLine(l.id, { text })} />
+          <DraftText group={beat.id} id={l.id} label={`Lời câu ${i + 1} của ý ${index + 1}`} saved={l.text} save={(text) => editLine(l.id, { text })} />
           {l.kind === 'narration'
             ? <button className={l.invented ? 'tag made' : 'tag'} title="Bấm để đổi giữa sự thật và hư cấu" onClick={() => editLine(l.id, { invented: !l.invented })}>{l.invented ? 'hư cấu' : 'sự thật'}</button>
             : <span className="tag made">lời thoại</span>}
-          <button aria-label={`Đưa câu ${i + 1} lên`} disabled={i === 0} onClick={() => editLines((lines) => swap(lines, i, i - 1))}>↑</button>
-          <button aria-label={`Đưa câu ${i + 1} xuống`} disabled={i === beat.lines.length - 1} onClick={() => editLines((lines) => swap(lines, i, i + 1))}>↓</button>
+          <button aria-label={`Đưa câu ${i + 1} lên`} disabled={i === 0} onClick={() => editLines((lines) => shift(lines, l.id, -1))}>↑</button>
+          <button aria-label={`Đưa câu ${i + 1} xuống`} disabled={i === beat.lines.length - 1} onClick={() => editLines((lines) => shift(lines, l.id, 1))}>↓</button>
           <button aria-label={`Bỏ câu ${i + 1}`} onClick={() => editLines((lines) => lines.filter((x) => x.id !== l.id))}>✕</button>
         </div>
       ))}
 
       <div className="line">
         <button onClick={() => editLines((lines) => [...lines, { id: crypto.randomUUID().slice(0, 8), kind: 'narration', speaker: NARRATOR, text: '', invented: true }])}>+ Thêm câu</button>
-        {beat.previousLines && <button onClick={() => run((d) => api.undoLines(d, beat.id))}>Lấy lại bản đã sửa</button>}
+        {beat.previousLines && <button onClick={() => runSettled(run, [beat.id], (d) => api.undoLines(d, beat.id))}>Lấy lại bản đã sửa</button>}
         <details>
           <summary>Gắn sự kiện</summary>
           {research.facts.map((f, i) => (
             <label key={f.id} className="check">
-              <input type="checkbox" checked={beat.factIds.includes(f.id)} onChange={(e) => change({ factIds: e.target.checked ? [...beat.factIds, f.id] : beat.factIds.filter((x) => x !== f.id) })} />
+              <input type="checkbox" checked={beat.factIds.includes(f.id)} onChange={({ target: { checked } }) => change((b) => ({ factIds: [...b.factIds.filter((x) => x !== f.id), ...(checked ? [f.id] : [])] }))} />
               {i + 1}. {f.text}
             </label>
           ))}
         </details>
       </div>
       <div className="line">
-        <DraftText id={`${beat.id}-note`} label={`Nhận xét cho AI về ý ${index + 1}`} placeholder="Nhận xét cho AI, ví dụ: ngắn hơn, cho anh lính cãi lại sếp" saved={beat.note ?? ''} save={(note) => run((d) => api.noteBeat(d, beat.id, note))} />
+        <DraftText group={beat.id} id={`${beat.id}-note`} label={`Nhận xét cho AI về ý ${index + 1}`} placeholder="Nhận xét cho AI, ví dụ: ngắn hơn, cho anh lính cãi lại sếp" saved={beat.note ?? ''} save={(note) => run((d) => api.noteBeat(d, beat.id, note))} />
         {beat.approved
           ? <button onClick={() => run((d) => api.approveBeat(d, beat.id, false))}>Bỏ duyệt</button>
-          : <button className="main" disabled={!ready} onClick={() => run((d) => api.approveBeat(d, beat.id, true))}>{beat.stale ? 'Duyệt lại' : 'Duyệt ý này'}</button>}
+          : <button className="main" disabled={!ready} onClick={approve}>{beat.stale ? 'Duyệt lại' : 'Duyệt ý này'}</button>}
       </div>
     </article>
   )
