@@ -4,6 +4,7 @@ name: Phát hành
 on:
   push:
     tags: ['v*']
+    branches: [desktop-app] # tạm, để thử bộ cài trước khi gộp
   workflow_dispatch:
 
 permissions:
