@@ -81,17 +81,19 @@ const ownerOnly = [
   ...['accept', 'decline', 'scenes', 'note', 'approve'].map((x) => `/episodes/SLUG/board/BEAT/${x}`),
   '/characters/x/base', '/characters/x/review', '/styles/x/pick',
 ]
-test.each(ownerOnly)('%s trả 403 khi agent gọi, và dữ liệu không đổi', async (path) => {
+test('mọi đường dẫn của chủ kênh trả 403 khi agent gọi, và dữ liệu không đổi', async () => {
   const s = (await kit.script.get(kit.slug))!
   const [beat] = s.beats
   const before = await ok(`/episodes/${kit.slug}`)
   // Dữ liệu hợp lệ cho mọi đường dẫn, để chỉ có chốt chặn mới ngăn được.
-  const body = {
-    voice: 'x', angleId: 'g2', replace: true, beats: [beat], stagingId: beat!.stagings[0]!.id, discardEdits: true, lines: [], note: 'x', approved: false, scenes: [],
-    rev: path.includes('board') || path === '/profile' ? 0 : path.endsWith('angle') ? before.research.rev : s.rev,
+  for (const path of ownerOnly) {
+    const body = {
+      voice: 'x', angleId: 'g2', replace: true, beats: [beat], stagingId: beat!.stagings[0]!.id, discardEdits: true, lines: [], note: 'x', approved: false, scenes: [],
+      rev: path.includes('board') || path === '/profile' ? 0 : path.endsWith('angle') ? before.research.rev : s.rev,
+    }
+    const res = await call(path.replace('SLUG', kit.slug).replace('BEAT', beat!.id), body, { 'x-paper-puppet-actor': 'agent' })
+    expect(res, path).toEqual({ status: 403, body: { error: 'Việc này chỉ chủ kênh làm được trên trang' } })
   }
-  const res = await call(path.replace('SLUG', kit.slug).replace('BEAT', beat!.id), body, { 'x-paper-puppet-actor': 'agent' })
-  expect(res).toEqual({ status: 403, body: { error: 'Việc này chỉ chủ kênh làm được trên trang' } })
   expect(await ok(`/episodes/${kit.slug}`)).toEqual(before)
   expect((await kit.profiles.get('lich-su-hai')).rev).toBe(0)
 })

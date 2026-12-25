@@ -2,15 +2,17 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { coreExpressions, request, requestImage } from '../client/request.ts'
+import { EPISODE_INSTRUCTIONS, addEpisodeTools } from './episodeTools.ts'
 
 const MAX_VIEW = 1024
-const INSTRUCTIONS = `Paper Puppet thiết kế style và nhân vật cắt giấy đồng nhất cho video YouTube, vẽ bằng ComfyUI.
+const INSTRUCTIONS = `Paper Puppet giúp làm video YouTube cắt giấy: viết kịch bản, thiết kế style và nhân vật đồng nhất, vẽ bằng ComfyUI.
 - Chủ kênh duyệt hình và chọn hình gốc trên trang http://127.0.0.1:4310. Không có công cụ duyệt: hãy mời chủ kênh vào trang.
 - Gọi check_comfyui trước khi vẽ. Nếu có problems thì báo chủ kênh, đừng vẽ thử. Không tự tải model.
 - Vẽ chạy nền: công cụ vẽ trả về ngay, xem tiến độ bằng list_jobs. ComfyUI tắt thì việc tự chờ, đừng gửi lại.
 - Chỉ gọi lock_style khi chủ kênh đã nói rõ chọn style nào.
 - Gọi list_characters trước khi tạo, để không tạo trùng nhân vật.
-- Mô tả và nhận xét gửi cho model vẽ nên viết bằng tiếng Anh, cụ thể. Không tả nét vẽ hay màu nền: style đã khóa lo phần đó. Tránh trang phục màu hồng cánh sen vì màu đó dùng để tách nền.`
+- Mô tả và nhận xét gửi cho model vẽ nên viết bằng tiếng Anh, cụ thể. Không tả nét vẽ hay màu nền: style đã khóa lo phần đó. Tránh trang phục màu hồng cánh sen vì màu đó dùng để tách nền.
+${EPISODE_INSTRUCTIONS}`
 
 const Id = z.string().min(1)
 const Note = z.string().optional().describe('Nhận xét bằng tiếng Anh, ví dụ "bigger hat, goofier face"')
@@ -95,6 +97,8 @@ export function createMcpServer(baseUrl: string): McpServer {
     const names = expression === 'all' ? await coreExpressions(baseUrl) : [expression]
     return drawAll(names.map((n) => at('characters', slug, `/expressions/${encodeURIComponent(n)}`)), { note })
   })
+
+  addEpisodeTools(tool, { get, post })
 
   server.registerTool('view_image', {
     description: 'Xem một hình theo đường dẫn "file" hoặc "cutoutFile". Hình có thể được thu nhỏ; kích thước thật nằm ở original.',

@@ -1,0 +1,70 @@
+import { z } from 'zod'
+import { AngleSchema, CastMemberSchema, CitationSchema, FactSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail } from '../shared/episode.ts'
+
+export const EPISODE_INSTRUCTIONS = `
+Làm kịch bản (không cần ComfyUI). Bạn chỉ đề xuất; chủ kênh chọn, sửa và duyệt ở tab Kịch bản.
+- Đọc get_channel_profile trước: giọng kể, kiểu hài, điều cần tránh.
+- Mở nguồn ra đọc rồi mới ghi sự kiện; quote chép nguyên văn từ nguồn. Không mở được thì không dùng, không tìm ra thì nói là không tìm ra.
+- Đưa 3 góc kể khác nhau thật sự (khác người kể, câu hỏi hoặc mâu thuẫn), rồi mời chủ kênh chọn.
+- Mỗi ý 2-3 cách diễn khác nhau về tình huống: ai muốn gì, ai cản, câu chốt bất ngờ nằm ở cuối, đọc to không gượng.
+- Mọi chi tiết thêm vào để gây cười phải có invented: true. Câu đùa không được làm người xem hiểu sai kết quả thật.
+- Có note của chủ kênh thì sửa đúng theo đó, ghi reply và gửi answeredNote chép nguyên văn note.
+- Dừng lại ở ba chỗ: chọn góc kể, duyệt lời, duyệt cảnh. Chỉ chia cảnh cho ý đã duyệt lời.`
+
+type Tool = <S extends z.ZodRawShape>(name: string, description: string, inputSchema: S, readOnlyHint: boolean, run: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) => void
+interface Api { get: (path: string) => Promise<any>; post: (path: string, body?: object) => Promise<any> }
+
+const Id = z.string().min(1)
+const Slug = Id.describe('slug của tập, xem list_episodes')
+const Beat = Id.describe('id của ý, xem get_episode phần script')
+const AnsweredNote = z.string().optional().describe('Chép nguyên văn note của chủ kênh mà lần gửi này trả lời')
+
+function part({ episode, research, script, board }: EpisodeDetail, name: 'research' | 'script' | 'storyboard'): object {
+  if (name === 'research') return { episode, ...research }
+  if (!script) return { episode, message: 'Chưa có kịch bản: chủ kênh cần chọn góc kể trên trang.' }
+  if (name === 'script') return { episode, ...script, beats: script.beats.map(({ approvedBasis, previousLines, ...beat }) => beat) }
+  return { episode, cast: script.cast, beats: board.beats.map(({ basis, approvedBasis, ...beat }) => beat) }
+}
+
+export function addEpisodeTools(tool: Tool, { get, post }: Api): void {
+  const at = (slug: string, rest = '') => `/api/episodes/${encodeURIComponent(slug)}${rest}`
+  const beatAt = (slug: string, beat: string, rest: string) => at(slug, `/beats/${encodeURIComponent(beat)}/${rest}`)
+  const saved = { saved: true, next: 'Mời chủ kênh xem ở tab Kịch bản trên trang.' }
+
+  tool('get_channel_profile', 'Hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, luật tư liệu. Đọc trước khi viết.', {}, true, () => get('/api/profile'))
+  tool('list_episodes', 'Danh sách các tập.', {}, true, () => get('/api/episodes'))
+  tool('get_episode', 'Một phần của tập: research (nguồn, sự kiện, góc kể), script (ý, cách diễn, lời, nhận xét) hoặc storyboard (cảnh).', {
+    slug: Slug, part: z.enum(['research', 'script', 'storyboard']),
+  }, true, async ({ slug, part: name }) => part(await get(at(slug)), name))
+  tool('get_drawing_needs', 'Những gì storyboard cần mà chưa có: nhân vật, biểu cảm, nền, đạo cụ.', { slug: Slug }, true, async ({ slug }) => (await get(at(slug))).needs)
+
+  tool('create_episode', 'Tạo tập mới. Mặc định nhắm 3-5 phút.', {
+    title: Id, topic: Id, minMinutes: z.number().positive().optional(), maxMinutes: z.number().positive().optional(),
+  }, false, (args) => post('/api/episodes', args))
+  tool('add_research', 'Thêm nguồn, sự kiện và góc kể. Chỉ thêm, không sửa mục cũ. Sai một mục thì cả lô không được ghi.', {
+    slug: Slug, sources: z.array(SourceSchema).optional(), facts: z.array(FactSchema).optional().describe('Mỗi sự kiện cần trích dẫn: sourceId và quote nguyên văn, tối đa 300 ký tự'),
+    angles: z.array(AngleSchema).optional().describe('Mỗi góc kể 3-15 ý, mỗi ý dẫn ít nhất một sự kiện'),
+  }, false, async ({ slug, ...batch }) => {
+    const { sources, facts, angles } = await post(at(slug, '/research'), batch)
+    return { ...saved, total: { sources: sources.length, facts: facts.length, angles: angles.length } }
+  })
+  tool('correct_fact', 'Sửa một sự kiện bị sai. Ý và cảnh dùng nó sẽ được đánh dấu đã cũ.', {
+    slug: Slug, id: Id, text: z.string().optional(), citations: z.array(CitationSchema).optional(), disputed: z.boolean().optional(),
+  }, false, async ({ slug, id, ...change }) => {
+    const { facts } = await post(at(slug, `/facts/${encodeURIComponent(id)}`), change)
+    return facts.find((f: { id: string }) => f.id === id)
+  })
+  tool('propose_stagings', 'Đề xuất 1-3 cách diễn cho một ý. Không đổi lời đang dùng. Trả về các id cách diễn của ý.', {
+    slug: Slug, beat: Beat, stagings: z.array(StagingInputSchema),
+    cast: z.array(CastMemberSchema).optional().describe('Nhân vật mới trong lời thoại; description tả ngoại hình bằng tiếng Anh'), answeredNote: AnsweredNote,
+  }, false, async ({ slug, beat, ...batch }) => {
+    const { beats } = await post(beatAt(slug, beat, 'stagings'), batch)
+    return { ...saved, stagings: beats.find((b: { id: string }) => b.id === beat).stagings.map((s: { id: string }) => s.id) }
+  })
+  tool('propose_scenes', 'Đề xuất cảnh cho một ý đã duyệt lời. lineIds của các cảnh phải đủ và đúng thứ tự các câu của ý.', {
+    slug: Slug, beat: Beat, scenes: z.array(SceneInputSchema), answeredNote: AnsweredNote,
+  }, false, async ({ slug, beat, ...batch }) => {
+    await post(beatAt(slug, beat, 'scenes'), batch)
+    return saved
+  })
+}

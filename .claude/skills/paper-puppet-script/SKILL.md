@@ -1,0 +1,82 @@
+---
+name: paper-puppet-script
+description: Dùng khi chủ kênh muốn làm một tập phim, tìm tư liệu, chọn góc kể, viết hoặc sửa kịch bản, chia cảnh (storyboard), hay sửa theo nhận xét ở tab Kịch bản.
+---
+
+# Kịch bản và storyboard của Paper Puppet
+
+Mọi thao tác đi qua `npx tsx src/cli/main.ts <lệnh>`, dưới đây viết tắt là `pup <lệnh>`. Server phải đang chạy (`npm start`). Trang duyệt: http://127.0.0.1:4310, tab **Kịch bản**. Bước này không cần ComfyUI.
+
+Bạn chỉ **đề xuất**. Chọn góc kể, chọn cách diễn, sửa lời và duyệt là việc của chủ kênh trên trang. Server từ chối nếu bạn thử làm thay.
+
+## 1. Tư liệu và góc kể
+1. `pup ep profile`: đọc giọng kể, kiểu hài, điều cần tránh và luật tư liệu. Mọi thứ viết ra phải theo hồ sơ này.
+2. `pup ep new --name "<tên>" --topic "<chủ đề>"`, hoặc `pup ep list` nếu tập đã có.
+3. Tìm nguồn và **mở ra đọc**. `quote` chép nguyên văn từ trang đã mở, tối đa 300 ký tự. Trang không mở được thì không dùng làm nguồn. Tìm không ra thì nói với chủ kênh là không tìm ra; không ghi theo trí nhớ. Chỗ các nguồn nói khác nhau thì `disputed: true`.
+4. Đưa 3 góc kể khác nhau thật sự: khác người kể, khác câu hỏi, hoặc khác mâu thuẫn. Đổi tên cho cùng một cách kể thì không tính. Mỗi góc có 3-15 ý, mỗi ý dẫn ít nhất một sự kiện.
+5. Ghi ra file JSON rồi `pup ep research <tập> --file <file>`. `id` tự đặt, chữ thường không dấu. Gửi nhiều lần được, mỗi lần chỉ thêm mục mới.
+6. ✋ Dừng. Mời chủ kênh chọn góc kể trên trang.
+
+```json
+{
+  "sources": [{ "id": "nguon-1", "title": "Tên trang hoặc tên sách", "url": "https://example.org/bai-viet" }],
+  "facts": [{ "id": "dong-coc", "text": "Ngô Quyền cho đóng cọc nhọn xuống lòng sông.", "citations": [{ "sourceId": "nguon-1", "quote": "Câu chép nguyên văn từ nguồn." }], "disputed": false }],
+  "angles": [{
+    "id": "thuy-trieu", "title": "Dòng sông có giờ tan ca", "hook": "Có người mang cả hạm đội đi mà quên hỏi giờ nước rút.", "summary": "Kể theo con nước, từ lúc nước lên tới lúc nước rút.",
+    "outline": [
+      { "id": "nuoc-len", "idea": "Nước lên, thuyền địch vào sông", "factIds": ["dong-coc"] },
+      { "id": "nuoc-dung", "idea": "Hai bên nhìn nhau", "factIds": ["dong-coc"] },
+      { "id": "nuoc-rut", "idea": "Nước rút, bãi cọc lộ ra", "factIds": ["dong-coc"] }
+    ]
+  }]
+}
+```
+
+Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citations` hoặc `disputed`. Ý và cảnh dùng nó sẽ tự báo "đã cũ".
+
+## 2. Lời
+1. `pup ep show <tập>`: lấy `id` của từng ý, và `note` nếu chủ kênh có nhận xét.
+2. Mỗi ý viết 2-3 cách diễn khác nhau về **tình huống**, theo khung: sự kiện → tình huống có nhân vật và mâu thuẫn → câu chốt.
+3. Tự hỏi trước khi gửi: Ai muốn gì? Ai cản? Câu chốt có bất ngờ không, và có nằm ở cuối không? Đọc to lên có gượng không? Bỏ hết câu giải thích thì còn vui không? Trả lời không được thì viết lại.
+4. `invented: true` cho mọi câu thêm vào để gây cười. `false` nghĩa là "đây là sự thật, có sự kiện chứng minh". Câu đùa không được làm người xem hiểu sai kết quả hay nguyên nhân thật.
+5. `narration` luôn do `nguoi-dan-chuyen` nói. Nhân vật khác nói bằng `dialogue`, và phải có trong `cast`. `slug` là tên viết thường không dấu, nối bằng gạch ngang; `description` tả ngoại hình bằng tiếng Anh để vẽ.
+6. `pup ep stage <tập> <ý> --file <file>`. Tổng thời lượng ước tính nằm ở `script.seconds`, đích là 3-5 phút trừ khi tập ghi khác.
+7. ✋ Dừng. Mời chủ kênh chọn, sửa và duyệt lời.
+
+```json
+{
+  "cast": [{ "slug": "linh-canh", "name": "Lính Canh", "description": "a sleepy scrawny soldier, straw conical hat, olive tunic" }],
+  "stagings": [{
+    "situation": "Lính canh báo tin nước rút như báo hết giờ làm", "conflict": "Sếp muốn họp tiếp, dòng sông muốn tan ca", "punchline": "Dòng sông không làm thêm giờ",
+    "lines": [
+      { "kind": "narration", "speaker": "nguoi-dan-chuyen", "text": "Dưới lòng sông đã có sẵn một bãi cọc.", "invented": false },
+      { "kind": "dialogue", "speaker": "linh-canh", "text": "Sếp ơi, sông xin về sớm ạ.", "invented": true }
+    ]
+  }]
+}
+```
+
+Ý có `note`: mỗi cách diễn phải có `reply`, một câu nói bạn đã sửa theo nhận xét ra sao. Gửi kèm `"answeredNote": "<chép nguyên văn note đã đọc>"` để nhận xét được đánh dấu là đã trả lời.
+
+## 3. Cảnh
+1. Chỉ chia cảnh cho ý có `approved: true`.
+2. Mỗi ý 1-6 cảnh, mỗi cảnh tối đa 4 nhân vật. `lineIds` lấy từ `beats[].lines[].id`: đủ mọi câu, không lặp, đúng thứ tự.
+3. Biểu cảm: `tinh-bo`, `venh-vao`, `so`, `tuc`, `vui`, `buon`, `ngac-nhien`, `nghi-ngo`. `position`: `left`, `center`, `right`. Nhân vật là hình giấy cắt: chỉ trượt, nhún, rung, xoay, phóng to; đừng viết động tác cần tay chân cử động.
+4. Dùng lại nền và đạo cụ giữa các cảnh, viết y hệt nhau, để ít phải vẽ.
+5. `pup ep board <tập> <ý> --file <file>`. Ý đã có cảnh thì bản mới là đề xuất chờ chủ kênh nhận. Có `note` ở cảnh thì gửi kèm `answeredNote`.
+6. ✋ Dừng. Mời chủ kênh duyệt cảnh. Sau đó `pup ep needs <tập>` cho biết còn phải vẽ gì; vẽ nhân vật theo skill `paper-puppet-characters`.
+
+```json
+{
+  "scenes": [{
+    "background": "Cửa sông lúc chiều, nước đang rút", "props": ["Bãi cọc gỗ"],
+    "actors": [{ "character": "linh-canh", "expression": "so", "position": "left", "action": "nhún liên tục" }],
+    "lineIds": ["<id câu 1>", "<id câu 2>"], "motion": "Zoom chậm vào bãi cọc"
+  }]
+}
+```
+
+## Lưu ý
+- Phần ghi `stale: true` là đã cũ: nói với chủ kênh, đừng tự làm lại khi chưa được bảo.
+- `pup ep read <tập>` in cả kịch bản để đọc một mạch.
+- Lệnh lỗi thì đọc lời báo, sửa đúng chỗ đó rồi gửi lại. Cả lô bị từ chối thì chưa có gì được ghi.

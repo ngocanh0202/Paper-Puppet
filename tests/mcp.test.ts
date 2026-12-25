@@ -74,13 +74,13 @@ test('view_image trả hình thu nhỏ kèm kích thước gốc để đặt kh
 
 test('không có công cụ nào để duyệt hay chọn hình gốc', async () => {
   const names = (await client.listTools()).tools.map((t) => t.name)
-  expect(names).toHaveLength(17)
+  expect(names).toHaveLength(26)
   expect(names.filter((n) => /approve|review|base|duyet/.test(n))).toEqual([])
 })
 
 test('công cụ chỉ đọc được đánh dấu để agent không hỏi phép thừa', async () => {
   const readOnly = (await client.listTools()).tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort()
-  expect(readOnly).toEqual(['check_comfyui', 'get_character', 'list_characters', 'list_jobs', 'list_styles', 'view_image'])
+  expect(readOnly).toEqual(['check_comfyui', 'get_channel_profile', 'get_character', 'get_drawing_needs', 'get_episode', 'list_characters', 'list_episodes', 'list_jobs', 'list_styles', 'view_image'])
 })
 
 test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớt kết nối', async () => {
@@ -95,7 +95,7 @@ test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớ
 test('chạy thật qua stdio từ thư mục khác', async () => {
   const c = new Client({ name: 'test', version: '1' })
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../scripts/mcp.mjs', import.meta.url))], cwd: tmpdir() }))
-  expect((await c.listTools()).tools).toHaveLength(17)
+  expect((await c.listTools()).tools).toHaveLength(26)
   expect(c.getInstructions()).toContain('chủ kênh')
   await c.close()
 })
