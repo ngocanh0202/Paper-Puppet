@@ -30,7 +30,7 @@ export async function startKit(opts: { voiceUrl?: string } = {}) {
   }
   return {
     comfy, ...services, lockedStyle, readyCharacter,
-    close: async () => { await services.queue.stop(); await comfy.close() },
+    close: async () => { await services.renders.stop(); await services.queue.stop(); await comfy.close() },
   }
 }
 export type Kit = Awaited<ReturnType<typeof startKit>>

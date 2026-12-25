@@ -24,7 +24,7 @@ export async function runCli(argv: string[], baseUrl: string, stdin: AsyncIterab
       name: { type: 'string' }, prompt: { type: 'string' }, ref: { type: 'string', multiple: true },
       palette: { type: 'string' }, line: { type: 'string' }, ratio: { type: 'string' },
       desc: { type: 'string' }, note: { type: 'string' }, count: { type: 'string' }, sample: { type: 'string' },
-      topic: { type: 'string' }, file: { type: 'string' }, voice: { type: 'string' },
+      topic: { type: 'string' }, file: { type: 'string' }, voice: { type: 'string' }, short: { type: 'string' }, draft: { type: 'boolean' },
     },
   })
   const [group = '', action = '', target, ...rest] = positionals
@@ -74,8 +74,8 @@ export async function runCli(argv: string[], baseUrl: string, stdin: AsyncIterab
         const result = await runEpisode({ action, target, item: rest[0], values, send, need, stdin })
         if (result !== undefined) return result
       }
-      if (group === 'voice') {
-        const result = await runVideo({ action, target, values, send, need })
+      if (group === 'voice' || group === 'cut') {
+        const result = await runVideo({ command: `${group} ${action}`, target, item: rest[0], values, send, need })
         if (result !== undefined) return result
       }
       if (group === 'cancel' && action) return send(action === 'all' ? '/api/jobs/cancel-all' : `/api/jobs/${encodeURIComponent(action)}/cancel`, {})

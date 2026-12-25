@@ -1,10 +1,8 @@
-import { fileURLToPath } from 'node:url'
-import { GlobalFonts, createCanvas, loadImage, type Canvas } from '@napi-rs/canvas'
-import { FONT, drawFrame, imageKey, imageKeys } from '../shared/draw.ts'
+import { drawFrame, imageKey, imageKeys } from '../shared/draw.ts'
 import { nameKey } from '../shared/names.ts'
-import { cutoutSprite, flatSprite, type CanvasLike, type Context2D, type Sprite } from '../shared/sprite.ts'
 import { forShort, layoutTimes, type Timeline } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
+import { contextOf, loadSprites, newCanvas } from './canvas.ts'
 import type { CharacterService } from './characters.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import type { LibraryService } from './library.ts'
@@ -14,21 +12,6 @@ import type { ShortService } from './shorts.ts'
 import type { Store } from './store.ts'
 import type { TimelineService } from './timeline.ts'
 import type { VoiceService } from './voice.ts'
-
-for (const weight of ['SemiBold', 'Bold']) GlobalFonts.registerFromPath(fileURLToPath(new URL(`../../assets/fonts/BeVietnamPro-${weight}.ttf`, import.meta.url)), FONT)
-
-export const newCanvas = (w: number, h: number): Canvas => createCanvas(w, h)
-export async function loadSprite(image: Buffer | string, cut: boolean): Promise<Sprite> {
-  const picture = await loadImage(image)
-  return cut ? cutoutSprite(picture, (w, h) => newCanvas(w, h) as unknown as CanvasLike) : flatSprite(picture)
-}
-export const contextOf = (canvas: Canvas) => canvas.getContext('2d') as unknown as Context2D
-
-/** Nạp hình cho các khóa cần dùng; khóa không có file thì bỏ qua. */
-export async function loadSprites(files: Record<string, string>, keys: string[]): Promise<Map<string, Sprite>> {
-  const loaded = await Promise.all(keys.filter((k) => files[k]).map(async (k) => [k, await loadSprite(files[k]!, !k.startsWith('bg:'))] as const))
-  return new Map(loaded)
-}
 
 export class FrameService {
   constructor(

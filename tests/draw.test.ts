@@ -1,6 +1,6 @@
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { loadSprite, newCanvas } from '../src/server/frames.ts'
+import { loadSprite, newCanvas } from '../src/server/canvas.ts'
 import { boundsOf, captionPages, drawFrame, effectAt, wrapCaption, type FrameInput } from '../src/shared/draw.ts'
 import type { Sprite } from '../src/shared/sprite.ts'
 import type { Clip, Timeline, TimelineScene } from '../src/shared/timeline.ts'

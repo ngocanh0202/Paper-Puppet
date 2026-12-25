@@ -128,6 +128,11 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   const frame = (await client.callTool({ name: 'view_frame', arguments: { slug, at: 0.5, width: 320 } })) as { content: { type: string; mimeType: string }[] }
   expect(frame.content[0]).toMatchObject({ type: 'image', mimeType: 'image/png' })
   expect((await json('get_video_assets', { slug })).missing).toContain('Nền "Trại đêm"')
+  expect((await json('check_render', { slug })).blockers).toHaveLength(1)
+  const movie = await json('start_render', { slug, draft: true, width: 160 })
+  await kit.renders.idle()
+  expect((await json('list_renders', { slug }))[0]).toMatchObject({ id: movie.id, state: 'done' })
+  await json('cancel_render', { slug, id: movie.id })
   // Style và nhân vật
   await json('check_comfyui')
   await json('seed_styles')

@@ -14,10 +14,12 @@ Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu,
 - Chỉnh xong thì xem lại bằng view_frame ở đầu, giữa và cuối cảnh.
 - Đọc chỉ dẫn action, motion trong storyboard rồi chỉnh bằng edit_timeline. Trường trong locked là chủ kênh đã tự chỉnh, đừng đụng tới.
 - Hiệu ứng: ${Object.entries(EFFECTS).map(([k, v]) => `${k} (${v})`).join(', ')}. duration 0 là tới hết khối.
+- Xuất bản nháp cho chủ kênh xem trước; bản thật (draft: false) chỉ khi chủ kênh đã đồng ý với bản nháp.
 - Bản thu của chủ kênh luôn được ưu tiên: file hay giọng AI bạn thêm sau không thay nó.`
 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập')
+const ShortId = z.string().optional().describe('id của bản short, xem get_episode phần shorts')
 const AUDIO = ['.wav', '.mp3', '.m4a', '.webm', '.ogg']
 
 export const Patches = z.array(ClipPatchSchema).min(1).describe('Mỗi mục sửa một khối: { sceneId, id, set }. Xóa: { sceneId, id, remove: true }. Thêm: { sceneId, track, set: { start, duration, ref, ... }, after? }. Khoảng nghỉ cuối cảnh: { sceneId, tail }. Giờ tính bằng giây từ đầu cảnh')
@@ -71,6 +73,13 @@ export function addVideoTools(tool: Tool, { get, post, upload }: Api): void {
     const { timeline, overlaps }: TimelineView = await post(at(slug, 'timeline/edit'), body)
     return { saved: true, rev: timeline.rev, overlaps }
   })
+  tool('check_render', 'Xem trước khi xuất: blockers chặn bản thật, warnings chỉ để biết. Có shortId thì kiểm tra bản short đó.', { slug: Slug, shortId: ShortId }, true, ({ slug, shortId }) =>
+    get(at(slug, `render-check${shortId ? `?short=${encodeURIComponent(shortId)}` : ''}`)))
+  tool('start_render', 'Xuất MP4: video dài 1920x1080, hoặc bản short dọc 1080x1920 nếu có shortId. draft: true cho phép thiếu hình và có chữ NHÁP. Chạy nền, mỗi lần một video; xem tiến độ bằng list_renders.', {
+    slug: Slug, shortId: ShortId, draft: z.boolean(), width: z.number().int().min(160).max(1920).optional().describe('Bề ngang nhỏ hơn thì xuất nháp nhanh hơn'),
+  }, false, ({ slug, ...body }) => post(at(slug, 'renders'), body))
+  tool('list_renders', 'Các bản đã và đang xuất: trạng thái, tiến độ 0-1, đường dẫn file trong data/, đã cũ hay chưa.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'renders')))
+  tool('cancel_render', 'Hủy một bản đang xuất hoặc đang chờ. File đã xuất xong không bị xóa.', { slug: Slug, id: Id }, false, ({ slug, id }) => post(at(slug, `renders/${encodeURIComponent(id)}/cancel`)))
   tool('add_voice_file', `Thêm một file tiếng có sẵn trên máy này làm bản thu của một câu (${AUDIO.join(', ')}). Tối đa 60 giây và 20 MB.`, {
     slug: Slug, lineId: Id, path: Id.describe('Đường dẫn tuyệt đối tới file'),
   }, false, async ({ slug, lineId, path }) => {

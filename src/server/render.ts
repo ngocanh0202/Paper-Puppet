@@ -1,0 +1,278 @@
+import { once } from 'node:events'
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { availableParallelism } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { Worker } from 'node:worker_threads'
+import { effectAt, imageKeys } from '../shared/draw.ts'
+import { RenderSchema, type Render, type RenderCheck, type RenderIssue, type RenderView } from '../shared/render.ts'
+import { FPS, layoutTimes, totalSeconds, type Timeline } from '../shared/timeline.ts'
+import { chosenTake, type VideoAssets } from '../shared/voice.ts'
+import { mutate } from './assets.ts'
+import { ffmpeg, mixAudio, probe, type SoundPart } from './audio.ts'
+import { InvalidError, NotFoundError } from './errors.ts'
+import type { FrameService } from './frames.ts'
+import type { Chunk, WorkerInput, WorkerReply } from './renderWorker.ts'
+import { hash, newId, type ScriptService } from './script.ts'
+import type { ShortService } from './shorts.ts'
+import type { Store } from './store.ts'
+import type { StoryboardService } from './storyboard.ts'
+import type { TimelineService } from './timeline.ts'
+import type { VoiceService } from './voice.ts'
+
+const MAX_SHORT_SECONDS = 180
+const CHUNK_SECONDS = 20
+const THREADS = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 3)))
+const TSX = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href
+const DIED = 'Server đã tắt giữa chừng. Hãy xuất lại'
+
+interface Task { slug: string; render: Render; input: WorkerInput; voices: Record<string, string>; chunkSeconds: number; threads: number; abort: AbortController }
+
+const linesOf = (t: Timeline) => new Set(t.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'voice').map((c) => c.ref)))
+/** Chỉ tính hình và giọng mà timeline này thật sự dùng. */
+function basisOf(timeline: Timeline, { images, voices }: VideoAssets): string {
+  const pick = (all: Record<string, string>, keys: Iterable<string | undefined>) => [...keys].map((k) => all[k ?? ''] ?? null)
+  return hash([timeline.scenes, pick(images, imageKeys(timeline)), pick(voices, linesOf(timeline))])
+}
+
+/** Xuất MP4, mỗi lần một video. */
+export class RenderService {
+  private readonly tasks: Task[] = []
+  private running?: Promise<void>
+
+  constructor(
+    private readonly store: Store, private readonly script: ScriptService, private readonly board: StoryboardService,
+    private readonly voice: VoiceService, private readonly timelines: TimelineService, private readonly shorts: ShortService, private readonly frames: FrameService,
+  ) {}
+
+  async check(slug: string, shortId?: string): Promise<RenderCheck> {
+    const view = await this.timelines.get(slug)
+    if (!view) return { blockers: [{ message: 'Chưa dựng timeline', go: 'timeline' }], warnings: [] }
+    const cut = await this.frames.timeline(slug, shortId)
+    const [assets, script, board, voice, { shorts }] = await Promise.all([
+      this.frames.assets(slug, cut), this.script.get(slug), this.board.get(slug), this.voice.get(slug), this.shorts.get(slug),
+    ])
+    const blockers: RenderIssue[] = []
+    if (!cut.scenes.length) blockers.push({ message: shortId ? 'Không câu nào của bản short nằm trong timeline' : 'Timeline đang trống', go: 'timeline' })
+    const { missing } = assets
+    if (missing.length) {
+      const more = missing.length > 5 ? ` và ${missing.length - 5} hình khác` : ''
+      blockers.push({ message: `Còn thiếu ${missing.length} hình đã duyệt: ${missing.slice(0, 5).join(', ')}${more}`, go: 'library' })
+    }
+    const warnings: RenderIssue[] = []
+    const warn = (count: number, message: string, go: RenderIssue['go']) => { if (count) warnings.push({ message: message.replace('#', String(count)), go }) }
+    if (view.stale) warnings.push({ message: 'Timeline đã cũ: giọng, lời hoặc cảnh đã đổi. Hãy cập nhật timeline', go: 'timeline' })
+    if (!shortId) warn(view.unplaced, '# câu chưa nằm trong cảnh nào nên không có trong video', 'script')
+    const used = linesOf(cut)
+    const lines = voice.lines.filter((l) => used.has(l.lineId))
+    warn(lines.filter((l) => !l.chosen).length, '# câu chưa có giọng', 'voice')
+    warn(lines.filter((l) => l.stale).length, '# câu có giọng đã cũ, không khớp lời hiện tại', 'voice')
+    warn(lines.filter((l) => chosenTake(l)?.nonCommercial).length, 'Có # câu dùng giọng không được phép kiếm tiền', 'voice')
+    const beats = new Set(cut.scenes.map((s) => s.beatId))
+    warn(script!.beats.filter((b) => beats.has(b.id) && !b.approved).length, '# ý có lời chưa duyệt', 'script')
+    warn(board.beats.filter((b) => beats.has(b.beatId) && !b.approved).length, '# ý có cảnh chưa duyệt', 'script')
+    if (shortId && !shorts.find((s) => s.id === shortId)!.approved) warnings.push({ message: 'Bản short này chưa duyệt', go: 'script' })
+    if (shortId && totalSeconds(cut) > MAX_SHORT_SECONDS) warnings.push({ message: 'Dài quá 3 phút, YouTube sẽ không coi là Shorts', go: 'script' })
+    const scenes = new Set(cut.scenes.map((s) => s.id))
+    for (const { sceneId, message } of view.overlaps) if (scenes.has(sceneId)) warnings.push({ message, sceneId, go: 'timeline' })
+    return { blockers, warnings }
+  }
+
+  async start(slug: string, { shortId, draft, width: wanted }: { shortId?: string; draft: boolean; width?: number }, speed: { chunkSeconds?: number; threads?: number } = {}): Promise<Render> {
+    const { blockers } = await this.check(slug, shortId)
+    const stop = draft ? blockers.filter((b) => b.go === 'timeline') : blockers
+    if (stop.length) throw new InvalidError(`Chưa xuất được. ${stop.map((b) => b.message).join('. ')}`)
+    const timeline = await this.frames.timeline(slug, shortId)
+    const assets = await this.frames.assets(slug, timeline)
+    const width = Math.round((wanted ?? (shortId ? 1080 : 1920)) / 2) * 2
+    const height = Math.round((shortId ? (width * 16) / 9 : (width * 9) / 16) / 2) * 2
+    const title = shortId ? (await this.shorts.get(slug)).shorts.find((s) => s.id === shortId)!.title : 'Video dài'
+    const id = newId()
+    const render = await this.store.write<Render>(this.path(slug, id), {
+      rev: 0, id, shortId, title, draft, state: 'waiting', progress: 0, width, height, seconds: totalSeconds(timeline),
+      basis: basisOf(timeline, assets), createdAt: new Date().toISOString(),
+    }, 0)
+    const absolute = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([k, f]) => [k, this.store.mediaPath(f)]))
+    this.tasks.push({
+      slug, render, voices: absolute(assets.voices), abort: new AbortController(), threads: speed.threads ?? THREADS, chunkSeconds: speed.chunkSeconds ?? CHUNK_SECONDS,
+      input: { timeline, files: absolute(assets.images), mouths: assets.mouths, names: assets.names, width, height, draft },
+    })
+    const saved = structuredClone(render)
+    this.wake()
+    return saved
+  }
+
+  /** Mới nhất đứng đầu. */
+  async list(slug: string): Promise<RenderView[]> {
+    const saved = await this.saved(slug)
+    const now = new Map<string | undefined, string | null>()
+    for (const { shortId } of saved) if (!now.has(shortId)) now.set(shortId, await this.currentBasis(slug, shortId))
+    return saved.map(({ basis, rev, ...r }) => ({
+      ...r, progress: this.tasks.find((t) => t.render.id === r.id)?.render.progress ?? r.progress, outdated: basis !== now.get(r.shortId),
+    }))
+  }
+
+  async cancel(slug: string, id: string): Promise<void> {
+    const task = this.tasks.find((t) => t.slug === slug && t.render.id === id)
+    if (!task) {
+      if ((await this.saved(slug)).some((r) => r.id === id)) return
+      throw new NotFoundError('Không có bản xuất này')
+    }
+    task.abort.abort()
+    await this.update(task, { state: 'cancelled' })
+  }
+
+  idle = async (): Promise<void> => { while (this.running) await this.running }
+
+  async stop(): Promise<void> {
+    for (const { abort } of this.tasks) abort.abort()
+    await this.idle()
+  }
+
+  /** Lúc khởi động: bản đang dở từ lần chạy trước không thể tiếp tục. */
+  async recover(): Promise<void> {
+    for (const slug of await this.store.list('episodes')) {
+      for (const { id, state } of await this.saved(slug)) {
+        if (state !== 'waiting' && state !== 'running') continue
+        await this.clean(slug, id)
+        await mutate(this.store, this.path(slug, id), RenderSchema, (r) => void Object.assign(r, { state: 'failed', error: DIED }))
+      }
+    }
+  }
+
+  private async currentBasis(slug: string, shortId?: string): Promise<string | null> {
+    try {
+      const timeline = await this.frames.timeline(slug, shortId)
+      return basisOf(timeline, await this.frames.assets(slug, timeline))
+    } catch (e) {
+      if (e instanceof InvalidError || e instanceof NotFoundError) return null
+      throw e
+    }
+  }
+
+  private async saved(slug: string): Promise<Render[]> {
+    const names = (await this.store.list(`episodes/${slug}/renders`)).filter((f) => f.endsWith('.json'))
+    const all = await Promise.all(names.map((f) => this.store.read(`episodes/${slug}/renders/${f}`, RenderSchema)))
+    return all.flatMap((r) => r ?? []).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  private wake(): void {
+    this.running ??= this.run().finally(() => {
+      this.running = undefined
+      if (this.tasks.length) this.wake()
+    })
+  }
+
+  private async run(): Promise<void> {
+    for (let task = this.tasks[0]; task; task = this.tasks[0]) {
+      const { slug, render, abort } = task
+      try {
+        abort.signal.throwIfAborted()
+        await this.update(task, { state: 'running' })
+        const file = await this.export(task)
+        await this.update(task, { state: 'done', progress: 1, file })
+      } catch (e) {
+        await this.clean(slug, render.id).catch((x) => console.error('Không xóa được file tạm của bản xuất:', x))
+        // Không ghi được trạng thái (ổ đĩa đầy) thì hàng đợi vẫn phải chạy tiếp; lần khởi động sau sẽ đánh dấu bản này bị lỗi.
+        await this.update(task, abort.signal.aborted ? { state: 'cancelled' } : { state: 'failed', error: (e as Error).message })
+          .catch((x) => console.error('Không ghi được trạng thái bản xuất:', x))
+      }
+      this.tasks.splice(this.tasks.indexOf(task), 1)
+    }
+  }
+
+  private async export(task: Task): Promise<string> {
+    const { slug, render: { id, seconds }, input, abort: { signal } } = task
+    const frames = Math.round(seconds * FPS)
+    const dir = this.store.mediaPath(this.temp(slug, id))
+    const part = this.store.mediaPath(`episodes/${slug}/renders/${id}.part.mp4`)
+    const file = `episodes/${slug}/renders/${id}.mp4`
+    await mkdir(dir, { recursive: true })
+    const size = Math.max(1, Math.round(task.chunkSeconds * FPS))
+    const chunks: Chunk[] = Array.from({ length: Math.ceil(frames / size) }, (_, i) =>
+      ({ from: i * size, to: Math.min(frames, (i + 1) * size), file: join(dir, `${i}.mp4`) }))
+    // Một bên hỏng thì dừng bên kia luôn.
+    const both = new AbortController()
+    const stop = AbortSignal.any([signal, both.signal])
+    const audio = join(dir, 'audio.m4a')
+    const work = [this.draw(task, chunks, frames, stop), mixAudio(soundParts(input.timeline, task.voices), frames / FPS, audio, stop)]
+    await Promise.all(work).catch(async (e) => {
+      both.abort()
+      await Promise.allSettled(work)
+      throw e
+    })
+    const list = join(dir, 'list.txt')
+    await writeFile(list, chunks.map((_, i) => `file '${i}.mp4'`).join('\n'))
+    await ffmpeg(['-y', '-f', 'concat', '-i', list, '-i', audio, '-map', '0:v', '-map', '1:a', '-c', 'copy', '-movflags', '+faststart', '-f', 'mp4', part])
+    const made = await probe(part)
+    if (made.frames !== frames || Math.abs(made.seconds - seconds) > 0.1) throw new Error(`File xuất ra dài ${made.seconds} giây, đáng lẽ ${seconds.toFixed(2)} giây`)
+    signal.throwIfAborted()
+    await rename(part, this.store.mediaPath(file))
+    await rm(dir, { recursive: true, force: true })
+    return file
+  }
+
+  /** Chia đoạn cho các luồng vẽ; luồng nào xong thì nhận đoạn kế tiếp. */
+  private async draw(task: Task, chunks: Chunk[], total: number, signal: AbortSignal): Promise<void> {
+    const waiting = [...chunks]
+    let drawn = 0
+    await Promise.all(Array.from({ length: Math.min(task.threads, chunks.length) }, async () => {
+      const worker = new Worker(new URL('./renderWorker.ts', import.meta.url), { workerData: task.input, execArgv: ['--import', TSX] })
+      const exited = once(worker, 'exit')
+      let fail = (_: Error) => {}
+      const stop = () => {
+        fail(new Error('Đã hủy'))
+        // Báo luồng tự dừng ffmpeg của nó rồi thoát, để không còn ai giữ file tạm.
+        worker.postMessage('stop')
+      }
+      signal.addEventListener('abort', stop)
+      try {
+        for (let chunk = waiting.shift(); chunk; chunk = waiting.shift()) {
+          signal.throwIfAborted()
+          await new Promise<void>((resolve, reject) => {
+            fail = reject
+            worker.on('error', reject)
+            worker.on('message', (reply: WorkerReply) => {
+              if ('frames' in reply) task.render.progress = Math.min(0.99, ++drawn / total)
+              else if ('error' in reply) reject(new Error(reply.error))
+              else resolve()
+            })
+            worker.postMessage(chunk)
+          }).finally(() => worker.removeAllListeners('message').removeAllListeners('error'))
+        }
+      } finally {
+        signal.removeEventListener('abort', stop)
+        worker.on('error', () => {})
+        worker.postMessage('stop')
+        await exited.catch(() => {})
+      }
+    }))
+  }
+
+  private async update(task: Task, change: Partial<Render>): Promise<void> {
+    if (task.render.state === 'cancelled') return
+    Object.assign(task.render, change)
+    const { progress } = task.render
+    task.render.rev = (await this.store.write(this.path(task.slug, task.render.id), { ...task.render, progress }, task.render.rev)).rev
+  }
+
+  private async clean(slug: string, id: string): Promise<void> {
+    await rm(this.store.mediaPath(this.temp(slug, id)), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    await rm(this.store.mediaPath(`episodes/${slug}/renders/${id}.part.mp4`), { force: true, maxRetries: 5, retryDelay: 100 })
+  }
+
+  private temp = (slug: string, id: string) => `episodes/${slug}/renders/${id}.tmp`
+  private path = (slug: string, id: string) => `episodes/${slug}/renders/${id}.json`
+}
+
+/** Giọng (và sau này là nhạc) đặt theo giờ của cả video. */
+function soundParts(timeline: Timeline, voices: Record<string, string>): SoundPart[] {
+  const times = layoutTimes(timeline)
+  return timeline.scenes.flatMap((scene, i) => scene.clips.flatMap((clip): SoundPart[] => {
+    const file = clip.track === 'voice' ? voices[clip.ref ?? ''] : undefined
+    if (!file) return []
+    const volume = clip.volume ?? 1
+    return [{ file, at: times[i]!.start + clip.start, offset: clip.offset ?? 0, duration: clip.duration, gain: (t) => volume * effectAt(clip.effects, t, clip.duration).alpha }]
+  }))
+}

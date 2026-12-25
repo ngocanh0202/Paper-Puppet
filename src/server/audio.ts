@@ -1,5 +1,6 @@
-import { spawn } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import ffmpegPath from 'ffmpeg-static'
@@ -16,20 +17,73 @@ const MAX_OPEN = 3
 
 const db = (level: number) => (level > 0 ? 20 * Math.log10(level) : -Infinity)
 
-/** Chạy ffmpeg, trả về stdout. Lỗi thì ném kèm vài dòng cuối của ffmpeg. */
-export function ffmpeg(args: string[], input?: Buffer): Promise<Buffer> {
+const spawnFfmpeg = (args: string[], level = 'error') =>
+  spawn(ffmpegPath as unknown as string, ['-hide_banner', '-nostdin', '-loglevel', level, ...args], { windowsHide: true })
+
+/** Đợi ffmpeg xong. Lỗi thì ném kèm vài dòng cuối của ffmpeg. */
+function finished(child: ChildProcess): Promise<string> {
+  let log = ''
+  child.stderr!.on('data', (d: Buffer) => (log = (log + d).slice(-8000)))
+  // ffmpeg có thể đóng đầu vào sớm; kết quả nằm ở mã thoát.
+  child.stdin!.on('error', () => {})
   return new Promise((resolve, reject) => {
-    const child = spawn(ffmpegPath as unknown as string, ['-hide_banner', '-nostdin', '-loglevel', 'error', ...args], { windowsHide: true })
-    const out: Buffer[] = []
-    let log = ''
-    child.stdout.on('data', (d: Buffer) => out.push(d))
-    child.stderr.on('data', (d: Buffer) => (log = (log + d).slice(-2000)))
-    // ffmpeg có thể đóng đầu vào sớm; kết quả nằm ở mã thoát.
-    child.stdin.on('error', () => {})
-    child.stdin.end(input)
     child.on('error', reject)
-    child.on('close', (code) => (code === 0 ? resolve(Buffer.concat(out)) : reject(new Error(`ffmpeg lỗi: ${log.trim()}`))))
+    child.on('close', (code) => (code === 0 ? resolve(log) : reject(new Error(`ffmpeg lỗi: ${log.trim() || 'bị dừng'}`))))
   })
+}
+
+/** Chạy ffmpeg, trả về stdout. */
+export async function ffmpeg(args: string[], input?: Buffer): Promise<Buffer> {
+  const child = spawnFfmpeg(args)
+  const out: Buffer[] = []
+  child.stdout.on('data', (d: Buffer) => out.push(d))
+  const done = finished(child)
+  child.stdin.end(input)
+  await done
+  return Buffer.concat(out)
+}
+
+/** Đổ dần từng khối dữ liệu vào ffmpeg; `signal` dừng giữa chừng. */
+export async function feedFfmpeg(args: string[], blocks: Iterable<Buffer> | AsyncIterable<Buffer>, signal?: AbortSignal): Promise<void> {
+  const child = spawnFfmpeg(args)
+  const stop = () => child.kill('SIGKILL')
+  signal?.addEventListener('abort', stop)
+  const done = finished(child)
+  // Lỗi được ném ở `await done` bên dưới; dòng này chỉ để Node không báo lỗi chưa bắt.
+  done.catch(() => {})
+  const closed = once(child, 'close')
+  try {
+    for await (const block of blocks) {
+      if (signal?.aborted || child.exitCode !== null) break
+      if (!child.stdin.write(block)) await Promise.race([once(child.stdin, 'drain').catch(() => {}), closed])
+    }
+    child.stdin.end()
+    await done
+    signal?.throwIfAborted()
+  } catch (e) {
+    stop()
+    await closed
+    throw e
+  } finally {
+    signal?.removeEventListener('abort', stop)
+  }
+}
+
+export interface Probe { seconds: number; width: number; height: number; fps: number; frames: number; audio: boolean }
+export async function probe(file: string): Promise<Probe> {
+  // framecrc in ra mỗi khung một dòng mà không phải giải mã video.
+  const child = spawnFfmpeg(['-i', file, '-map', '0:v:0', '-c', 'copy', '-f', 'framecrc', '-'], 'info')
+  let lines = ''
+  child.stdout.on('data', (d: Buffer) => (lines += d))
+  const done = finished(child)
+  child.stdin.end()
+  const log = await done
+  const [, h, m, s] = /Duration: (\d+):(\d+):([\d.]+)/.exec(log) ?? []
+  const [, width, height] = /Video:.*?, (\d{2,5})x(\d{2,5})/.exec(log) ?? []
+  return {
+    seconds: Number(h) * 3600 + Number(m) * 60 + Number(s), width: Number(width), height: Number(height),
+    fps: Number(/([\d.]+) fps/.exec(log)?.[1]), frames: lines.split('\n').filter((l) => l && !l.startsWith('#')).length, audio: /Audio:/.test(log),
+  }
 }
 
 export function wavFile(pcm: Buffer, channels = 1): Buffer {
@@ -103,4 +157,42 @@ export async function toWav(input: Buffer): Promise<{ wav: Buffer; seconds: numb
     wav: wavFile(Buffer.from(cut.buffer, cut.byteOffset, cut.byteLength)),
     seconds: cut.length / RATE, peakDb, mouth: mouthOf(cut),
   }
+}
+
+/** Một mẩu tiếng đặt lên video. Giờ tính bằng giây; `gain` là độ to theo giờ tính từ đầu mẩu. */
+export interface SoundPart { file: string; at: number; offset: number; duration: number; gain: (t: number) => number }
+const HEADER = 44
+/** Độ to đổi theo từng bước nhỏ 5 mili giây. */
+const GAIN_STEP = RATE / 200
+
+/** Đọc file WAV do chính tool ghi ra. */
+async function readWav(file: string): Promise<{ pcm: Int16Array; channels: number }> {
+  const data = await readFile(file)
+  return { channels: data.readUInt16LE(22), pcm: new Int16Array(data.buffer.slice(data.byteOffset + HEADER, data.byteOffset + data.length)) }
+}
+
+/** Trộn mọi mẩu tiếng thành một file AAC dài đúng `seconds`, chuẩn hóa độ to -14 LUFS như YouTube. */
+export async function mixAudio(parts: SoundPart[], seconds: number, out: string, signal?: AbortSignal): Promise<void> {
+  const files = new Map(await Promise.all([...new Set(parts.map((p) => p.file))].map(async (f) => [f, await readWav(f)] as const)))
+  const total = Math.round(seconds * RATE)
+  const placed = parts.map((p) => ({ ...files.get(p.file)!, gain: p.gain, from: Math.round(p.at * RATE), skip: Math.round(p.offset * RATE), length: Math.round(p.duration * RATE) }))
+  function* blocks() {
+    for (let base = 0; base < total; base += RATE) {
+      const size = Math.min(RATE, total - base)
+      const mix = new Float32Array(size * 2)
+      for (const { pcm, channels, gain, from, skip, length } of placed) {
+        const end = Math.min(base + size, from + Math.min(length, pcm.length / channels - skip))
+        let level = 0
+        for (let i = Math.max(base, from); i < end; i++) {
+          const t = i - from
+          if (t % GAIN_STEP === 0 || i === Math.max(base, from)) level = gain(t / RATE) / 32768
+          const at = (t + skip) * channels
+          mix[(i - base) * 2]! += pcm[at]! * level
+          mix[(i - base) * 2 + 1]! += pcm[at + channels - 1]! * level
+        }
+      }
+      yield Buffer.from(mix.buffer)
+    }
+  }
+  await feedFfmpeg(['-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', '-', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', String(RATE), '-c:a', 'aac', '-b:a', '192k', out], blocks(), signal)
 }
