@@ -4,6 +4,7 @@ import { EpisodeService } from './episodes.ts'
 import { JobQueue } from './jobs.ts'
 import { ProfileService } from './profile.ts'
 import { ResearchService } from './research.ts'
+import { ScriptService } from './script.ts'
 import { Store } from './store.ts'
 import { StyleService } from './styles.ts'
 
@@ -19,10 +20,11 @@ export function createServices(opts: { dataDir: string; comfyUrl: string; pollMs
   const profiles = new ProfileService(store)
   const episodes = new EpisodeService(store)
   const research = new ResearchService(store, episodes)
+  const script = new ScriptService(store, episodes, research, profiles)
   const start = async () => {
     await styles.ensureChannel(DEFAULT_CHANNEL.slug, DEFAULT_CHANNEL.name)
     await queue.start()
   }
-  return { store, client, queue, styles, characters, profiles, episodes, research, start }
+  return { store, client, queue, styles, characters, profiles, episodes, research, script, start }
 }
 export type Services = ReturnType<typeof createServices>
