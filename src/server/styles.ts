@@ -1,0 +1,121 @@
+import { existsSync } from 'node:fs'
+import {
+  ChannelSchema, StyleCandidateSchema, StyleSetSchema,
+  type Channel, type ImageAsset, type StyleCandidate, type StyleSet,
+} from '../shared/schema.ts'
+import { mutate, saveAsset } from './assets.ts'
+import { InvalidError, NotFoundError } from './errors.ts'
+import type { Job, JobQueue } from './jobs.ts'
+import { REFERENCE_SAMPLE, SAMPLES, SEED_STYLES, SIZE, characterPrompt } from './prompts.ts'
+import { slugify, uniqueSlug } from './slug.ts'
+import type { Store } from './store.ts'
+
+const WORKFLOW_BY_REFS = ['create', 'edit-1ref', 'edit-2ref']
+const FIRST_SEED = 938
+
+export class StyleService {
+  constructor(private readonly store: Store, private readonly queue: JobQueue) {}
+
+  async ensureChannel(slug: string, name: string): Promise<Channel> {
+    return (await this.store.read(`channels/${slug}/channel.json`, ChannelSchema))
+      ?? this.store.write(`channels/${slug}/channel.json`, { rev: 0, slug, name, activeStyle: null }, 0)
+  }
+
+  async seed(channel: string): Promise<StyleCandidate[]> {
+    for (const { id, name, prompt } of SEED_STYLES) {
+      if (!(await this.store.read(this.path(channel, id), StyleCandidateSchema))) {
+        await this.store.write(this.path(channel, id), { rev: 0, id, name, prompt, refs: [], images: {} }, 0)
+      }
+    }
+    return this.list(channel)
+  }
+
+  async add(channel: string, input: { name: string; prompt: string; refs: string[] }): Promise<StyleCandidate> {
+    slugify(input.name)
+    if (!input.prompt.trim()) throw new InvalidError('Style cần có mô tả')
+    if (input.refs.length > 2) throw new InvalidError('Chỉ trộn được tối đa 2 hình mẫu')
+    for (const ref of input.refs) {
+      if (!existsSync(this.store.mediaPath(ref))) throw new InvalidError(`Không có hình "${ref}"`)
+    }
+    const id = uniqueSlug(input.name, (await this.list(channel)).map((s) => s.id))
+    return this.store.write(this.path(channel, id), { rev: 0, id, ...input, images: {} }, 0)
+  }
+
+  async list(channel: string): Promise<StyleCandidate[]> {
+    const files = (await this.store.list(`channels/${channel}/candidates`)).filter((f) => f.endsWith('.json'))
+    return Promise.all(files.map((f) => this.get(channel, f.replace(/\.json$/, ''))))
+  }
+
+  async get(channel: string, id: string): Promise<StyleCandidate> {
+    const found = await this.store.read(this.path(channel, id), StyleCandidateSchema)
+    if (!found) throw new NotFoundError(`Không có style "${id}"`)
+    return found
+  }
+
+  async generate(channel: string, id: string): Promise<Job[]> {
+    const style = await this.get(channel, id)
+    const jobs: Job[] = []
+    for (const [sample, { description }] of Object.entries(SAMPLES)) {
+      const waiting = this.queue.list().filter((j) =>
+        j.target.kind === 'style' && j.target.channel === channel && j.target.candidateId === id && j.target.sample === sample && j.state !== 'done')
+      jobs.push(await this.queue.add({
+        workflow: WORKFLOW_BY_REFS[style.refs.length]!,
+        params: {
+          prompt: characterPrompt(style.prompt, description, style.refs.length > 0),
+          seed: FIRST_SEED + (style.images[sample]?.length ?? 0) + waiting.length,
+          ...SIZE, refs: [],
+        },
+        refFiles: style.refs,
+        target: { kind: 'style', channel, candidateId: id, sample },
+      }))
+    }
+    return jobs
+  }
+
+  async receive(job: Job, image: Buffer): Promise<void> {
+    if (job.target.kind !== 'style') return
+    const { channel, candidateId, sample } = job.target
+    const asset = await saveAsset(this.store, `channels/${channel}/images/${candidateId}`, job, image, { styleVersion: null })
+    await mutate(this.store, this.path(channel, candidateId), StyleCandidateSchema, (style) => {
+      const list = (style.images[sample] ??= [])
+      if (!list.some((a) => a.id === asset.id)) list.push(asset)
+    })
+  }
+
+  async lock(channel: string, id: string, info: { palette: string[]; lineWeight: string; headBodyRatio: string }): Promise<StyleSet> {
+    const style = await this.get(channel, id)
+    const samples: Record<string, ImageAsset> = {}
+    for (const [slug, { name }] of Object.entries(SAMPLES)) {
+      const latest = style.images[slug]?.at(-1)
+      if (!latest) throw new InvalidError(`Style "${style.name}" chưa đủ hình: thiếu ${name}`)
+      if (!latest.cutoutFile) throw new InvalidError(`Hình ${name} chưa tách được nền, hãy vẽ lại trước khi chốt`)
+      samples[slug] = latest
+    }
+    const version = 1 + Math.max(0, ...(await this.versions(channel)))
+    const locked = await this.store.write<StyleSet>(this.versionPath(channel, version), {
+      rev: 0, version, name: style.name, prompt: style.prompt, ...info,
+      refs: [samples[REFERENCE_SAMPLE]!.file], samples,
+      workflows: { create: 'create', edit: 'edit-1ref' }, lockedAt: new Date().toISOString(),
+    }, 0)
+    await mutate(this.store, `channels/${channel}/channel.json`, ChannelSchema, (c) => void (c.activeStyle = version))
+    return locked
+  }
+
+  async active(channel: string): Promise<StyleSet | null> {
+    const found = await this.store.read(`channels/${channel}/channel.json`, ChannelSchema)
+    return found?.activeStyle ? this.version(channel, found.activeStyle) : null
+  }
+
+  async version(channel: string, version: number): Promise<StyleSet> {
+    const found = await this.store.read(this.versionPath(channel, version), StyleSetSchema)
+    if (!found) throw new NotFoundError(`Không có style phiên bản ${version}`)
+    return found
+  }
+
+  private async versions(channel: string): Promise<number[]> {
+    return (await this.store.list(`channels/${channel}/styles`)).flatMap((f) => /^v(\d+)\.json$/.exec(f)?.[1] ?? []).map(Number)
+  }
+
+  private path = (channel: string, id: string) => `channels/${channel}/candidates/${id}.json`
+  private versionPath = (channel: string, version: number) => `channels/${channel}/styles/v${version}.json`
+}

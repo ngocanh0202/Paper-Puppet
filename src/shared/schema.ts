@@ -53,11 +53,16 @@ export const ExpressionSchema = z.object({
   open: ImageAssetSchema.optional(),
   status: AssetStatusSchema,
   note: z.string().optional(),
+  /** Khung mặt dùng cho cả cặp hình, giữ nguyên dù chủ kênh dời khung sau đó. */
+  faceBox: FaceBoxSchema,
+  /** Hình gốc đã dùng để vẽ. */
+  baseId: z.string(),
 })
 export type Expression = z.infer<typeof ExpressionSchema>
 
 export const CharacterSchema = z.object({
   rev: z.number(),
+  channel: z.string(),
   slug: z.string(),
   name: z.string(),
   description: z.string(),

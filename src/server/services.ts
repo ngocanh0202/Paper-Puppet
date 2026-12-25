@@ -1,0 +1,22 @@
+import { ComfyClient } from './comfy/client.ts'
+import { CharacterService } from './characters.ts'
+import { JobQueue } from './jobs.ts'
+import { Store } from './store.ts'
+import { StyleService } from './styles.ts'
+
+export const DEFAULT_CHANNEL = { slug: 'lich-su-hai', name: 'Lịch sử hài' }
+
+export function createServices(opts: { dataDir: string; comfyUrl: string; pollMs?: number }) {
+  const store = new Store(opts.dataDir)
+  const client = new ComfyClient(opts.comfyUrl, 'paper-puppet')
+  const queue: JobQueue = new JobQueue(store, client, (job, image) =>
+    job.target.kind === 'style' ? styles.receive(job, image) : characters.receive(job, image), opts.pollMs)
+  const styles = new StyleService(store, queue)
+  const characters = new CharacterService(store, queue, styles)
+  const start = async () => {
+    await styles.ensureChannel(DEFAULT_CHANNEL.slug, DEFAULT_CHANNEL.name)
+    await queue.start()
+  }
+  return { store, client, queue, styles, characters, start }
+}
+export type Services = ReturnType<typeof createServices>

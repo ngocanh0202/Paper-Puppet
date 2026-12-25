@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve, sep } from 'node:path'
 import type { ZodType } from 'zod'
 
@@ -11,6 +11,22 @@ export class ConflictError extends Error {
 
 const isMissing = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT'
 
+/** Phần mềm diệt virus hoặc đồng bộ có thể đang giữ file trên Windows, nên thử lại một lát. */
+async function replaceFile(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rename(from, to)
+    } catch (e) {
+      const busy = ['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')
+      if (!busy || attempt === 20) {
+        await rm(from, { force: true })
+        throw e
+      }
+      await new Promise((r) => setTimeout(r, attempt * 5))
+    }
+  }
+}
+
 export class Store {
   private readonly root: string
   private readonly locks = new Map<string, Promise<unknown>>()
@@ -20,9 +36,11 @@ export class Store {
   }
 
   async read<T>(rel: string, schema: ZodType<T>): Promise<T | null> {
+    const path = this.mediaPath(rel)
     let text: string
     try {
-      text = await readFile(this.mediaPath(rel), 'utf8')
+      // Đọc cũng xếp hàng: Windows không cho thay file đang được đọc.
+      text = await this.locked(path, () => readFile(path, 'utf8'))
     } catch (e) {
       if (isMissing(e)) return null
       throw e
@@ -38,7 +56,7 @@ export class Store {
       await mkdir(dirname(path), { recursive: true })
       const temp = `${path}.${randomUUID()}.tmp`
       await writeFile(temp, JSON.stringify(next, null, 2))
-      await rename(temp, path)
+      await replaceFile(temp, path)
       return next
     })
   }

@@ -7,7 +7,7 @@ import { InvalidError, NotFoundError } from './errors.ts'
 import type { Store } from './store.ts'
 
 export const JobTargetSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('style'), candidateId: z.string(), sample: z.string() }),
+  z.object({ kind: z.literal('style'), channel: z.string(), candidateId: z.string(), sample: z.string() }),
   z.object({ kind: z.literal('option'), character: z.string() }),
   z.object({
     kind: z.literal('expression'), character: z.string(), expression: z.string(),

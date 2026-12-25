@@ -1,0 +1,36 @@
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createServices } from '../src/server/services.ts'
+import { startFakeComfy } from './fakeComfy.ts'
+import { objectInfo } from './objectInfo.ts'
+import { puppet } from './drawing.ts'
+
+export const CHANNEL = 'lich-su-hai'
+
+/** Toàn bộ hệ thống chạy thật trên thư mục tạm, chỉ ComfyUI là giả. */
+export async function startKit() {
+  const comfy = await startFakeComfy()
+  comfy.objectInfo = objectInfo()
+  comfy.setImage(() => puppet())
+  const services = createServices({ dataDir: await mkdtemp(join(tmpdir(), 'pup-kit-')), comfyUrl: comfy.url, pollMs: 5 })
+  await services.start()
+  const lockedStyle = async () => {
+    const [style] = await services.styles.seed(CHANNEL)
+    await services.styles.generate(CHANNEL, style!.id)
+    await services.queue.idle()
+    return services.styles.lock(CHANNEL, style!.id, { palette: ['#a8463a'], lineWeight: 'dày', headBodyRatio: '1:2' })
+  }
+  /** Nhân vật đã có hình gốc và khung mặt, sẵn sàng vẽ biểu cảm. */
+  const readyCharacter = async () => {
+    await lockedStyle()
+    let c = await services.characters.create(CHANNEL, { name: 'Hoằng Tháo' })
+    c = await services.characters.chooseBase(c.slug, c.options[0]!.id, c.rev)
+    return services.characters.setFaceBox(c.slug, { x: 50, y: 40, w: 90, h: 80 }, c.rev)
+  }
+  return {
+    comfy, ...services, lockedStyle, readyCharacter,
+    close: async () => { await services.queue.stop(); await comfy.close() },
+  }
+}
+export type Kit = Awaited<ReturnType<typeof startKit>>

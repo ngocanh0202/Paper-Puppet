@@ -54,3 +54,18 @@ test('list trả tên con, thư mục chưa có thì rỗng', async () => {
   await store.write('x/a/doc.json', { rev: 0, text: '' }, 0)
   expect(await store.list('x')).toEqual(['a', 'b'])
 })
+
+test('đọc dồn dập trong lúc ghi không làm hỏng lần ghi nào', async () => {
+  await store.write('doc.json', { rev: 0, text: 'x'.repeat(50_000) }, 0)
+  let writing = true
+  const readers = Array.from({ length: 8 }, async () => {
+    while (writing) expect((await store.read('doc.json', Doc))!.rev).toBeGreaterThan(0)
+  })
+  try {
+    for (let rev = 1; rev <= 100; rev++) await store.write('doc.json', { rev, text: 'x'.repeat(50_000) }, rev)
+  } finally {
+    writing = false
+    await Promise.all(readers)
+  }
+  expect((await store.read('doc.json', Doc))!.rev).toBe(101)
+})
