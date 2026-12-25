@@ -40,6 +40,18 @@ ComfyUI Desktop dùng cổng 8000 và tool nối sẵn vào đó. Nếu ComfyUI 
 3. Tab **Nhân vật**: thêm 3 nhân vật mẫu, chọn hình gốc, khoanh vùng mặt, vẽ rồi duyệt biểu cảm.
 4. Xem hàng **Soi cạnh nhau**: ba nhân vật có giống như cùng một người vẽ không?
 
+## Làm một tập (mốc 2)
+
+Không cần ComfyUI, và không cần chốt style trước.
+
+1. Nhắn agent: *làm tập về trận Bạch Đằng*. Agent tìm tư liệu, ghi nguồn và đưa 3 góc kể. Bạn chọn ở tab **Kịch bản**, bước 1.
+2. Nhắn: *viết cách diễn*. Mỗi ý có 2-3 cách; bạn bấm để chọn, sửa chữ ngay tại chỗ (tự lưu), hoặc ghi nhận xét rồi nhắn *sửa theo nhận xét*.
+   Bấm *Duyệt ý này* khi ưng.
+3. Nhắn: *chia cảnh*. Xem khung hình nháp, tự sửa bằng *Sửa cảnh*, rồi *Duyệt cảnh*. Cuối trang có danh sách những gì còn phải vẽ.
+
+Nhãn **Đã cũ** nghĩa là lời hoặc sự kiện đã đổi sau khi bạn duyệt: xem lại rồi bấm *Duyệt lại*. Nút *Hồ sơ kênh* giữ giọng kể, kiểu hài và
+điều cần tránh; muốn đổi thể loại kênh thì sửa ở đó. `.\pup ep read <tập>` in cả kịch bản để đọc một mạch.
+
 ## Gửi kết quả lên GitHub
 
 ```
@@ -49,7 +61,7 @@ git commit -m "results: style tests on B580"
 git push
 ```
 
-`results/` có hình thu nhỏ, mô tả nhân vật, nhận xét của bạn, thời gian vẽ và lời báo lỗi. Hình gốc không nằm trong đó.
+`results/` có kịch bản của từng tập (file `.md`), hình thu nhỏ, mô tả nhân vật, nhận xét của bạn, thời gian vẽ và lời báo lỗi. Hình gốc không nằm trong đó.
 
 ## Card Intel Arc
 
@@ -90,8 +102,8 @@ strata add --type stdio paper-puppet node D:/Paper-Puppet/scripts/mcp.mjs
 
 Bản opencode cũ không có lớp `servers`: đặt `paper-puppet` ngay trong `mcp`.
 
-Agent xem được hình, vẽ style, tạo nhân vật, đặt khung mặt, vẽ biểu cảm và hủy lượt vẽ. Agent **không** duyệt hình và không chọn hình gốc
-thay bạn: hai việc đó chỉ làm được trên trang.
+Agent xem được hình, vẽ style, tạo nhân vật, đặt khung mặt, vẽ biểu cảm, hủy lượt vẽ, tìm tư liệu, đề xuất lời và cảnh. Agent **không** duyệt, không chọn
+hình gốc hay góc kể thay bạn: những việc đó chỉ làm được trên trang.
 
 ## Nghe thử giọng OmniVoice (không bắt buộc)
 

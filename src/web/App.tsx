@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Character, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import { ApiError, api, type Doctor, type Job, type Meta } from './api.ts'
 import { CharacterTab } from './CharacterTab.tsx'
+import { ScriptTab } from './script/ScriptTab.tsx'
 import { StyleTab } from './StyleTab.tsx'
 
 export interface Data {
@@ -17,7 +18,7 @@ export type Act = (work: () => Promise<unknown>) => Promise<boolean>
 const isActive = (j: Job) => j.state === 'queued' || j.state === 'waiting' || j.state === 'running'
 
 export function App() {
-  const [tab, setTab] = useState<'style' | 'character'>('style')
+  const [tab, setTab] = useState<'script' | 'style' | 'character'>('script')
   const [data, setData] = useState<Data | null>(null)
   const [doctor, setDoctor] = useState<Doctor | string | null>(null)
   const [message, setMessage] = useState('')
@@ -63,6 +64,7 @@ export function App() {
       <header>
         <b>Paper Puppet</b>
         <nav>
+          <button aria-current={tab === 'script'} onClick={() => setTab('script')}>Kịch bản</button>
           <button aria-current={tab === 'style'} onClick={() => setTab('style')}>Style</button>
           <button aria-current={tab === 'character'} onClick={() => setTab('character')}>Nhân vật</button>
         </nav>
@@ -71,12 +73,12 @@ export function App() {
           {doctor === null ? 'Đang kiểm tra ComfyUI' : connected ? `Đã nối: ${doctor.device}` : `Mất kết nối ComfyUI, việc đang chờ: ${active.length}`}
         </span>
       </header>
-      {typeof doctor === 'string' && !offline && (
+      {tab !== 'script' && typeof doctor === 'string' && !offline && (
         <p className="notice">{doctor} Nếu ComfyUI dùng cổng khác, ghi địa chỉ vào file <code>config.local.json</code> theo README.</p>
       )}
       {offline && <p className="notice" role="alert">{offline}</p>}
       {message && <p className="notice" role="alert">{message} <button onClick={() => setMessage('')}>Đóng</button></p>}
-      {connected && doctor.problems.length > 0 && (
+      {tab !== 'script' && connected && doctor.problems.length > 0 && (
         <details className="notice" open>
           <summary>ComfyUI chưa sẵn sàng: {doctor.problems.length} việc cần làm</summary>
           <ul>{doctor.problems.map((p) => <li key={p}>{p}</li>)}</ul>
@@ -88,7 +90,7 @@ export function App() {
           <ul>{failed.map((j) => <li key={j.id}>{j.error} <button onClick={() => act(() => api.retry(j.id))}>Vẽ lại</button></li>)}</ul>
         </details>
       )}
-      {data && (tab === 'style'
+      {data && (tab === 'script' ? <ScriptTab data={data} act={act} /> : tab === 'style'
         ? <StyleTab data={data} act={act} isDrawing={(id) => active.some((j) => j.target.kind === 'style' && j.target.candidateId === id)} />
         : <CharacterTab data={data} act={act} active={active} />)}
     </>

@@ -1,3 +1,4 @@
+import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView } from '../shared/episode.ts'
 import type { AssetStatus, Character, FaceBox, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import type { Job } from '../server/jobs.ts'
 
@@ -25,6 +26,13 @@ async function call<T>(path: string, body?: object): Promise<T> {
 }
 
 const character = (slug: string) => `/api/characters/${encodeURIComponent(slug)}`
+const episode = (slug: string, rest = '') => `/api/episodes/${encodeURIComponent(slug)}${rest}`
+/** Các thao tác trên lời và cảnh luôn gửi kèm rev của bản đang xem. */
+const onBeat = (d: EpisodeDetail, id: string, action: string, body: object = {}) =>
+  call<ScriptView>(episode(d.episode.slug, `/beats/${id}/${action}`), { ...body, rev: d.script!.rev })
+const onScenes = (d: EpisodeDetail, id: string, action: string, body: object = {}) =>
+  call<BoardView>(episode(d.episode.slug, `/board/${id}/${action}`), { ...body, rev: d.board.rev })
+
 export const api = {
   meta: () => call<Meta>('/api/meta'),
   doctor: () => call<Doctor>('/api/doctor'),
@@ -44,5 +52,24 @@ export const api = {
   express: (slug: string, name: string, note?: string) => call<Job[]>(`${character(slug)}/expressions/${name}`, { note }),
   review: (c: Character, target: ReviewTarget, status: AssetStatus, note?: string) =>
     call<Character>(`${character(c.slug)}/review`, { target, status, note, rev: c.rev }),
+
+  profile: () => call<Profile>('/api/profile'),
+  saveProfile: (p: Profile) => call<Profile>('/api/profile', p),
+  episodes: () => call<Episode[]>('/api/episodes'),
+  episode: (slug: string) => call<EpisodeDetail>(episode(slug)),
+  createEpisode: (title: string, topic: string) => call<Episode>('/api/episodes', { title, topic }),
+  chooseAngle: (d: EpisodeDetail, angleId: string, replace: boolean) => call<ScriptView>(episode(d.episode.slug, '/angle'), { angleId, replace, rev: d.research.rev }),
+  setBeats: (d: EpisodeDetail, beats: { id?: string; idea: string; factIds: string[] }[]) =>
+    call<ScriptView>(episode(d.episode.slug, '/beats'), { beats: beats.map(({ id, idea, factIds }) => ({ id, idea, factIds })), rev: d.script!.rev }),
+  chooseStaging: (d: EpisodeDetail, id: string, stagingId: string, discardEdits: boolean) => onBeat(d, id, 'choose', { stagingId, discardEdits }),
+  editLines: (d: EpisodeDetail, id: string, lines: Line[]) => onBeat(d, id, 'lines', { lines }),
+  undoLines: (d: EpisodeDetail, id: string) => onBeat(d, id, 'undo'),
+  noteBeat: (d: EpisodeDetail, id: string, note: string) => onBeat(d, id, 'note', { note }),
+  approveBeat: (d: EpisodeDetail, id: string, approved: boolean) => onBeat(d, id, 'approve', { approved }),
+  acceptScenes: (d: EpisodeDetail, id: string) => onScenes(d, id, 'accept'),
+  declineScenes: (d: EpisodeDetail, id: string) => onScenes(d, id, 'decline'),
+  editScenes: (d: EpisodeDetail, id: string, scenes: Scene[]) => onScenes(d, id, 'scenes', { scenes }),
+  noteScenes: (d: EpisodeDetail, id: string, note: string) => onScenes(d, id, 'note', { note }),
+  approveScenes: (d: EpisodeDetail, id: string, approved: boolean) => onScenes(d, id, 'approve', { approved }),
 }
 export const media = (file: string) => `/media/${file}`

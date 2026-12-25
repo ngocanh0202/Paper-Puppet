@@ -11,9 +11,10 @@ Trả lời chủ kênh bằng **tiếng Việt**, dễ hiểu, ít thuật ng�
 | Hiểu sản phẩm và lý do | `docs/superpowers/specs/2026-12-25-youtube-pipeline-design.md` |
 | Viết code | kế hoạch của mốc tương ứng trong `docs/superpowers/plans/` |
 | Chọn style, vẽ nhân vật | `.claude/skills/paper-puppet-characters/SKILL.md` |
+| Tìm tư liệu, viết kịch bản, chia cảnh | `.claude/skills/paper-puppet-script/SKILL.md` |
 | Cài đặt, chạy, MCP | `README.md` |
 
-**Tiến độ:** mốc 1 (style, nhân vật) đã có code, đang chờ chạy thử trên ComfyUI thật. Mốc 2 (kịch bản, storyboard) đã có kế hoạch, chưa có code. Mốc 3-5: giọng và timeline, ghim cho AI, tập đầu.
+**Tiến độ:** mốc 1 (style, nhân vật) đã có code, đang chờ chạy thử trên ComfyUI thật. Mốc 2 (kịch bản, storyboard) đã có code, chờ viết thử tập đầu cùng chủ kênh. Mốc 3-5: giọng và timeline, ghim cho AI, tập đầu.
 
 ## Lệnh
 
@@ -31,6 +32,7 @@ Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm,
 ## Cấu trúc
 
 - `src/server/`: Fastify và toàn bộ logic. `services.ts` ghép các phần; `app.ts` chỉ có đường dẫn API.
+- Tập phim: `episodes.ts`, `research.ts` (nguồn, sự kiện, góc kể), `script.ts` (ý, cách diễn, lời), `storyboard.ts` (cảnh), `profile.ts` (hồ sơ kênh), `episodeRoutes.ts` (API). Trạng thái "đã cũ" được tính bằng cách so giá trị băm lúc duyệt với hiện tại, không lưu cờ.
 - `src/server/comfy/`: gọi ComfyUI, điền tham số vào `workflows/*.api.json` theo `workflows/manifest.json`.
 - `src/shared/`: schema Zod dùng chung cho server và web.
 - `src/web/`: trang duyệt (React). `src/cli/`: lệnh `pup`. `src/mcp/`: MCP server cho Codex, opencode, Strata.
@@ -39,7 +41,7 @@ Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm,
 ## Luật không được phá
 
 1. **Chỉ server ghi vào `data/`.** CLI, MCP và web đều đi qua API. Không sửa file trong `data/` bằng tay.
-2. **Chỉ chủ kênh duyệt.** Không thêm lệnh CLI hay công cụ MCP để duyệt hình, chọn hình gốc, duyệt kịch bản. Không gọi thẳng API để duyệt thay.
+2. **Chỉ chủ kênh duyệt.** Không thêm lệnh CLI hay công cụ MCP để duyệt hình, chọn hình gốc, duyệt kịch bản. Không gọi thẳng API để duyệt thay. Đường dẫn dành cho chủ kênh gắn `OWNER_ONLY`; CLI và MCP tự xưng là agent nên bị trả 403.
 3. **Không ghi đè việc của chủ kênh.** Tài liệu JSON có `rev`: thao tác của người gửi kèm `rev` và nhận 409 nếu cũ; thao tác của hệ thống dùng `mutate()` để đọc lại rồi thử lại.
 4. **Không ghi đè hay xóa hình.** Vẽ lại là thêm hình mới. Style đã khóa thì chỉ tạo phiên bản mới.
 5. **Thân nhân vật giống từng pixel giữa các biểu cảm.** Chỉ vùng trong khung mặt được thay. Màu `#FF00FF` dành riêng cho nền.

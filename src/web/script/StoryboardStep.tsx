@@ -1,0 +1,174 @@
+import { useState } from 'react'
+import type { BeatView, BoardView, EpisodeDetail, Scene, SceneActor, ScriptView } from '../../shared/episode.ts'
+import type { Act, Data } from '../App.tsx'
+import { api, media } from '../api.ts'
+import { DraftText, Status, type Run } from './common.tsx'
+import { fitLines, moveLine } from './drafts.ts'
+
+const POSITIONS = { left: 'Trái', center: 'Giữa', right: 'Phải' }
+type Entry = BoardView['beats'][number]
+
+export function StoryboardStep({ detail, data, run, act }: { detail: EpisodeDetail; data: Data; run: Run; act: Act }) {
+  const { script, board } = detail
+  if (!script) return <p className="dim">Hãy chọn góc kể ở bước 1 trước.</p>
+  return (
+    <>
+      {board.beats.every((b) => !b.current) && <p className="dim">Duyệt lời ở bước 2, rồi nhắn agent: <code>chia cảnh cho tập {detail.episode.title}</code></p>}
+      {script.beats.map((beat, i) => <BeatScenes key={beat.id} beat={beat} entry={board.beats[i]!} index={i} script={script} data={data} run={run} />)}
+      <NeedsList detail={detail} data={data} act={act} />
+    </>
+  )
+}
+
+function BeatScenes({ beat, entry, index, script, data, run }: { beat: BeatView; entry: Entry; index: number; script: ScriptView; data: Data; run: Run }) {
+  const [editing, setEditing] = useState(false)
+  const { current, proposal } = entry
+  const lineIds = beat.lines.map((l) => l.id)
+  /** Sửa trên bản mới nhất, và luôn xếp lại câu cho khớp với lời hiện tại. */
+  const save = (edit: (scenes: Scene[]) => Scene[]) => run((d) => {
+    const scenes = d.board.beats.find((b) => b.beatId === beat.id)?.current?.scenes ?? []
+    const lines = d.script!.beats.find((b) => b.id === beat.id)!.lines.map((l) => l.id)
+    return api.editScenes(d, beat.id, fitLines(edit(scenes), lines))
+  })
+  const approve = async () => {
+    if (entry.stale) void save((scenes) => scenes)
+    await run((d) => api.approveScenes(d, beat.id, true))
+  }
+  return (
+    <article className="beat">
+      <header>
+        <b>Ý {index + 1}</b><span className="grow">{beat.idea}</span>
+        <Status approved={entry.approved} stale={entry.stale} ready={Boolean(current)} />
+        {current && <button aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? 'Xong' : 'Sửa cảnh'}</button>}
+      </header>
+      {!current && (beat.approved
+        ? <p className="dim">Chưa chia cảnh. <button onClick={() => save(() => [{ id: crypto.randomUUID().slice(0, 8), background: 'Nền chưa đặt tên', props: [], actors: [], lineIds }])}>Tự tạo cảnh đầu tiên</button></p>
+        : <p className="dim">Lời của ý này chưa được duyệt.</p>)}
+      <div className={proposal ? 'compare' : ''}>
+        {current && (
+          <div>
+            {proposal && <h3>Đang dùng</h3>}
+            <div className="scenes">
+              {current.scenes.map((s, n) => (
+                <div key={s.id}>
+                  <Frame scene={s} beat={beat} script={script} data={data} />
+                  {editing && <SceneEditor scene={s} index={n} count={current.scenes.length} script={script} data={data} save={save} />}
+                </div>
+              ))}
+            </div>
+            {editing && <button disabled={current.scenes.length >= 6} onClick={() => save((scenes) => [...scenes, { ...scenes.at(-1)!, id: crypto.randomUUID().slice(0, 8), lineIds: [] }])}>+ Thêm cảnh</button>}
+          </div>
+        )}
+        {proposal && (
+          <div className="proposal">
+            <h3>Đề xuất mới của AI</h3>
+            <div className="scenes">{proposal.scenes.map((s) => <Frame key={s.id} scene={s} beat={beat} script={script} data={data} />)}</div>
+            <button className="main" onClick={() => run((d) => api.acceptScenes(d, beat.id))}>Nhận</button> <button onClick={() => run((d) => api.declineScenes(d, beat.id))}>Từ chối</button>
+          </div>
+        )}
+      </div>
+      {current && (
+        <div className="line">
+          <DraftText id={`${beat.id}-scene-note`} label={`Nhận xét cho AI về cảnh của ý ${index + 1}`} placeholder="Nhận xét cho AI về cảnh" saved={entry.note ?? ''} save={(note) => run((d) => api.noteScenes(d, beat.id, note))} />
+          {entry.approved
+            ? <button onClick={() => run((d) => api.approveScenes(d, beat.id, false))}>Bỏ duyệt</button>
+            : <button className="main" disabled={!beat.approved || Boolean(proposal)} title={!beat.approved ? 'Duyệt lời ở bước 2 trước' : proposal ? 'Nhận hoặc từ chối đề xuất trước' : ''} onClick={approve}>{entry.stale ? 'Vẫn ổn, duyệt lại' : 'Duyệt cảnh'}</button>}
+        </div>
+      )}
+    </article>
+  )
+}
+
+function Frame({ scene, beat, script, data }: { scene: Scene; beat: BeatView; script: ScriptView; data: Data }) {
+  const nameOf = (slug: string) => script.cast.find((c) => c.slug === slug)?.name ?? slug
+  return (
+    <figure className="frame">
+      <div className="stage">
+        <span className="place">{scene.background}</span>
+        {scene.props.length > 0 && <span className="props">{scene.props.join(', ')}</span>}
+        {(Object.keys(POSITIONS) as SceneActor['position'][]).map((position) => (
+          <div key={position} className="spot">
+            {scene.actors.filter((a) => a.position === position).map((a, i) => <Puppet key={i} actor={a} name={nameOf(a.character)} data={data} />)}
+          </div>
+        ))}
+      </div>
+      <figcaption>
+        {scene.lineIds.map((id) => {
+          const line = beat.lines.find((l) => l.id === id)
+          return line ? <p key={id}><b>{nameOf(line.speaker)}:</b> {line.text}</p> : <p key={id} className="warning">Câu này đã bị bỏ khỏi lời</p>
+        })}
+        {scene.actors.some((a) => a.action) && <small>{scene.actors.filter((a) => a.action).map((a) => `${nameOf(a.character)}: ${a.action}`).join('; ')}</small>}
+        {scene.motion && <small>Chuyển động: {scene.motion}</small>}
+      </figcaption>
+    </figure>
+  )
+}
+
+function Puppet({ actor, name, data }: { actor: SceneActor; name: string; data: Data }) {
+  const mood = data.meta.expressions[actor.expression]?.name ?? actor.expression
+  const file = data.characters.find((c) => c.slug === actor.character)?.expressions[actor.expression]?.findLast((t) => t.status === 'approved')?.closed?.cutoutFile
+  return file ? <img src={media(file)} alt={`${name}, ${mood}`} /> : <span className="shadow"><b>{name}</b>{mood}</span>
+}
+
+function SceneEditor({ scene, index, count, script, data, save }: {
+  scene: Scene; index: number; count: number; script: ScriptView; data: Data; save: (edit: (scenes: Scene[]) => Scene[]) => Promise<boolean>
+}) {
+  const patch = (change: Partial<Scene> | ((s: Scene) => Partial<Scene>)) =>
+    save((scenes) => scenes.map((s) => (s.id === scene.id ? { ...s, ...(typeof change === 'function' ? change(s) : change) } : s)))
+  const actor = (i: number, change: Partial<SceneActor>) => patch((s) => ({ actors: s.actors.map((a, k) => (k === i ? { ...a, ...change } : a)) }))
+  return (
+    <div className="editor">
+      <DraftText id={`${scene.id}-bg`} label={`Nền cảnh ${index + 1}`} placeholder="Nền" saved={scene.background} save={(background) => patch({ background })} />
+      <DraftText id={`${scene.id}-props`} label={`Đạo cụ cảnh ${index + 1}`} placeholder="Đạo cụ, cách nhau bằng dấu phẩy" saved={scene.props.join(', ')} save={(text) => patch({ props: text.split(',').map((p) => p.trim()).filter(Boolean) })} />
+      <DraftText id={`${scene.id}-motion`} label={`Chuyển động cảnh ${index + 1}`} placeholder="Chuyển động" saved={scene.motion ?? ''} save={(motion) => patch({ motion })} />
+      {scene.actors.map((a, i) => (
+        <div key={i} className="speech">
+          <select aria-label="Nhân vật" value={a.character} onChange={(e) => actor(i, { character: e.target.value })}>{script.cast.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
+          <select aria-label="Biểu cảm" value={a.expression} onChange={(e) => actor(i, { expression: e.target.value })}>{Object.entries(data.meta.expressions).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}</select>
+          <select aria-label="Vị trí" value={a.position} onChange={(e) => actor(i, { position: e.target.value as SceneActor['position'] })}>{Object.entries(POSITIONS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+          <button aria-label="Bỏ nhân vật này" onClick={() => patch((s) => ({ actors: s.actors.filter((_, k) => k !== i) }))}>✕</button>
+        </div>
+      ))}
+      <div className="line">
+        <button disabled={scene.actors.length >= 4} onClick={() => patch((s) => ({ actors: [...s.actors, { character: script.cast.at(-1)!.slug, expression: 'tinh-bo', position: 'center' }] }))}>+ Nhân vật</button>
+        <button disabled={index === 0 || !scene.lineIds.length} onClick={() => save((scenes) => moveLine(scenes, index, -1))}>Câu đầu ← cảnh trước</button>
+        <button disabled={index === count - 1 || !scene.lineIds.length} onClick={() => save((scenes) => moveLine(scenes, index, 1))}>Câu cuối → cảnh sau</button>
+        <button disabled={count === 1} onClick={() => save((scenes) => scenes.filter((s) => s.id !== scene.id))}>Bỏ cảnh</button>
+      </div>
+    </div>
+  )
+}
+
+function NeedsList({ detail: { needs, script }, data, act }: { detail: EpisodeDetail; data: Data; act: Act }) {
+  const { characters, expressions, backgrounds, props } = needs
+  if (!characters.length && !expressions.length && !backgrounds.length && !props.length) return null
+  const beatNumbers = (ids: string[]) => `ý ${ids.map((id) => script!.beats.findIndex((b) => b.id === id) + 1).join(', ')}`
+  const drawing = (slug: string, expression: string) => data.jobs.some((j) =>
+    ['queued', 'waiting', 'running'].includes(j.state) && j.target.kind === 'expression' && j.target.character === slug && j.target.expression === expression)
+  return (
+    <section className="needs">
+      <h2>Cần vẽ</h2>
+      {!data.active && (characters.length > 0 || expressions.length > 0) && <p className="dim">Kênh chưa chốt style, nên chưa tạo nhân vật được. Bạn vẫn duyệt cảnh bình thường.</p>}
+      <ul>
+        {characters.map((c) => (
+          <li key={c.slug}>Nhân vật <b>{c.name}</b> {data.active && (c.description || data.meta.samples[c.slug]
+            ? <button onClick={() => act(() => api.createCharacter(c.name, c.description))}>Tạo nhân vật</button>
+            : <span className="dim">chưa có mô tả ngoại hình, hãy nhờ agent bổ sung</span>)}</li>
+        ))}
+        {expressions.map(({ character, expression }) => {
+          const known = data.characters.find((c) => c.slug === character)
+          return (
+            <li key={`${character}-${expression}`}>{known?.name ?? character}: <b>{data.meta.expressions[expression]?.name}</b>{' '}
+              {!known?.baseId || !known.faceBox ? <span className="dim">vào tab Nhân vật để chọn hình gốc và khoanh mặt</span>
+                : known.expressions[expression]?.at(-1)?.closed ? <span className="dim">đã vẽ, chờ bạn duyệt ở tab Nhân vật</span>
+                  : <button disabled={drawing(character, expression)} onClick={() => act(() => api.express(character, expression))}>{drawing(character, expression) ? 'Đang vẽ' : 'Vẽ'}</button>}
+            </li>
+          )
+        })}
+        {backgrounds.map((b) => <li key={b.description}>Nền <b>{b.description}</b> <span className="dim">{beatNumbers(b.beatIds)}</span></li>)}
+        {props.map((p) => <li key={p.description}>Đạo cụ <b>{p.description}</b> <span className="dim">{beatNumbers(p.beatIds)}</span></li>)}
+      </ul>
+      {(backgrounds.length > 0 || props.length > 0) && <p className="dim">Nền và đạo cụ sẽ được vẽ ở mốc dựng video.</p>}
+    </section>
+  )
+}
