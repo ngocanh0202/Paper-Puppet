@@ -13,7 +13,7 @@ export class EpisodeService {
   constructor(private readonly store: Store) {}
 
   async create(channel: string, input: { title: string; topic: string; minMinutes?: number; maxMinutes?: number }): Promise<Episode> {
-    const { title, topic, minMinutes = 13, maxMinutes = 17 } = input
+    const { title, topic, minMinutes = 10, maxMinutes = 17 } = input
     if (!topic.trim()) throw new InvalidError('Tập phim cần có chủ đề')
     checkLength(minMinutes, maxMinutes)
     const slug = uniqueSlug(title, await this.store.list('episodes'))

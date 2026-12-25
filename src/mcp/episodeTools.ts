@@ -10,7 +10,7 @@ Làm kịch bản (không cần ComfyUI). Bạn chỉ đề xuất; chủ kênh 
 - Mọi chi tiết thêm vào để gây cười phải có invented: true. Câu đùa không được làm người xem hiểu sai kết quả thật.
 - Có note của chủ kênh thì sửa đúng theo đó, ghi reply và gửi answeredNote chép nguyên văn note.
 - Dừng lại ở ba chỗ: chọn góc kể, duyệt lời, duyệt cảnh. Chỉ chia cảnh cho ý đã duyệt lời.
-- Video dài nằm ngang, khoảng 15 phút. Bản short dọc cắt từ chính video đó: chọn 2-4 đoạn tự đứng được, có câu mở gây tò mò và câu chốt.`
+- Video dài nằm ngang, từ 10 phút trở lên. Bản short dọc cắt từ chính video đó: chọn 2-4 đoạn tự đứng được, có câu mở gây tò mò và câu chốt.`
 
 type Tool = <S extends z.ZodRawShape>(name: string, description: string, inputSchema: S, readOnlyHint: boolean, run: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) => void
 interface Api { get: (path: string) => Promise<any>; post: (path: string, body?: object) => Promise<any> }
@@ -40,7 +40,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Api): void {
   }, true, async ({ slug, part: name }) => part(await get(at(slug)), name))
   tool('get_drawing_needs', 'Những gì storyboard cần mà chưa có: nhân vật, biểu cảm, nền, đạo cụ.', { slug: Slug }, true, async ({ slug }) => (await get(at(slug))).needs)
 
-  tool('create_episode', 'Tạo tập mới. Mặc định nhắm khoảng 15 phút.', {
+  tool('create_episode', 'Tạo tập mới. Mặc định nhắm 10-17 phút.', {
     title: Id, topic: Id, minMinutes: z.number().positive().optional(), maxMinutes: z.number().positive().optional(),
   }, false, (args) => post('/api/episodes', args))
   tool('set_episode_length', 'Đổi thời lượng nhắm tới của tập. Chỉ gọi khi chủ kênh đã nói rõ.', {

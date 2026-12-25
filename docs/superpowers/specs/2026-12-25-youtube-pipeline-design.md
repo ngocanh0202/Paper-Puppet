@@ -78,7 +78,7 @@ Trang duyệt (trình duyệt) ──────┘        │
 
 Sửa một bước trước thì các phần phụ thuộc được đánh dấu "đã cũ", không tự xóa hay tự làm lại.
 
-Video dài nằm ngang, nhắm khoảng 15 phút. Mỗi tập có thêm vài bản short dọc 9:16, cắt từ chính video dài: dùng lại lời, giọng và hình, chỉ chọn câu và xếp lại khung. [Bạn, 2026-12-25; thay cho mức 3-5 phút ban đầu] Kênh có một nhân vật dẫn chuyện cố định. [Đề xuất, đã nêu và chưa bị phản đối]
+Video dài nằm ngang, từ 10 phút trở lên, thường khoảng 15 phút. Mỗi tập có thêm vài bản short dọc 9:16, cắt từ chính video dài: dùng lại lời, giọng và hình, chỉ chọn câu và xếp lại khung. [Bạn, 2026-12-25; thay cho mức 3-5 phút ban đầu] Kênh có một nhân vật dẫn chuyện cố định. [Đề xuất, đã nêu và chưa bị phản đối]
 
 ## 7. Nhân vật và style
 

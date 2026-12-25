@@ -17,9 +17,9 @@ afterEach(async () => {
   await kit.close()
 })
 
-test('tạo tập: slug tiếng Việt, mặc định khoảng 15 phút, có research rỗng', async () => {
+test('tạo tập: slug tiếng Việt, mặc định 10-17 phút, có research rỗng', async () => {
   const e = await kit.episodes.create(CHANNEL, { title: 'Trận Bạch Đằng', topic: 'Ngô Quyền năm 938' })
-  expect(e).toMatchObject({ slug: 'tran-bach-dang', channel: CHANNEL, title: 'Trận Bạch Đằng', topic: 'Ngô Quyền năm 938', minMinutes: 13, maxMinutes: 17 })
+  expect(e).toMatchObject({ slug: 'tran-bach-dang', channel: CHANNEL, title: 'Trận Bạch Đằng', topic: 'Ngô Quyền năm 938', minMinutes: 10, maxMinutes: 17 })
   expect(await kit.episodes.get(e.slug)).toEqual(e)
   expect(await kit.store.list(`episodes/${e.slug}`)).toEqual(['episode.json', 'research.json'])
 })
