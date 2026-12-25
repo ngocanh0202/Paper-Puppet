@@ -6,6 +6,7 @@ import { ProfileService } from './profile.ts'
 import { ResearchService } from './research.ts'
 import { ScriptService } from './script.ts'
 import { Store } from './store.ts'
+import { StoryboardService } from './storyboard.ts'
 import { StyleService } from './styles.ts'
 
 export const DEFAULT_CHANNEL = { slug: 'lich-su-hai', name: 'Lịch sử hài' }
@@ -21,10 +22,11 @@ export function createServices(opts: { dataDir: string; comfyUrl: string; pollMs
   const episodes = new EpisodeService(store)
   const research = new ResearchService(store, episodes)
   const script = new ScriptService(store, episodes, research, profiles)
+  const board = new StoryboardService(store, script, characters)
   const start = async () => {
     await styles.ensureChannel(DEFAULT_CHANNEL.slug, DEFAULT_CHANNEL.name)
     await queue.start()
   }
-  return { store, client, queue, styles, characters, profiles, episodes, research, script, start }
+  return { store, client, queue, styles, characters, profiles, episodes, research, script, board, start }
 }
 export type Services = ReturnType<typeof createServices>

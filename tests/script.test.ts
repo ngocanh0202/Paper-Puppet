@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { InvalidError, NotFoundError } from '../src/server/errors.ts'
 import { ConflictError } from '../src/server/store.ts'
 import { NARRATOR, type Line, type ScriptView, type StagingInput } from '../src/shared/episode.ts'
-import { angle, startEpisodeKit, type EpisodeKit } from './episodeKit.ts'
+import { angle, soldier, staging, startEpisodeKit, type EpisodeKit } from './episodeKit.ts'
 
 let kit: EpisodeKit
 let s: ScriptView
@@ -12,14 +12,6 @@ beforeEach(async () => {
 })
 afterEach(() => kit.close())
 
-const soldier = { slug: 'linh-nam-han', name: 'Lính Nam Hán', description: 'a scrawny soldier' }
-const staging = (text = 'Nước bắt đầu rút.', extra: Partial<StagingInput> = {}): StagingInput => ({
-  situation: 'Lính báo tin xấu', conflict: 'Sếp không tin', punchline: 'Cọc chào sếp',
-  lines: [
-    { kind: 'narration', speaker: NARRATOR, text, invented: false },
-    { kind: 'dialogue', speaker: 'linh-nam-han', text: 'Sếp ơi, nước rút rồi ạ.', invented: false },
-  ], ...extra,
-})
 const propose = (beat: number, stagings: StagingInput[], extra = {}) => kit.script.propose(kit.slug, s.beats[beat]!.id, { stagings, cast: [soldier], ...extra })
 const load = async () => (await kit.script.get(kit.slug))!
 const line = (text: string, extra: Partial<Line> = {}): Line => ({ id: 'l1', kind: 'narration', speaker: NARRATOR, text, invented: false, ...extra })
@@ -118,8 +110,8 @@ test('lời thoại của người ngoài cast → lỗi nêu tên; lời dẫn 
   const say = (kind: Line['kind'], speaker: string) => [staging('A', { lines: [{ kind, speaker, text: 'x', invented: true }] })]
   await expect(propose(0, say('dialogue', 'ngo-quyen'))).rejects.toThrow('ngo-quyen')
   await expect(propose(0, say('narration', 'linh-nam-han'))).rejects.toThrow(InvalidError)
-  s = await propose(0, [staging()])
-  expect(s.beats[0]!.stagings[0]!.lines[1]!.invented).toBe(true)
+  s = await propose(0, [staging('A', { lines: [{ kind: 'dialogue', speaker: 'linh-nam-han', text: 'x', invented: false }] })])
+  expect(s.beats[0]!.stagings[0]!.lines[0]!.invented).toBe(true)
   s = await kit.script.editLines(kit.slug, s.beats[0]!.id, [line('Dạ', { kind: 'dialogue', speaker: 'linh-nam-han' })], s.rev)
   expect(s.beats[0]!.lines[0]!.invented).toBe(true)
 })

@@ -1,0 +1,156 @@
+import { StoryboardSchema, type BeatView, type BoardBeat, type BoardView, type Needs, type Scene, type SceneInput, type ScriptView, type Storyboard } from '../shared/episode.ts'
+import { mutate } from './assets.ts'
+import type { CharacterService } from './characters.ts'
+import { InvalidError, NotFoundError } from './errors.ts'
+import { EXPRESSIONS } from './prompts.ts'
+import { clearAnswered, hash, newId, putNote, type ScriptService } from './script.ts'
+import { ConflictError, type Store } from './store.ts'
+
+const MAX_SCENES = 6
+const MAX_ACTORS = 4
+const linesBasis = (beat: BeatView) => hash(beat.lines)
+const approvalBasis = ({ basis, current }: BoardBeat) => hash([basis, current?.scenes])
+const empty = (): Storyboard => ({ rev: 0, beats: {} })
+
+function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: ScriptView): void {
+  if (!scenes.length || scenes.length > MAX_SCENES) throw new InvalidError(`Mỗi ý cần từ 1 đến ${MAX_SCENES} cảnh`)
+  for (const { background, actors } of scenes) {
+    if (!background.trim()) throw new InvalidError('Mỗi cảnh cần mô tả nền')
+    if (actors.length > MAX_ACTORS) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_ACTORS} nhân vật`)
+    for (const { character, expression } of actors) {
+      if (!cast.some((c) => c.slug === character)) throw new InvalidError(`"${character}" chưa có trong danh sách nhân vật (cast) của tập`)
+      if (!Object.hasOwn(EXPRESSIONS, expression)) throw new InvalidError(`Không có biểu cảm "${expression}". Chọn một trong: ${Object.keys(EXPRESSIONS).join(', ')}`)
+    }
+  }
+  const wanted = lines.map((l) => l.id)
+  const given = scenes.flatMap((s) => s.lineIds)
+  const extra = given.find((id, i) => !wanted.includes(id) || given.indexOf(id) !== i)
+  if (extra) throw new InvalidError(`Câu "${extra}" bị lặp hoặc không có trong lời của ý này`)
+  const missing = lines.find((l) => !given.includes(l.id))
+  if (missing) throw new InvalidError(`Chưa cảnh nào chứa câu "${missing.id}": ${missing.text}`)
+  if (given.some((id, i) => id !== wanted[i])) throw new InvalidError('Các câu trong cảnh phải theo đúng thứ tự của lời')
+}
+
+export class StoryboardService {
+  constructor(private readonly store: Store, private readonly script: ScriptService, private readonly characters: CharacterService) {}
+
+  /** Chỉ hiện các ý đang có trong kịch bản; cảnh của ý đã bỏ vẫn nằm trong file. */
+  async get(slug: string): Promise<BoardView> {
+    const script = await this.script.get(slug)
+    const board = await this.read(slug)
+    return {
+      rev: board.rev,
+      beats: (script?.beats ?? []).map((beat) => {
+        const entry = board.beats[beat.id] ?? { edited: false }
+        const stale = Boolean(entry.current) && (beat.stale || entry.basis !== linesBasis(beat))
+        return { ...entry, beatId: beat.id, stale, approved: !stale && beat.approved && entry.approvedBasis === approvalBasis(entry) }
+      }),
+    }
+  }
+
+  /** Ý chưa có cảnh thì dùng luôn; có rồi thì chờ chủ kênh nhận. */
+  async propose(slug: string, beatId: string, scenes: SceneInput[], answeredNote?: string): Promise<BoardView> {
+    const { script, beat } = await this.find(slug, beatId)
+    if (!beat.approved) throw new InvalidError(`Lời của ý "${beat.idea}" chưa được duyệt, hoặc đã đổi sau khi duyệt`)
+    checkScenes(scenes, beat, script)
+    await mutate(this.store, this.path(slug), StoryboardSchema, (board) => {
+      const entry = (board.beats[beatId] ??= { edited: false })
+      if (entry.note && !answeredNote?.trim()) throw new InvalidError(`Chủ kênh có nhận xét: "${entry.note}". Hãy sửa theo và gửi kèm answeredNote`)
+      clearAnswered(entry, answeredNote)
+      const set = { id: newId(), scenes: scenes.map((s) => ({ ...s, id: newId() })) }
+      if (entry.current) entry.proposal = set
+      else Object.assign(entry, { current: set, basis: linesBasis(beat) })
+    }, empty())
+    return this.get(slug)
+  }
+
+  acceptProposal(slug: string, beatId: string, rev: number): Promise<BoardView> {
+    return this.change(slug, beatId, rev, (entry, beat, script) => {
+      const { proposal } = entry
+      if (!proposal) throw new InvalidError('Ý này không có đề xuất đang chờ')
+      checkScenes(proposal.scenes, beat, script)
+      Object.assign(entry, { current: proposal, basis: linesBasis(beat), edited: false })
+      delete entry.proposal
+    })
+  }
+
+  declineProposal(slug: string, beatId: string, note: string | undefined, rev: number): Promise<BoardView> {
+    return this.change(slug, beatId, rev, (entry) => {
+      delete entry.proposal
+      if (note?.trim()) putNote(entry, note)
+    })
+  }
+
+  editScenes(slug: string, beatId: string, scenes: Scene[], rev: number): Promise<BoardView> {
+    return this.change(slug, beatId, rev, (entry, beat, script) => {
+      if (new Set(scenes.map((s) => s.id)).size !== scenes.length) throw new InvalidError('Có hai cảnh trùng id')
+      checkScenes(scenes, beat, script)
+      entry.edited ||= hash(scenes) !== hash(entry.current?.scenes)
+      entry.current = { id: entry.current?.id ?? newId(), scenes }
+      entry.basis = linesBasis(beat)
+    })
+  }
+
+  setNote(slug: string, beatId: string, note: string, rev: number): Promise<BoardView> {
+    return this.change(slug, beatId, rev, (entry) => putNote(entry, note))
+  }
+
+  approve(slug: string, beatId: string, approved: boolean, rev: number): Promise<BoardView> {
+    return this.change(slug, beatId, rev, (entry, beat) => {
+      if (!approved) return void delete entry.approvedBasis
+      if (!entry.current) throw new InvalidError('Ý này chưa có cảnh để duyệt')
+      if (entry.proposal) throw new InvalidError('Còn một đề xuất chưa xem. Hãy nhận hoặc từ chối trước')
+      if (!beat.approved) throw new InvalidError('Hãy duyệt lời của ý này trước')
+      if (entry.basis !== linesBasis(beat)) throw new InvalidError('Lời đã đổi sau khi chia cảnh. Hãy xem lại và lưu cảnh trước')
+      entry.approvedBasis = approvalBasis(entry)
+    })
+  }
+
+  async needs(slug: string): Promise<Needs> {
+    const script = await this.script.get(slug)
+    const [board, known] = await Promise.all([this.read(slug), this.characters.list()])
+    const needs: Needs = { characters: [], expressions: [], backgrounds: [], props: [] }
+    const gather = (list: Needs['props'], text: string, beatId: string) => {
+      const description = text.trim().replace(/\s+/g, ' ')
+      if (!description) return
+      const same = list.find((x) => x.description.toLowerCase() === description.toLowerCase())
+      if (!same) list.push({ description, beatIds: [beatId] })
+      else if (!same.beatIds.includes(beatId)) same.beatIds.push(beatId)
+    }
+    for (const { id } of script?.beats ?? []) {
+      for (const { background, props, actors } of board.beats[id]?.current?.scenes ?? []) {
+        gather(needs.backgrounds, background, id)
+        for (const prop of props) gather(needs.props, prop, id)
+        for (const { character, expression } of actors) {
+          const drawn = known.find((c) => c.slug === character)
+          if (!drawn) {
+            if (!needs.characters.some((c) => c.slug === character)) needs.characters.push(script!.cast.find((c) => c.slug === character)!)
+          } else if (!drawn.expressions[expression]?.some((t) => t.status === 'approved')
+            && !needs.expressions.some((e) => e.character === character && e.expression === expression)) {
+            needs.expressions.push({ character, expression })
+          }
+        }
+      }
+    }
+    return needs
+  }
+
+  private async find(slug: string, beatId: string): Promise<{ script: ScriptView; beat: BeatView }> {
+    const script = await this.script.get(slug)
+    const beat = script?.beats.find((b) => b.id === beatId)
+    if (!script || !beat) throw new NotFoundError(`Không có ý "${beatId}" trong kịch bản`)
+    return { script, beat }
+  }
+
+  private async change(slug: string, beatId: string, rev: number, edit: (entry: BoardBeat, beat: BeatView, script: ScriptView) => void): Promise<BoardView> {
+    const { script, beat } = await this.find(slug, beatId)
+    const board = await this.read(slug)
+    if (board.rev !== rev) throw new ConflictError()
+    edit((board.beats[beatId] ??= { edited: false }), beat, script)
+    await this.store.write(this.path(slug), board, rev)
+    return this.get(slug)
+  }
+
+  private read = async (slug: string): Promise<Storyboard> => (await this.store.read(this.path(slug), StoryboardSchema)) ?? empty()
+  private path = (slug: string) => `episodes/${slug}/storyboard.json`
+}

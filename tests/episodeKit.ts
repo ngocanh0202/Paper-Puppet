@@ -1,4 +1,4 @@
-import type { Angle, Fact, Source } from '../src/shared/episode.ts'
+import { NARRATOR, type Angle, type Fact, type SceneInput, type Source, type StagingInput } from '../src/shared/episode.ts'
 import { CHANNEL, startKit } from './kit.ts'
 
 export const source = (id = 's1', extra: Partial<Source> = {}): Source => ({ id, title: 'Đại Việt sử ký toàn thư', url: 'https://example.org/dvsktt', ...extra })
@@ -27,3 +27,30 @@ export async function startEpisodeKit() {
   return { ...kit, slug }
 }
 export type EpisodeKit = Awaited<ReturnType<typeof startEpisodeKit>>
+
+export const soldier = { slug: 'linh-nam-han', name: 'Lính Nam Hán', description: 'a scrawny soldier' }
+export const staging = (text = 'Nước bắt đầu rút.', extra: Partial<StagingInput> = {}): StagingInput => ({
+  situation: 'Lính báo tin xấu', conflict: 'Sếp không tin', punchline: 'Cọc chào sếp',
+  lines: [
+    { kind: 'narration', speaker: NARRATOR, text, invented: false },
+    { kind: 'dialogue', speaker: 'linh-nam-han', text: 'Sếp ơi, nước rút rồi ạ.', invented: true },
+  ], ...extra,
+})
+/** Một cảnh chứa hết các câu đưa vào. */
+export const scene = (lineIds: string[], extra: Partial<SceneInput> = {}): SceneInput => ({
+  background: 'Cửa sông Bạch Đằng', props: ['Cọc gỗ'],
+  actors: [{ character: 'linh-nam-han', expression: 'so', position: 'left' }], lineIds, ...extra,
+})
+
+/** Tập đã có kịch bản và mọi ý đều có lời được duyệt. */
+export async function startApprovedKit() {
+  const kit = await startEpisodeKit()
+  const { slug } = kit
+  let s = await kit.script.start(slug, 'g1', {}, (await kit.research.get(slug)).rev)
+  for (const { id } of s.beats) {
+    s = await kit.script.propose(slug, id, { stagings: [staging()], cast: [soldier] })
+    s = await kit.script.choose(slug, id, s.beats.find((b) => b.id === id)!.stagings[0]!.id, {}, s.rev)
+    s = await kit.script.approve(slug, id, true, s.rev)
+  }
+  return kit
+}

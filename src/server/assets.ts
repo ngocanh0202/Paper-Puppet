@@ -29,10 +29,10 @@ async function saveOnce(store: Store, rel: string, data: Buffer): Promise<void> 
   })
 }
 
-/** Sửa tài liệu từ phía hệ thống: gặp xung đột thì đọc bản mới nhất rồi làm lại, để không đè thao tác của chủ kênh. */
-export async function mutate<T extends { rev: number }>(store: Store, rel: string, schema: ZodType<T>, change: (doc: T) => void): Promise<T> {
+/** Sửa tài liệu từ phía hệ thống: gặp xung đột thì đọc bản mới nhất rồi làm lại, để không đè thao tác của chủ kênh. Có `initial` thì tài liệu chưa có sẽ được tạo từ đó. */
+export async function mutate<T extends { rev: number }>(store: Store, rel: string, schema: ZodType<T>, change: (doc: T) => void, initial?: T): Promise<T> {
   for (;;) {
-    const doc = await store.read(rel, schema)
+    const doc = (await store.read(rel, schema)) ?? structuredClone(initial)
     if (!doc) throw new NotFoundError(`Không tìm thấy ${rel}`)
     change(doc)
     try {
