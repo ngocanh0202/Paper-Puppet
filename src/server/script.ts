@@ -13,6 +13,8 @@ import { ConflictError, type Store } from './store.ts'
 
 const MAX_STAGINGS = 3
 const MAX_LINES = 40
+/** Video dài dưới mức này thì nhắc là đang ngắn. Không có mức tối đa. */
+const SHORT_SECONDS = 10 * 60
 
 export const newId = () => randomUUID().slice(0, 8)
 export const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -191,8 +193,7 @@ export class ScriptService {
       }
     })
     const seconds = beats.reduce((sum, b) => sum + b.seconds, 0)
-    const range = seconds < episode.minMinutes * 60 ? 'short' : seconds > episode.maxMinutes * 60 ? 'long' : 'ok'
-    return { ...script, beats, seconds, range }
+    return { ...script, beats, seconds, tooShort: seconds < SHORT_SECONDS }
   }
 
   private changeBeat(slug: string, beatId: string, rev: number, edit: (beat: Beat, script: Script, research: Research) => void): Promise<ScriptView> {

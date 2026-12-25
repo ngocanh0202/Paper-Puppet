@@ -69,7 +69,6 @@ test('đi trọn đường qua API: tạo tập → tư liệu → góc kể →
   short = await ok(`${one}/edit`, { title: 'Ngắn hơn', rev: short.rev })
   short = await ok(`${one}/approve`, { approved: true, rev: short.rev })
   await ok(`${one}/remove`, { rev: short.rev })
-  expect(await ok(`${at}/length`, { minMinutes: 14, maxMinutes: 16 })).toMatchObject({ maxMinutes: 16 })
   const all = await ok(at)
   expect(Object.keys(all).sort()).toEqual(['board', 'episode', 'needs', 'research', 'script', 'shorts'])
   expect(all.board.beats[0].approved).toBe(true)
@@ -116,7 +115,7 @@ test('dữ liệu thiếu "invented" bị từ chối, để agent không quên 
 })
 
 test('CLI làm hết phần của agent', async () => {
-  expect(await pup('ep', 'new', '--name', 'Tập Ba', '--topic', 'Chủ đề', '--min', '2', '--max', '4')).toMatchObject({ slug: 'tap-ba', minMinutes: 2, maxMinutes: 4 })
+  expect(await pup('ep', 'new', '--name', 'Tập Ba', '--topic', 'Chủ đề')).toMatchObject({ slug: 'tap-ba' })
   await pup('ep', 'research', 'tap-ba', '--file', await file('r.json', '\uFEFF' + JSON.stringify(research())))
   expect(await pup('ep', 'fact', 'tap-ba', 'f1', '--file', await file('f.json', '{"text":"Cọc bịt sắt."}'))).toMatchObject({ facts: [{ text: 'Cọc bịt sắt.' }, {}] })
   const [beat] = (await kit.script.get(kit.slug))!.beats
@@ -124,7 +123,6 @@ test('CLI làm hết phần của agent', async () => {
   expect(await pup('ep', 'board', kit.slug, beat!.id, '--file', await file('b.json', JSON.stringify({ scenes: [scene(beat!.lines.map((l) => l.id))] })))).toMatchObject({ beats: [{ current: { scenes: [{}] } }, {}, {}] })
   expect(await pup('ep', 'needs', kit.slug)).toMatchObject({ characters: [soldier] })
   expect(await pup('ep', 'short', kit.slug, '--file', await file('c.json', JSON.stringify({ title: 'Ngắn', lineIds: [beat!.lines[0]!.id] })))).toMatchObject({ shorts: [{ title: 'Ngắn' }] })
-  expect(await pup('ep', 'length', kit.slug, '--min', '14', '--max', '16')).toMatchObject({ minMinutes: 14 })
   expect(await pup('ep', 'show', kit.slug)).toMatchObject({ episode: { slug: kit.slug } })
   expect(await pup('ep', 'list')).toHaveLength(2)
   expect(await pup('ep', 'profile')).toMatchObject({ voice: expect.any(String) })

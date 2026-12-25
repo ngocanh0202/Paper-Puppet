@@ -53,7 +53,6 @@ export const api = {
   review: (c: Character, target: ReviewTarget, status: AssetStatus, note?: string) =>
     call<Character>(`${character(c.slug)}/review`, { target, status, note, rev: c.rev }),
 
-  setLength: (slug: string, minMinutes: number, maxMinutes: number) => call<Episode>(episode(slug, '/length'), { minMinutes, maxMinutes }),
   addShort: (d: EpisodeDetail, title: string, lineIds: string[]) => call<ShortsView>(episode(d.episode.slug, '/shorts'), { title, lineIds }),
   editShort: (d: EpisodeDetail, id: string, change: { title?: string; lineIds?: string[] }) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/edit`), { ...change, rev: d.shorts.rev }),
   approveShort: (d: EpisodeDetail, id: string, approved: boolean) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/approve`), { approved, rev: d.shorts.rev }),

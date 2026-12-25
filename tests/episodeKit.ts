@@ -22,7 +22,7 @@ export const research = () => ({
 /** Hệ thống thật có sẵn một tập đã có tư liệu. */
 export async function startEpisodeKit() {
   const kit = await startKit()
-  const { slug } = await kit.episodes.create(CHANNEL, { title: 'Bạch Đằng', topic: 'Ngô Quyền năm 938', minMinutes: 3, maxMinutes: 5 })
+  const { slug } = await kit.episodes.create(CHANNEL, { title: 'Bạch Đằng', topic: 'Ngô Quyền năm 938' })
   await kit.research.add(slug, research())
   return { ...kit, slug }
 }

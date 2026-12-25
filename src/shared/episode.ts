@@ -20,8 +20,6 @@ export const EpisodeSchema = z.object({
   channel: z.string(),
   title: z.string(),
   topic: z.string(),
-  minMinutes: z.number(),
-  maxMinutes: z.number(),
 })
 export type Episode = z.infer<typeof EpisodeSchema>
 
@@ -77,7 +75,7 @@ export type Beat = z.infer<typeof BeatSchema>
 export const ScriptSchema = z.object({ rev: z.number(), angleId: z.string(), cast: z.array(CastMemberSchema), beats: z.array(BeatSchema) })
 export type Script = z.infer<typeof ScriptSchema>
 export interface BeatView extends Beat { stale: boolean; approved: boolean; seconds: number; lineSeconds: Record<string, number> }
-export interface ScriptView extends Omit<Script, 'beats'> { beats: BeatView[]; seconds: number; range: 'short' | 'ok' | 'long' }
+export interface ScriptView extends Omit<Script, 'beats'> { beats: BeatView[]; seconds: number; tooShort: boolean }
 
 export const SceneActorSchema = z.object({
   character: z.string(),

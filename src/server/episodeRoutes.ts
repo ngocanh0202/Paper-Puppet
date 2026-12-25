@@ -9,7 +9,7 @@ import { DEFAULT_CHANNEL, type Services } from './services.ts'
 
 const Rev = z.number().int()
 const Bodies = {
-  create: z.object({ title: z.string(), topic: z.string(), minMinutes: z.number().optional(), maxMinutes: z.number().optional() }),
+  create: z.object({ title: z.string(), topic: z.string() }),
   profile: ProfileSchema.omit({ rev: true }).partial().extend({ rev: Rev }),
   research: z.object({ sources: z.array(SourceSchema).optional(), facts: z.array(FactSchema).optional(), angles: z.array(AngleSchema).optional() }),
   fact: z.object({ text: z.string().optional(), citations: z.array(CitationSchema).optional(), disputed: z.boolean().optional() }),
@@ -24,7 +24,6 @@ const Bodies = {
   accept: z.object({ proposalId: z.string(), rev: Rev }),
   decline: z.object({ proposalId: z.string(), note: z.string().optional(), rev: Rev }),
   scenes: z.object({ scenes: z.array(SceneSchema), rev: Rev }),
-  length: z.object({ minMinutes: z.number(), maxMinutes: z.number() }),
   short: z.object({ title: z.string(), reason: z.string().optional(), lineIds: z.array(z.string()) }),
   editShort: z.object({ title: z.string().optional(), lineIds: z.array(z.string()).optional(), rev: Rev }),
   approve: z.object({ approved: z.boolean(), rev: Rev }),
@@ -63,11 +62,6 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
   app.post<Slug>('/api/episodes/:slug/beats', OWNER_ONLY, (req) => {
     const { beats, rev } = Bodies.beats.parse(req.body)
     return script.setBeats(req.params.slug, beats, rev)
-  })
-
-  app.post<Slug>('/api/episodes/:slug/length', (req) => {
-    const { minMinutes, maxMinutes } = Bodies.length.parse(req.body)
-    return episodes.setLength(req.params.slug, minMinutes, maxMinutes)
   })
 
   app.post<Slug>('/api/episodes/:slug/shorts', (req) => shorts.propose(req.params.slug, Bodies.short.parse(req.body)))

@@ -40,12 +40,9 @@ export function addEpisodeTools(tool: Tool, { get, post }: Api): void {
   }, true, async ({ slug, part: name }) => part(await get(at(slug)), name))
   tool('get_drawing_needs', 'Những gì storyboard cần mà chưa có: nhân vật, biểu cảm, nền, đạo cụ.', { slug: Slug }, true, async ({ slug }) => (await get(at(slug))).needs)
 
-  tool('create_episode', 'Tạo tập mới. Mặc định nhắm 10-17 phút.', {
-    title: Id, topic: Id, minMinutes: z.number().positive().optional(), maxMinutes: z.number().positive().optional(),
+  tool('create_episode', 'Tạo tập mới.', {
+    title: Id, topic: Id,
   }, false, (args) => post('/api/episodes', args))
-  tool('set_episode_length', 'Đổi thời lượng nhắm tới của tập. Chỉ gọi khi chủ kênh đã nói rõ.', {
-    slug: Slug, minMinutes: z.number().positive(), maxMinutes: z.number().positive(),
-  }, false, ({ slug, ...length }) => post(at(slug, '/length'), length))
   tool('propose_short', 'Đề xuất một bản short dọc cắt từ video dài. Chỉ chọn câu có sẵn trong lời đã duyệt, không viết lời mới. Nên 45-90 giây, tối đa 3 phút.', {
     slug: Slug, title: Id, reason: z.string().optional().describe('Vì sao đoạn này đứng một mình vẫn hiểu và vui'), lineIds: z.array(Id).min(1),
   }, false, async ({ slug, ...short }) => {

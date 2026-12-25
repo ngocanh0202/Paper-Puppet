@@ -239,9 +239,9 @@ test('agent đề xuất và chủ kênh sửa cùng lúc 20 lượt: đủ đ�
   expect(beat.lines.map((l) => l.text)).toEqual(['Tôi 19'])
 })
 
-test.each([[60, 'short'], [240, 'ok'], [400, 'long']] as const)('%i giây là %s', async (seconds, range) => {
+test.each([[590, true], [610, false], [3600, false]] as const)('dài %i giây: báo đang ngắn = %s, không có mức tối đa', async (seconds, tooShort) => {
   const words = Math.round((seconds - 0.4) / 0.28)
   s = await kit.script.editLines(kit.slug, s.beats[0]!.id, [line(Array(words).fill('chữ').join(' '))], s.rev)
   expect(Math.abs(s.seconds - seconds)).toBeLessThan(1)
-  expect(s.range).toBe(range)
+  expect(s.tooShort).toBe(tooShort)
 })

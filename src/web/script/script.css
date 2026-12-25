@@ -72,6 +72,4 @@
 .frame.tall .stage { aspect-ratio: 9 / 16; padding-top: 90px; }
 .frame.tall .place { white-space: normal; }
 .frame.tall .shadow { height: 50%; }
-.length { display: flex; gap: 6px; align-items: center; }
-.length input { width: 64px; }
 .script fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; }
