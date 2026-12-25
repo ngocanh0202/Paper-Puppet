@@ -10,14 +10,14 @@ import { puppet } from './drawing.ts'
 export const CHANNEL = 'lich-su-hai'
 
 /** Toàn bộ hệ thống chạy thật trên thư mục tạm, chỉ ComfyUI là giả. */
-export async function startKit({ voiceUrl, app = false, restart }: { voiceUrl?: string; app?: boolean; restart?: () => void } = {}) {
+export async function startKit({ voiceUrl, app = false, restart, github = 'http://127.0.0.1:9' }: { voiceUrl?: string; app?: boolean; restart?: () => void; github?: string } = {}) {
   const comfy = await startFakeComfy()
   comfy.objectInfo = objectInfo()
   comfy.setImage(() => puppet())
   const home = await mkdtemp(join(tmpdir(), 'pup-home-'))
   await writeFile(join(home, 'settings.json'), JSON.stringify({ comfyUrl: comfy.url, voiceUrl }))
   const settings = await openSettings({ file: join(home, 'settings.json'), app, dataDir: await mkdtemp(join(tmpdir(), 'pup-kit-')), resultsDir: join(home, 'results') })
-  const services = createServices({ settings, restart, agents: { home, path: '' }, pollMs: 5 })
+  const services = createServices({ settings, restart, agents: { home, path: '' }, updates: { api: github }, pollMs: 5 })
   await services.start()
   const lockedStyle = async () => {
     const [style] = await services.styles.seed(CHANNEL)

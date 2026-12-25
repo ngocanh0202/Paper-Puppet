@@ -63,8 +63,46 @@ export function SettingsTab({ settings, put, doctor, act }: { settings: Settings
           {!a.canConnect && <Copy text={a.command} label={a.id === 'opencode' ? 'Chép cấu hình' : 'Chép lệnh'} />}
         </Card>
       ))}
-      <p className="dim">Paper Puppet {settings.version}</p>
+
+      <h2>Cập nhật</h2>
+      <Updates act={act} />
     </main>
+  )
+}
+
+const TOKEN_PAGE = 'https://github.com/settings/personal-access-tokens/new?name=Paper+Puppet&contents=read'
+const SOON = 14 * 86400_000
+
+function Updates({ act }: { act: Act }) {
+  const { value: u, put } = useLive(() => api.update(), 1500, [])
+  const [checking, setChecking] = useState(false)
+  const [editing, setEditing] = useState(false)
+  if (!u) return null
+  if (!u.canInstall) return <Card title={`Paper Puppet ${u.current}`} about="Bản mã nguồn: cập nhật bằng git pull rồi chạy lại npm start" />
+  const check = async () => {
+    setChecking(true)
+    await act(async () => put(await api.checkUpdate()))
+    setChecking(false)
+  }
+  const { available: next, downloading, install } = u
+  const about = downloading !== null ? `Đang tải bản ${next?.version}, được ${Math.floor(downloading * 100)}%. Bạn cứ làm tiếp`
+    : install ? 'Đã tải xong, app sẽ tự đóng để cài. Chưa thấy đóng thì bấm lại'
+    : next ? `Đang dùng ${u.current}. Tải ${size(next.size)}, app tự đóng, cài rồi mở lại. Dữ liệu giữ nguyên`
+    : u.checkedAt ? `Đang dùng bản mới nhất. Kiểm tra lúc ${day(u.checkedAt)}` : 'App tự kiểm tra khi mở'
+  return (
+    <>
+      <Card title={next ? `Có bản ${next.version}` : `Paper Puppet ${u.current}`} about={<>{about}{u.error && <span className="wrong" role="alert">{u.error}</span>}</>}>
+        <button disabled={checking || downloading !== null} onClick={check}>{checking ? 'Đang kiểm tra' : 'Kiểm tra bản mới'}</button>
+        {next && <button className="main" disabled={downloading !== null} onClick={() => act(async () => put(await api.installUpdate()))}>{downloading !== null ? 'Đang tải' : 'Tải và cài'}</button>}
+      </Card>
+      {next?.notes && <details className="card news" open><summary>Có gì mới</summary><p>{next.notes}</p></details>}
+      <Card title="Token GitHub" about={editing ? <>Chọn đúng repo Paper-Puppet và quyền <i>Contents: Read-only</i>. <a href={TOKEN_PAGE} target="_blank" rel="noreferrer">Tạo token trên GitHub</a></>
+        : u.token ? <>Đã lưu, Windows mã hóa theo tài khoản của bạn.{u.tokenUntil && <span className={Date.parse(u.tokenUntil) - Date.now() < SOON ? 'wrong' : ''}> Hết hạn {day(u.tokenUntil)}</span>}</>
+        : 'Chỉ cần khi repo còn riêng tư. Không có token thì phải tự tải bản mới trên GitHub'}>
+        {editing ? <Edit value="" secret label="Token GitHub" close={() => setEditing(false)} save={(token) => act(async () => put(await api.setUpdateToken(token)))} />
+          : <><button onClick={() => setEditing(true)}>{u.token ? 'Đổi' : 'Dán token'}</button>{u.token && <button onClick={() => act(async () => put(await api.setUpdateToken(null)))}>Xóa</button>}</>}
+      </Card>
+    </>
   )
 }
 
@@ -78,11 +116,11 @@ function Copy({ text, label }: { text: string; label: string }) {
 }
 
 /** Một dòng chữ sửa được tại chỗ. `save` trả về true thì đóng ô sửa. */
-function Edit({ value, label, save, close }: { value: string; label: string; save: (v: string) => Promise<boolean>; close: () => void }) {
+function Edit({ value, label, save, close, secret }: { secret?: boolean; value: string; label: string; save: (v: string) => Promise<boolean>; close: () => void }) {
   const [draft, setDraft] = useState(value)
   return (
     <form className="edit" onSubmit={async (e) => { e.preventDefault(); if (await save(draft.trim())) close() }} onKeyDown={(e) => { if (e.key === 'Escape') close() }}>
-      <input autoFocus aria-label={label} value={draft} onChange={(e) => setDraft(e.target.value)} />
+      <input autoFocus type={secret ? 'password' : 'text'} autoComplete="off" spellCheck={false} aria-label={label} value={draft} onChange={(e) => setDraft(e.target.value)} />
       <button className="main" disabled={!draft.trim()}>Lưu</button><button type="button" onClick={close}>Thôi</button>
     </form>
   )

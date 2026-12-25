@@ -29,6 +29,32 @@ public sealed class StatusWatcherTests
     }
 
     [Fact]
+    public void Runs_only_an_installer_from_its_own_folder_and_only_once()
+    {
+        var home = Directory.CreateTempSubdirectory("pup cài ").FullName;
+        var updates = Directory.CreateDirectory(Path.Combine(home, "updates")).FullName;
+        string Put(string path) { File.WriteAllText(path, "x"); return path; }
+        StatusView Ask(string file, int id) => new() { Update = new("9.9.9", new(file, id)) };
+        var good = Put(Path.Combine(updates, "Paper-Puppet-Setup-9.9.9.exe"));
+        var gate = new UpdateGate(home);
+        Assert.Null(gate.Next(new StatusView { Update = new("9.9.9", null) }));
+        Assert.Equal(good, gate.Next(Ask(good, 1)));
+        Assert.Null(gate.Next(Ask(good, 1)));
+        Assert.Equal(good, gate.Next(Ask(good, 2)));
+        Assert.Null(gate.Next(Ask(Put(Path.Combine(home, "Paper-Puppet-Setup-9.9.9.exe")), 3)));
+        Assert.Null(gate.Next(Ask(Path.Combine(updates, "..", "Paper-Puppet-Setup-9.9.9.exe"), 4)));
+        Assert.Null(gate.Next(Ask(Put(Path.Combine(updates, "khac.exe")), 5)));
+        Assert.Null(gate.Next(Ask(Path.Combine(updates, "Paper-Puppet-Setup-9.9.8.exe"), 6)));
+    }
+
+    [Fact]
+    public void Reads_the_update_the_server_talks_about()
+    {
+        var view = System.Text.Json.JsonSerializer.Deserialize<StatusView>("""{"app":"paper-puppet","update":{"version":"0.3.0","install":{"file":"D:\\a.exe","id":7}}}""", new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+        Assert.Equal(new("0.3.0", new(@"D:\a.exe", 7)), view.Update);
+    }
+
+    [Fact]
     public void Counts_a_backup_as_work_that_closing_would_lose()
     {
         Assert.True(new StatusView { BackingUp = true }.Busy);

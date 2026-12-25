@@ -128,7 +128,7 @@ test('bản mã nguồn: không đổi được thư mục dữ liệu, và nói
 test('trạng thái: đang vẽ mấy hình, và bản xuất gần nhất', async () => {
   kit = await startKit()
   app = createApp(kit)
-  expect(await get('/api/status')).toMatchObject({ app: 'paper-puppet', version: expect.any(String), dataDir: kit.settings.dataDir, comfy: null, drawing: 0, speaking: 0, render: null, lastRender: null })
+  expect(await get('/api/status')).toMatchObject({ app: 'paper-puppet', version: expect.any(String), dataDir: kit.settings.dataDir, comfy: null, drawing: 0, speaking: 0, render: null, lastRender: null, update: null })
   await get('/api/doctor')
   const [style] = await kit.styles.seed(CHANNEL)
   await kit.styles.generate(CHANNEL, style!.id)

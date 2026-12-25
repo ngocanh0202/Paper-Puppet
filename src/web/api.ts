@@ -2,7 +2,7 @@ import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptVie
 import type { AssetStatus, Character, FaceBox, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import type { RenderCheck, RenderView } from '../shared/render.ts'
 import type { AgentName, AgentView } from '../shared/agents.ts'
-import type { SettingsView } from '../shared/settings.ts'
+import type { SettingsView, UpdateView } from '../shared/settings.ts'
 import type { Sound } from '../shared/sound.ts'
 import type { ClipPatch, TimelineView } from '../shared/timeline.ts'
 import type { TtsStatus, VideoAssets, VoiceView } from '../shared/voice.ts'
@@ -45,6 +45,10 @@ export const api = {
   settings: () => call<SettingsView>('/api/settings'),
   saveSettings: (s: SettingsView, patch: Partial<Pick<SettingsView, 'theme' | 'comfyUrl' | 'voiceUrl' | 'resultsDir'>>) => call<SettingsView>('/api/settings', { ...patch, rev: s.rev }),
   useDataDir: (s: SettingsView, dataDir: string) => call<SettingsView>('/api/settings/data-dir', { dataDir, rev: s.rev }),
+  update: () => call<UpdateView>('/api/update'),
+  checkUpdate: () => call<UpdateView>('/api/update/check', {}),
+  installUpdate: () => call<UpdateView>('/api/update/install', {}),
+  setUpdateToken: (token: string | null) => call<UpdateView>('/api/update/token', { token }),
   backup: (folder?: string) => call<{ file: string; files: number; bytes: number }>('/api/backup', { folder }),
   agents: () => call<AgentView[]>('/api/agents'),
   setAgent: (id: AgentName, connected: boolean) => call<AgentView[]>(`/api/agents/${id}`, { connected }),

@@ -46,5 +46,22 @@ export interface StatusView {
   speaking: number
   render: { title: string; progress: number } | null
   backingUp: boolean
+  /** Có bản mới hơn. `install`: bộ cài đã tải và đúng mã, vỏ hãy đóng app rồi chạy; mỗi lần nhờ một `id` mới. */
+  update: { version: string; install: UpdateView['install'] } | null
   lastRender: { id: string; title: string; seconds: number; state: 'done' | 'failed' } | null
+}
+
+export interface UpdateView {
+  current: string
+  /** Chỉ app desktop tự cập nhật được. */
+  canInstall: boolean
+  /** Đã lưu token GitHub. Nội dung token không bao giờ được trả về. */
+  token: boolean
+  tokenUntil?: string
+  checkedAt?: string
+  error?: string
+  available: { version: string; notes: string; size: number } | null
+  /** Phần đã tải, từ 0 tới 1. */
+  downloading: number | null
+  install: { file: string; id: number } | null
 }

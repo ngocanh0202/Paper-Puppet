@@ -4,6 +4,9 @@ namespace PaperPuppet.Core;
 
 public sealed record RenderedVideo(string Id, string Title, double Seconds, string State);
 public sealed record RunningVideo(string Title, double Progress);
+/// <summary>Bộ cài đã tải và đúng mã. Mỗi lần nhờ cài một <c>Id</c> mới.</summary>
+public sealed record ReadyInstaller(string File, int Id);
+public sealed record NewVersion(string Version, ReadyInstaller? Install);
 
 /// <summary>Câu trả lời của <c>/api/status</c>, khớp với StatusView trong src/shared/settings.ts.</summary>
 public sealed record StatusView
@@ -21,6 +24,7 @@ public sealed record StatusView
     public int Speaking { get; init; }
     public RunningVideo? Render { get; init; }
     public bool BackingUp { get; init; }
+    public NewVersion? Update { get; init; }
     public RenderedVideo? LastRender { get; init; }
 
     /// <summary>Việc sẽ mất nếu đóng app: xuất video, đọc giọng và sao lưu không tự chạy lại. Vẽ thì có.</summary>
@@ -29,6 +33,21 @@ public sealed record StatusView
 
 /// <summary>Một thông báo Windows. Bấm vào thì mở màn <c>Tab</c>.</summary>
 public sealed record Notice(string Title, string Body, string Tab);
+
+/// <summary>Nhận lời nhờ cài bản mới, mỗi lời một lần, và chỉ với bộ cài nằm đúng thư mục tải của app.</summary>
+public sealed class UpdateGate(string home)
+{
+    int done;
+
+    public string? Next(StatusView now)
+    {
+        if (now.Update?.Install is not { } wanted || wanted.Id == done) return null;
+        done = wanted.Id;
+        var expected = Path.Combine(Path.GetFullPath(home), "updates", $"Paper-Puppet-Setup-{now.Update.Version}.exe");
+        // GetFullPath cả hai bên: thư mục tên dài có thể được viết kiểu ngắn, như NGUYEN~1.
+        return string.Equals(Path.GetFullPath(wanted.File), expected, StringComparison.OrdinalIgnoreCase) && File.Exists(expected) ? expected : null;
+    }
+}
 
 /// <summary>So trạng thái lần này với lần trước để biết việc gì vừa xong.</summary>
 public sealed class StatusWatcher

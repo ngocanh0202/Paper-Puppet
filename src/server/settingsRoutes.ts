@@ -16,12 +16,13 @@ const Bodies = {
   change: z.object({ theme: ThemeSchema.optional(), comfyUrl: z.string().optional(), voiceUrl: z.string().optional(), resultsDir: z.string().optional(), rev: Rev }),
   backup: z.object({ folder: z.string().min(1).optional() }),
   agent: z.object({ connected: z.boolean() }),
+  token: z.object({ token: z.string().max(500).nullable() }),
   dataDir: z.object({ dataDir: z.string().min(1), rev: Rev }),
 }
 
 /** `comfy`: tên card lần kiểm tra gần nhất, để không phải hỏi ComfyUI mỗi lần xem trạng thái. */
 export function settingsRoutes(app: FastifyInstance, services: Omit<Services, 'start'>, comfy: () => string | null): void {
-  const { settings, agents, store, queue, speech, renders, applySettings, restart } = services
+  const { settings, agents, store, queue, speech, renders, applySettings, restart, updates } = services
 
   app.get('/api/settings', () => settings.view())
   app.post('/api/settings', OWNER_ONLY, async (req) => {
@@ -31,9 +32,11 @@ export function settingsRoutes(app: FastifyInstance, services: Omit<Services, 's
     return settings.view()
   })
   let saving: Promise<unknown> | null = null
+  /** Việc không tự chạy lại nếu dừng giữa chừng. */
+  const lost = () => [speech.waiting && 'đang đọc giọng AI', renders.current() && 'đang xuất video', saving && 'đang sao lưu'].filter((x) => typeof x === 'string')
   app.post('/api/settings/data-dir', OWNER_ONLY, async (req, reply) => {
     const { dataDir, rev } = Bodies.dataDir.parse(req.body)
-    const busy = [queue.active() && 'đang vẽ', speech.waiting && 'đang đọc giọng AI', renders.current() && 'đang xuất video', saving && 'đang sao lưu'].filter(Boolean)
+    const busy = [...(queue.active() ? ['đang vẽ'] : []), ...lost()]
     if (settings.inApp && busy.length) throw new InvalidError(`Chưa đổi được vì ${busy.join(', ')}. Đợi xong hoặc dừng việc đó trước`)
     await settings.moveData(dataDir, rev)
     // Trả lời xong mới bật lại, để trang biết là đã nhận.
@@ -57,6 +60,11 @@ export function settingsRoutes(app: FastifyInstance, services: Omit<Services, 's
     }
   })
 
+  app.get('/api/update', () => updates.view())
+  app.post('/api/update/check', () => updates.check())
+  app.post('/api/update/token', OWNER_ONLY, (req) => updates.setToken(Bodies.token.parse(req.body).token))
+  app.post('/api/update/install', OWNER_ONLY, () => updates.install(lost))
+
   app.get('/api/agents', () => agents.list())
   app.post<{ Params: { name: string } }>('/api/agents/:name', OWNER_ONLY, (req) => {
     const name = z.enum(Object.keys(AGENTS) as [AgentName]).parse(req.params.name)
@@ -66,6 +74,6 @@ export function settingsRoutes(app: FastifyInstance, services: Omit<Services, 's
 
   app.get('/api/status', (): StatusView => ({
     app: 'paper-puppet', version: VERSION, dataDir: settings.dataDir, theme: settings.get().theme, comfy: comfy(),
-    drawing: queue.active(), failed: queue.list().filter((j) => j.state === 'failed').length, speaking: speech.waiting, render: renders.current(), backingUp: saving !== null, lastRender: renders.last,
+    drawing: queue.active(), failed: queue.list().filter((j) => j.state === 'failed').length, speaking: speech.waiting, render: renders.current(), backingUp: saving !== null, update: updates.brief(), lastRender: renders.last,
   }))
 }

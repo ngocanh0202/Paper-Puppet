@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
 import { AGENTS, type AgentName } from '../shared/agents.ts'
 import { ThemeSchema } from '../shared/settings.ts'
@@ -17,6 +18,17 @@ export function addSettingsTools(tool: Tool, owner: Owner, { get, post }: Pick<A
     ({ dataDir }) => ['/api/settings/data-dir', { dataDir }])
   tool('back_up', 'Sao lưu toàn bộ dữ liệu vào một file zip mới, trừ video đã xuất. Bỏ folder thì dùng nơi đã chọn lần trước.', { folder: Folder.optional(), ownerSaid: OwnerSaid }, false,
     ({ folder, ownerSaid }) => post('/api/backup', { folder }, ownerSaid))
+  tool('get_update', 'Bản đang dùng, bản mới nếu có, tiến độ tải và lỗi gần nhất. Không hỏi lại GitHub.', {}, true, () => get('/api/update'))
+  tool('check_update', 'Hỏi GitHub xem có bản Paper Puppet mới không. Chỉ có trong app desktop.', {}, false, () => post('/api/update/check', {}))
+  tool('install_update', 'Tải bản mới, so mã rồi cài: app tự đóng và mở lại, kết nối MCP này sẽ ngắt. Trả lời ngay khi bắt đầu tải; xem tiến độ bằng get_update.', { ownerSaid: OwnerSaid }, false,
+    ({ ownerSaid }) => post('/api/update/install', {}, ownerSaid))
+  tool('set_update_token', 'Lưu hoặc xóa token GitHub dùng để xem bản mới khi repo còn riêng tư. Đừng xin chủ kênh dán token vào khung chat: tốt nhất họ dán ở Cài đặt, hoặc cho đường dẫn tới file chứa token. Đừng tự mở file đó.', {
+    file: z.string().min(1).optional().describe('Đường dẫn đầy đủ tới file chữ chỉ chứa token'), remove: z.boolean().optional(), ownerSaid: OwnerSaid,
+  }, false, async ({ file, remove, ownerSaid }) => {
+    if (Boolean(file) === Boolean(remove)) throw new Error('Gửi một trong hai: file, hoặc remove: true')
+    const token = file ? (await readFile(file, 'utf8').catch(() => { throw new Error(`Không đọc được file ${file}`) })).replace(/^\uFEFF/, '').trim() : null
+    return post('/api/update/token', { token }, ownerSaid)
+  })
   tool('list_agents', 'Agent nào trên máy này đã nối MCP với Paper Puppet.', {}, true, () => get('/api/agents'))
   tool('connect_agent', 'Nối hoặc ngắt Paper Puppet với một agent khác trên máy này. Agent đó phải mở lại mới thấy công cụ.', {
     agent: z.enum(Object.keys(AGENTS) as [AgentName]), connected: z.boolean(), ownerSaid: OwnerSaid,

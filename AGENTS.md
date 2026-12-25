@@ -38,7 +38,7 @@ Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm,
 - `src/server/`: Fastify và toàn bộ logic. `services.ts` ghép các phần; `app.ts` chỉ có đường dẫn API.
 - Tập phim: `episodes.ts`, `research.ts` (nguồn, sự kiện, góc kể), `script.ts` (ý, cách diễn, lời), `storyboard.ts` (cảnh), `shorts.ts` (bản dọc cắt từ video dài), `profile.ts` (hồ sơ kênh), `episodeRoutes.ts` (API). Trạng thái "đã cũ" được tính bằng cách so giá trị băm lúc duyệt với hiện tại, không lưu cờ.
 - Giọng và video: `voice.ts` (bản thu), `tts.ts` (VieNeu), `sounds.ts` (nhạc, tiếng động), `library.ts` (nền, đạo cụ), `timeline.ts` (dựng, chỉnh, hoàn tác), `frames.ts` (hình và giọng để vẽ một khung), `render.ts` + `renderWorker.ts` (MP4), `videoRoutes.ts` (API).
-- App: `settings.ts` (cấu hình, nơi để dữ liệu), `backup.ts`, `agents.ts` (nối MCP với agent khác), `guides.ts` (đưa SKILL.md qua MCP), `settingsRoutes.ts` (API). Mã thoát 75, 76, 77 trong `main.ts` là lời nhắn cho vỏ.
+- App: `settings.ts` (cấu hình, nơi để dữ liệu), `backup.ts`, `agents.ts` (nối MCP với agent khác), `guides.ts` (đưa SKILL.md qua MCP), `updates.ts` (tìm và tải bản mới), `secret.ts` (mã hóa token GitHub), `settingsRoutes.ts` (API). Mã thoát 75, 76, 77 trong `main.ts` là lời nhắn cho vỏ.
 - `src/server/comfy/`: gọi ComfyUI, điền tham số vào `workflows/*.api.json` theo `workflows/manifest.json`.
 - `src/shared/`: schema Zod dùng chung cho server và web. `draw.ts` vẽ một khung hình, `mix.ts` xếp tiếng: trang xem thử và bản xuất dùng chung, nên đừng viết cách vẽ riêng cho bên nào.
 - `src/web/`: trang duyệt (React). `video/edits.ts` là các phép chỉnh timeline, thuần và có test. `theme.css` giữ mọi màu, `motion.css` giữ mọi chuyển động, `shell.ts` là tin nhắn giữa trang và vỏ. `src/cli/`: lệnh `pup`. `src/mcp/`: MCP server cho Codex, opencode, Strata; `ownerTools.ts` là các việc làm thay chủ kênh.
@@ -58,7 +58,7 @@ Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm,
 9. Không tải model hay cài node khi chủ kênh chưa đồng ý.
 10. **MCP làm được mọi việc của tool.** Xem mục dưới.
 11. **Mọi chức năng nằm trong trang và server, không nằm trong vỏ.** Vỏ chỉ lo việc của cửa sổ, để bản trình duyệt và MCP luôn có đủ.
-12. **Không tự phát hành.** Đẩy tag `v*` là phát hành bộ cài: chỉ làm khi chủ kênh bảo.
+12. **Không tự phát hành.** Đẩy tag `v*` là phát hành bộ cài: chỉ làm khi chủ kênh bảo. Lời ghi trong tag (`git tag -a`) là phần "Có gì mới" app hiện cho người dùng, nên viết cho người dùng đọc. Thử bộ cài mà không phát hành: `gh workflow run release.yml --ref <nhánh>`.
 
 ## MCP đi song song với tool
 

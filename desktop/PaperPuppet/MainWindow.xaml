@@ -33,7 +33,12 @@
       <Grid x:Name="Rail" Padding="4,4,4,8">
         <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <ListView x:Name="Main" ItemTemplate="{StaticResource Screen}" ItemContainerStyle="{StaticResource ScreenItem}" SelectionChanged="OnScreenPicked" AutomationProperties.Name="Màn làm việc" ScrollViewer.VerticalScrollBarVisibility="Auto" />
-        <ListView x:Name="Bottom" Grid.Row="1" ItemTemplate="{StaticResource Screen}" ItemContainerStyle="{StaticResource ScreenItem}" SelectionChanged="OnScreenPicked" AutomationProperties.Name="Màn cài đặt" />
+        <StackPanel Grid.Row="1">
+        <Button x:Name="Newer" Visibility="Collapsed" HorizontalAlignment="Stretch" Padding="2,8" Margin="0,0,0,4" Style="{StaticResource AccentButtonStyle}" Click="OnNewer">
+          <TextBlock x:Name="NewerText" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" />
+        </Button>
+        <ListView x:Name="Bottom" ItemTemplate="{StaticResource Screen}" ItemContainerStyle="{StaticResource ScreenItem}" SelectionChanged="OnScreenPicked" AutomationProperties.Name="Màn cài đặt" />
+        </StackPanel>
         <Rectangle x:Name="Marker" Grid.RowSpan="2" Width="3" Height="24" RadiusX="1.5" RadiusY="1.5" Fill="{ThemeResource RedBrush}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,0,0,0" IsHitTestVisible="False" Visibility="Collapsed" />
       </Grid>
 

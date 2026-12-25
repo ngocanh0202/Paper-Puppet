@@ -8,11 +8,13 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createMcpServer } from '../src/mcp/server.ts'
 import { createApp } from '../src/server/app.ts'
 import { CHANNEL, startKit, type Kit } from './kit.ts'
+import { startFakeGithub, type FakeGithub } from './fakeGithub.ts'
 import { startFakeTts, type FakeTts } from './fakeTts.ts'
 import { sound } from './sounds.ts'
 import { research, scene, soldier, staging } from './episodeKit.ts'
 
 let tts: FakeTts
+let github: FakeGithub
 let kit: Kit
 let app: FastifyInstance
 let client: Client
@@ -20,7 +22,8 @@ const used = new Set<string>()
 beforeEach(async () => {
   used.clear()
   tts = await startFakeTts()
-  kit = await startKit({ voiceUrl: tts.url, app: true })
+  github = await startFakeGithub()
+  kit = await startKit({ voiceUrl: tts.url, app: true, github: github.url })
   app = createApp(kit, await mkdtemp(join(tmpdir(), 'pup-results-')))
   app.addHook('onResponse', async (req, reply) => { if (reply.statusCode < 400) used.add(`${req.method} ${req.routeOptions.url}`) })
   const [a, b] = InMemoryTransport.createLinkedPair()
@@ -32,6 +35,7 @@ afterEach(async () => {
   await app.close()
   await kit.close()
   await tts.close()
+  await github.close()
 })
 const call = async (name: string, args: Record<string, unknown> = {}) => {
   const res = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] }
@@ -182,6 +186,14 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await mkdir(opencode, { recursive: true })
   await json('connect_agent', { agent: 'opencode', connected: true, ownerSaid })
   expect((await json('list_agents')).find((a: any) => a.id === 'opencode').state).toBe('connected')
+  // Cập nhật: token đi qua file, không đi qua khung chat
+  const secret = join(await mkdtemp(join(tmpdir(), 'pup-token-')), 'token.txt')
+  await writeFile(secret, 'github_pat_dung\n')
+  expect(await json('set_update_token', { file: secret, ownerSaid })).toMatchObject({ token: true, available: { version: '9.9.9' } })
+  await json('check_update')
+  await json('install_update', { ownerSaid })
+  await expect.poll(async () => (await json('get_update')).install).toMatchObject({ file: expect.stringContaining('9.9.9') })
+  expect(await json('set_update_token', { remove: true, ownerSaid })).toMatchObject({ token: false })
   // Văn bản tới agent nguyên dạng, không bọc thành chuỗi JSON đầy dấu gạch chéo.
   for (const topic of ['style', 'script', 'video']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
   settings.rev = (await json('get_settings')).rev - 1

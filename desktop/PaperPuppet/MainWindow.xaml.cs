@@ -26,6 +26,7 @@ public sealed partial class MainWindow : Window
     readonly ServerOptions options = Places.Server();
     readonly ServerHost server;
     readonly StatusWatcher watcher = new();
+    readonly UpdateGate gate = new(Places.Home);
     readonly DispatcherQueueTimer clock;
     readonly nint handle;
     Browser? browser;
@@ -318,10 +319,22 @@ public sealed partial class MainWindow : Window
             if (await server.StatusAsync() is not { } now || closing) return;
             status = now;
             SetDoing(now);
+            ShowNewer(now.Update);
+            if (gate.Next(now) is { } installer) _ = CloseAsync(installer);
             foreach (var notice in watcher.Next(now)) if (Native.GetForegroundWindow() != handle) Notify(notice);
         }
         finally { polling = false; }
     }
+
+    void ShowNewer(NewVersion? found)
+    {
+        Newer.Visibility = found is null ? Visibility.Collapsed : Visibility.Visible;
+        if (found is null) return;
+        NewerText.Text = $"Có bản\n{found.Version}";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Newer, $"Có bản {found.Version}, mở Cài đặt để cập nhật");
+    }
+
+    void OnNewer(object sender, RoutedEventArgs e) => Go("settings");
 
     void SetDoing(StatusView? now)
     {
@@ -402,9 +415,15 @@ public sealed partial class MainWindow : Window
             : new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height, false);
     }
 
-    async void OnClosing(AppWindow sender, AppWindowClosingEventArgs e)
+    void OnClosing(AppWindow sender, AppWindowClosingEventArgs e)
     {
         e.Cancel = true;
+        _ = CloseAsync(null);
+    }
+
+    /// <summary>Có <c>installer</c> thì đóng xong sẽ chạy nó để cập nhật.</summary>
+    async Task CloseAsync(string? installer)
+    {
         // Đặt cờ trước lần await đầu tiên: bấm X hai lần không được mở hai hộp thoại.
         if (closing || asking || deciding) return;
         deciding = true;
@@ -416,11 +435,16 @@ public sealed partial class MainWindow : Window
         finally { deciding = false; }
         closing = true;
         if (normal is not null) WindowMemory.Write(Places.Home, normal);
-        WaitingText.Text = "Đang đóng";
+        WaitingText.Text = installer is null ? "Đang đóng" : "Đang đóng để cập nhật";
         Show(Waiting);
         clock.Stop();
         await Task.Run(async () => await server.DisposeAsync());
         try { AppNotificationManager.Default.Unregister(); } catch (Exception x) { Debug.WriteLine(x); }
+        if (installer is not null)
+        {
+            try { Program.HandOver(installer); }
+            catch (Exception x) { File.AppendAllText(Places.Log, $"Không chạy được bộ cài: {x.Message}\n"); }
+        }
         AppWindow.Destroy();
         Application.Current.Exit();
     }

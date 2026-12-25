@@ -6,6 +6,16 @@ namespace PaperPuppet;
 
 public static class Program
 {
+    static Mutex? running;
+
+    /// <summary>Gọi ngay trước khi thoát. Bộ cài hiện tiến độ, và tự mở lại app khi xong.</summary>
+    public static void HandOver(string installer)
+    {
+        // Còn tên này thì bộ cài tưởng app đang mở.
+        running?.Dispose();
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(installer) { UseShellExecute = false, ArgumentList = { "/SILENT", "/NORESTART", "/RELAUNCH=1" } })?.Dispose();
+    }
+
     [STAThread]
     static void Main()
     {
@@ -20,7 +30,7 @@ public static class Program
             return;
         }
         // Bộ cài nhìn tên này để nhắc đóng app trước khi cài đè.
-        using var running = new Mutex(false, "PaperPuppetApp");
+        running = new Mutex(false, "PaperPuppetApp");
         mine.Activated += (_, _) => (Application.Current as App)?.BringToFront();
         Application.Start(start =>
         {

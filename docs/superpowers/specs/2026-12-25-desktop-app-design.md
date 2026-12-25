@@ -13,7 +13,7 @@ Chủ kênh muốn dùng Paper Puppet như một app Windows thật: bấm icon 
 - Có icon riêng.
 - Nội dung bên trong vẫn là trang hiện tại, nhưng UI/UX và chuyển động phải hợp với app desktop.
 
-**Không làm trong bản này:** tự cập nhật, chạy ẩn dưới khay hệ thống, đưa lên Microsoft Store, bản macOS hoặc Linux, tự cài ComfyUI hay VieNeu, viết lại màn dựng video bằng C#.
+**Không làm trong bản này:** chạy ẩn dưới khay hệ thống, đưa lên Microsoft Store, bản macOS hoặc Linux, tự cài ComfyUI hay VieNeu, viết lại màn dựng video bằng C#.
 
 **Coi là hỏng nếu:** app làm mất hoặc tự dời dữ liệu của chủ kênh; bản trình duyệt (`npm start`) không còn chạy; chuyển động làm chậm thao tác duyệt.
 
@@ -145,3 +145,13 @@ Viết lại phần đầu theo người dùng app: tải và cài, lần mở �
 ## Người làm tự quyết
 
 Phiên bản cụ thể của Windows App SDK và Node, cách nén để bộ cài nhỏ, tên lớp và file, dạng tin nhắn giữa vỏ và trang, cách dừng server.
+
+## Cập nhật app (thêm ngày 26/12/2026, chủ kênh đã duyệt)
+
+Repo còn riêng tư, sau này sẽ công khai. Đã cân nhắc: repo công khai riêng cho bộ cài; mở repo ngay; dùng đăng nhập của `gh`. Chủ kênh chọn **token GitHub chỉ có quyền đọc**, và cùng đoạn code đó chạy không cần token khi repo công khai.
+
+- `updates.ts` hỏi Releases khi mở app và mỗi 6 giờ, tải bộ cài vào `updates` trong thư mục cấu hình, so SHA-256 với file `.sha256` và mã của GitHub. Sai thì xóa, không cài.
+- `secret.ts` mã hóa token bằng DPAPI trong `github-token.dat`, tách khỏi `settings.json`. Không API nào trả token về. Qua MCP thì token đi bằng đường dẫn file, không qua khung chat.
+- Token chỉ gửi tới `api.github.com`. Địa chỉ file lấy từ mã số của file, không lấy từ câu trả lời.
+- Vỏ thấy `update.install` trong `/api/status` thì đóng app như khi bấm X (lưu chữ đang gõ, hỏi nếu đang bận), chạy bộ cài với `/SILENT /RELAUNCH=1`, và bộ cài mở lại app. Vỏ chỉ chạy đúng file nằm trong thư mục `updates`.
+- Không cài khi đang xuất video, đọc giọng hay sao lưu. Bản mã nguồn cập nhật bằng `git pull`.

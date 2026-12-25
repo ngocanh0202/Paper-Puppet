@@ -24,7 +24,9 @@ const settings = await openSettings(home
   : { file: at('config.local.json'), app: false, dataDir: dataDir ?? at('data'), resultsDir: at('results') },
 ).catch((e: Error) => fail(e instanceof DataDirError ? EXIT.dataDir : 1, e.message))
 
-const services = createServices({ settings, restart: () => void quit(EXIT.restart) })
+// Chỉ để thử, nên chỉ nhận địa chỉ ở máy này: token không được gửi đi nơi khác.
+const fakeUpdates = process.env.PAPER_PUPPET_UPDATES?.match(/^http:\/\/127\.0\.0\.1:\d+$/)?.[0]
+const services = createServices({ settings, restart: () => void quit(EXIT.restart), updates: { api: fakeUpdates } })
 const app = createApp(services)
 let quitting = false
 async function quit(code: number): Promise<void> {
@@ -41,6 +43,7 @@ const url = await serve(app, start, port).catch((e: NodeJS.ErrnoException) =>
 console.log(`Paper Puppet đang chạy tại ${url}. ComfyUI: ${settings.get().comfyUrl}`)
 
 if (home) {
+  services.updates.watch()
   // App đóng, kể cả khi bị tắt đột ngột, thì đường ống này đóng theo.
   process.stdin.on('end', () => void quit(0)).on('error', () => void quit(0)).resume()
 }

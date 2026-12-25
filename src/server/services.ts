@@ -1,3 +1,4 @@
+import { dirname } from 'node:path'
 import { AgentLinks, type AgentOptions } from './agents.ts'
 import { ComfyClient } from './comfy/client.ts'
 import { CharacterService } from './characters.ts'
@@ -18,12 +19,13 @@ import { StyleService } from './styles.ts'
 import { TimelineService } from './timeline.ts'
 import type { SettingsService } from './settings.ts'
 import { TtsClient, TtsQueue } from './tts.ts'
+import { UpdateService, type UpdateOptions } from './updates.ts'
 import { VoiceService } from './voice.ts'
 
 export const DEFAULT_CHANNEL = { slug: 'lich-su-hai', name: 'Lịch sử hài' }
 
 /** `restart`: bật lại server, sau khi đổi thư mục dữ liệu. */
-export function createServices(opts: { settings: SettingsService; restart?: () => void; agents?: AgentOptions; pollMs?: number }) {
+export function createServices(opts: { settings: SettingsService; restart?: () => void; agents?: AgentOptions; updates?: UpdateOptions; pollMs?: number }) {
   const { settings } = opts
   const store = new Store(settings.dataDir)
   const client = new ComfyClient(settings.get().comfyUrl, 'paper-puppet')
@@ -57,12 +59,14 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   }
   /** Dừng gọn: bản xuất dở được đánh dấu hủy, lượt vẽ dở được nhớ để lần sau vẽ tiếp. */
   const stop = async () => {
+    updates.stop()
     speech.cancel()
     await renders.stop()
     await queue.stop()
   }
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
-  return { settings, agents, applySettings, restart, stop, store, client, queue, styles, characters, library, profiles, episodes, research, script, board, shorts, voice, speech, timeline, sounds, frames, renders, ownerActions, start }
+  const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, profiles, episodes, research, script, board, shorts, voice, speech, timeline, sounds, frames, renders, ownerActions, start }
 }
 export type Services = ReturnType<typeof createServices>

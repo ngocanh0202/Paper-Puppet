@@ -16,4 +16,8 @@
 .choices button:first-child { border-radius: 6px 0 0 6px; }
 .choices button:last-child { border-radius: 0 6px 6px 0; }
 .choices button[aria-pressed='true'], .choices button[aria-pressed='true']:hover:not(:disabled) { position: relative; background: var(--red); border-color: var(--red); color: var(--on-red); }
+.card .wrong { display: block; color: var(--alert); }
+.card.news { display: block; }
+.news summary { cursor: pointer; font-weight: 600; }
+.news p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 @media (max-width: 900px) { .settings { padding: 16px; } .card { flex-wrap: wrap; } }

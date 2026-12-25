@@ -15,6 +15,6 @@ export class OwnerActions {
   list = async () => (await this.store.read(FILE, OwnerActionsSchema)) ?? { rev: 0, actions: [] }
 
   async add(action: string, ownerSaid: string): Promise<void> {
-    await mutate(this.store, FILE, OwnerActionsSchema, ({ actions }) => void actions.push({ at: new Date().toISOString(), action, ownerSaid }), { rev: 0, actions: [] })
+    await mutate(this.store, FILE, OwnerActionsSchema, ({ actions }) => void actions.push({ at: new Date().toISOString(), action, ownerSaid: ownerSaid.replace(/\b(github_pat_|gh[pousr]_)\w+/g, '(token đã che)') }), { rev: 0, actions: [] })
   }
 }

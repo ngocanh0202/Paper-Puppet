@@ -140,7 +140,14 @@ Model OmniVoice có giấy phép **CC-BY-NC, không cho dùng thương mại**. 
 - **Đổi thư mục dữ liệu:** app chuyển sang *dùng* thư mục khác, dữ liệu cũ vẫn nằm ở chỗ cũ. Muốn dời hẳn thì đóng app, tự chép thư mục, rồi chọn thư mục mới.
 - **Sao lưu:** bấm *Sao lưu ngay*. App gói mọi thứ vào một file zip và đọc lại để kiểm tra; video đã xuất không nằm trong đó vì xuất lại được.
   Nên lưu sang ổ khác. **Khôi phục:** giải nén, rồi chọn thư mục `data` bên trong ở *Thư mục dữ liệu* → *Đổi*.
-- **Cập nhật:** đóng app, tải bộ cài mới và cài đè. Dữ liệu và cài đặt giữ nguyên. Bộ cài tự ngắt các agent đang nối, nên cài xong thì mở lại chúng.
+- **Cập nhật:** app tự kiểm tra khi mở. Có bản mới thì cột trái hiện nút *Có bản …*; bấm vào rồi chọn *Tải và cài*. App so mã SHA-256, tự đóng, cài và mở lại. Dữ liệu và cài đặt giữ nguyên. Các agent đang nối bị ngắt, nên cài xong thì mở lại chúng.
+- **Token GitHub:** cần khi repo còn riêng tư, mỗi máy dán một lần.
+  1. Vào *Cài đặt* → *Cập nhật* → *Dán token* → *Tạo token trên GitHub*.
+  2. Ở *Repository access* chọn *Only select repositories* → *Paper-Puppet*. Ở *Permissions* chọn *Contents: Read-only*. Đừng cấp thêm quyền nào.
+  3. Bấm *Generate token*, chép rồi dán vào app. Windows mã hóa token theo tài khoản của bạn; token không vào bản sao lưu và không gửi cho agent nào.
+
+  Repo chuyển sang công khai thì bấm *Xóa*, app vẫn tự kiểm tra được.
+- **Cài tay:** đóng app, tải bộ cài ở trang Releases rồi cài đè. Bản 0.1.0 chưa có nút cập nhật nên phải làm cách này một lần.
 - **Gỡ:** bấm *Ngắt* ở các agent đang nối, rồi gỡ trong *Settings* của Windows, mục *Apps*. Dữ liệu ở lại; cài đặt và nhật ký cũng ở lại trong `%LOCALAPPDATA%\Paper Puppet`.
 
 ## Khi gặp lỗi

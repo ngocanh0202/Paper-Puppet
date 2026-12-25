@@ -88,10 +88,17 @@ Type: filesandordirs; Name: "{app}\server.old"
 
 [Run]
 Filename: "{app}\Paper Puppet.exe"; Description: "Mở Paper Puppet"; Flags: nowait postinstall skipifsilent
+; App nhờ cập nhật thì mở lại app khi xong.
+Filename: "{app}\Paper Puppet.exe"; Flags: nowait; Check: Relaunch
 
 [Code]
 var
   Moved, Installed: Boolean;
+
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
 
 { Agent đang nối thì giữ một tiến trình MCP chạy từ chính thư mục server, nên Windows không cho thay file.
   Chỉ dừng tiến trình có file chạy nằm trong thư mục đó, không đụng Node của chương trình khác. }
@@ -164,11 +171,22 @@ begin
 end;
 
 procedure DeinitializeSetup;
+var
+  Code: Integer;
+  App: String;
 begin
   if Moved and not Installed then
   begin
     DelTree(ExpandConstant('{app}\server'), True, True, True);
     if not RenameFile(ExpandConstant('{app}\server.old'), ExpandConstant('{app}\server')) then Log('Không trả lại được server cũ');
+  end;
+  { Cập nhật hỏng thì mở lại bản cũ, đừng để chủ kênh ngồi trước màn hình trống. }
+  if Relaunch and not Installed then
+  try
+    App := ExpandConstant('{app}\Paper Puppet.exe');
+    if FileExists(App) then Exec(App, '', '', SW_SHOWNORMAL, ewNoWait, Code);
+  except
+    Log('Chưa biết app nằm ở đâu nên không mở lại');
   end;
 end;
 
