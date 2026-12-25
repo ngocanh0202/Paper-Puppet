@@ -1,0 +1,52 @@
+---
+name: paper-puppet-video
+description: Dùng khi chủ kênh muốn đọc giọng cho một tập, dựng hoặc chỉnh timeline, thêm nhạc và tiếng động, xem thử, hay xuất MP4 video dài và short.
+---
+
+# Giọng và dựng video của Paper Puppet
+
+Dùng công cụ MCP `paper-puppet` nếu có. Không có thì lệnh `npx tsx src/cli/main.ts` (viết tắt `pup`) làm được phần đọc giọng và xuất; phần chỉnh timeline chỉ có ở MCP và trên trang. Server phải đang chạy (`npm start`). Trang: http://127.0.0.1:4310, bước **5. Giọng** của tab Kịch bản và tab **Dựng video**.
+
+Bạn dựng nháp và chỉnh. Chọn bản thu, đè lên chỗ chủ kênh đã tự chỉnh, hoàn tác và quyết định xuất bản thật là việc của chủ kênh; chỉ làm thay khi họ đã bảo, kèm `ownerSaid` nguyên văn.
+
+## 1. Giọng
+1. `get_voice` với `missingOnly: true`: câu nào chưa có giọng hoặc giọng đã cũ.
+2. Chủ kênh tự thu thì mời họ mở bước 5. Muốn giọng AI thì `check_voice`. `online: false` thì chỉ họ mục "Giọng AI" trong README. **Không tự cài, không tự tải model.**
+3. Chưa có `narratorVoice` trong hồ sơ kênh thì đọc thử **một câu** bằng 2-3 giọng (`speak_lines` với `lineIds` và `voice`). ✋ Mời chủ kênh nghe rồi chọn. Chưa chọn thì đừng đọc cả tập.
+4. `speak_lines` cả tập, xem `check_voice` tới khi `waiting` bằng 0 và `failed` trống.
+5. Lời có chữ số, tên nước ngoài hay viết tắt dễ bị đọc sai. Bạn không nghe được, nên liệt kê các câu đó để chủ kênh nghe lại.
+
+Chỉ dùng giọng của chủ kênh hoặc giọng được phép. Bản thu của chủ kênh luôn được ưu tiên.
+
+## 2. Dựng nháp
+`build_timeline`. Gọi lại được bất cứ lúc nào, chỗ đã chỉnh vẫn giữ. `unplaced` lớn hơn 0: có câu chưa nằm trong cảnh nào, quay lại skill `paper-puppet-script`. `overlaps`: sửa trước khi đi tiếp.
+
+## 3. Đổi chỉ dẫn bằng chữ thành chuyển động
+Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, người đang nói thì nhún, nền phóng to chậm. Chỉ chỉnh cảnh mà `action` hoặc `motion` trong storyboard nói khác.
+
+| Storyboard viết | Đặt |
+|---|---|
+| trượt vào từ trái, phải, trồi lên | `slide-left`, `slide-right`, `slide-up`, `duration` 0.3-0.5, `start` đúng lúc cần vào |
+| rung, run, giật mình | `shake`, 0.4-1 giây, ngay tại chữ gây giật mình; đừng rung cả cảnh |
+| nghiêng, lắc | `tilt` |
+| zoom vào, zoom chậm | nền `zoom-in`, `duration` 0 |
+| lùi ra, thu nhỏ | nền `zoom-out`, `duration` 0 |
+| hiện dần, biến mất | `fade-in`, `fade-out` |
+| đạo cụ xuất hiện giữa chừng | dời `start` của đạo cụ tới lúc câu nhắc tới nó |
+| đổi sắc mặt ở câu chốt | cắt khối nhân vật làm hai, nửa sau đổi `expression` |
+
+- `effects` ghi đè cả danh sách: đọc khối bằng `get_timeline` có `sceneId`, chép lại hiệu ứng muốn giữ rồi mới thêm.
+- Câu chốt cần khoảng lặng: tăng `tail` của cảnh lên 0.6-1 giây. Hài hay hỏng vì cắt quá sớm.
+- Mỗi cảnh tối đa hai thứ chuyển động cùng lúc.
+- Trường nằm trong `locked` là chủ kênh đã chỉnh, đừng đụng tới. Cả lô bị từ chối thì bỏ khối đó ra rồi gửi lại.
+
+## 4. Xem lại
+Mỗi cảnh vừa chỉnh: `view_frame` ở đầu, giữa và cuối. Soi: người có che nhau không, chữ có đè mặt không, đạo cụ có bị che không, biểu cảm có hợp câu không. Có short thì xem lại cả ở `shortId`; bố cục dọc chỉnh bằng `tall`, không đổi `place`.
+
+Nhạc và tiếng động: `list_sounds`, `add_sound`. Chỉ dùng file được phép dùng cho video kiếm tiền, ghi đúng nguồn và giấy phép. Nhạc nền để `volume` khoảng 0.2, thêm `fade-in` và `fade-out`.
+
+## 5. Xuất
+1. `check_render`. `blockers` là hình chưa duyệt, chặn bản thật; bản nháp vẫn xuất được, có khung thế chỗ và chữ NHÁP.
+2. `start_render` với `draft: true` cho video dài và từng short, xem `list_renders`. Video 12 phút mất khoảng 10-15 phút, chủ kênh vẫn dùng trang bình thường.
+3. ✋ Dừng. Mời chủ kênh xem bản nháp, nói rõ còn thiếu gì trong `warnings`.
+4. Chủ kênh đồng ý rồi mới xuất `draft: false`. `outdated: true` nghĩa là có gì đó đã đổi sau khi xuất: xuất lại trước khi họ đăng.

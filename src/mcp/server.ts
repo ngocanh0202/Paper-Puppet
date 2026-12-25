@@ -8,7 +8,7 @@ import { VIDEO_INSTRUCTIONS, addVideoTools } from './videoTools.ts'
 import { OWNER_INSTRUCTIONS, addOwnerTools } from './ownerTools.ts'
 
 const MAX_VIEW = 1024
-const INSTRUCTIONS = `Paper Puppet giúp làm video YouTube cắt giấy: viết kịch bản, thiết kế style và nhân vật đồng nhất, vẽ bằng ComfyUI.
+const INSTRUCTIONS = `Paper Puppet giúp làm video YouTube cắt giấy: viết kịch bản, thiết kế style và nhân vật đồng nhất, vẽ bằng ComfyUI, đọc giọng, dựng và xuất video dài lẫn short.
 - Chủ kênh xem và duyệt trên trang http://127.0.0.1:4310, hoặc bảo bạn làm thay (xem phần Làm thay chủ kênh).
 - Gọi check_comfyui trước khi vẽ. Nếu có problems thì báo chủ kênh, đừng vẽ thử. Không tự tải model.
 - Vẽ chạy nền: công cụ vẽ trả về ngay, xem tiến độ bằng list_jobs. ComfyUI tắt thì việc tự chờ, đừng gửi lại.

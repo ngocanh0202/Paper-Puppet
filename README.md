@@ -1,6 +1,6 @@
 # Paper Puppet
 
-Công cụ làm video YouTube lịch sử hài theo kiểu cắt giấy. Mốc 1: chọn style và thiết kế nhân vật đồng nhất.
+Công cụ làm video YouTube lịch sử hài theo kiểu cắt giấy: từ chủ đề tới kịch bản, nhân vật, giọng đọc và file MP4, gồm video dài và short dọc.
 
 Chạy trên **máy có ComfyUI**. Bạn duyệt trên trang web, còn Claude Code điều khiển bằng lệnh `pup`.
 
@@ -55,6 +55,20 @@ Video dài dưới 10 phút thì trang nhắc là đang ngắn. Không có mức
 
 Nhãn **Đã cũ** nghĩa là lời hoặc sự kiện đã đổi sau khi bạn duyệt: xem lại rồi bấm *Duyệt lại*. Nút *Hồ sơ kênh* giữ giọng kể, kiểu hài và
 điều cần tránh; muốn đổi thể loại kênh thì sửa ở đó. `.\pup ep read <tập>` in cả kịch bản để đọc một mạch.
+
+## Dựng video (mốc 3)
+
+Làm được cả khi chưa vẽ hình: chỗ thiếu có khung thế chỗ.
+
+1. **Giọng**, ở tab Kịch bản, bước 5: bấm *Thu* rồi đọc từng câu, hoặc cho máy đọc (xem *Giọng AI* bên dưới). Mọi bản thu đều được giữ, chọn bản nào cũng được.
+2. Tab **Dựng video**: bấm *Dựng bản nháp*. Phím cách để phát và dừng, ← → đi từng khung hình.
+3. **Tự chỉnh:** bấm vào hình để dời, kéo góc để phóng, kéo núm trên để xoay. Ở hàng dưới, kéo khối để đổi thời điểm, kéo mép để đổi độ dài.
+   `S` cắt đôi, `Delete` xóa, `Ctrl+D` nhân bản, `Ctrl+Z` hoàn tác. Chỗ bạn đã chỉnh có dấu *Đã chỉnh*: agent không đổi được, và thu lại giọng cũng không làm mất.
+4. **Khung dọc:** chọn một short ở đầu trang. Dời hình lúc này chỉ đổi khung dọc, video dài giữ nguyên.
+5. **Nhạc và tiếng động:** bấm ra ngoài mọi khối để thấy *Kho âm thanh*. Mỗi file phải ghi nguồn và giấy phép.
+6. **Xuất video:** *Xuất nháp* lúc nào cũng được. *Xuất thật* cần đủ hình đã duyệt. File nằm trong `data/episodes/<tập>/renders/`.
+
+Nhờ agent thì nhắn: *dựng video tập Bạch Đằng*, *cảnh 3 cho rung lúc hô xung phong*, *xuất nháp cả tập và các short*.
 
 ## Gửi kết quả lên GitHub
 

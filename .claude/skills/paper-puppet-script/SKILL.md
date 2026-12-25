@@ -78,7 +78,7 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
 
 ## 4. Short dọc
 Bản short cắt từ chính video dài, không viết lời mới. Sau khi lời đã duyệt, chọn 2-4 đoạn tự đứng được: câu đầu gây tò mò, có mâu thuẫn, kết bằng câu chốt. Nên 45-90 giây, tối đa 3 phút.
-`pup ep short <tập> --file <file>` với `{"title": "...", "reason": "vì sao đoạn này đứng một mình được", "lineIds": [...]}`. ✋ Mời chủ kênh duyệt ở bước 4.
+`pup ep short <tập> --file <file>` với `{"title": "...", "reason": "vì sao đoạn này đứng một mình được", "lineIds": [...]}`. ✋ Mời chủ kênh duyệt ở bước 4. Sau đó đọc giọng và dựng video theo skill `paper-puppet-video`.
 
 ## Lưu ý
 - Phần ghi `stale: true` là đã cũ: nói với chủ kênh, đừng tự làm lại khi chưa được bảo.

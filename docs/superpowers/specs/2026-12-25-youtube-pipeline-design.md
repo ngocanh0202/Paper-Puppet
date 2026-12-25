@@ -56,15 +56,16 @@ Chủ kênh chọn A vì muốn review được, bảo AI chỉnh lại, và xem
 Claude Code (agent) ──lệnh CLI──┐
                                 ├─> Server cục bộ ─> File dự án
 Trang duyệt (trình duyệt) ──────┘        │
-                                         ├─> ComfyUI máy khác: hình, giọng AI
+                                         ├─> ComfyUI máy khác: hình
+                                         ├─> VieNeu-TTS: giọng AI
                                          └─> Bộ dựng: xem trước và MP4
 ```
 
 - **Server cục bộ** là nơi duy nhất ghi file dự án. Trang duyệt và agent đều đi qua nó.
-- **Trang duyệt** có ba tab: Kịch bản, Nhân vật, Dựng video. Tự chỉnh, xem và xuất video được cả khi Claude Code tắt.
+- **Trang duyệt** có các tab: Kịch bản (gồm bước thu giọng), Style, Nhân vật, Nền và đạo cụ, Dựng video. Tự chỉnh, xem và xuất video được cả khi Claude Code tắt.
 - **Agent** là Claude Code cùng các skill của dự án (nghiên cứu, viết kịch bản, nhân vật, dựng cảnh, xử lý ghim), thao tác qua lệnh CLI.
 - **MCP** điều khiển được toàn bộ công cụ như người ngồi trước trang duyệt, và được phát triển song song với từng chức năng. Agent chọn, sửa, duyệt thay khi chủ kênh đã bảo, kèm nguyên văn câu họ nói. [Bạn, 2026-12-25]
-- **Công nghệ** [Đề xuất]: TypeScript, React, Remotion. Cùng một đoạn code vẽ khung hình cho cả xem trước và xuất file, nên hai bên khớp nhau. Cần kiểm tra điều khoản giấy phép Remotion trước khi dùng.
+- **Công nghệ:** TypeScript, React, tự vẽ bằng canvas và ffmpeg, không dùng Remotion. Cùng một đoạn code vẽ khung hình cho cả xem trước và xuất file, nên hai bên khớp nhau. [Bạn duyệt 2026-12-25, theo kế hoạch mốc 3]
 
 ## 6. Quy trình
 
@@ -116,7 +117,7 @@ Một người dẫn chuyện đọc hết, gồm lời dẫn và lời thoại 
 
 Mỗi câu chọn một trong hai nguồn:
 - **Tự thu:** thu ngay trên trang hoặc tải file lên theo từng câu. [Đề xuất: theo từng câu, để sửa một câu không phải thu lại cả tập]
-- **AI:** OmniVoice qua node trong ComfyUI, nghe thử trước khi dùng. Chỉ nhân bản giọng của chính chủ kênh hoặc giọng được cho phép.
+- **AI:** VieNeu-TTS chạy trên máy (Apache 2.0, dùng được cho video kiếm tiền), nghe thử trước khi dùng. OmniVoice là CC-BY-NC nên không dùng cho video kiếm tiền. [Bạn duyệt 2026-12-25] Chỉ nhân bản giọng của chính chủ kênh hoặc giọng được cho phép.
 
 Đổi giọng hoặc lời thì câu đó tính lại độ dài và dời các câu sau trong tập. Khối đã tự chỉnh thời điểm giữ vị trí so với đầu cảnh; nếu bị chồng thì báo để chủ kênh xử lý.
 
