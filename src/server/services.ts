@@ -11,11 +11,12 @@ import { ShortService } from './shorts.ts'
 import { Store } from './store.ts'
 import { StoryboardService } from './storyboard.ts'
 import { StyleService } from './styles.ts'
+import { DEFAULT_VOICE_URL, TtsClient, TtsQueue } from './tts.ts'
 import { VoiceService } from './voice.ts'
 
 export const DEFAULT_CHANNEL = { slug: 'lich-su-hai', name: 'Lịch sử hài' }
 
-export function createServices(opts: { dataDir: string; comfyUrl: string; pollMs?: number }) {
+export function createServices(opts: { dataDir: string; comfyUrl: string; voiceUrl?: string; pollMs?: number }) {
   const store = new Store(opts.dataDir)
   const client = new ComfyClient(opts.comfyUrl, 'paper-puppet')
   const queue: JobQueue = new JobQueue(store, client, (job, image) =>
@@ -30,11 +31,12 @@ export function createServices(opts: { dataDir: string; comfyUrl: string; pollMs
   const board = new StoryboardService(store, script, characters, library)
   const shorts = new ShortService(store, script)
   const voice = new VoiceService(store, script)
+  const speech = new TtsQueue(new TtsClient(opts.voiceUrl ?? DEFAULT_VOICE_URL), voice, episodes, profiles, opts.pollMs)
   const ownerActions = new OwnerActions(store)
   const start = async () => {
     await styles.ensureChannel(DEFAULT_CHANNEL.slug, DEFAULT_CHANNEL.name)
     await queue.start()
   }
-  return { store, client, queue, styles, characters, library, profiles, episodes, research, script, board, shorts, voice, ownerActions, start }
+  return { store, client, queue, styles, characters, library, profiles, episodes, research, script, board, shorts, voice, speech, ownerActions, start }
 }
 export type Services = ReturnType<typeof createServices>

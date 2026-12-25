@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util'
 import { coreExpressions, request } from '../client/request.ts'
 import { EPISODE_USAGE, runEpisode } from './episode.ts'
+import { VIDEO_USAGE, runVideo } from './video.ts'
 
 export const USAGE = `Cách dùng: pup <lệnh>
   doctor | jobs | retry <id> | cancel <id|all> | share
@@ -12,7 +13,8 @@ export const USAGE = `Cách dùng: pup <lệnh>
   char options <slug> [--note <nhận xét tiếng Anh>] [--count <số>]
   char face-box <slug> x y w h
   char express <slug> <biểu cảm|all> [--note <nhận xét tiếng Anh>]
-${EPISODE_USAGE}`
+${EPISODE_USAGE}
+${VIDEO_USAGE}`
 
 /** Chạy một lệnh và trả về dữ liệu của server. Việc duyệt không có ở đây: chỉ chủ kênh duyệt trên trang. */
 export async function runCli(argv: string[], baseUrl: string, stdin: AsyncIterable<Uint8Array | string> = process.stdin): Promise<unknown> {
@@ -22,7 +24,7 @@ export async function runCli(argv: string[], baseUrl: string, stdin: AsyncIterab
       name: { type: 'string' }, prompt: { type: 'string' }, ref: { type: 'string', multiple: true },
       palette: { type: 'string' }, line: { type: 'string' }, ratio: { type: 'string' },
       desc: { type: 'string' }, note: { type: 'string' }, count: { type: 'string' }, sample: { type: 'string' },
-      topic: { type: 'string' }, file: { type: 'string' },
+      topic: { type: 'string' }, file: { type: 'string' }, voice: { type: 'string' },
     },
   })
   const [group = '', action = '', target, ...rest] = positionals
@@ -70,6 +72,10 @@ export async function runCli(argv: string[], baseUrl: string, stdin: AsyncIterab
     default:
       if (group === 'ep') {
         const result = await runEpisode({ action, target, item: rest[0], values, send, need, stdin })
+        if (result !== undefined) return result
+      }
+      if (group === 'voice') {
+        const result = await runVideo({ action, target, values, send, need })
         if (result !== undefined) return result
       }
       if (group === 'cancel' && action) return send(action === 'all' ? '/api/jobs/cancel-all' : `/api/jobs/${encodeURIComponent(action)}/cancel`, {})

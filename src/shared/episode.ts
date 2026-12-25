@@ -11,6 +11,8 @@ export const ProfileSchema = z.object({
   /** Ước lượng tốc độ đọc, sẽ chỉnh theo giọng thật. */
   secondsPerWord: z.number(),
   pauseSeconds: z.number(),
+  /** Giọng AI đọc mặc định của kênh. */
+  narratorVoice: z.string().optional(),
 })
 export type Profile = z.infer<typeof ProfileSchema>
 

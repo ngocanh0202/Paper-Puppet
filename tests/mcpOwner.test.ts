@@ -8,16 +8,19 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createMcpServer } from '../src/mcp/server.ts'
 import { createApp } from '../src/server/app.ts'
 import { CHANNEL, startKit, type Kit } from './kit.ts'
+import { startFakeTts, type FakeTts } from './fakeTts.ts'
 import { sound } from './sounds.ts'
 import { research, scene, soldier, staging } from './episodeKit.ts'
 
+let tts: FakeTts
 let kit: Kit
 let app: FastifyInstance
 let client: Client
 const used = new Set<string>()
 beforeEach(async () => {
   used.clear()
-  kit = await startKit()
+  tts = await startFakeTts()
+  kit = await startKit({ voiceUrl: tts.url })
   app = createApp(kit, await mkdtemp(join(tmpdir(), 'pup-results-')))
   app.addHook('onResponse', async (req, reply) => { if (reply.statusCode < 400) used.add(`${req.method} ${req.routeOptions.url}`) })
   const [a, b] = InMemoryTransport.createLinkedPair()
@@ -28,6 +31,7 @@ afterEach(async () => {
   await client.close()
   await app.close()
   await kit.close()
+  await tts.close()
 })
 const call = async (name: string, args: Record<string, unknown> = {}) => {
   const res = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] }
@@ -103,6 +107,10 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await writeFile(file, sound([0.5, 0.5]))
   await json('add_voice_file', { slug, lineId: ids[0], path: file })
   const spoken = await json('add_voice_file', { slug, lineId: ids[0], path: file })
+  expect((await json('check_voice')).voices).toHaveLength(2)
+  expect(await json('speak_lines', { slug, voice: 'Mai Anh' })).toEqual({ queued: s.beats[0].lines.length - 1 })
+  await kit.speech.idle()
+  await json('cancel_speaking')
   await json('choose_take', { slug, lineId: ids[0], takeId: spoken.takes[1].id, rev: (await json('get_voice', { slug })).rev, ownerSaid })
   expect((await json('get_voice', { slug })).lines[0]).toMatchObject({ chosen: spoken.takes[1].id, stale: false })
   await json('get_drawing_needs', { slug })
@@ -148,7 +156,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   const missing = app.apiRoutes.filter((r) => !used.has(r))
   expect(missing, 'Đường dẫn API chưa có công cụ MCP. Thêm công cụ rồi gọi nó trong test này').toEqual([])
   expect(app.apiRoutes.length).toBeGreaterThan(40)
-})
+}, 60_000)
 
 test('việc của chủ kênh phải kèm lời chủ kênh đã nói; thiếu hoặc để trống thì bị từ chối', async () => {
   const { slug } = await kit.episodes.create(CHANNEL, { title: 'A', topic: 'b' })

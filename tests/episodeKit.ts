@@ -20,8 +20,8 @@ export const research = () => ({
 })
 
 /** Hệ thống thật có sẵn một tập đã có tư liệu. */
-export async function startEpisodeKit() {
-  const kit = await startKit()
+export async function startEpisodeKit(opts: { voiceUrl?: string } = {}) {
+  const kit = await startKit(opts)
   const { slug } = await kit.episodes.create(CHANNEL, { title: 'Bạch Đằng', topic: 'Ngô Quyền năm 938' })
   await kit.research.add(slug, research())
   return { ...kit, slug }
@@ -43,8 +43,8 @@ export const scene = (lineIds: string[], extra: Partial<SceneInput> = {}): Scene
 })
 
 /** Tập đã có kịch bản và mọi ý đều có lời được duyệt. */
-export async function startApprovedKit() {
-  const kit = await startEpisodeKit()
+export async function startApprovedKit(opts: { voiceUrl?: string } = {}) {
+  const kit = await startEpisodeKit(opts)
   const { slug } = kit
   let s = await kit.script.start(slug, 'g1', {}, (await kit.research.get(slug)).rev)
   for (const { id } of s.beats) {

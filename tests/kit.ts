@@ -9,11 +9,11 @@ import { puppet } from './drawing.ts'
 export const CHANNEL = 'lich-su-hai'
 
 /** Toàn bộ hệ thống chạy thật trên thư mục tạm, chỉ ComfyUI là giả. */
-export async function startKit() {
+export async function startKit(opts: { voiceUrl?: string } = {}) {
   const comfy = await startFakeComfy()
   comfy.objectInfo = objectInfo()
   comfy.setImage(() => puppet())
-  const services = createServices({ dataDir: await mkdtemp(join(tmpdir(), 'pup-kit-')), comfyUrl: comfy.url, pollMs: 5 })
+  const services = createServices({ dataDir: await mkdtemp(join(tmpdir(), 'pup-kit-')), comfyUrl: comfy.url, pollMs: 5, ...opts })
   await services.start()
   const lockedStyle = async () => {
     const [style] = await services.styles.seed(CHANNEL)

@@ -110,6 +110,25 @@ Qua MCP, agent làm được mọi việc của trang: vẽ, tìm tư liệu, vi
 đúng câu bạn đã nói, ví dụ *"duyệt cảnh ý 1 tới ý 3"*. Muốn xem agent đã làm thay những gì, nhắn: *liệt kê các việc đã làm thay tôi*. Lưu ý: tool không tự
 kiểm chứng được câu đó có thật hay không, nên hãy chỉ nối những agent bạn tin. Lệnh `pup` vẫn không duyệt thay được.
 
+## Giọng AI (không bắt buộc)
+
+Bạn có thể tự thu từng câu trên trang mà không cài gì. Muốn máy đọc thì chạy [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS)
+ngay trên máy, bằng CPU, không cần card đồ họa. Giấy phép Apache 2.0, giọng mẫu dùng được cho video kiếm tiền.
+
+Cần [Git](https://git-scm.com) và [uv](https://docs.astral.sh/uv/). Lần chạy đầu tải model khoảng 0,5 GB, chưa kể thư viện Python.
+
+```
+git clone https://github.com/pnnbao97/VieNeu-TTS.git
+cd VieNeu-TTS
+uv sync
+$env:PORT = "8100"; $env:VIENEU_BACKEND = "onnx"; uv run python -m apps.openai_speech
+```
+
+Phải đổi cổng thành 8100 như trên, vì cổng mặc định 8000 trùng với ComfyUI Desktop. Chạy ở cổng hay máy khác trong nhà thì ghi thêm
+`"voiceUrl": "http://192.168.1.20:8100"` vào `config.local.json`. Lời kịch bản không bao giờ được gửi ra ngoài mạng nhà bạn.
+
+Chỉ nhân bản giọng của chính bạn hoặc giọng bạn được phép dùng.
+
 ## Nghe thử giọng OmniVoice (không bắt buộc)
 
 Trong ComfyUI Manager, cài `ComfyUI-OmniVoice-TTS`. Nối node *OmniVoice Longform TTS* vào *Save Audio*, chọn `device: xpu`, `dtype: bf16`,

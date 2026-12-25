@@ -43,5 +43,8 @@ export interface VoiceLineView {
 /** `seconds` gồm cả khoảng nghỉ sau mỗi câu. */
 export interface VoiceView { rev: number; seconds: number; pauseSeconds: number; recorded: number; lines: VoiceLineView[] }
 
+export interface TtsVoice { name: string; description: string }
+export interface TtsStatus { online: boolean; voices: TtsVoice[]; waiting: number; failed: { slug: string; lineId: string; error: string }[] }
+
 export const plainText = (text: string) => text.trim().replace(/\s+/g, ' ')
 export const chosenTake = ({ takes, chosen }: VoiceLine) => takes.find((t) => t.id === chosen)

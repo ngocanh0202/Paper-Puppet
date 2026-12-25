@@ -13,6 +13,7 @@ import { EXPRESSIONS, SAMPLES } from './prompts.ts'
 import { DEFAULT_CHANNEL, type Services } from './services.ts'
 import { share } from './share.ts'
 import { ConflictError } from './store.ts'
+import { TtsOfflineError } from './tts.ts'
 import { videoRoutes } from './videoRoutes.ts'
 
 const DIST = fileURLToPath(new URL('../../dist/', import.meta.url))
@@ -60,7 +61,7 @@ function statusOf(error: unknown): number {
   if (error instanceof ZodError || error instanceof InvalidError) return 400
   if (error instanceof NotFoundError) return 404
   if (error instanceof ConflictError) return 409
-  if (error instanceof ComfyOfflineError) return 503
+  if (error instanceof ComfyOfflineError || error instanceof TtsOfflineError) return 503
   return (error as { statusCode?: number }).statusCode ?? 500
 }
 
