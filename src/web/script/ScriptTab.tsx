@@ -5,6 +5,7 @@ import { api } from '../api.ts'
 import { ScriptStep } from './BeatCard.tsx'
 import { ResearchStep } from './ResearchStep.tsx'
 import { ShortStep } from './ShortStep.tsx'
+import { VoiceStep } from '../voice/VoiceStep.tsx'
 import { StoryboardStep } from './StoryboardStep.tsx'
 import { minutes, useEpisode } from './common.tsx'
 import './script.css'
@@ -50,12 +51,12 @@ export function ScriptTab({ data, act }: { data: Data; act: Act }) {
 
 function EpisodePage({ episode, data, act }: { episode: Episode; data: Data; act: Act }) {
   const { detail, run } = useEpisode(episode.slug, act)
-  const [picked, setStep] = useState<1 | 2 | 3 | 4 | null>(null)
+  const [picked, setStep] = useState<1 | 2 | 3 | 4 | 5 | null>(null)
   if (!detail) return <p className="dim">Đang mở {episode.title}</p>
   const { script, board, shorts } = detail
   const step = picked ?? (!script ? 1 : board.beats.some((b) => b.current) ? 3 : 2)
   const count = (list: { approved: boolean }[]) => `${list.filter((x) => x.approved).length}/${list.length}`
-  const steps = [[1, '1. Góc kể'], [2, `2. Lời${script ? ` (${count(script.beats)})` : ''}`], [3, `3. Cảnh${script ? ` (${count(board.beats)})` : ''}`], [4, `4. Short${shorts.shorts.length ? ` (${count(shorts.shorts)})` : ''}`]] as const
+  const steps = [[1, '1. Góc kể'], [2, `2. Lời${script ? ` (${count(script.beats)})` : ''}`], [3, `3. Cảnh${script ? ` (${count(board.beats)})` : ''}`], [4, `4. Short${shorts.shorts.length ? ` (${count(shorts.shorts)})` : ''}`], [5, '5. Giọng']] as const
   return (
     <>
       <div className="bar">
@@ -65,7 +66,8 @@ function EpisodePage({ episode, data, act }: { episode: Episode; data: Data; act
       {step === 1 ? <ResearchStep detail={detail} run={run} onChosen={() => setStep(2)} />
         : step === 2 ? <ScriptStep detail={detail} run={run} />
           : step === 3 ? <StoryboardStep detail={detail} data={data} run={run} act={act} />
-            : <ShortStep detail={detail} data={data} run={run} />}
+            : step === 4 ? <ShortStep detail={detail} data={data} run={run} />
+              : <VoiceStep detail={detail} act={act} />}
     </>
   )
 }

@@ -1,5 +1,6 @@
 import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView } from '../shared/episode.ts'
 import type { AssetStatus, Character, FaceBox, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
+import type { TtsStatus, VoiceView } from '../shared/voice.ts'
 import type { Job } from '../server/jobs.ts'
 
 export type { Job }
@@ -13,10 +14,11 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, body?: object): Promise<T> {
+async function call<T>(path: string, body?: object | Blob): Promise<T> {
+  const binary = body instanceof Blob
   let res: Response
   try {
-    res = await fetch(path, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    res = await fetch(path, body && { method: 'POST', headers: { 'content-type': binary ? 'application/octet-stream' : 'application/json' }, body: binary ? body : JSON.stringify(body) })
   } catch {
     throw new ApiError(0, 'Paper Puppet chưa chạy. Mở lại bằng lệnh: npm start')
   }
@@ -63,6 +65,15 @@ export const api = {
   editShort: (d: EpisodeDetail, id: string, change: { title?: string; lineIds?: string[] }) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/edit`), { ...change, rev: d.shorts.rev }),
   approveShort: (d: EpisodeDetail, id: string, approved: boolean) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/approve`), { approved, rev: d.shorts.rev }),
   removeShort: (d: EpisodeDetail, id: string) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/remove`), { rev: d.shorts.rev }),
+
+  voice: (slug: string) => call<VoiceView>(episode(slug, '/voice')),
+  /** `text` là lời đang hiện lúc bấm thu, để biết bản thu có khớp lời hiện tại không. */
+  addTake: (slug: string, lineId: string, audio: Blob, source: 'record' | 'upload', text: string) =>
+    call<VoiceView>(episode(slug, `/voice/${encodeURIComponent(lineId)}/takes?${new URLSearchParams({ source, text })}`), audio),
+  chooseTake: (slug: string, lineId: string, takeId: string, rev: number) => call<VoiceView>(episode(slug, `/voice/${encodeURIComponent(lineId)}/choose`), { takeId, rev }),
+  tts: () => call<TtsStatus>('/api/tts'),
+  speak: (slug: string, lineIds?: string[]) => call<{ queued: number }>(episode(slug, '/voice/speak'), { lineIds }),
+  cancelSpeaking: () => call<{ cancelled: number }>('/api/tts/cancel', {}),
 
   profile: () => call<Profile>('/api/profile'),
   saveProfile: (p: Profile) => call<Profile>('/api/profile', p),

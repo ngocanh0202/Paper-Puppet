@@ -1,0 +1,19 @@
+.voice section { margin-bottom: 22px; }
+.take { padding: 10px 0; border-top: 1px solid var(--line); }
+.take p { margin: 0 0 6px; font-size: 15px; }
+.take .line { flex-wrap: wrap; margin: 0; }
+.take select { max-width: 260px; }
+.file { background: #343a40; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; position: relative; }
+.file input { position: absolute; inset: 0; opacity: 0; padding: 0; cursor: pointer; }
+.file:hover { background: #40474e; }
+.file:focus-within { outline: 2px solid var(--red); outline-offset: 2px; }
+button.rec, button.rec:hover:not(:disabled) { background: var(--red); border-color: var(--red); color: #1b0d09; font-weight: 600; }
+.meter { display: inline-block; width: 70px; height: 8px; background: #0005; border-radius: 4px; overflow: hidden; vertical-align: middle; }
+.meter i { display: block; height: 100%; background: var(--ok); }
+.studio { position: fixed; inset: 0; z-index: 3; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 40px 8vw; text-align: center; }
+.studio .says { font-size: clamp(24px, 3.4vw, 44px); line-height: 1.4; margin: 0; max-width: 24em; overflow-wrap: anywhere; }
+.studio .says small { display: block; font-size: .5em; color: #f0d27a; }
+.studio .next { min-height: 1.5em; margin: 0; }
+.studio .meter { width: 160px; }
+.studio .out { position: absolute; top: 18px; right: 22px; }
+kbd { font: inherit; font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 7px; margin-left: 10px; }
