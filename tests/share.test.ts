@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { share } from '../src/server/share.ts'
+import { startApprovedKit } from './episodeKit.ts'
 import { startKit, type Kit } from './kit.ts'
 
 let kit: Kit
@@ -46,4 +47,13 @@ test('ghi lại lỗi vẽ', async () => {
   await kit.queue.idle()
   await share(kit, out)
   expect((await report()).failures).toEqual([{ workflow: 'create', error: 'SamplerCustomAdvanced: XPU out of memory' }])
+})
+
+test('share ghi results/<slug>.md cho tập đã có kịch bản', async () => {
+  await kit.close()
+  const ep = await startApprovedKit()
+  kit = ep
+  await ep.episodes.create('lich-su-hai', { title: 'Chưa viết', topic: 'x' })
+  expect(await share(ep, out)).toEqual(['bach-dang.md', 'report.json'])
+  expect(await readFile(join(out, 'bach-dang.md'), 'utf8')).toContain('Nước bắt đầu rút.')
 })

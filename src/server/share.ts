@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { pickedImage, type ImageAsset } from '../shared/schema.ts'
 import { doctor } from './comfy/workflow.ts'
+import { episodeMarkdown } from './episodeExport.ts'
 import { EXPRESSIONS, SAMPLES } from './prompts.ts'
 import { DEFAULT_CHANNEL, type Services } from './services.ts'
 import type { Store } from './store.ts'
@@ -12,7 +13,8 @@ const LABEL = 28
 interface Tile { label: string; asset?: ImageAsset }
 
 /** Xuất hình thu nhỏ và số đo để đưa lên git, cho người không ngồi ở máy chạy ComfyUI xem được. */
-export async function share({ store, client, queue, styles, characters }: Omit<Services, 'start'>, outDir: string): Promise<string[]> {
+export async function share(services: Omit<Services, 'start'>, outDir: string): Promise<string[]> {
+  const { store, client, queue, styles, characters, episodes, script } = services
   await mkdir(outDir, { recursive: true })
   const channel = DEFAULT_CHANNEL.slug
   const [candidates, active, people] = await Promise.all([styles.list(channel), styles.active(channel), characters.list()])
@@ -35,6 +37,11 @@ export async function share({ store, client, queue, styles, characters }: Omit<S
       await writeFile(join(outDir, file), await contactSheet(store, rows))
       written.push(file)
     }
+  }
+  for (const { slug } of await episodes.list()) {
+    if (!(await script.get(slug))) continue
+    await writeFile(join(outDir, `${slug}.md`), await episodeMarkdown(services, slug))
+    written.push(`${slug}.md`)
   }
   const jobs = queue.list()
   const report = {

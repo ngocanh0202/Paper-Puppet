@@ -1,9 +1,14 @@
 export const DEFAULT_URL = 'http://127.0.0.1:4310'
 
-async function send(url: string, init?: RequestInit): Promise<Response> {
+/** CLI và MCP luôn xưng là agent, nên server từ chối các việc dành riêng cho chủ kênh. */
+const AGENT = { 'x-paper-puppet-actor': 'agent' }
+
+async function send(url: string, body?: object): Promise<Response> {
   let res: Response
   try {
-    res = await fetch(url, init)
+    res = await fetch(url, body
+      ? { method: 'POST', headers: { ...AGENT, 'content-type': 'application/json' }, body: JSON.stringify(body) }
+      : { headers: AGENT })
   } catch {
     throw new Error('Chưa bật Paper Puppet. Chạy: npm start')
   }
@@ -16,7 +21,7 @@ async function send(url: string, init?: RequestInit): Promise<Response> {
 
 /** Có `body` thì là POST, không thì là GET. */
 export async function request(baseUrl: string, path: string, body?: object): Promise<any> {
-  const res = await send(baseUrl + path, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  const res = await send(baseUrl + path, body)
   return res.json()
 }
 

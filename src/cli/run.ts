@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import { coreExpressions, request } from '../client/request.ts'
+import { EPISODE_USAGE, runEpisode } from './episode.ts'
 
 export const USAGE = `Cách dùng: pup <lệnh>
   doctor | jobs | retry <id> | cancel <id|all> | share
@@ -10,16 +11,18 @@ export const USAGE = `Cách dùng: pup <lệnh>
   char create --name <tên> [--desc <mô tả tiếng Anh>]
   char options <slug> [--note <nhận xét tiếng Anh>] [--count <số>]
   char face-box <slug> x y w h
-  char express <slug> <biểu cảm|all> [--note <nhận xét tiếng Anh>]`
+  char express <slug> <biểu cảm|all> [--note <nhận xét tiếng Anh>]
+${EPISODE_USAGE}`
 
 /** Chạy một lệnh và trả về dữ liệu của server. Việc duyệt không có ở đây: chỉ chủ kênh duyệt trên trang. */
-export async function runCli(argv: string[], baseUrl: string): Promise<unknown> {
+export async function runCli(argv: string[], baseUrl: string, stdin: AsyncIterable<Uint8Array | string> = process.stdin): Promise<unknown> {
   const { positionals, values } = parseArgs({
     args: argv, allowPositionals: true,
     options: {
       name: { type: 'string' }, prompt: { type: 'string' }, ref: { type: 'string', multiple: true },
       palette: { type: 'string' }, line: { type: 'string' }, ratio: { type: 'string' },
       desc: { type: 'string' }, note: { type: 'string' }, count: { type: 'string' }, sample: { type: 'string' },
+      topic: { type: 'string' }, min: { type: 'string' }, max: { type: 'string' }, file: { type: 'string' },
     },
   })
   const [group = '', action = '', target, ...rest] = positionals
@@ -65,6 +68,10 @@ export async function runCli(argv: string[], baseUrl: string): Promise<unknown> 
       return each(names, (n) => `/api/characters/${id()}/expressions/${encodeURIComponent(n)}`, { note: values.note })
     }
     default:
+      if (group === 'ep') {
+        const result = await runEpisode({ action, target, item: rest[0], values, send, need, stdin })
+        if (result !== undefined) return result
+      }
       if (group === 'cancel' && action) return send(action === 'all' ? '/api/jobs/cancel-all' : `/api/jobs/${encodeURIComponent(action)}/cancel`, {})
       if (group === 'retry' && action) return send(`/api/jobs/${encodeURIComponent(action)}/retry`, {})
       throw new Error(`Không có lệnh "${positionals.slice(0, 2).join(' ')}"\n${USAGE}`)

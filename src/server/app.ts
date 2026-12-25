@@ -7,6 +7,7 @@ import { ZodError, z } from 'zod'
 import { AssetStatusSchema, FaceBoxSchema } from '../shared/schema.ts'
 import { ComfyOfflineError } from './comfy/client.ts'
 import { doctor } from './comfy/workflow.ts'
+import { OWNER_ONLY, episodeRoutes } from './episodeRoutes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { EXPRESSIONS, SAMPLES } from './prompts.ts'
 import { DEFAULT_CHANNEL, type Services } from './services.ts'
@@ -17,6 +18,10 @@ const DIST = fileURLToPath(new URL('../../dist/', import.meta.url))
 const RESULTS = fileURLToPath(new URL('../../results/', import.meta.url))
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
 const isLocal = (url: string) => URL.canParse(url) && LOCAL_HOSTS.has(new URL(url).hostname)
+
+declare module 'fastify' {
+  interface FastifyContextConfig { ownerOnly?: boolean }
+}
 
 const Rev = z.number().int()
 const Note = z.string().optional()
@@ -55,6 +60,10 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
   app.addHook('onRequest', async (req, reply) => {
     const { host, origin } = req.headers
     if (!isLocal(`http://${host}`) || (origin && !isLocal(origin))) return reply.code(403).send({ error: 'Chỉ dùng được từ máy này' })
+    // Rào chống agent làm nhầm việc của chủ kênh, không phải bảo mật.
+    if (req.headers['x-paper-puppet-actor'] === 'agent' && req.routeOptions.config.ownerOnly) {
+      return reply.code(403).send({ error: 'Việc này chỉ chủ kênh làm được trên trang' })
+    }
   })
   app.setErrorHandler((error, _req, reply) => {
     const code = statusOf(error)
@@ -81,7 +90,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
   app.post('/api/styles', (req) => styles.add(channel, Bodies.addStyle.parse(req.body)))
   app.post('/api/styles/seed', () => styles.seed(channel))
   app.post<Id>('/api/styles/:id/generate', (req) => styles.generate(channel, req.params.id, Bodies.generate.parse(req.body ?? {}).sample))
-  app.post<Id>('/api/styles/:id/pick', (req) => {
+  app.post<Id>('/api/styles/:id/pick', OWNER_ONLY, (req) => {
     const { sample, assetId, rev } = Bodies.pick.parse(req.body)
     return styles.pick(channel, req.params.id, sample, assetId, rev)
   })
@@ -91,7 +100,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
   app.post('/api/characters', (req) => characters.create(channel, Bodies.character.parse(req.body)))
   app.get<Slug>('/api/characters/:slug', (req) => characters.get(req.params.slug))
   app.post<Slug>('/api/characters/:slug/options', (req) => characters.generateOptions(req.params.slug, Bodies.options.parse(req.body ?? {})))
-  app.post<Slug>('/api/characters/:slug/base', (req) => {
+  app.post<Slug>('/api/characters/:slug/base', OWNER_ONLY, (req) => {
     const { assetId, rev } = Bodies.base.parse(req.body)
     return characters.chooseBase(req.params.slug, assetId, rev)
   })
@@ -101,10 +110,12 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
   })
   app.post<{ Params: { slug: string; name: string } }>('/api/characters/:slug/expressions/:name', (req) =>
     characters.generateExpression(req.params.slug, req.params.name, Bodies.expression.parse(req.body ?? {})))
-  app.post<Slug>('/api/characters/:slug/review', (req) => {
+  app.post<Slug>('/api/characters/:slug/review', OWNER_ONLY, (req) => {
     const { target, status, note, rev } = Bodies.review.parse(req.body)
     return characters.review(req.params.slug, target, status, note, rev)
   })
+
+  episodeRoutes(app, services)
 
   app.get<{ Params: { '*': string } }>('/media/*', async (req, reply) => {
     const rel = req.params['*']
