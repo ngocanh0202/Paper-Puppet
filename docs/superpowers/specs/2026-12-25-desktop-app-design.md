@@ -1,6 +1,6 @@
 # App Paper Puppet cho Windows: bản thiết kế
 
-Trạng thái: **chờ chủ kênh duyệt**. Chưa viết code nào của phần này.
+Trạng thái: chủ kênh đã duyệt ngày 25/12/2026, icon mẫu A. Đã làm.
 
 ## Mục đích
 
@@ -89,7 +89,7 @@ Chỉ chuyển động bằng `transform` và `opacity`, một đường cong ch
 ## Vỏ và server
 
 - App mang theo Node riêng, và chạy cùng mã server với bản trình duyệt, ở `127.0.0.1:4310`. Cách chặn Host và Origin giữ nguyên.
-- Mở app: hiện cửa sổ và màn chờ ngay, bật server, khi server trả lời thì mở trang. Quá 30 giây hoặc server chết thì hiện lý do, nút *Thử lại* và *Mở nhật ký*.
+- Mở app: hiện cửa sổ và màn chờ ngay, bật server, khi server trả lời thì mở trang. Quá 90 giây (lần đầu sau khi cài, Windows quét virus nên mở lâu) hoặc server chết thì hiện lý do, nút *Thử lại* và *Mở nhật ký*.
 - Mở lần hai thì đưa cửa sổ cũ lên trước. Nếu cổng 4310 đã bị `npm start` hoặc chương trình khác giữ, app nói rõ và cho thử lại; không tự tắt chương trình đó, không tự đổi cổng.
 - Đóng app: nếu đang xuất video hoặc đang đọc giọng AI thì hỏi *Làm tiếp* hay *Dừng và đóng*, vì hai việc này không tự chạy lại. Việc vẽ được lưu và chạy tiếp lần sau nên không cần hỏi. Sau đó báo server dừng hẳn. App bị tắt đột ngột thì server và các tiến trình con cũng dừng theo.
 - Server chết giữa chừng: tự bật lại một lần; chết tiếp thì hiện lỗi.

@@ -14,8 +14,9 @@ Trả lời chủ kênh bằng **tiếng Việt**, dễ hiểu, ít thuật ng�
 | Tìm tư liệu, viết kịch bản, chia cảnh | `.claude/skills/paper-puppet-script/SKILL.md` |
 | Đọc giọng, dựng và xuất video | `.claude/skills/paper-puppet-video/SKILL.md` |
 | Cài đặt, chạy, MCP | `README.md` |
+| Vỏ app Windows, bộ cài | `docs/superpowers/specs/2026-12-25-desktop-app-design.md` |
 
-**Tiến độ:** mốc 1 (style, nhân vật) đã có code, đang chờ chạy thử trên ComfyUI thật. Mốc 2 (kịch bản, storyboard, short) đã có code, tập đầu Bạch Đằng 938 đã có lời, cảnh và short chờ chủ kênh duyệt. Mốc 3 (giọng, dựng video) đã có code; chưa nghe giọng VieNeu thật và chưa xuất với hình thật. Mốc 4-5: ghim cho AI, hoàn thiện tập đầu.
+**Tiến độ:** mốc 1 (style, nhân vật) đã có code, đang chờ chạy thử trên ComfyUI thật. Mốc 2 (kịch bản, storyboard, short) đã có code, tập đầu Bạch Đằng 938 đã có lời, cảnh và short chờ chủ kênh duyệt. Mốc 3 (giọng, dựng video) đã có code; chưa nghe giọng VieNeu thật và chưa xuất với hình thật. App Windows (WinUI 3) và bộ cài đã có. Mốc 4-5: ghim cho AI, hoàn thiện tập đầu.
 
 ## Lệnh
 
@@ -25,19 +26,23 @@ npm run typecheck
 npm run build
 npm start                      # build + server, http://127.0.0.1:4310
 npm run dev:fake               # ComfyUI giả ở cổng 8000
+npm run test:app               # test phần C# (cần .NET SDK 10)
+npm run app                    # đóng gói app vào .out/app; npm run app:smoke để chạy thử bản đó
 npx tsx src/cli/main.ts <lệnh> # điều khiển tool; trên Windows dùng .\pup <lệnh>
 ```
 
-Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm, đừng dùng `data/` thật của chủ kênh.
+Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm, đừng dùng `data/` thật của chủ kênh. Chủ kênh thường đang mở app ở cổng 4310: thử thì đặt thêm `PAPER_PUPPET_PORT`. Chạy vỏ mà không đóng gói: `dotnet build desktop/PaperPuppet -c Release -p:Platform=x64`, rồi mở file `.exe` với `PAPER_PUPPET_SERVER` trỏ tới repo và `PAPER_PUPPET_HOME` trỏ tới thư mục tạm.
 
 ## Cấu trúc
 
 - `src/server/`: Fastify và toàn bộ logic. `services.ts` ghép các phần; `app.ts` chỉ có đường dẫn API.
 - Tập phim: `episodes.ts`, `research.ts` (nguồn, sự kiện, góc kể), `script.ts` (ý, cách diễn, lời), `storyboard.ts` (cảnh), `shorts.ts` (bản dọc cắt từ video dài), `profile.ts` (hồ sơ kênh), `episodeRoutes.ts` (API). Trạng thái "đã cũ" được tính bằng cách so giá trị băm lúc duyệt với hiện tại, không lưu cờ.
 - Giọng và video: `voice.ts` (bản thu), `tts.ts` (VieNeu), `sounds.ts` (nhạc, tiếng động), `library.ts` (nền, đạo cụ), `timeline.ts` (dựng, chỉnh, hoàn tác), `frames.ts` (hình và giọng để vẽ một khung), `render.ts` + `renderWorker.ts` (MP4), `videoRoutes.ts` (API).
+- App: `settings.ts` (cấu hình, nơi để dữ liệu), `backup.ts`, `agents.ts` (nối MCP với agent khác), `guides.ts` (đưa SKILL.md qua MCP), `settingsRoutes.ts` (API). Mã thoát 75, 76, 77 trong `main.ts` là lời nhắn cho vỏ.
 - `src/server/comfy/`: gọi ComfyUI, điền tham số vào `workflows/*.api.json` theo `workflows/manifest.json`.
 - `src/shared/`: schema Zod dùng chung cho server và web. `draw.ts` vẽ một khung hình, `mix.ts` xếp tiếng: trang xem thử và bản xuất dùng chung, nên đừng viết cách vẽ riêng cho bên nào.
-- `src/web/`: trang duyệt (React). `video/edits.ts` là các phép chỉnh timeline, thuần và có test. `src/cli/`: lệnh `pup`. `src/mcp/`: MCP server cho Codex, opencode, Strata; `ownerTools.ts` là các việc làm thay chủ kênh.
+- `src/web/`: trang duyệt (React). `video/edits.ts` là các phép chỉnh timeline, thuần và có test. `theme.css` giữ mọi màu, `motion.css` giữ mọi chuyển động, `shell.ts` là tin nhắn giữa trang và vỏ. `src/cli/`: lệnh `pup`. `src/mcp/`: MCP server cho Codex, opencode, Strata; `ownerTools.ts` là các việc làm thay chủ kênh.
+- `desktop/`: `PaperPuppet/` là vỏ WinUI 3 (cửa sổ, cột trái, WebView2, thông báo), `Core/` là phần không dính giao diện và có test (`ServerHost` bật và dừng server), `installer.iss` là bộ cài. `scripts/pack.mjs` đóng gói, `.github/workflows/` kiểm tra và phát hành.
 - `tests/kit.ts`: dựng cả hệ thống thật trên thư mục tạm, chỉ giả ComfyUI (`tests/fakeComfy.ts`).
 
 ## Luật không được phá
@@ -52,6 +57,8 @@ Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm,
 8. Kiểm tra giấy phép thương mại của mọi model. OmniVoice là CC-BY-NC, không dùng cho video kiếm tiền.
 9. Không tải model hay cài node khi chủ kênh chưa đồng ý.
 10. **MCP làm được mọi việc của tool.** Xem mục dưới.
+11. **Mọi chức năng nằm trong trang và server, không nằm trong vỏ.** Vỏ chỉ lo việc của cửa sổ, để bản trình duyệt và MCP luôn có đủ.
+12. **Không tự phát hành.** Đẩy tag `v*` là phát hành bộ cài: chỉ làm khi chủ kênh bảo.
 
 ## MCP đi song song với tool
 
@@ -68,6 +75,7 @@ Người dùng MCP phải điều khiển được toàn bộ tool như đang ng
 - Test chạy code thật. Chỉ giả ComfyUI, vì máy viết code không có.
 - Tên trong code bằng tiếng Anh. Chữ hiện cho người dùng và thông báo lỗi bằng tiếng Việt, nói rõ phải làm gì tiếp.
 - Lỗi do người dùng ném `InvalidError` (400), không tìm thấy ném `NotFoundError` (404).
+- Màu chỉ viết trong `theme.css`, cho cả sáng và tối. Chuyển động chỉ dùng `transform` và `opacity`, và tắt được.
 - Trước khi báo xong: `npm test`, `npm run typecheck`, `npm run build` đều đạt. Sửa giao diện thì mở trình duyệt xem thật.
 - Chưa chạy với ComfyUI thật thì nói rõ là chưa, đừng nói là đã hoạt động.
 
@@ -75,6 +83,8 @@ Người dùng MCP phải điều khiển được toàn bộ tool như đang ng
 
 - Chạy test qua `npm test`, không gọi thẳng `vitest`: ổ `d:` viết thường làm vitest bị nạp hai lần.
 - Windows không cho thay file đang được đọc, nên `Store` xếp hàng cả đọc lẫn ghi. Đọc JSON trong `data/` luôn qua `Store`.
+- Tên người dùng Windows có thể có dấu cách và dấu tiếng Việt: luôn truyền đường dẫn dạng mảng tham số, đừng ghép chuỗi lệnh.
+- Câu `Paper Puppet đang chạy tại <địa chỉ>` trong `main.ts` là tín hiệu để vỏ biết server đã sẵn sàng. Đổi câu này thì đổi cả `ServerHost.cs`.
 - MCP dùng stdout làm kênh truyền: không `console.log` trong `src/mcp/`.
 
 ## Git
