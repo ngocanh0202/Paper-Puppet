@@ -27,7 +27,7 @@ export async function runCli(argv: string[], baseUrl: string): Promise<unknown> 
     try {
       res = await fetch(baseUrl + path, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     } catch {
-      throw new Error('Chưa bật Paper Puppet. Chạy: npm run dev:server')
+      throw new Error('Chưa bật Paper Puppet. Chạy: npm start')
     }
     const data = (await res.json()) as any
     if (!res.ok) throw new Error(data.error)

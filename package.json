@@ -9,6 +9,8 @@
   "scripts": {
     "test": "node scripts/test.mjs",
     "typecheck": "tsc --noEmit",
+    "start": "vite build && tsx src/server/main.ts",
+    "dev:fake": "tsx tests/runFake.ts",
     "dev:server": "tsx watch src/server/main.ts",
     "dev:web": "vite",
     "build": "vite build",

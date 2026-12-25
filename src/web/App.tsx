@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { Character, StyleCandidate, StyleSet } from '../shared/schema.ts'
+import { ApiError, api, type Doctor, type Job, type Meta } from './api.ts'
+import { CharacterTab } from './CharacterTab.tsx'
+import { StyleTab } from './StyleTab.tsx'
+
+export interface Data {
+  meta: Meta
+  jobs: Job[]
+  candidates: StyleCandidate[]
+  active: StyleSet | null
+  characters: Character[]
+}
+/** Chạy một thao tác, báo lỗi nếu có, rồi tải lại dữ liệu. Trả về true khi thành công. */
+export type Act = (work: () => Promise<unknown>) => Promise<boolean>
+
+const isActive = (j: Job) => j.state === 'queued' || j.state === 'waiting' || j.state === 'running'
+
+export function App() {
+  const [tab, setTab] = useState<'style' | 'character'>('style')
+  const [data, setData] = useState<Data | null>(null)
+  const [doctor, setDoctor] = useState<Doctor | string | null>(null)
+  const [message, setMessage] = useState('')
+  const [offline, setOffline] = useState('')
+
+  const refresh = useCallback(async () => {
+    try {
+      const [meta, jobs, styles, characters] = await Promise.all([api.meta(), api.jobs(), api.styles(), api.characters()])
+      setData({ meta, jobs, ...styles, characters })
+      setOffline('')
+    } catch (e) {
+      setOffline((e as Error).message)
+    }
+  }, [])
+
+  useEffect(() => {
+    const check = () => api.doctor().then(setDoctor, (e: Error) => setDoctor(e.message))
+    void refresh()
+    void check()
+    const timers = [setInterval(refresh, 2000), setInterval(check, 10_000)]
+    return () => timers.forEach(clearInterval)
+  }, [refresh])
+
+  const act: Act = async (work) => {
+    setMessage('')
+    try {
+      await work()
+      return true
+    } catch (e) {
+      const conflict = e instanceof ApiError && e.status === 409
+      setMessage(conflict ? 'Dữ liệu vừa thay đổi, đã tải lại. Bạn thao tác lại giúp.' : (e as Error).message)
+      return false
+    } finally {
+      await refresh()
+    }
+  }
+
+  const active = data?.jobs.filter(isActive) ?? []
+  const failed = data?.jobs.filter((j) => j.state === 'failed') ?? []
+  const connected = doctor !== null && typeof doctor !== 'string'
+  return (
+    <>
+      <header>
+        <b>Paper Puppet</b>
+        <nav>
+          <button aria-current={tab === 'style'} onClick={() => setTab('style')}>Style</button>
+          <button aria-current={tab === 'character'} onClick={() => setTab('character')}>Nhân vật</button>
+        </nav>
+        {active.length > 0 && <span className="busy">Đang vẽ, còn {active.length} hình</span>}
+        <span className={connected ? 'online' : 'offline'}>
+          {doctor === null ? 'Đang kiểm tra ComfyUI' : connected ? `Đã nối: ${doctor.device}` : `Mất kết nối ComfyUI, việc đang chờ: ${active.length}`}
+        </span>
+      </header>
+      {offline && <p className="notice" role="alert">{offline}</p>}
+      {message && <p className="notice" role="alert">{message} <button onClick={() => setMessage('')}>Đóng</button></p>}
+      {connected && doctor.problems.length > 0 && (
+        <details className="notice" open>
+          <summary>ComfyUI chưa sẵn sàng: {doctor.problems.length} việc cần làm</summary>
+          <ul>{doctor.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+        </details>
+      )}
+      {failed.length > 0 && (
+        <details className="notice">
+          <summary>{failed.length} hình vẽ bị lỗi</summary>
+          <ul>{failed.map((j) => <li key={j.id}>{j.error} <button onClick={() => act(() => api.retry(j.id))}>Vẽ lại</button></li>)}</ul>
+        </details>
+      )}
+      {data && (tab === 'style'
+        ? <StyleTab data={data} act={act} isDrawing={(id) => active.some((j) => j.target.kind === 'style' && j.target.candidateId === id)} />
+        : <CharacterTab data={data} act={act} active={active} />)}
+    </>
+  )
+}
