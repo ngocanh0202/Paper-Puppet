@@ -88,8 +88,6 @@ Type: filesandordirs; Name: "{app}\server.old"
 
 [Run]
 Filename: "{app}\Paper Puppet.exe"; Description: "Mở Paper Puppet"; Flags: nowait postinstall skipifsilent
-; App nhờ cập nhật thì mở lại app khi xong.
-Filename: "{app}\Paper Puppet.exe"; Flags: nowait; Check: Relaunch
 
 [Code]
 var
@@ -162,12 +160,16 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Code: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
     Installed := True;
     DelTree(ExpandConstant('{app}\server.old'), True, True, True);
   end;
+  { App nhờ cập nhật thì mở lại app. Mục [Run] chạy trước khi dọn xong bản cũ, nên làm ở bước cuối cùng này. }
+  if (CurStep = ssDone) and Relaunch then Exec(ExpandConstant('{app}\Paper Puppet.exe'), '', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 procedure DeinitializeSetup;

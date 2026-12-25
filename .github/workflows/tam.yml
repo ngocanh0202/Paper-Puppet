@@ -1,0 +1,36 @@
+name: Tạm
+on:
+  push:
+    branches: [desktop-app]
+jobs:
+  iss:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - run: |
+          New-Item -ItemType Directory .out\app\server\x | Out-Null
+          1..3000 | ForEach-Object { "$_" | Set-Content ".out\app\server\x\$_.txt" }
+          Copy-Item (Get-Command node).Source .out\app\server\node.exe
+          'using System;using System.IO;class P{static void Main(){var d=AppDomain.CurrentDomain.BaseDirectory;File.AppendAllText(Path.GetTempPath()+"opened.txt","mo app: server.old="+Directory.Exists(d+"server.old")+" cu.txt="+File.Exists(d+"server\\cu.txt")+" server="+File.Exists(d+"server\\node.exe")+"\n");}}' | Set-Content p.cs
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:.out\app\Paper Puppet.exe" p.cs
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe" | Select-Object -First 1
+          $app = "$env:LOCALAPPDATA\Programs\Paper Puppet"; $log = "$([IO.Path]::GetTempPath())opened.txt"
+          Copy-Item desktop\installer.iss moi.iss; git show HEAD~1:desktop/installer.iss > $null
+          foreach ($which in 'cu', 'moi') {
+            if ($which -eq 'cu') { git checkout -q HEAD~1 -- desktop/installer.iss } else { Copy-Item moi.iss desktop\installer.iss -Force }
+            & $iscc.FullName /Qp /DAppVersion=0.2.0 desktop\installer.iss; if ($LASTEXITCODE) { throw "ISCC $which" }
+            Start-Process .out\Paper-Puppet-Setup-0.2.0.exe '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+            'x' | Set-Content "$app\server\cu.txt"; Remove-Item $log -ErrorAction SilentlyContinue
+            $s = Start-Process .out\Paper-Puppet-Setup-0.2.0.exe '/SILENT', '/NORESTART', '/RELAUNCH=1' -Wait -PassThru; Start-Sleep 2
+            "KQ $which ma=$($s.ExitCode) $((Get-Content $log) -join ' | ') ; sau do server.old=$(Test-Path "$app\server.old")"
+            # Hỏng giữa chừng: có file bị giữ thì trả bản cũ và mở lại app.
+            Remove-Item $log -ErrorAction SilentlyContinue; $hold = [IO.File]::Open("$app\server\node.exe", 'Open', 'Read', 'None')
+            $s = Start-Process .out\Paper-Puppet-Setup-0.2.0.exe '/VERYSILENT', '/SUPPRESSMSGBOXES', '/RELAUNCH=1' -Wait -PassThru; $hold.Close(); Start-Sleep 2
+            "KQ $which bi giu ma=$($s.ExitCode) $((Get-Content $log -ErrorAction SilentlyContinue) -join ' | ')"
+          }
