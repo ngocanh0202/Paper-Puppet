@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { LineSchema, ProfileSchema, SceneSchema } from '../shared/episode.ts'
 import { AssetStatusSchema, ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, Tool } from './episodeTools.ts'
+import { Patches } from './videoTools.ts'
 
 export const OWNER_INSTRUCTIONS = `
 Làm thay chủ kênh. Bạn có đủ công cụ để làm mọi việc trên trang, kể cả chọn, sửa và duyệt.
@@ -13,7 +14,7 @@ Làm thay chủ kênh. Bạn có đủ công cụ để làm mọi việc trên 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập')
 const Beat = Id.describe('id của ý')
-const Rev = z.number().int().describe('rev của bản bạn vừa đọc: get_episode đúng phần đang sửa, get_character hoặc list_styles')
+const Rev = z.number().int().describe('rev của bản bạn vừa đọc: get_episode đúng phần đang sửa, get_character, list_styles, get_voice hoặc get_timeline')
 const OwnerSaid = z.string().trim().min(1).describe('Chép nguyên văn câu chủ kênh đã nói để giao đúng việc này')
 
 export function addOwnerTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post'>): void {
@@ -23,8 +24,8 @@ export function addOwnerTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post
   const owner = <S extends z.ZodRawShape>(name: string, description: string, shape: S, to: (args: any) => [string, object]) =>
     tool(name, description, { ...shape, rev: Rev, ownerSaid: OwnerSaid }, false, async ({ ownerSaid, ...args }: any) => {
       const [path, body] = to(args)
-      const { rev } = await post(path, { ...body, rev: args.rev }, ownerSaid)
-      return { saved: true, rev }
+      const result = await post(path, { ...body, rev: args.rev }, ownerSaid)
+      return { saved: true, rev: result.rev ?? result.timeline?.rev }
     })
 
   owner('update_profile', 'Sửa hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, tốc độ đọc. Chỉ gửi trường cần đổi.', ProfileSchema.omit({ rev: true }).partial().shape,
@@ -77,6 +78,12 @@ export function addOwnerTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post
 
   owner('choose_take', 'Chọn bản thu dùng cho một câu. rev lấy ở get_voice.', { slug: Slug, lineId: Id, takeId: Id },
     ({ slug, lineId, takeId }) => [at(slug, `voice/${id(lineId)}/choose`), { takeId }])
+
+  owner('edit_timeline_as_owner', 'Chỉnh timeline thay chủ kênh: như edit_timeline nhưng đổi được cả trường chủ kênh đã khóa, và khóa lại những trường vừa đổi. unlock để trả trường về tự động.', {
+    slug: Slug, patches: Patches,
+  }, ({ slug, patches }) => [at(slug, 'timeline/edit'), { patches }])
+  owner('undo_timeline', 'Hoàn tác lần chỉnh timeline gần nhất, của chủ kênh hay của agent.', { slug: Slug }, ({ slug }) => [at(slug, 'timeline/undo'), {}])
+  owner('redo_timeline', 'Làm lại lần chỉnh timeline vừa hoàn tác.', { slug: Slug }, ({ slug }) => [at(slug, 'timeline/redo'), {}])
 
   tool('read_episode', 'Cả tập ở dạng Markdown để đọc một mạch.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'markdown')))
   tool('list_owner_actions', 'Nhật ký các việc của chủ kênh mà agent đã làm thay, kèm câu chủ kênh đã nói.', {}, true, () => get('/api/owner-actions'))

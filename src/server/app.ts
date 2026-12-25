@@ -14,7 +14,7 @@ import { DEFAULT_CHANNEL, type Services } from './services.ts'
 import { share } from './share.ts'
 import { ConflictError } from './store.ts'
 import { TtsOfflineError } from './tts.ts'
-import { videoRoutes } from './videoRoutes.ts'
+import { isAgent, ownerSaid, videoRoutes } from './videoRoutes.ts'
 
 const DIST = fileURLToPath(new URL('../../dist/', import.meta.url))
 const RESULTS = fileURLToPath(new URL('../../results/', import.meta.url))
@@ -23,18 +23,9 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
 const isLocal = (url: string) => URL.canParse(url) && LOCAL_HOSTS.has(new URL(url).hostname)
 
 declare module 'fastify' {
-  interface FastifyContextConfig { ownerOnly?: boolean }
+  interface FastifyContextConfig { ownerOnly?: boolean; ownerMay?: boolean }
   /** Mọi đường dẫn API, để test đối chiếu với công cụ MCP. */
   interface FastifyInstance { apiRoutes: string[] }
-}
-
-/** Lời chủ kênh đã nói, do agent chép lại khi làm thay. */
-function ownerSaid(headers: Record<string, unknown>): string {
-  try {
-    return decodeURIComponent(String(headers['x-paper-puppet-owner-said'] ?? '')).trim()
-  } catch {
-    return ''
-  }
 }
 
 const Rev = z.number().int()
@@ -73,7 +64,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
     if (method !== 'HEAD' && url.startsWith('/api/')) app.apiRoutes.push(`${method} ${url}`)
   })
   const channel = DEFAULT_CHANNEL.slug
-  const byAgent = (req: FastifyRequest) => req.headers['x-paper-puppet-actor'] === 'agent' && Boolean(req.routeOptions.config.ownerOnly)
+  const byAgent = (req: FastifyRequest) => isAgent(req) && Boolean(req.routeOptions.config.ownerOnly)
   type Id = { Params: { id: string } }
   type Slug = { Params: { slug: string } }
 
@@ -87,7 +78,8 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
     }
   })
   app.addHook('onSend', async (req, reply) => {
-    if (byAgent(req) && reply.statusCode < 400) await ownerActions.add(req.url, ownerSaid(req.headers))
+    const forOwner = byAgent(req) || (isAgent(req) && req.routeOptions.config.ownerMay && ownerSaid(req.headers))
+    if (forOwner && reply.statusCode < 400) await ownerActions.add(req.url, ownerSaid(req.headers))
   })
   app.setErrorHandler((error, _req, reply) => {
     const code = statusOf(error)

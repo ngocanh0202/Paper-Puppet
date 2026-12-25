@@ -1,0 +1,208 @@
+import { z } from 'zod'
+import { EFFECT_NAMES } from './motion.ts'
+
+export const FPS = 30
+export const FRAME = 1 / FPS
+/** Cảnh không có câu nào dài bấy nhiêu giây. */
+const SILENT_SECONDS = 2
+const EPSILON = 0.005
+
+/** x, y tính theo khung (0-1), điểm tựa là chân hình. `scale` là chiều cao so với khung. */
+export const PlaceSchema = z.object({
+  x: z.number().min(-1).max(2), y: z.number().min(-1).max(2), scale: z.number().min(0.02).max(4), rotate: z.number().min(-360).max(360), flip: z.boolean(),
+})
+export type Place = z.infer<typeof PlaceSchema>
+/** `start` tính từ đầu khối. `duration` 0 nghĩa là tới hết khối. */
+export const EffectSchema = z.object({ name: z.enum(EFFECT_NAMES), start: z.number().min(0), duration: z.number().min(0) })
+export type Effect = z.infer<typeof EffectSchema>
+
+export const TRACKS = ['background', 'prop', 'actor', 'caption', 'voice', 'sound'] as const
+export type Track = (typeof TRACKS)[number]
+/** Những trường chỉnh được của một khối. Giờ tính bằng giây, từ đầu cảnh. */
+export const ClipFieldsSchema = z.strictObject({
+  start: z.number().min(0),
+  duration: z.number().min(FRAME * 0.99),
+  /** Tên nền hoặc đạo cụ, slug nhân vật, id câu, hoặc id âm thanh. */
+  ref: z.string().optional(),
+  /** Ai đang nói, với khối giọng và chữ thoại. */
+  speaker: z.string().optional(),
+  expression: z.string().optional(),
+  text: z.string().optional(),
+  place: PlaceSchema.optional(),
+  /** Đè lên `place` khi xem ở khung dọc. */
+  tall: PlaceSchema.partial().optional(),
+  layer: z.number().optional(),
+  /** Cỡ chữ so với mặc định. */
+  size: z.number().min(0.3).max(3).optional(),
+  volume: z.number().min(0).max(2).optional(),
+  /** Bỏ qua bấy nhiêu giây đầu của file tiếng. */
+  offset: z.number().min(0).optional(),
+  effects: z.array(EffectSchema),
+})
+export type ClipFields = z.infer<typeof ClipFieldsSchema>
+export const ClipSchema = z.object({
+  ...ClipFieldsSchema.shape,
+  id: z.string(),
+  track: z.enum(TRACKS),
+  /** Khối do máy dựng từ storyboard; id của nó không đổi giữa các lần dựng. */
+  auto: z.boolean(),
+  /** Trường chủ kênh đã tự chỉnh: agent không đổi được, dựng lại không đè. */
+  locked: z.array(z.string()),
+  /** Trường agent đã chỉnh: dựng lại không đè. */
+  kept: z.array(z.string()),
+})
+export type Clip = z.infer<typeof ClipSchema>
+export const TimelineSceneSchema = z.object({
+  id: z.string(),
+  beatId: z.string(),
+  /** Khoảng nghỉ cuối cảnh. */
+  tail: z.number().min(0),
+  clips: z.array(ClipSchema),
+  /** Khối do máy dựng mà đã bị xóa; không dựng lại nữa. */
+  removed: z.array(z.string()),
+  locked: z.array(z.string()),
+  kept: z.array(z.string()),
+})
+export type TimelineScene = z.infer<typeof TimelineSceneSchema>
+export const TimelineSchema = z.object({ rev: z.number(), basis: z.string(), pause: z.number(), scenes: z.array(TimelineSceneSchema) })
+export type Timeline = z.infer<typeof TimelineSchema>
+
+/** Không có `id` là thêm khối mới, khi đó cần `track` và đủ `set`. `unlock` trả trường về tự động. `tail` sửa khoảng nghỉ của cảnh. */
+export const ClipPatchSchema = z.strictObject({
+  sceneId: z.string(),
+  id: z.string().optional(),
+  track: z.enum(TRACKS).optional(),
+  set: ClipFieldsSchema.partial().optional(),
+  /** Đặt khối mới ngay sau khối này. */
+  after: z.string().optional(),
+  remove: z.boolean().optional(),
+  unlock: z.array(z.string()).optional(),
+  tail: z.number().min(0).max(30).optional(),
+})
+export type ClipPatch = z.infer<typeof ClipPatchSchema>
+export interface Overlap { sceneId: string; clipIds: string[]; message: string }
+export interface TimelineView {
+  timeline: Timeline
+  /** Giọng, lời hoặc cảnh đã đổi từ lần dựng gần nhất. */
+  stale: boolean
+  overlaps: Overlap[]
+  /** Số câu của kịch bản chưa nằm trong cảnh nào. */
+  unplaced: number
+  seconds: number
+  canUndo: boolean
+  canRedo: boolean
+}
+
+export const clipEnd = ({ start, duration }: Pick<Clip, 'start' | 'duration'>) => start + duration
+const onTrack = (scene: TimelineScene, track: Track) => scene.clips.filter((c) => c.track === track)
+
+/** Câu cuối đọc xong cộng khoảng nghỉ. */
+export function sceneSeconds(scene: TimelineScene): number {
+  const voices = onTrack(scene, 'voice')
+  return (voices.length ? Math.max(...voices.map(clipEnd)) : SILENT_SECONDS) + scene.tail
+}
+
+export function layoutTimes({ scenes }: Timeline): { sceneId: string; start: number; seconds: number }[] {
+  let start = 0
+  return scenes.map((scene) => {
+    const seconds = sceneSeconds(scene)
+    const at = { sceneId: scene.id, start, seconds }
+    start += seconds
+    return at
+  })
+}
+export const totalSeconds = (t: Timeline) => t.scenes.reduce((sum, s) => sum + sceneSeconds(s), 0)
+
+const isFree = (clip: Clip, field: string) => clip.auto && !clip.locked.includes(field) && !clip.kept.includes(field)
+
+/** Xếp lại những gì đi theo nhau: câu nối câu, chữ theo giọng, người đang nói thì nhún, hình phủ hết cảnh. Trường đã chỉnh tay giữ nguyên. */
+export function arrange(scene: TimelineScene, pause: number): TimelineScene {
+  const clips = scene.clips.map((c) => ({ ...c }))
+  let cursor = 0
+  for (const voice of clips.filter((c) => c.track === 'voice')) {
+    if (isFree(voice, 'start')) voice.start = cursor
+    cursor = Math.max(cursor, clipEnd(voice) + pause)
+  }
+  const next = { ...scene, clips }
+  const seconds = sceneSeconds(next)
+  const voices = clips.filter((c) => c.track === 'voice')
+  for (const clip of clips) {
+    if (clip.track === 'caption') {
+      const spoken = voices.filter((v) => v.ref === clip.ref)
+      if (!spoken.length) continue
+      if (isFree(clip, 'start')) clip.start = Math.min(...spoken.map((v) => v.start))
+      if (isFree(clip, 'duration')) clip.duration = Math.max(FRAME, Math.max(...spoken.map(clipEnd)) - clip.start)
+    } else if (clip.track !== 'voice' && clip.track !== 'sound') {
+      if (isFree(clip, 'duration')) clip.duration = Math.max(FRAME, seconds - clip.start)
+      if (clip.track === 'actor' && isFree(clip, 'effects')) {
+        clip.effects = [
+          ...clip.effects.filter((e) => e.name !== 'bob'),
+          ...voices.filter((v) => v.speaker === clip.ref).map((v): Effect => ({ name: 'bob', start: Math.max(0, v.start - clip.start), duration: v.duration })),
+        ]
+      }
+    }
+  }
+  return next
+}
+
+export function findOverlaps({ scenes }: Timeline): Overlap[] {
+  return scenes.flatMap((scene) => {
+    const found: Overlap[] = []
+    const voices = onTrack(scene, 'voice').sort((a, b) => a.start - b.start)
+    voices.slice(1).forEach((voice, i) => {
+      if (clipEnd(voices[i]!) > voice.start + EPSILON) found.push({ sceneId: scene.id, clipIds: [voices[i]!.id, voice.id], message: 'Hai câu đọc chồng lên nhau' })
+    })
+    const seconds = sceneSeconds(scene)
+    for (const clip of scene.clips) {
+      if (clip.track !== 'sound' && clipEnd(clip) > seconds + EPSILON) {
+        found.push({ sceneId: scene.id, clipIds: [clip.id], message: `Khối "${clip.text ?? clip.ref ?? clip.track}" dài hơn cảnh, phần thừa không hiện` })
+      }
+    }
+    return found
+  })
+}
+
+type Span = [from: number, to: number]
+const minus = (spans: Span[], [a, b]: Span): Span[] =>
+  spans.flatMap(([from, to]): Span[] => (b <= from || a >= to ? [[from, to]] as Span[] : [[from, a], [b, to]] as Span[]).filter(([x, y]) => y > x))
+
+function shortScene(scene: TimelineScene, wanted: Set<string>): TimelineScene | null {
+  const voices = onTrack(scene, 'voice').sort((a, b) => a.start - b.start)
+  const isWanted = (c: Clip) => wanted.has(c.ref ?? '')
+  const chosen = voices.filter(isWanted)
+  if (!chosen.length) return null
+  let cuts = voices.flatMap((v, i): Span[] => (isWanted(v) ? [] : [[v.start, voices[i + 1]?.start ?? clipEnd(v)]]))
+  // Câu mở đầu bị bỏ thì khoảng trống trước nó cũng bỏ.
+  if (!isWanted(voices[0]!)) cuts.push([0, voices[0]!.start])
+  for (const v of chosen) cuts = minus(cuts, [v.start, clipEnd(v)])
+  cuts.sort((a, b) => a[0] - b[0])
+  // Câu chồng nhau tạo ra khoảng cắt chồng nhau: gộp lại để không trừ hai lần.
+  const merged = cuts.reduce<Span[]>((all, [a, b]) => {
+    const last = all.at(-1)
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b)
+    else all.push([a, b])
+    return all
+  }, [])
+  const at = (t: number) => t - merged.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(t, b) - a), 0)
+  const end = Math.max(...chosen.map((v) => at(clipEnd(v)))) + scene.tail
+  const clips = scene.clips.flatMap((clip): Clip[] => {
+    if ((clip.track === 'voice' || clip.track === 'caption') && clip.ref && !isWanted(clip)) return []
+    const start = at(clip.start)
+    const stop = clip.track === 'sound' ? at(clipEnd(clip)) : Math.min(end, at(clipEnd(clip)))
+    if (stop - start < FRAME / 2) return []
+    const effects = clip.effects.flatMap((e): Effect[] => {
+      const from = at(clip.start + e.start) - start
+      if (!e.duration) return [{ ...e, start: from }]
+      const duration = at(clip.start + e.start + e.duration) - start - from
+      return duration > 0 ? [{ ...e, start: from, duration }] : []
+    })
+    return [{ ...clip, start, duration: stop - start, effects }]
+  })
+  return { ...scene, clips }
+}
+
+/** Timeline chỉ còn các câu được chọn; thời gian của câu khác bị cắt bỏ. */
+export function forShort(t: Timeline, lineIds: string[]): Timeline {
+  const wanted = new Set(lineIds)
+  return { ...t, scenes: t.scenes.flatMap((s) => shortScene(s, wanted) ?? []) }
+}

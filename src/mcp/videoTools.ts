@@ -2,17 +2,39 @@ import { readFile } from 'node:fs/promises'
 import { extname, isAbsolute } from 'node:path'
 import { z } from 'zod'
 import type { VoiceLineView, VoiceView } from '../shared/voice.ts'
+import { EFFECTS } from '../shared/motion.ts'
+import { ClipPatchSchema, layoutTimes, type TimelineView } from '../shared/timeline.ts'
 import type { Api, Tool } from './episodeTools.ts'
 
 export const VIDEO_INSTRUCTIONS = `
 Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu, kể cả lời thoại.
 - Chỉ dùng giọng của chính chủ kênh hoặc giọng được phép dùng. Không nhân bản giọng người khác.
 - Giọng AI chạy trên máy này: gọi check_voice trước speak_lines. Đọc chạy nền, xem tiến độ bằng check_voice. Tắt thì báo chủ kênh cách bật, không tự cài hay tải model.
+- build_timeline dựng nháp từ cảnh và giọng, gọi lại được bất cứ lúc nào: mọi chỗ đã chỉnh vẫn giữ. Chưa có giọng thì dùng độ dài ước tính.
+- Đọc chỉ dẫn action, motion trong storyboard rồi chỉnh bằng edit_timeline. Trường trong locked là chủ kênh đã tự chỉnh, đừng đụng tới.
+- Hiệu ứng: ${Object.entries(EFFECTS).map(([k, v]) => `${k} (${v})`).join(', ')}. duration 0 là tới hết khối.
 - Bản thu của chủ kênh luôn được ưu tiên: file hay giọng AI bạn thêm sau không thay nó.`
 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập')
 const AUDIO = ['.wav', '.mp3', '.m4a', '.webm', '.ogg']
+
+export const Patches = z.array(ClipPatchSchema).min(1).describe('Mỗi mục sửa một khối: { sceneId, id, set }. Xóa: { sceneId, id, remove: true }. Thêm: { sceneId, track, set: { start, duration, ref, ... }, after? }. Khoảng nghỉ cuối cảnh: { sceneId, tail }. Giờ tính bằng giây từ đầu cảnh')
+
+/** Tóm tắt để agent không phải đọc hết hàng trăm khối. */
+function timelineView({ timeline, ...rest }: TimelineView, sceneId?: string) {
+  const times = layoutTimes(timeline)
+  const round = (n: number) => Math.round(n * 100) / 100
+  const scenes = timeline.scenes.map((s, i) => ({ s, start: round(times[i]!.start), seconds: round(times[i]!.seconds) })).filter(({ s }) => !sceneId || s.id === sceneId)
+  return {
+    rev: timeline.rev, ...rest, seconds: round(rest.seconds),
+    scenes: scenes.map(({ s, ...time }) => (sceneId ? { ...s, ...time } : {
+      id: s.id, beatId: s.beatId, ...time, background: s.clips.find((c) => c.track === 'background')?.ref,
+      actors: s.clips.filter((c) => c.track === 'actor').map((c) => `${c.ref} (${c.expression})`), lines: s.clips.filter((c) => c.track === 'voice').length,
+      edited: s.clips.some((c) => !c.auto || c.locked.length + c.kept.length > 0),
+    })),
+  }
+}
 
 const lineView = ({ lineId, beatId, speaker, text, takes, chosen, stale, seconds }: VoiceLineView) => ({
   lineId, beatId, speaker, text, seconds: Math.round(seconds * 10) / 10, stale, chosen,
@@ -33,6 +55,17 @@ export function addVideoTools(tool: Tool, { get, post, upload }: Api): void {
     slug: Slug, lineIds: z.array(Id).min(1).optional(), voice: z.string().optional().describe('Tên giọng trong check_voice'),
   }, false, ({ slug, ...body }) => post(at(slug, 'voice/speak'), body))
   tool('cancel_speaking', 'Dừng đọc, bỏ mọi câu đang chờ. Câu đã đọc xong vẫn còn.', {}, false, () => post('/api/tts/cancel'))
+  tool('get_timeline', 'Timeline của tập. Mặc định là tóm tắt từng cảnh; có sceneId thì trả đủ mọi khối của cảnh đó.', { slug: Slug, sceneId: Id.optional() }, true, async ({ slug, sceneId }) => {
+    const view = await get(at(slug, 'timeline'))
+    return view.timeline ? timelineView(view, sceneId) : { message: 'Chưa dựng timeline. Gọi build_timeline.' }
+  })
+  tool('build_timeline', 'Dựng timeline nháp, hoặc cập nhật theo giọng, lời và cảnh mới. Không đè chỗ đã chỉnh.', { slug: Slug }, false, async ({ slug }) => timelineView(await post(at(slug, 'timeline/build'))))
+  tool('edit_timeline', 'Chỉnh khối trên timeline: thời điểm, vị trí, biểu cảm, hiệu ứng, chữ, âm lượng. Trường chủ kênh đã khóa thì cả lô bị từ chối.', {
+    slug: Slug, patches: Patches, rev: z.number().int().describe('rev trong get_timeline'),
+  }, false, async ({ slug, ...body }) => {
+    const { timeline, overlaps }: TimelineView = await post(at(slug, 'timeline/edit'), body)
+    return { saved: true, rev: timeline.rev, overlaps }
+  })
   tool('add_voice_file', `Thêm một file tiếng có sẵn trên máy này làm bản thu của một câu (${AUDIO.join(', ')}). Tối đa 60 giây và 20 MB.`, {
     slug: Slug, lineId: Id, path: Id.describe('Đường dẫn tuyệt đối tới file'),
   }, false, async ({ slug, lineId, path }) => {

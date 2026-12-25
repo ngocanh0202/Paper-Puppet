@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { OWNER_ONLY } from './episodeRoutes.ts'
+import { ClipPatchSchema } from '../shared/timeline.ts'
+import { OWNER_MAY, OWNER_ONLY } from './episodeRoutes.ts'
 import type { Services } from './services.ts'
 
 export const MAX_AUDIO_BYTES = 20_000_000
@@ -8,13 +9,24 @@ const Rev = z.number().int()
 const Bodies = {
   take: z.object({ source: z.enum(['record', 'upload']).default('upload'), text: z.string().optional() }),
   speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), voice: z.string().optional() }),
+  edit: z.object({ patches: z.array(ClipPatchSchema).min(1), rev: Rev }),
+  rev: z.object({ rev: Rev }),
   choose: z.object({ takeId: z.string(), rev: Rev }),
+}
+
+/** Lời chủ kênh đã nói, do agent chép lại khi làm thay. */
+export function ownerSaid(headers: Record<string, unknown>): string {
+  try {
+    return decodeURIComponent(String(headers['x-paper-puppet-owner-said'] ?? '')).trim()
+  } catch {
+    return ''
+  }
 }
 
 export const isAgent = (req: FastifyRequest) => req.headers['x-paper-puppet-actor'] === 'agent'
 
 export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { voice, speech } = services
+  const { voice, speech, timeline } = services
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
@@ -33,4 +45,14 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
     const { takeId, rev } = Bodies.choose.parse(req.body)
     return voice.choose(req.params.slug, req.params.id, takeId, rev)
   })
+
+  const cut = '/api/episodes/:slug/timeline'
+  app.get<Slug>(cut, (req) => timeline.get(req.params.slug).then((v) => v ?? { timeline: null }))
+  app.post<Slug>(`${cut}/build`, (req) => timeline.build(req.params.slug))
+  app.post<Slug>(`${cut}/edit`, OWNER_MAY, (req) => {
+    const { patches, rev } = Bodies.edit.parse(req.body)
+    return timeline.edit(req.params.slug, patches, rev, isAgent(req) && !ownerSaid(req.headers) ? 'agent' : 'owner')
+  })
+  app.post<Slug>(`${cut}/undo`, OWNER_ONLY, (req) => timeline.undo(req.params.slug, Bodies.rev.parse(req.body).rev))
+  app.post<Slug>(`${cut}/redo`, OWNER_ONLY, (req) => timeline.redo(req.params.slug, Bodies.rev.parse(req.body).rev))
 }

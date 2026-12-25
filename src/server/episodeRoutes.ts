@@ -34,6 +34,9 @@ const Bodies = {
 /** Đánh dấu việc của chủ kênh; ở các đường dẫn này `app.ts` chỉ nhận agent khi có kèm lời chủ kênh đã nói. */
 export const OWNER_ONLY = { config: { ownerOnly: true } }
 
+/** Việc agent làm được, nhưng khi kèm lời chủ kênh thì tính là chủ kênh làm và được ghi nhật ký. */
+export const OWNER_MAY = { config: { ownerMay: true } }
+
 export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
   const { episodes, profiles, research, script, board, shorts } = services
   const channel = DEFAULT_CHANNEL.slug

@@ -114,6 +114,17 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('choose_take', { slug, lineId: ids[0], takeId: spoken.takes[1].id, rev: (await json('get_voice', { slug })).rev, ownerSaid })
   expect((await json('get_voice', { slug })).lines[0]).toMatchObject({ chosen: spoken.takes[1].id, stale: false })
   await json('get_drawing_needs', { slug })
+  // Timeline
+  await json('build_timeline', { slug })
+  let cut = await json('get_timeline', { slug })
+  const sceneId = cut.scenes[0].id
+  const clip = (await json('get_timeline', { slug, sceneId })).scenes[0].clips.find((c: any) => c.track === 'caption')
+  await json('edit_timeline', { slug, patches: [{ sceneId, id: clip.id, set: { size: 1.2 } }], rev: cut.rev })
+  cut = await json('get_timeline', { slug })
+  await json('edit_timeline_as_owner', { slug, patches: [{ sceneId, id: clip.id, set: { text: 'To lên' } }], rev: cut.rev, ownerSaid })
+  await json('undo_timeline', { slug, rev: cut.rev + 1, ownerSaid })
+  await json('redo_timeline', { slug, rev: cut.rev + 2, ownerSaid })
+  expect((await kit.timeline.get(slug))!.timeline.scenes[0]!.clips.find((c) => c.id === clip.id)).toMatchObject({ text: 'To lên', size: 1.2, locked: ['text'] })
   // Style và nhân vật
   await json('check_comfyui')
   await json('seed_styles')
