@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util'
+import { request } from '../client/request.ts'
 
 export const USAGE = `Cách dùng: npm run pup -- <lệnh>
   doctor | jobs | retry <id> | share
@@ -22,17 +23,7 @@ export async function runCli(argv: string[], baseUrl: string): Promise<unknown> 
     },
   })
   const [group = '', action = '', target, ...rest] = positionals
-  const send = async (path: string, body?: object): Promise<any> => {
-    let res: Response
-    try {
-      res = await fetch(baseUrl + path, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-    } catch {
-      throw new Error('Chưa bật Paper Puppet. Chạy: npm start')
-    }
-    const data = (await res.json()) as any
-    if (!res.ok) throw new Error(data.error)
-    return data
-  }
+  const send = (path: string, body?: object) => request(baseUrl, path, body)
   const need = (value: string | undefined, label: string): string => {
     if (!value) throw new Error(`Thiếu ${label}\n${USAGE}`)
     return value
