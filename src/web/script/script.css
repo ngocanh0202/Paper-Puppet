@@ -67,3 +67,11 @@
 .needs ul { padding-left: 18px; }
 .needs li { margin-bottom: 6px; }
 @media (max-width: 900px) { .compare { grid-template-columns: 1fr; } .beat > header, .speech { flex-wrap: wrap; } .speech > .draft { flex-basis: 100%; order: 1; } }
+.talls { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.frame.tall { flex: 0 0 210px; }
+.frame.tall .stage { aspect-ratio: 9 / 16; padding-top: 90px; }
+.frame.tall .place { white-space: normal; }
+.frame.tall .shadow { height: 50%; }
+.length { display: flex; gap: 6px; align-items: center; }
+.length input { width: 64px; }
+.script fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; }

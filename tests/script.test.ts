@@ -50,9 +50,9 @@ test('agent đề xuất 3 cách diễn: chưa chọn thì lời vẫn trống, 
   await expect(kit.script.choose(kit.slug, id, 'ma', {}, s.rev)).rejects.toThrow(NotFoundError)
 })
 
-test('đề xuất phải có 1-3 cách diễn, mỗi cách 1-12 câu có chữ', async () => {
+test('đề xuất phải có 1-3 cách diễn, mỗi cách 1-40 câu có chữ', async () => {
   const none = staging('A', { lines: [] })
-  const many = staging('A', { lines: Array(13).fill(staging().lines[0]) })
+  const many = staging('A', { lines: Array(41).fill(staging().lines[0]) })
   for (const bad of [[], Array(4).fill(staging()), [none], [many], [staging('  ')]]) await expect(propose(0, bad)).rejects.toThrow(InvalidError)
   expect((await load()).beats[0]!.stagings).toEqual([])
 })

@@ -12,7 +12,7 @@ import { slugify } from './slug.ts'
 import { ConflictError, type Store } from './store.ts'
 
 const MAX_STAGINGS = 3
-const MAX_LINES = 12
+const MAX_LINES = 40
 
 export const newId = () => randomUUID().slice(0, 8)
 export const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -184,9 +184,10 @@ export class ScriptService {
     const [script, research, profile] = await Promise.all([this.existing(slug), this.research.get(slug), this.profiles.get(episode.channel)])
     const beats = script.beats.map((beat) => {
       const approved = beat.approvedBasis === beatBasis(beat, research)
+      const times = beat.lines.map((l) => [l.id, lineSeconds(l.text, profile)] as const)
       return {
         ...beat, approved, stale: !approved && beat.approvedBasis !== undefined,
-        seconds: beat.lines.reduce((sum, l) => sum + lineSeconds(l.text, profile), 0),
+        seconds: times.reduce((sum, [, t]) => sum + t, 0), lineSeconds: Object.fromEntries(times),
       }
     })
     const seconds = beats.reduce((sum, b) => sum + b.seconds, 0)

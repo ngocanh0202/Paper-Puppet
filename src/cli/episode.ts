@@ -6,6 +6,8 @@ export const EPISODE_USAGE = `  ep list | show <tập> | read <tập> | needs <t
   ep fact <tập> <sự kiện> --file <json>    sửa một sự kiện
   ep stage <tập> <ý> --file <json>         đề xuất cách diễn
   ep board <tập> <ý> --file <json>         đề xuất cảnh
+  ep short <tập> --file <json>             đề xuất bản short dọc cắt từ video dài
+  ep length <tập> --min <phút> --max <phút>
   (--file - để đọc từ stdin)`
 
 interface Context {
@@ -49,6 +51,8 @@ export async function runEpisode({ action, target, item, values, send, need, std
       title: need(values.name, '--name'), topic: need(values.topic, '--topic'),
       ...(values.min && { minMinutes: Number(values.min) }), ...(values.max && { maxMinutes: Number(values.max) }),
     })
+    case 'short': return send(`${at()}/shorts`, await body())
+    case 'length': return send(`${at()}/length`, { minMinutes: Number(need(values.min, '--min')), maxMinutes: Number(need(values.max, '--max')) })
     case 'research': return send(`${at()}/research`, await body())
     case 'fact': return send(`${at()}/facts/${id('id sự kiện')}`, await body())
     case 'stage': return send(`${at()}/beats/${id('id của ý')}/stagings`, await body())

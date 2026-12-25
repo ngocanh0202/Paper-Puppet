@@ -1,4 +1,4 @@
-import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView } from '../shared/episode.ts'
+import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView } from '../shared/episode.ts'
 import type { AssetStatus, Character, FaceBox, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import type { Job } from '../server/jobs.ts'
 
@@ -52,6 +52,12 @@ export const api = {
   express: (slug: string, name: string, note?: string) => call<Job[]>(`${character(slug)}/expressions/${name}`, { note }),
   review: (c: Character, target: ReviewTarget, status: AssetStatus, note?: string) =>
     call<Character>(`${character(c.slug)}/review`, { target, status, note, rev: c.rev }),
+
+  setLength: (slug: string, minMinutes: number, maxMinutes: number) => call<Episode>(episode(slug, '/length'), { minMinutes, maxMinutes }),
+  addShort: (d: EpisodeDetail, title: string, lineIds: string[]) => call<ShortsView>(episode(d.episode.slug, '/shorts'), { title, lineIds }),
+  editShort: (d: EpisodeDetail, id: string, change: { title?: string; lineIds?: string[] }) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/edit`), { ...change, rev: d.shorts.rev }),
+  approveShort: (d: EpisodeDetail, id: string, approved: boolean) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/approve`), { approved, rev: d.shorts.rev }),
+  removeShort: (d: EpisodeDetail, id: string) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/remove`), { rev: d.shorts.rev }),
 
   profile: () => call<Profile>('/api/profile'),
   saveProfile: (p: Profile) => call<Profile>('/api/profile', p),

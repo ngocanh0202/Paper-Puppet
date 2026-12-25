@@ -24,6 +24,9 @@ const Bodies = {
   accept: z.object({ proposalId: z.string(), rev: Rev }),
   decline: z.object({ proposalId: z.string(), note: z.string().optional(), rev: Rev }),
   scenes: z.object({ scenes: z.array(SceneSchema), rev: Rev }),
+  length: z.object({ minMinutes: z.number(), maxMinutes: z.number() }),
+  short: z.object({ title: z.string(), reason: z.string().optional(), lineIds: z.array(z.string()) }),
+  editShort: z.object({ title: z.string().optional(), lineIds: z.array(z.string()).optional(), rev: Rev }),
   approve: z.object({ approved: z.boolean(), rev: Rev }),
   approveBeat: z.object({ approved: z.boolean(), researchRev: Rev.optional(), rev: Rev })
     .refine((b) => !b.approved || b.researchRev !== undefined, { path: ['researchRev'] }),
@@ -33,7 +36,7 @@ const Bodies = {
 export const OWNER_ONLY = { config: { ownerOnly: true } }
 
 export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { episodes, profiles, research, script, board } = services
+  const { episodes, profiles, research, script, board, shorts } = services
   const channel = DEFAULT_CHANNEL.slug
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
@@ -47,8 +50,8 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
   app.get('/api/episodes', () => episodes.list())
   app.post('/api/episodes', (req) => episodes.create(channel, Bodies.create.parse(req.body)))
   app.get<Slug>('/api/episodes/:slug', async ({ params: { slug } }): Promise<EpisodeDetail> => {
-    const [e, r, s, b, needs] = await Promise.all([episodes.get(slug), research.get(slug), script.get(slug), board.get(slug), board.needs(slug)])
-    return { episode: e, research: r, script: s, board: b, needs }
+    const [e, r, s, b, needs, cuts] = await Promise.all([episodes.get(slug), research.get(slug), script.get(slug), board.get(slug), board.needs(slug), shorts.get(slug)])
+    return { episode: e, research: r, script: s, board: b, needs, shorts: cuts }
   })
   app.get<Slug>('/api/episodes/:slug/markdown', async (req) => ({ markdown: await episodeMarkdown(services, req.params.slug) }))
   app.post<Slug>('/api/episodes/:slug/research', (req) => research.add(req.params.slug, Bodies.research.parse(req.body)))
@@ -61,6 +64,23 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     const { beats, rev } = Bodies.beats.parse(req.body)
     return script.setBeats(req.params.slug, beats, rev)
   })
+
+  app.post<Slug>('/api/episodes/:slug/length', (req) => {
+    const { minMinutes, maxMinutes } = Bodies.length.parse(req.body)
+    return episodes.setLength(req.params.slug, minMinutes, maxMinutes)
+  })
+
+  app.post<Slug>('/api/episodes/:slug/shorts', (req) => shorts.propose(req.params.slug, Bodies.short.parse(req.body)))
+  const short = '/api/episodes/:slug/shorts/:id'
+  app.post<Item>(`${short}/edit`, OWNER_ONLY, (req) => {
+    const { rev, ...change } = Bodies.editShort.parse(req.body)
+    return shorts.edit(req.params.slug, req.params.id, change, rev)
+  })
+  app.post<Item>(`${short}/approve`, OWNER_ONLY, (req) => {
+    const { approved, rev } = Bodies.approve.parse(req.body)
+    return shorts.approve(req.params.slug, req.params.id, approved, rev)
+  })
+  app.post<Item>(`${short}/remove`, OWNER_ONLY, (req) => shorts.remove(req.params.slug, req.params.id, Bodies.rev.parse(req.body).rev))
 
   const beat = '/api/episodes/:slug/beats/:id'
   app.post<Item>(`${beat}/stagings`, (req) => script.propose(req.params.slug, req.params.id, Bodies.stagings.parse(req.body)))

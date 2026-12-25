@@ -76,7 +76,7 @@ export const BeatSchema = z.object({
 export type Beat = z.infer<typeof BeatSchema>
 export const ScriptSchema = z.object({ rev: z.number(), angleId: z.string(), cast: z.array(CastMemberSchema), beats: z.array(BeatSchema) })
 export type Script = z.infer<typeof ScriptSchema>
-export interface BeatView extends Beat { stale: boolean; approved: boolean; seconds: number }
+export interface BeatView extends Beat { stale: boolean; approved: boolean; seconds: number; lineSeconds: Record<string, number> }
 export interface ScriptView extends Omit<Script, 'beats'> { beats: BeatView[]; seconds: number; range: 'short' | 'ok' | 'long' }
 
 export const SceneActorSchema = z.object({
@@ -120,7 +120,14 @@ export interface Needs {
   props: { description: string; beatIds: string[] }[]
 }
 
-export interface EpisodeDetail { episode: Episode; research: Research; script: ScriptView | null; board: BoardView; needs: Needs }
+/** Bản dọc cắt từ video dài. */
+export const ShortSchema = z.object({ id: z.string(), title: z.string(), reason: z.string().optional(), lineIds: z.array(z.string()), approvedBasis: z.string().optional() })
+export type Short = z.infer<typeof ShortSchema>
+export const ShortsSchema = z.object({ rev: z.number(), shorts: z.array(ShortSchema) })
+export type Shorts = z.infer<typeof ShortsSchema>
+export interface ShortsView { rev: number; shorts: (Short & { seconds: number; missing: number; approved: boolean; stale: boolean })[] }
+
+export interface EpisodeDetail { episode: Episode; research: Research; script: ScriptView | null; board: BoardView; needs: Needs; shorts: ShortsView }
 
 export function lineSeconds(text: string, { secondsPerWord, pauseSeconds }: Pick<Profile, 'secondsPerWord' | 'pauseSeconds'>): number {
   const words = text.split(/\s+/).filter(Boolean).length

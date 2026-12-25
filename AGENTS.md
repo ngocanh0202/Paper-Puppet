@@ -32,7 +32,7 @@ Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm,
 ## Cấu trúc
 
 - `src/server/`: Fastify và toàn bộ logic. `services.ts` ghép các phần; `app.ts` chỉ có đường dẫn API.
-- Tập phim: `episodes.ts`, `research.ts` (nguồn, sự kiện, góc kể), `script.ts` (ý, cách diễn, lời), `storyboard.ts` (cảnh), `profile.ts` (hồ sơ kênh), `episodeRoutes.ts` (API). Trạng thái "đã cũ" được tính bằng cách so giá trị băm lúc duyệt với hiện tại, không lưu cờ.
+- Tập phim: `episodes.ts`, `research.ts` (nguồn, sự kiện, góc kể), `script.ts` (ý, cách diễn, lời), `storyboard.ts` (cảnh), `shorts.ts` (bản dọc cắt từ video dài), `profile.ts` (hồ sơ kênh), `episodeRoutes.ts` (API). Trạng thái "đã cũ" được tính bằng cách so giá trị băm lúc duyệt với hiện tại, không lưu cờ.
 - `src/server/comfy/`: gọi ComfyUI, điền tham số vào `workflows/*.api.json` theo `workflows/manifest.json`.
 - `src/shared/`: schema Zod dùng chung cho server và web.
 - `src/web/`: trang duyệt (React). `src/cli/`: lệnh `pup`. `src/mcp/`: MCP server cho Codex, opencode, Strata.

@@ -6,7 +6,7 @@ import { EXPRESSIONS } from './prompts.ts'
 import { clearAnswered, hash, newId, putNote, type ScriptService } from './script.ts'
 import { ConflictError, type Store } from './store.ts'
 
-const MAX_SCENES = 6
+const MAX_SCENES = 12
 const MAX_ACTORS = 4
 const linesBasis = (beat: BeatView) => hash(beat.lines)
 const approvalBasis = ({ basis, current }: BoardBeat) => hash([basis, current?.scenes])

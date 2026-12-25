@@ -74,11 +74,11 @@ Trang duyệt (trình duyệt) ──────┘        │
 5. **Giọng.** Xem mục 8.
 6. **Dựng nháp.** Agent xếp timeline theo storyboard và độ dài giọng thật.
 7. **Tinh chỉnh.** Xem mục 9. ✋
-8. **Xuất** MP4 1920x1080, 30 fps. [Đề xuất]
+8. **Xuất** MP4 1920x1080 cho video dài và 1080x1920 cho từng bản short, 30 fps. [Đề xuất]
 
 Sửa một bước trước thì các phần phụ thuộc được đánh dấu "đã cũ", không tự xóa hay tự làm lại.
 
-Tập đầu nhắm 3-5 phút. Kênh có một nhân vật dẫn chuyện cố định. [Đề xuất, đã nêu và chưa bị phản đối]
+Video dài nằm ngang, nhắm khoảng 15 phút. Mỗi tập có thêm vài bản short dọc 9:16, cắt từ chính video dài: dùng lại lời, giọng và hình, chỉ chọn câu và xếp lại khung. [Bạn, 2026-12-25; thay cho mức 3-5 phút ban đầu] Kênh có một nhân vật dẫn chuyện cố định. [Đề xuất, đã nêu và chưa bị phản đối]
 
 ## 7. Nhân vật và style
 
@@ -160,7 +160,7 @@ Hồ sơ kênh là phần duy nhất phụ thuộc thể loại. Dữ liệu là
 2. **Kịch bản và storyboard:** nghiên cứu, chọn cách diễn, duyệt trên trang. Làm trước phần dựng vì đây là chỗ chủ kênh đang vướng.
 3. **Giọng và dựng video:** thu giọng, giọng AI, timeline, tự chỉnh, xuất MP4.
 4. **Ghim và vòng sửa của AI.**
-5. **Tập đầu 3-5 phút**, từ chủ đề tới MP4.
+5. **Tập đầu khoảng 15 phút kèm các bản short**, từ chủ đề tới MP4.
 
 Kiểm tra tự động: quy tắc không ghi đè, xung đột phiên bản, dời thời gian, chặn hình chưa duyệt, ComfyUI giả lập, và so khung hình xem trước với khung hình xuất ra.
 

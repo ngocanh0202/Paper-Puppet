@@ -40,7 +40,7 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
 3. Tự hỏi trước khi gửi: Ai muốn gì? Ai cản? Câu chốt có bất ngờ không, và có nằm ở cuối không? Đọc to lên có gượng không? Bỏ hết câu giải thích thì còn vui không? Trả lời không được thì viết lại.
 4. `invented: true` cho mọi câu thêm vào để gây cười. `false` nghĩa là "đây là sự thật, có sự kiện chứng minh". Câu đùa không được làm người xem hiểu sai kết quả hay nguyên nhân thật.
 5. `narration` luôn do `nguoi-dan-chuyen` nói. Nhân vật khác nói bằng `dialogue`, và phải có trong `cast`. `slug` là tên viết thường không dấu, nối bằng gạch ngang; `description` tả ngoại hình bằng tiếng Anh để vẽ.
-6. `pup ep stage <tập> <ý> --file <file>`. Tổng thời lượng ước tính nằm ở `script.seconds`, đích là 3-5 phút trừ khi tập ghi khác.
+6. `pup ep stage <tập> <ý> --file <file>`. Tổng thời lượng ước tính nằm ở `script.seconds`, đích nằm ở `episode.minMinutes` và `maxMinutes`, thường là 13-17 phút. Một ý có thể dài 2 phút (tối đa 40 câu); cứ 20-30 giây cần một chuyện mới xảy ra hoặc một câu chốt nhỏ.
 7. ✋ Dừng. Mời chủ kênh chọn, sửa và duyệt lời.
 
 ```json
@@ -60,7 +60,7 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
 
 ## 3. Cảnh
 1. Chỉ chia cảnh cho ý có `approved: true`.
-2. Mỗi ý 1-6 cảnh, mỗi cảnh tối đa 4 nhân vật. `lineIds` lấy từ `beats[].lines[].id`: đủ mọi câu, không lặp, đúng thứ tự.
+2. Mỗi ý 1-12 cảnh, mỗi cảnh tối đa 4 nhân vật. `lineIds` lấy từ `beats[].lines[].id`: đủ mọi câu, không lặp, đúng thứ tự.
 3. Biểu cảm: `tinh-bo`, `venh-vao`, `so`, `tuc`, `vui`, `buon`, `ngac-nhien`, `nghi-ngo`. `position`: `left`, `center`, `right`. Nhân vật là hình giấy cắt: chỉ trượt, nhún, rung, xoay, phóng to; đừng viết động tác cần tay chân cử động.
 4. Dùng lại nền và đạo cụ giữa các cảnh, viết y hệt nhau, để ít phải vẽ.
 5. `pup ep board <tập> <ý> --file <file>`. Ý đã có cảnh thì bản mới là đề xuất chờ chủ kênh nhận. Có `note` ở cảnh thì gửi kèm `answeredNote`.
@@ -75,6 +75,10 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
   }]
 }
 ```
+
+## 4. Short dọc
+Bản short cắt từ chính video dài, không viết lời mới. Sau khi lời đã duyệt, chọn 2-4 đoạn tự đứng được: câu đầu gây tò mò, có mâu thuẫn, kết bằng câu chốt. Nên 45-90 giây, tối đa 3 phút.
+`pup ep short <tập> --file <file>` với `{"title": "...", "reason": "vì sao đoạn này đứng một mình được", "lineIds": [...]}`. ✋ Mời chủ kênh duyệt ở bước 4.
 
 ## Lưu ý
 - Phần ghi `stale: true` là đã cũ: nói với chủ kênh, đừng tự làm lại khi chưa được bảo.

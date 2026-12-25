@@ -72,7 +72,7 @@ function BeatScenes({ beat, entry, index, script, data, run }: { beat: BeatView;
                 </div>
               ))}
             </div>
-            {editing && <button disabled={current.scenes.length >= 6} onClick={() => save((scenes) => [...scenes, { ...scenes.at(-1)!, id: crypto.randomUUID().slice(0, 8), lineIds: [] }])}>+ Thêm cảnh</button>}
+            {editing && <button disabled={current.scenes.length >= 12} onClick={() => save((scenes) => [...scenes, { ...scenes.at(-1)!, id: crypto.randomUUID().slice(0, 8), lineIds: [] }])}>+ Thêm cảnh</button>}
           </div>
         )}
         {proposal && (
@@ -97,10 +97,11 @@ function BeatScenes({ beat, entry, index, script, data, run }: { beat: BeatView;
   )
 }
 
-function Frame({ scene, beat, script, data }: { scene: Scene; beat: BeatView; script: ScriptView; data: Data }) {
+/** `only`: chỉ hiện các câu này; `tall`: khung dọc 9:16. */
+export function Frame({ scene, beat, script, data, tall, only }: { scene: Scene; beat: BeatView; script: ScriptView; data: Data; tall?: boolean; only?: string[] }) {
   const nameOf = (slug: string) => script.cast.find((c) => c.slug === slug)?.name ?? slug
   return (
-    <figure className="frame">
+    <figure className={tall ? 'frame tall' : 'frame'}>
       <div className="stage">
         <span className="place">{scene.background}</span>
         {scene.props.length > 0 && <span className="props">{scene.props.join(', ')}</span>}
@@ -111,7 +112,7 @@ function Frame({ scene, beat, script, data }: { scene: Scene; beat: BeatView; sc
         ))}
       </div>
       <figcaption>
-        {scene.lineIds.map((id) => {
+        {scene.lineIds.filter((id) => !only || only.includes(id)).map((id) => {
           const line = beat.lines.find((l) => l.id === id)
           return line ? <p key={id}><b>{nameOf(line.speaker)}:</b> {line.text}</p> : <p key={id} className="warning">Câu này đã bị bỏ khỏi lời</p>
         })}

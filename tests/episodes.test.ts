@@ -17,9 +17,9 @@ afterEach(async () => {
   await kit.close()
 })
 
-test('tạo tập: slug tiếng Việt, mặc định 3-5 phút, có research rỗng', async () => {
+test('tạo tập: slug tiếng Việt, mặc định khoảng 15 phút, có research rỗng', async () => {
   const e = await kit.episodes.create(CHANNEL, { title: 'Trận Bạch Đằng', topic: 'Ngô Quyền năm 938' })
-  expect(e).toMatchObject({ slug: 'tran-bach-dang', channel: CHANNEL, title: 'Trận Bạch Đằng', topic: 'Ngô Quyền năm 938', minMinutes: 3, maxMinutes: 5 })
+  expect(e).toMatchObject({ slug: 'tran-bach-dang', channel: CHANNEL, title: 'Trận Bạch Đằng', topic: 'Ngô Quyền năm 938', minMinutes: 13, maxMinutes: 17 })
   expect(await kit.episodes.get(e.slug)).toEqual(e)
   expect(await kit.store.list(`episodes/${e.slug}`)).toEqual(['episode.json', 'research.json'])
 })
@@ -33,11 +33,18 @@ test('hai tập trùng tên không đè nhau, thư mục lạ bị bỏ qua', as
 
 test('thời lượng ngược, chủ đề rỗng → InvalidError; tập không có → NotFoundError', async () => {
   const create = (extra: object) => kit.episodes.create(CHANNEL, { title: 'A', topic: 'b', ...extra })
-  await expect(create({ minMinutes: 6 })).rejects.toThrow(InvalidError)
+  await expect(create({ minMinutes: 18 })).rejects.toThrow(InvalidError)
   await expect(create({ minMinutes: 0 })).rejects.toThrow(InvalidError)
   await expect(create({ topic: '  ' })).rejects.toThrow(InvalidError)
   expect(await kit.episodes.list()).toEqual([])
   for (const slug of ['khong-co', '../channels', '']) await expect(kit.episodes.get(slug)).rejects.toThrow(NotFoundError)
+})
+
+test('đổi thời lượng tập, giữ phần khác; thời lượng sai → InvalidError', async () => {
+  const e = await kit.episodes.create(CHANNEL, { title: 'A', topic: 'b' })
+  expect(await kit.episodes.setLength(e.slug, 3, 5)).toMatchObject({ title: 'A', minMinutes: 3, maxMinutes: 5 })
+  await expect(kit.episodes.setLength(e.slug, 9, 5)).rejects.toThrow(InvalidError)
+  expect(await kit.episodes.get(e.slug)).toMatchObject({ minMinutes: 3 })
 })
 
 test('hồ sơ kênh có sẵn mặc định; sửa một trường giữ trường khác; rev cũ → ConflictError', async () => {

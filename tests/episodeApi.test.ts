@@ -64,8 +64,14 @@ test('đi trọn đường qua API: tạo tập → tư liệu → góc kể →
   b = await ok(`${board}/note`, { note: '', rev: b.rev })
   b = await ok(`${board}/scenes`, { scenes: b.beats[0].current.scenes, rev: b.rev })
   await ok(`${board}/approve`, { approved: true, rev: b.rev })
+  let short = await ok(`${at}/shorts`, { title: 'Ngắn', lineIds: [s.beats[0].lines[0].id] })
+  const one = `${at}/shorts/${short.shorts[0].id}`
+  short = await ok(`${one}/edit`, { title: 'Ngắn hơn', rev: short.rev })
+  short = await ok(`${one}/approve`, { approved: true, rev: short.rev })
+  await ok(`${one}/remove`, { rev: short.rev })
+  expect(await ok(`${at}/length`, { minMinutes: 14, maxMinutes: 16 })).toMatchObject({ maxMinutes: 16 })
   const all = await ok(at)
-  expect(Object.keys(all).sort()).toEqual(['board', 'episode', 'needs', 'research', 'script'])
+  expect(Object.keys(all).sort()).toEqual(['board', 'episode', 'needs', 'research', 'script', 'shorts'])
   expect(all.board.beats[0].approved).toBe(true)
   expect(all.needs.characters).toEqual([soldier])
   expect((await ok('/episodes')).map((e: { slug: string }) => e.slug)).toEqual(['bach-dang', 'tap-hai'])
@@ -80,6 +86,7 @@ const ownerOnly = [
   '/profile', '/episodes/SLUG/angle', '/episodes/SLUG/beats',
   ...['choose', 'lines', 'undo', 'note', 'approve'].map((x) => `/episodes/SLUG/beats/BEAT/${x}`),
   ...['accept', 'decline', 'scenes', 'note', 'approve'].map((x) => `/episodes/SLUG/board/BEAT/${x}`),
+  ...['edit', 'approve', 'remove'].map((x) => `/episodes/SLUG/shorts/x/${x}`),
   '/characters/x/base', '/characters/x/review', '/styles/x/pick',
 ]
 test('mọi đường dẫn của chủ kênh trả 403 khi agent gọi, và dữ liệu không đổi', async () => {
@@ -116,6 +123,8 @@ test('CLI làm hết phần của agent', async () => {
   expect(await pup('ep', 'stage', kit.slug, beat!.id, '--file', await file('s.json', JSON.stringify({ stagings: [staging('Mới')] })))).toMatchObject({ beats: [{ stagings: [{}, {}] }, {}, {}] })
   expect(await pup('ep', 'board', kit.slug, beat!.id, '--file', await file('b.json', JSON.stringify({ scenes: [scene(beat!.lines.map((l) => l.id))] })))).toMatchObject({ beats: [{ current: { scenes: [{}] } }, {}, {}] })
   expect(await pup('ep', 'needs', kit.slug)).toMatchObject({ characters: [soldier] })
+  expect(await pup('ep', 'short', kit.slug, '--file', await file('c.json', JSON.stringify({ title: 'Ngắn', lineIds: [beat!.lines[0]!.id] })))).toMatchObject({ shorts: [{ title: 'Ngắn' }] })
+  expect(await pup('ep', 'length', kit.slug, '--min', '14', '--max', '16')).toMatchObject({ minMinutes: 14 })
   expect(await pup('ep', 'show', kit.slug)).toMatchObject({ episode: { slug: kit.slug } })
   expect(await pup('ep', 'list')).toHaveLength(2)
   expect(await pup('ep', 'profile')).toMatchObject({ voice: expect.any(String) })

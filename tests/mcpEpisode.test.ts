@@ -55,6 +55,9 @@ test('agent làm hết phần của mình qua MCP bằng đúng ví dụ trong S
   await json('propose_scenes', { slug, beat, ...JSON.parse(filled) })
   expect((await json('get_episode', { slug, part: 'storyboard' })).beats[0].current.scenes.length).toBeGreaterThan(0)
   expect((await json('get_drawing_needs', { slug })).characters.length).toBeGreaterThan(0)
+  expect(await json('propose_short', { slug, title: 'Ngắn', lineIds: [s.beats[0]!.lines[0]!.id] })).toMatchObject({ saved: true, seconds: expect.any(Number) })
+  expect(await json('set_episode_length', { slug, minMinutes: 14, maxMinutes: 16 })).toMatchObject({ minMinutes: 14 })
+  expect((await json('get_episode', { slug, part: 'shorts' })).shorts).toHaveLength(1)
   expect(await json('list_episodes')).toMatchObject([{ slug, title: 'Bạch Đằng' }])
 })
 

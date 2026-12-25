@@ -4,6 +4,7 @@ import type { Act, Data } from '../App.tsx'
 import { api } from '../api.ts'
 import { ScriptStep } from './BeatCard.tsx'
 import { ResearchStep } from './ResearchStep.tsx'
+import { ShortStep } from './ShortStep.tsx'
 import { StoryboardStep } from './StoryboardStep.tsx'
 import { minutes, useEpisode } from './common.tsx'
 import './script.css'
@@ -49,23 +50,40 @@ export function ScriptTab({ data, act }: { data: Data; act: Act }) {
 
 function EpisodePage({ episode, data, act }: { episode: Episode; data: Data; act: Act }) {
   const { detail, run } = useEpisode(episode.slug, act)
-  const [picked, setStep] = useState<1 | 2 | 3 | null>(null)
+  const [picked, setStep] = useState<1 | 2 | 3 | 4 | null>(null)
   if (!detail) return <p className="dim">Đang mở {episode.title}</p>
-  const { script, board } = detail
+  const { script, board, shorts } = detail
   const step = picked ?? (!script ? 1 : board.beats.some((b) => b.current) ? 3 : 2)
   const count = (list: { approved: boolean }[]) => `${list.filter((x) => x.approved).length}/${list.length}`
-  const steps = [[1, '1. Góc kể'], [2, `2. Lời${script ? ` (${count(script.beats)})` : ''}`], [3, `3. Cảnh${script ? ` (${count(board.beats)})` : ''}`]] as const
+  const steps = [[1, '1. Góc kể'], [2, `2. Lời${script ? ` (${count(script.beats)})` : ''}`], [3, `3. Cảnh${script ? ` (${count(board.beats)})` : ''}`], [4, `4. Short${shorts.shorts.length ? ` (${count(shorts.shorts)})` : ''}`]] as const
   const range = { short: 'hơi ngắn', ok: '', long: 'hơi dài' }
   return (
     <>
       <div className="bar">
         <nav>{steps.map(([n, name]) => <button key={n} aria-current={step === n} onClick={() => setStep(n)}>{name}</button>)}</nav>
-        {script && <span className={script.range === 'ok' ? 'online' : 'busy'}>Ước tính {minutes(script.seconds)}, nhắm {episode.minMinutes}-{episode.maxMinutes} phút{range[script.range] && `, ${range[script.range]}`}</span>}
+        {script && <span className={script.range === 'ok' ? 'online' : 'busy'}>Ước tính {minutes(script.seconds)}, nhắm {detail.episode.minMinutes}-{detail.episode.maxMinutes} phút{range[script.range] && `, ${range[script.range]}`}</span>}
+        <LengthForm episode={detail.episode} act={act} />
       </div>
       {step === 1 ? <ResearchStep detail={detail} run={run} onChosen={() => setStep(2)} />
         : step === 2 ? <ScriptStep detail={detail} run={run} />
-          : <StoryboardStep detail={detail} data={data} run={run} act={act} />}
+          : step === 3 ? <StoryboardStep detail={detail} data={data} run={run} act={act} />
+            : <ShortStep detail={detail} data={data} run={run} />}
     </>
+  )
+}
+
+function LengthForm({ episode, act }: { episode: Episode; act: Act }) {
+  const [draft, setDraft] = useState<{ min: string; max: string } | null>(null)
+  if (!draft) return <button onClick={() => setDraft({ min: String(episode.minMinutes), max: String(episode.maxMinutes) })}>Đổi thời lượng</button>
+  return (
+    <form className="length" onSubmit={async (e) => {
+      e.preventDefault()
+      if (await act(() => api.setLength(episode.slug, Number(draft.min), Number(draft.max)))) setDraft(null)
+    }}>
+      <input type="number" min="1" step="any" required aria-label="Ít nhất mấy phút" value={draft.min} onChange={(e) => setDraft({ ...draft, min: e.target.value })} /> đến
+      <input type="number" min="1" step="any" required aria-label="Nhiều nhất mấy phút" value={draft.max} onChange={(e) => setDraft({ ...draft, max: e.target.value })} /> phút
+      <button>Lưu</button>
+    </form>
   )
 }
 

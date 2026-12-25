@@ -49,6 +49,10 @@ Không cần ComfyUI, và không cần chốt style trước.
    Bấm *Duyệt ý này* khi ưng.
 3. Nhắn: *chia cảnh*. Xem khung hình nháp, tự sửa bằng *Sửa cảnh*, rồi *Duyệt cảnh*. Cuối trang có danh sách những gì còn phải vẽ.
 
+4. Nhắn: *cắt short*. Agent chọn đoạn hay từ video dài làm bản dọc cho Shorts và TikTok. Xem ở bước 4, thêm bớt câu nếu muốn, rồi duyệt.
+
+Video dài nhắm khoảng 15 phút; đổi bằng nút *Đổi thời lượng*.
+
 Nhãn **Đã cũ** nghĩa là lời hoặc sự kiện đã đổi sau khi bạn duyệt: xem lại rồi bấm *Duyệt lại*. Nút *Hồ sơ kênh* giữ giọng kể, kiểu hài và
 điều cần tránh; muốn đổi thể loại kênh thì sửa ở đó. `.\pup ep read <tập>` in cả kịch bản để đọc một mạch.
 

@@ -9,7 +9,8 @@ Làm kịch bản (không cần ComfyUI). Bạn chỉ đề xuất; chủ kênh 
 - Mỗi ý 2-3 cách diễn khác nhau về tình huống: ai muốn gì, ai cản, câu chốt bất ngờ nằm ở cuối, đọc to không gượng.
 - Mọi chi tiết thêm vào để gây cười phải có invented: true. Câu đùa không được làm người xem hiểu sai kết quả thật.
 - Có note của chủ kênh thì sửa đúng theo đó, ghi reply và gửi answeredNote chép nguyên văn note.
-- Dừng lại ở ba chỗ: chọn góc kể, duyệt lời, duyệt cảnh. Chỉ chia cảnh cho ý đã duyệt lời.`
+- Dừng lại ở ba chỗ: chọn góc kể, duyệt lời, duyệt cảnh. Chỉ chia cảnh cho ý đã duyệt lời.
+- Video dài nằm ngang, khoảng 15 phút. Bản short dọc cắt từ chính video đó: chọn 2-4 đoạn tự đứng được, có câu mở gây tò mò và câu chốt.`
 
 type Tool = <S extends z.ZodRawShape>(name: string, description: string, inputSchema: S, readOnlyHint: boolean, run: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) => void
 interface Api { get: (path: string) => Promise<any>; post: (path: string, body?: object) => Promise<any> }
@@ -19,10 +20,11 @@ const Slug = Id.describe('slug của tập, xem list_episodes')
 const Beat = Id.describe('id của ý, xem get_episode phần script')
 const AnsweredNote = z.string().optional().describe('Chép nguyên văn note của chủ kênh mà lần gửi này trả lời')
 
-function part({ episode, research, script, board }: EpisodeDetail, name: 'research' | 'script' | 'storyboard'): object {
+function part({ episode, research, script, board, shorts }: EpisodeDetail, name: 'research' | 'script' | 'storyboard' | 'shorts'): object {
   if (name === 'research') return { episode, ...research }
   if (!script) return { episode, message: 'Chưa có kịch bản: chủ kênh cần chọn góc kể trên trang.' }
-  if (name === 'script') return { episode, ...script, beats: script.beats.map(({ approvedBasis, previousLines, ...beat }) => beat) }
+  if (name === 'script') return { episode, ...script, beats: script.beats.map(({ approvedBasis, previousLines, lineSeconds, ...beat }) => beat) }
+  if (name === 'shorts') return { episode, shorts: shorts.shorts.map(({ approvedBasis, ...short }) => short) }
   return { episode, cast: script.cast, beats: board.beats.map(({ basis, approvedBasis, ...beat }) => beat) }
 }
 
@@ -33,14 +35,23 @@ export function addEpisodeTools(tool: Tool, { get, post }: Api): void {
 
   tool('get_channel_profile', 'Hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, luật tư liệu. Đọc trước khi viết.', {}, true, () => get('/api/profile'))
   tool('list_episodes', 'Danh sách các tập.', {}, true, () => get('/api/episodes'))
-  tool('get_episode', 'Một phần của tập: research (nguồn, sự kiện, góc kể), script (ý, cách diễn, lời, nhận xét) hoặc storyboard (cảnh).', {
-    slug: Slug, part: z.enum(['research', 'script', 'storyboard']),
+  tool('get_episode', 'Một phần của tập: research (nguồn, sự kiện, góc kể), script (ý, cách diễn, lời, nhận xét) storyboard (cảnh) hoặc shorts (bản dọc cắt ra).', {
+    slug: Slug, part: z.enum(['research', 'script', 'storyboard', 'shorts']),
   }, true, async ({ slug, part: name }) => part(await get(at(slug)), name))
   tool('get_drawing_needs', 'Những gì storyboard cần mà chưa có: nhân vật, biểu cảm, nền, đạo cụ.', { slug: Slug }, true, async ({ slug }) => (await get(at(slug))).needs)
 
-  tool('create_episode', 'Tạo tập mới. Mặc định nhắm 3-5 phút.', {
+  tool('create_episode', 'Tạo tập mới. Mặc định nhắm khoảng 15 phút.', {
     title: Id, topic: Id, minMinutes: z.number().positive().optional(), maxMinutes: z.number().positive().optional(),
   }, false, (args) => post('/api/episodes', args))
+  tool('set_episode_length', 'Đổi thời lượng nhắm tới của tập. Chỉ gọi khi chủ kênh đã nói rõ.', {
+    slug: Slug, minMinutes: z.number().positive(), maxMinutes: z.number().positive(),
+  }, false, ({ slug, ...length }) => post(at(slug, '/length'), length))
+  tool('propose_short', 'Đề xuất một bản short dọc cắt từ video dài. Chỉ chọn câu có sẵn trong lời đã duyệt, không viết lời mới. Nên 45-90 giây, tối đa 3 phút.', {
+    slug: Slug, title: Id, reason: z.string().optional().describe('Vì sao đoạn này đứng một mình vẫn hiểu và vui'), lineIds: z.array(Id).min(1),
+  }, false, async ({ slug, ...short }) => {
+    const { shorts } = await post(at(slug, '/shorts'), short)
+    return { ...saved, seconds: Math.round(shorts.at(-1).seconds) }
+  })
   tool('add_research', 'Thêm nguồn, sự kiện và góc kể. Chỉ thêm, không sửa mục cũ. Sai một mục thì cả lô không được ghi.', {
     slug: Slug, sources: z.array(SourceSchema).optional(), facts: z.array(FactSchema).optional().describe('Mỗi sự kiện cần trích dẫn: sourceId và quote nguyên văn, tối đa 300 ký tự'),
     angles: z.array(AngleSchema).optional().describe('Mỗi góc kể 3-15 ý, mỗi ý dẫn ít nhất một sự kiện'),
