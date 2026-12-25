@@ -1,0 +1,158 @@
+{
+  "workflows": {
+    "create": {
+      "file": "create.api.json",
+      "refCount": 0,
+      "bindings": {
+        "prompt": [
+          [
+            "pos",
+            "text"
+          ]
+        ],
+        "seed": [
+          [
+            "noise",
+            "noise_seed"
+          ]
+        ],
+        "width": [
+          [
+            "latent",
+            "width"
+          ],
+          [
+            "sigmas",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "latent",
+            "height"
+          ],
+          [
+            "sigmas",
+            "height"
+          ]
+        ],
+        "refs": []
+      }
+    },
+    "edit-1ref": {
+      "file": "edit-1ref.api.json",
+      "refCount": 1,
+      "bindings": {
+        "prompt": [
+          [
+            "pos",
+            "text"
+          ]
+        ],
+        "seed": [
+          [
+            "noise",
+            "noise_seed"
+          ]
+        ],
+        "width": [
+          [
+            "latent",
+            "width"
+          ],
+          [
+            "sigmas",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "latent",
+            "height"
+          ],
+          [
+            "sigmas",
+            "height"
+          ]
+        ],
+        "refs": [
+          [
+            "load1",
+            "image"
+          ]
+        ]
+      }
+    },
+    "edit-2ref": {
+      "file": "edit-2ref.api.json",
+      "refCount": 2,
+      "bindings": {
+        "prompt": [
+          [
+            "pos",
+            "text"
+          ]
+        ],
+        "seed": [
+          [
+            "noise",
+            "noise_seed"
+          ]
+        ],
+        "width": [
+          [
+            "latent",
+            "width"
+          ],
+          [
+            "sigmas",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "latent",
+            "height"
+          ],
+          [
+            "sigmas",
+            "height"
+          ]
+        ],
+        "refs": [
+          [
+            "load1",
+            "image"
+          ],
+          [
+            "load2",
+            "image"
+          ]
+        ]
+      }
+    }
+  },
+  "models": [
+    {
+      "file": "flux-2-klein-4b-fp8.safetensors",
+      "folder": "diffusion_models",
+      "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/resolve/main/flux-2-klein-4b-fp8.safetensors",
+      "bytes": 4070624520,
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "qwen_3_4b.safetensors",
+      "folder": "text_encoders",
+      "url": "https://huggingface.co/Comfy-Org/flux2-klein/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors",
+      "bytes": 8044982048,
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "flux2-vae.safetensors",
+      "folder": "vae",
+      "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors",
+      "bytes": 336213556,
+      "license": "Apache-2.0 (cùng VAE với FLUX.2-klein-4B)"
+    }
+  ]
+}
