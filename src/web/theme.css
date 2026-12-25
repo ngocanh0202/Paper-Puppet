@@ -1,0 +1,24 @@
+/* Mọi màu của trang nằm ở đây. Thêm biến nào thì thêm ở cả hai bảng; tests/theme.test.ts tính độ tương phản. */
+:root, :root[data-theme='dark'] {
+  color-scheme: dark;
+  --rail: #202326; --bg: #1d2023; --panel: #272b2f; --inset: #1f2326; --line: #3b4147; --edge: #596168;
+  --text: #eceae4; --dim: #a5aaad;
+  --button: #343a40; --button-hover: #40474e; --field: #1a1d20; --code: #14171a;
+  --red: #e2583e; --red-hover: #ee6d54; --on-red: #1b0d09;
+  --ok: #8cc49a; --warn: #f0d27a; --warn-line: #6d6240; --alert: #f09a86; --notice: #40302d;
+  --pick: #ffffff; --shade: #00000055;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --rail: #f0eeeb; --bg: #f7f6f4; --panel: #ffffff; --inset: #f4f2ef; --line: #d9d6d1; --edge: #b9b4ac;
+  --text: #1f1d1b; --dim: #625e59;
+  --button: #ffffff; --button-hover: #ece9e5; --field: #ffffff; --code: #eae7e2;
+  --red: #c2412a; --red-hover: #a93520; --on-red: #ffffff;
+  --ok: #2b6e3c; --warn: #7d5200; --warn-line: #cdb27a; --alert: #a93520; --notice: #fbeee6;
+  --pick: #1f1d1b; --shade: #00000022;
+}
+/* Màu của hình */ :root {
+  --paper: #f5ecd6; --paper-hover: #fff7e2; --ink: #222222; --ink-dim: #6b6250; --figure: #cfc4a8;
+  --clip-ink: #16191b; --clip-background: #8fb7a0; --clip-prop: #d3b878; --clip-actor: #d99a83; --clip-caption: #d9d5c8; --clip-voice: #91abd0; --clip-sound: #b79ccb;
+  --wrong: #c0271b; --screen: #000000; --knob: #ffffff; --halo: #ffffff88;
+}

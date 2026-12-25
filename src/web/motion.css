@@ -1,0 +1,18 @@
+/* Chuyển động cho biết việc gì vừa xảy ra. Kéo clip, cuộn timeline, xem thử và gõ chữ thì không có. */
+:root { --out: cubic-bezier(0, 0, 0, 1); }
+@keyframes enter { from { opacity: 0; transform: translateY(12px); } }
+@keyframes stamp { from { opacity: 0; transform: rotate(-12deg) scale(1.9); } 60% { opacity: 1; transform: rotate(-4deg) scale(.95); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-26px) rotate(-3deg); } }
+@keyframes pop { from { opacity: 0; transform: scale(.96); } }
+@keyframes ring { from { opacity: 1; } to { opacity: 0; } }
+.enter { animation: enter .18s var(--out); }
+.stamped { animation: stamp .26s cubic-bezier(.2, .9, .3, 1); }
+.arrived { animation: drop .32s var(--out); }
+.pop { animation: pop .15s var(--out); }
+.switching, .switching * { transition: background-color .2s, color .2s, border-color .2s !important; }
+button, .file { transition: background-color .1s; }
+button:active:not(:disabled) { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  button:active:not(:disabled) { transform: none; }
+}

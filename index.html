@@ -3,8 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="/assets/icon.svg" />
     <title>Paper Puppet</title>
+    <script>
+      // Chọn màu trước khi vẽ trang lần đầu. Phần còn lại ở src/web/theme.ts.
+      const theme = localStorage.getItem('paper-puppet-theme')
+      document.documentElement.dataset.theme = theme === 'light' || theme === 'dark' ? theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    </script>
   </head>
   <body>
     <div id="root"></div>
