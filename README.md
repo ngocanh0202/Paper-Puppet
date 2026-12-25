@@ -5,6 +5,8 @@ Bạn duyệt và chỉnh trong app; agent (Claude Code, Codex, opencode, Strata
 
 ![Màn dựng video, giao diện sáng](docs/images/dung-video.png)
 
+*Hình trong ảnh là hình giữ chỗ, chưa phải nhân vật vẽ thật.*
+
 - [Cài app](#cài-app) · [Lần mở đầu tiên](#lần-mở-đầu-tiên) · [Nối ComfyUI](#nối-comfyui) · [Nối agent](#nối-agent-mcp)
 - [Chọn style và nhân vật](#chọn-style-và-nhân-vật) · [Làm một tập](#làm-một-tập) · [Dựng video](#dựng-video) · [Giọng AI](#giọng-ai-không-bắt-buộc)
 - [Cài đặt, sao lưu, cập nhật](#cài-đặt-sao-lưu-cập-nhật) · [Khi gặp lỗi](#khi-gặp-lỗi) · [Cho người viết code](#cho-người-viết-code)
