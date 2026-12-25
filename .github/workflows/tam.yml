@@ -1,0 +1,28 @@
+name: Tạm
+on:
+  push:
+    branches: [desktop-app]
+jobs:
+  iss:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          New-Item -ItemType Directory .out\app\server | Out-Null
+          Copy-Item C:\Windows\System32\where.exe '.out\app\Paper Puppet.exe'
+          Copy-Item (Get-Command node).Source .out\app\server\node.exe
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe" | Select-Object -First 1
+          & $iscc.FullName /Qp /DAppVersion=0.1.0 desktop\installer.iss
+          if ($LASTEXITCODE) { throw 'ISCC' }
+          $app = "$env:LOCALAPPDATA\Programs\Paper Puppet"
+          function Setup { $s = Start-Process .out\Paper-Puppet-Setup-0.1.0.exe '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\s.log" -Wait -PassThru; if ($s.ExitCode) { Get-Content "$env:RUNNER_TEMP\s.log" -Tail 50; throw "setup $($s.ExitCode)" } }
+          function Agent { $a = Start-Process "$app\server\node.exe" '-e', '"setInterval(()=>{},1000)"' -PassThru; Start-Sleep 2; if ($a.HasExited) { throw 'agent' }; $a }
+          Setup; $other = Start-Process node '-e', '"setInterval(()=>{},1000)"' -PassThru
+          $a = Agent; 'x' | Set-Content "$app\server\cu.txt"; Setup
+          "agent dừng: $($a.HasExited), node khác còn: $(-not $other.HasExited), file cũ: $(Test-Path "$app\server\cu.txt"), server.old: $(Test-Path "$app\server.old"), server mới: $(Test-Path "$app\server\node.exe")"
+          $a = Agent; Start-Process "$app\unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait; Start-Sleep 5
+          "gỡ sạch: $(-not (Test-Path $app)), node khác còn: $(-not $other.HasExited)"

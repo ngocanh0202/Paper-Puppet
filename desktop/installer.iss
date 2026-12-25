@@ -98,20 +98,22 @@ var
 procedure StopAgents;
 var
   Locator, Service, List, Item: Variant;
-  I: Integer;
-  Dir: String;
+  I, Count: Integer;
+  Dir, Path: String;
 begin
   Dir := Lowercase(ExpandConstant('{app}\server\'));
   try
     Locator := CreateOleObject('WbemScripting.SWbemLocator');
     Service := Locator.ConnectServer('.', 'root\CIMV2');
     List := Service.ExecQuery('SELECT * FROM Win32_Process WHERE ExecutablePath IS NOT NULL');
-    for I := 0 to List.Count - 1 do
+    Count := List.Count;
+    for I := 0 to Count - 1 do
     try
       Item := List.ItemIndex(I);
-      if Pos(Dir, Lowercase(Item.ExecutablePath)) = 1 then
+      Path := Item.ExecutablePath;
+      if Pos(Dir, Lowercase(Path)) = 1 then
       begin
-        Log('Dừng ' + Item.ExecutablePath);
+        Log('Dừng ' + Path);
         Item.Terminate();
       end;
     except
