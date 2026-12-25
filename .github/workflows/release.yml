@@ -98,6 +98,7 @@ jobs:
         with:
           name: Paper-Puppet-Setup-${{ env.VERSION }}
           path: .out/Paper-Puppet-Setup-*
+          include-hidden-files: true # .out bắt đầu bằng dấu chấm
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

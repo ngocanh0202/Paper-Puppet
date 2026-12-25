@@ -97,13 +97,14 @@ var
   Chỉ dừng tiến trình có file chạy nằm trong thư mục đó, không đụng Node của chương trình khác. }
 procedure StopAgents;
 var
-  Service, List, Item: Variant;
+  Locator, Service, List, Item: Variant;
   I: Integer;
   Dir: String;
 begin
   Dir := Lowercase(ExpandConstant('{app}\server\'));
   try
-    Service := CreateOleObject('WbemScripting.SWbemLocator').ConnectServer('.', 'root\CIMV2');
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
     List := Service.ExecQuery('SELECT * FROM Win32_Process WHERE ExecutablePath IS NOT NULL');
     for I := 0 to List.Count - 1 do
     try

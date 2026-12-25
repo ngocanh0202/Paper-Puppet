@@ -36,6 +36,8 @@ const kept = {
 interface Field { group: string; dirty: boolean; conflict: boolean; commit: () => void }
 /** Các ô chữ đang mở. */
 const fields = new Map<string, Field>()
+/** Số lần lưu đang chạy, kể cả của ô đã đóng. */
+let saving = 0
 
 export const hasKept = (group: string) => kept.groups().includes(group)
 
@@ -51,8 +53,9 @@ export function settle(...groups: string[]): string | null {
 export async function flush(ms = 3000): Promise<boolean> {
   const dirty = () => [...fields.values()].filter((f) => f.dirty)
   for (const f of dirty()) if (!f.conflict) f.commit()
-  for (const end = Date.now() + ms; dirty().some((f) => !f.conflict) && Date.now() < end;) await new Promise((r) => setTimeout(r, 50))
-  return dirty().length > 0
+  for (const end = Date.now() + ms; (saving > 0 || dirty().some((f) => !f.conflict)) && Date.now() < end;) await new Promise((r) => setTimeout(r, 50))
+  // Tính cả chữ của ô đã đóng: nó chỉ nằm trong bộ nhớ của trang, đóng app là mất.
+  return dirty().length > 0 || kept.groups().length > 0
 }
 
 if (typeof window !== 'undefined') {
@@ -77,7 +80,10 @@ export function useDraft({ id, group, saved, save, clean = trim }: { id: string;
     if (!dirty || (conflict && !force) || inFlight.current === value) return
     inFlight.current = value
     setState((s) => ({ ...s, sent: value }))
-    const ok = await save(value)
+    saving++
+    const ok = await save(value).finally(() => { saving-- })
+    // Ô đã đóng thì không còn ai dọn bản giữ tạm.
+    if (ok && !fields.has(id) && kept.get(id)?.draft === value) kept.drop(id)
     if (inFlight.current === value) inFlight.current = null
     setFailed(!ok)
   }
@@ -88,7 +94,11 @@ export function useDraft({ id, group, saved, save, clean = trim }: { id: string;
     if (dirty) kept.set(id, { base: state.base, draft: value, group })
     else kept.drop(id)
   })
-  useEffect(() => () => void fields.delete(id), [id])
+  // Đổi bước bằng phím thì ô đóng mà không có sự kiện rời ô: lưu nốt lúc đóng.
+  useEffect(() => () => {
+    fields.delete(id)
+    void latest.current()
+  }, [id])
   useEffect(() => {
     if (!dirty || conflict) return
     const timer = setTimeout(() => latest.current(), IDLE_MS)
