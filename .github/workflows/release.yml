@@ -1,0 +1,88 @@
+name: Phát hành
+
+# Đẩy tag v* thì phát hành. Bấm Run workflow thì chỉ tạo bộ cài để tải về thử, không phát hành.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  installer:
+    needs: test
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+          cache: npm
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Đọc phiên bản
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:TAG -and $env:TAG -ne "v$version") { throw "Tag $env:TAG không khớp phiên bản $version trong package.json" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - run: npm ci --no-audit --no-fund
+      - run: npm run app
+      - name: Tạo bộ cài
+        run: |
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) { throw 'Máy build không có Inno Setup' }
+          & $iscc.FullName /Qp "/DAppVersion=$env:VERSION" desktop\installer.iss
+          if ($LASTEXITCODE) { throw "ISCC dừng với mã $LASTEXITCODE" }
+      - name: Cài thử rồi mở app đã cài
+        timeout-minutes: 8
+        run: |
+          $setup = Start-Process ".out\Paper-Puppet-Setup-$env:VERSION.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($setup.ExitCode) { throw "Bộ cài dừng với mã $($setup.ExitCode)" }
+          $app = "$env:LOCALAPPDATA\Programs\Paper Puppet"
+          node scripts/smoke.mjs "$app\server"
+          if ($LASTEXITCODE) { throw 'Bản đã cài không chạy đúng' }
+          # Mở cửa sổ thật với dữ liệu tạm.
+          $env:PAPER_PUPPET_HOME = "$env:RUNNER_TEMP\pup"
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\pup", "$env:RUNNER_TEMP\data" | Out-Null
+          @{ dataDir = "$env:RUNNER_TEMP\data" } | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pup\settings.json"
+          $p = Start-Process "$app\Paper Puppet.exe" -PassThru
+          $status = $null
+          foreach ($i in 1..60) { Start-Sleep 1; try { $status = Invoke-RestMethod http://127.0.0.1:4310/api/status; break } catch { } }
+          if ($p.HasExited) { throw "App tắt ngay lúc mở, mã $($p.ExitCode)" }
+          if ($status.version -ne $env:VERSION) { Get-Content "$env:RUNNER_TEMP\pup\logs\server.log"; throw 'App mở rồi mà server không trả lời đúng phiên bản' }
+          Stop-Process -Id $p.Id -Force
+          Start-Sleep 3
+          if (Get-Process node -ErrorAction SilentlyContinue | Where-Object Path -Like "$app*") { throw 'App tắt rồi mà server còn chạy' }
+          Start-Process "$app\unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          if (-not (Test-Path "$env:RUNNER_TEMP\data")) { throw 'Gỡ app làm mất dữ liệu' }
+      - name: Tính mã SHA-256
+        run: |
+          $name = "Paper-Puppet-Setup-$env:VERSION.exe"
+          "$((Get-FileHash ".out\$name" -Algorithm SHA256).Hash.ToLower())  $name" | Set-Content ".out\$name.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Paper-Puppet-Setup-${{ env.VERSION }}
+          path: .out/Paper-Puppet-Setup-*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Đưa lên GitHub Releases
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:TAG (Get-ChildItem .out\Paper-Puppet-Setup-*).FullName --title "Paper Puppet $env:VERSION" --generate-notes --verify-tag
+          if ($LASTEXITCODE) { throw 'Không phát hành được' }

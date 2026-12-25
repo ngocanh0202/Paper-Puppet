@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApp } from './app.ts'
-import { serve } from './serve.ts'
+import { serve, shut } from './serve.ts'
 import { createServices } from './services.ts'
 import { DataDirError, openSettings } from './settings.ts'
 
@@ -31,7 +31,7 @@ async function quit(code: number): Promise<void> {
   if (quitting) return
   quitting = true
   await services.stop().catch(console.error)
-  await app.close().catch(console.error)
+  await shut(app).catch(console.error)
   process.exit(code)
 }
 

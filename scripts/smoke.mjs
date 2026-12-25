@@ -1,0 +1,93 @@
+// Chạy thử server đã đóng gói bằng chính Node đi kèm, như một agent dùng qua MCP: node scripts/smoke.mjs <thư mục server>
+// Mọi thứ nằm trong thư mục tạm và cổng riêng, không đụng dữ liệu hay app đang chạy.
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+
+const server = resolve(process.argv[2] ?? '.out/app/server')
+const node = join(server, 'node.exe')
+const PORT = '4390'
+const url = `http://127.0.0.1:${PORT}`
+const home = mkdtempSync(join(tmpdir(), 'pup thử '))
+const env = { ...process.env, PAPER_PUPPET_HOME: home, PAPER_PUPPET_DATA: join(home, 'dữ liệu'), PAPER_PUPPET_PORT: PORT, PAPER_PUPPET_RESULTS: join(home, 'results') }
+delete env.NODE_OPTIONS
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+async function until(what, check, seconds) {
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(250)) {
+    const value = await check()
+    if (value) return value
+  }
+  throw new Error(`Đợi ${seconds} giây mà ${what}`)
+}
+const ok = (text) => console.log(`OK  ${text}`)
+
+const child = spawn(node, ['--import', 'tsx', 'src/server/main.ts'], { cwd: server, env, stdio: ['pipe', 'inherit', 'inherit'] })
+const started = Date.now()
+const exited = new Promise((r) => child.on('exit', r))
+let client
+try {
+  const status = await until('server chưa trả lời', () => fetch(`${url}/api/status`).then((r) => r.json(), () => null), 40)
+  if (status.app !== 'paper-puppet') throw new Error('Cổng thử đang do chương trình khác giữ')
+  ok(`server ${status.version} chạy bằng Node đi kèm, mở sau ${((Date.now() - started) / 1000).toFixed(1)} giây`)
+  const page = await (await fetch(url)).text()
+  const script = page.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
+  if (!script || !(await fetch(url + script)).ok) throw new Error('Không mở được trang')
+  ok('trang mở được')
+
+  client = new Client({ name: 'smoke', version: '1' })
+  // Agent chạy ở thư mục bất kỳ.
+  await client.connect(new StdioClientTransport({ command: node, args: [join(server, 'scripts', 'mcp.mjs')], env, cwd: tmpdir() }))
+  const { tools } = await client.listTools()
+  if (tools.length < 77) throw new Error(`MCP chỉ có ${tools.length} công cụ`)
+  ok(`MCP có ${tools.length} công cụ`)
+  const call = async (name, args = {}) => {
+    const { isError, content } = await client.callTool({ name, arguments: args })
+    if (isError) throw new Error(`${name}: ${content[0].text}`)
+    return content[0].text
+  }
+  const json = async (name, args) => JSON.parse(await call(name, args))
+  const guide = await call('read_guide', { topic: 'script' })
+  const [research, stage, board] = [...guide.matchAll(/```json\r?\n([\s\S]*?)```/g)].map((m) => m[1])
+  ok('đọc được hướng dẫn viết kịch bản')
+
+  // Đi hết đường từ chủ đề tới MP4 bằng ví dụ trong hướng dẫn. Đây là tập giả trong thư mục tạm, không ai duyệt thay chủ kênh.
+  const ownerSaid = 'Bài thử tự động trên dữ liệu tạm'
+  const batch = JSON.parse(research)
+  const { slug } = await json('create_episode', { title: 'Thử', topic: 'Ngô Quyền năm 938' })
+  await call('add_research', { slug, ...batch })
+  await call('choose_angle', { slug, angleId: batch.angles[0].id, rev: (await json('get_episode', { slug, part: 'research' })).rev, ownerSaid })
+  const read = () => json('get_episode', { slug, part: 'script' })
+  let now = await read()
+  const beat = now.beats[0].id
+  await call('propose_stagings', { slug, beat, ...JSON.parse(stage) })
+  now = await read()
+  await call('choose_staging', { slug, beat, stagingId: now.beats[0].stagings[0].id, rev: now.rev, ownerSaid })
+  now = await read()
+  await call('approve', { slug, part: 'script', id: beat, approved: true, researchRev: now.researchRev, rev: now.rev, ownerSaid })
+  const lines = now.beats[0].lines
+  await call('propose_scenes', { slug, beat, ...JSON.parse(board.replace(/<id câu (\d+)>/g, (_, n) => lines[Number(n) - 1].id)) })
+  await call('build_timeline', { slug })
+  await call('start_render', { slug, draft: true })
+  const video = await until('chưa xuất xong', async () => {
+    const [r] = await (await fetch(`${url}/api/episodes/${slug}/renders`)).json()
+    if (r?.state === 'failed') throw new Error(`Xuất lỗi: ${r.error}`)
+    return r?.state === 'done' && r
+  }, 180)
+  const file = join(home, 'dữ liệu', video.file)
+  if (!existsSync(file) || statSync(file).size < 10_000) throw new Error('File MP4 trống')
+  ok(`xuất được MP4 ${video.seconds.toFixed(1)} giây, ${Math.round(statSync(file).size / 1024)} KB`)
+} finally {
+  await client?.close()
+  child.stdin.end()
+  const code = await Promise.race([exited, wait(15_000).then(() => 'quá giờ')])
+  if (code === 0) ok('server dừng gọn khi app đóng')
+  else {
+    child.kill()
+    console.error(`Server không dừng gọn: ${code}`)
+    process.exitCode = 1
+  }
+  rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+}

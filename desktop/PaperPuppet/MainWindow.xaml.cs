@@ -99,6 +99,7 @@ public sealed partial class MainWindow : Window
             case ServerState.Starting:
                 clock.Stop();
                 Show(Waiting);
+                _ = ExplainWaitAsync();
                 break;
             case ServerState.Failed when server.Failure is { } failure:
                 clock.Stop();
@@ -118,6 +119,13 @@ public sealed partial class MainWindow : Window
                 await PollAsync();
                 break;
         }
+    }
+
+    async Task ExplainWaitAsync()
+    {
+        WaitingText.Text = "Đang mở xưởng";
+        await Task.Delay(TimeSpan.FromSeconds(8));
+        if (server.State == ServerState.Starting && !closing) WaitingText.Text = "Đang mở xưởng. Lần đầu sau khi cài có thể mất khoảng một phút";
     }
 
     async Task ShowPageAsync()

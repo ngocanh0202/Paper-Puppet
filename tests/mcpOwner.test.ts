@@ -182,7 +182,8 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await mkdir(opencode, { recursive: true })
   await json('connect_agent', { agent: 'opencode', connected: true, ownerSaid })
   expect((await json('list_agents')).find((a: any) => a.id === 'opencode').state).toBe('connected')
-  for (const topic of ['style', 'script', 'video']) expect(await json('read_guide', { topic })).toContain('ownerSaid')
+  // Văn bản tới agent nguyên dạng, không bọc thành chuỗi JSON đầy dấu gạch chéo.
+  for (const topic of ['style', 'script', 'video']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
   settings.rev = (await json('get_settings')).rev - 1
   await json('use_data_folder', { dataDir: join(tmpdir(), `pup-moved-${Date.now()}`), rev: settings.rev + 1, ownerSaid })
   expect(await json('get_settings')).toMatchObject({ theme: 'light', nextDataDir: expect.stringContaining('pup-moved-') })

@@ -19,7 +19,8 @@ public sealed class ServerOptions
     public int Port { get; init; } = 4310;
     /// <summary>Null là bỏ biến đó khỏi tiến trình con.</summary>
     public Dictionary<string, string?> Environment { get; } = [];
-    public TimeSpan StartTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>Lần đầu sau khi cài, Windows quét virus từng file nên có thể mất hơn nửa phút. Các lần sau khoảng 1 giây.</summary>
+    public TimeSpan StartTimeout { get; init; } = TimeSpan.FromSeconds(90);
     public TimeSpan StopTimeout { get; init; } = TimeSpan.FromSeconds(15);
 }
 

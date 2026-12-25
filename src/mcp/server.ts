@@ -31,7 +31,7 @@ export function createMcpServer(baseUrl: string): McpServer {
   const get = (path: string) => request(baseUrl, path)
   const post = (path: string, body: object = {}, ownerSaid?: string) => request(baseUrl, path, body, ownerSaid)
   const at = (kind: 'styles' | 'characters', id: string, rest = '') => `/api/${kind}/${encodeURIComponent(id)}${rest}`
-  const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value) }] })
+  const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value) }] })
 
   function tool<S extends z.ZodRawShape>(name: string, description: string, inputSchema: S, readOnlyHint: boolean, run: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) {
     // SDK biến lỗi ném ra thành kết quả isError, nên agent đọc được lời báo và kết nối vẫn sống.

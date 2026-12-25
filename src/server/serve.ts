@@ -13,3 +13,9 @@ export async function serve(app: FastifyInstance, start: () => Promise<void>, po
   ready()
   return url
 }
+
+/** Đóng server. Việc đang dở được xong trong `grace` mili giây; trang đang giữ một file tải dở thì bị ngắt. */
+export async function shut(app: FastifyInstance, grace = 1500): Promise<void> {
+  const force = setTimeout(() => app.server.closeAllConnections(), grace)
+  await app.close().finally(() => clearTimeout(force))
+}

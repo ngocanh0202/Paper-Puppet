@@ -14,7 +14,10 @@
     "dev:server": "tsx watch src/server/main.ts",
     "dev:web": "vite",
     "build": "vite build",
-    "pup": "tsx src/cli/main.ts"
+    "pup": "tsx src/cli/main.ts",
+    "test:app": "dotnet run --project desktop/Core.Tests",
+    "app": "node scripts/pack.mjs",
+    "app:smoke": "node scripts/smoke.mjs .out/app/server"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
@@ -22,8 +25,6 @@
     "@napi-rs/canvas": "^1.2.1",
     "fastify": "^5.12.10",
     "ffmpeg-static": "^5.3.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
     "sharp": "^0.35.6",
     "tsx": "^4.23.16",
     "yauzl": "^3.4.0",
@@ -37,6 +38,8 @@
     "@types/yauzl": "^3.4.0",
     "@types/yazl": "^3.3.1",
     "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

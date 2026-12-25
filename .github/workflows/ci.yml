@@ -1,0 +1,38 @@
+name: Kiểm tra
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['docs/**', 'results/**', '**/*.md', '!.claude/skills/**']
+  pull_request:
+    paths-ignore: ['docs/**', 'results/**', '**/*.md', '!.claude/skills/**']
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+          cache: npm
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Test phần C#
+        run: npm run test:app
+      - name: Build cửa sổ app
+        run: dotnet build desktop/PaperPuppet -c Release -p:Platform=x64 --nologo

@@ -19,6 +19,8 @@ public static class Program
             Task.Run(() => mine.RedirectActivationToAsync(asked).AsTask()).Wait(TimeSpan.FromSeconds(5));
             return;
         }
+        // Bộ cài nhìn tên này để nhắc đóng app trước khi cài đè.
+        using var running = new Mutex(false, "PaperPuppetApp");
         mine.Activated += (_, _) => (Application.Current as App)?.BringToFront();
         Application.Start(start =>
         {
