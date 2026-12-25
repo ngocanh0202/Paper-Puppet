@@ -7,6 +7,8 @@ export const EPISODE_USAGE = `  ep list | show <tập> | read <tập> | needs <t
   ep stage <tập> <ý> --file <json>         đề xuất cách diễn
   ep board <tập> <ý> --file <json>         đề xuất cảnh
   ep short <tập> --file <json>             đề xuất bản short dọc cắt từ video dài
+  ep review <tập> --file <json>            góp ý cho cả tập, chủ kênh chọn sửa điểm nào
+  ep done <tập> <góp ý> --file <json>      báo đã sửa xong: {"reply": "..."}
   (--file - để đọc từ stdin)`
 
 interface Context {
@@ -54,6 +56,8 @@ export async function runEpisode({ action, target, item, values, send, need, std
     case 'fact': return send(`${at()}/facts/${id('id sự kiện')}`, await body())
     case 'stage': return send(`${at()}/beats/${id('id của ý')}/stagings`, await body())
     case 'board': return send(`${at()}/beats/${id('id của ý')}/scenes`, await body())
+    case 'review': return send(`${at()}/review`, await body())
+    case 'done': return send(`${at()}/review/${id('id của góp ý')}/finish`, await body())
     default: return undefined
   }
 }

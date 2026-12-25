@@ -33,7 +33,7 @@ export class FrameService {
   /** Mọi thứ cần để vẽ và phát: hình đã duyệt, giọng, khung miệng, tên nhân vật, và danh sách hình còn thiếu. */
   async assets(slug: string, timeline?: Timeline): Promise<VideoAssets> {
     const [cut, script, voice, characters, backgrounds, props, sounds] = await Promise.all([
-      timeline ?? this.timeline(slug), this.script.get(slug), this.voice.get(slug), this.characters.list(), this.library.list('background'), this.library.list('prop'), this.sounds.list(),
+      timeline ?? this.timeline(slug), this.script.get(slug), this.voice.get(slug), this.characters.list(), this.library.list('background'), this.library.list('prop'), this.sounds.all(),
     ])
     const names = Object.fromEntries([...characters, ...(script?.cast ?? [])].map((c) => [c.slug, c.name]))
     const images: Record<string, string> = {}

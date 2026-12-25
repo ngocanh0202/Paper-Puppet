@@ -45,7 +45,8 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   const cut = useCut(slug, act)
   const { value: assets } = useLive(() => api.assets(slug), 3000, [slug, cut.view !== null])
   const { value: detail } = useLive(() => api.episode(slug), 3000, [slug])
-  const { value: sounds, put: putSounds } = useLive(() => api.sounds(), 5000, [])
+  const { value: stock, put: putSounds } = useLive(() => api.sounds(), 5000, [])
+  const sounds = stock?.sounds
   const [shortId, setShortId] = useKept<string | null>(`${slug}/cut`, () => null)
   const [sound, setSound] = useState<File | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)

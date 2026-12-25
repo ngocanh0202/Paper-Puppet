@@ -33,7 +33,7 @@ export function addSettingsTools(tool: Tool, owner: Owner, { get, post }: Pick<A
   tool('connect_agent', 'Nối hoặc ngắt Paper Puppet với một agent khác trên máy này. Agent đó phải mở lại mới thấy công cụ.', {
     agent: z.enum(Object.keys(AGENTS) as [AgentName]), connected: z.boolean(), ownerSaid: OwnerSaid,
   }, false, ({ agent, connected, ownerSaid }) => post(`/api/agents/${agent}`, { connected }, ownerSaid))
-  tool('read_guide', 'Hướng dẫn làm việc chi tiết. Đọc trước khi bắt đầu: style (chọn style, vẽ nhân vật), script (tư liệu, lời, chia cảnh, short), video (giọng, dựng, xuất).', {
-    topic: z.enum(['style', 'script', 'video']),
+  tool('read_guide', 'Hướng dẫn làm việc chi tiết. Đọc trước khi bắt đầu: style (chọn style, vẽ nhân vật), script (tư liệu, lời, chia cảnh, short), director (góp ý cả tập, nhịp, cỡ cảnh, tiếng động), video (giọng, dựng, xuất).', {
+    topic: z.enum(['style', 'script', 'director', 'video']),
   }, true, async ({ topic }) => (await get(`/api/guides/${topic}`)).guide)
 }

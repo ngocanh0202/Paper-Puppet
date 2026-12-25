@@ -103,3 +103,10 @@
 .frame.tall .place { white-space: normal; }
 .frame.tall .shadow { height: 50%; }
 .script fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; }
+.point { background: var(--inset); padding: 12px 14px; margin-bottom: 10px; }
+.point > header { align-items: baseline; }
+.point.skip > :not(.line) { opacity: .55; }
+.point p { margin: 6px 0; }
+.point blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--edge); }
+.cue { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-top: 6px; }
+.cue select { min-width: 0; width: 100%; }

@@ -121,7 +121,19 @@ export function fitLines(scenes: Scene[], lineIds: string[]): Scene[] {
     at = Math.max(at, home.get(id) ?? at)
     groups[at]!.push(id)
   }
-  return scenes.map((s, i) => ({ ...s, lineIds: groups[i]! }))
+  return followLines(scenes.map((s, i) => ({ ...s, lineIds: groups[i]! })))
+}
+
+/** Tiếng động theo câu của nó sang cảnh khác; câu không còn thì tiếng về đầu cảnh. */
+function followLines(scenes: Scene[]): Scene[] {
+  const cues = scenes.flatMap((s) => (s.sounds ?? []).map(({ lineId, at, ...cue }) => {
+    const home = lineId === undefined ? undefined : scenes.find((x) => x.lineIds.includes(lineId))
+    return { sceneId: home?.id ?? s.id, cue: home ? { ...cue, lineId, ...(at && { at }) } : cue }
+  }))
+  return scenes.map(({ sounds, ...s }) => {
+    const mine = cues.filter((c) => c.sceneId === s.id).map((c) => c.cue)
+    return mine.length ? { ...s, sounds: mine } : s
+  })
 }
 
 /** Đưa câu cuối sang cảnh sau (step 1) hoặc câu đầu về cảnh trước (step -1). */

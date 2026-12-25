@@ -1,4 +1,9 @@
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { ConflictError } from '../src/server/store.ts'
+import { PackSchema, findSounds } from '../src/shared/sound.ts'
 import { createApp } from '../src/server/app.ts'
 import { ffmpeg } from '../src/server/audio.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
@@ -25,7 +30,7 @@ test('thêm cùng lúc không mất cái nào; API nhận file thô', async () =
   await Promise.all([1, 2, 3].map((i) => kit.sounds.add(sound([0.2, 0.5]), { ...from, name: `Tiếng ${i}` })))
   const app = createApp(kit)
   const res = await app.inject({ method: 'POST', url: `/api/sounds?${new URLSearchParams(from)}`, headers: { 'content-type': 'application/octet-stream' }, payload: sound([0.2, 0.5]) })
-  expect(res.json()).toHaveLength(4)
+  expect(res.json().sounds).toHaveLength(4)
   expect((await app.inject({ method: 'POST', url: '/api/sounds?name=x', headers: { 'content-type': 'application/octet-stream' }, payload: sound([0.2, 0.5]) })).statusCode).toBe(400)
   await app.close()
 })
@@ -46,4 +51,63 @@ test('khối âm thanh có trong file xuất ra; đổi file thì bản cũ thà
   const loud = (a: number, b: number) => pcm.slice(a * 48_000, b * 48_000).reduce((m, v) => Math.max(m, Math.abs(v)), 0)
   expect(loud(0.1, 0.4)).toBeGreaterThan(3000)
   expect(loud(0.6, 0.9)).toBeLessThan(300)
+})
+
+test('mô tả và nhóm: thêm kèm, sửa được, kho cũ chưa có hai mục này vẫn đọc được', async () => {
+  await kit.store.write('library/sounds.json', { rev: 0, sounds: [{ id: 'cu', name: 'Cũ', file: 'library/sounds/cu.wav', seconds: 1, source: 'a', license: 'CC0', nonCommercial: false, createdAt: '' }] } as never, 0)
+  expect(await kit.sounds.list()).toMatchObject([{ id: 'cu', description: '', kind: 'other' }])
+  await kit.sounds.add(sound([0.2, 0.5]), { ...from, description: ' Một hồi trống dồn ', kind: 'battle' })
+  expect((await kit.sounds.list())[1]).toMatchObject({ description: 'Một hồi trống dồn', kind: 'battle' })
+  const { rev } = await kit.sounds.view()
+  const next = await kit.sounds.edit('cu', { name: 'Mới', description: 'Tiếng vỗ tay', kind: 'people', license: 'CC BY-NC' }, rev)
+  expect(next.sounds[0]).toMatchObject({ name: 'Mới', description: 'Tiếng vỗ tay', kind: 'people', source: 'a', nonCommercial: true })
+  await expect(kit.sounds.edit('cu', { name: 'Đè' }, rev)).rejects.toThrow(ConflictError)
+  await expect(kit.sounds.edit('cu', { name: ' ' }, next.rev)).rejects.toThrow('tên')
+  await expect(kit.sounds.edit('không có', { name: 'A' }, next.rev)).rejects.toThrow('Không có âm thanh')
+})
+
+test('bỏ khỏi kho: không còn trong danh sách nhưng video đang dùng vẫn có tiếng', async () => {
+  const [drum] = await kit.sounds.add(sound([0.2, 0.5]), from)
+  await kit.sounds.remove(drum!.id, (await kit.sounds.view()).rev)
+  expect(await kit.sounds.list()).toEqual([])
+  expect((await kit.sounds.all()).map((s) => s.id)).toEqual([drum!.id])
+})
+
+test('findSounds: tìm theo tên lẫn mô tả, không cần gõ dấu; lọc theo nhóm', async () => {
+  const s = (name: string, description: string, kind: 'battle' | 'nature') => ({ id: name, name, description, kind, file: '', seconds: 1, source: '', license: '', nonCommercial: false, createdAt: '' })
+  const all = [s('Kiếm va', 'hai lưỡi thép chạm nhau', 'battle'), s('Sấm', 'trời giông xa', 'nature')]
+  const names = (text: string, kind?: 'battle') => findSounds(all, text, kind).map((x) => x.name)
+  expect([names('kiem'), names('giong troi'), names('ĐÁ'), names(''), names('', 'battle')]).toEqual([['Kiếm va'], ['Sấm'], [], ['Kiếm va', 'Sấm'], ['Kiếm va']])
+})
+
+test('bộ tiếng có sẵn: chép vào kho một lần, không dựng lại thứ đã bỏ, không đè chỗ đã sửa', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'pup-pack-'))
+  await mkdir(folder, { recursive: true })
+  await writeFile(join(folder, 'a.wav'), sound([0.2, 0.5]))
+  await writeFile(join(folder, 'b.wav'), sound([0.2, 0.5]))
+  const entry = (slug: string) => ({ slug, file: `${slug}.wav`, name: slug, description: 'mô tả', kind: 'battle', source: 'https://example.org', license: 'CC0' })
+  const pack = (...slugs: string[]) => writeFile(join(folder, 'pack.json'), JSON.stringify(slugs.map(entry)))
+  await pack('a')
+  await kit.sounds.installPack(folder)
+  expect(await kit.sounds.list()).toMatchObject([{ id: 'pack-a', name: 'a', kind: 'battle', license: 'CC0' }])
+  let { rev } = await kit.sounds.view()
+  ;({ rev } = await kit.sounds.edit('pack-a', { name: 'Tên tôi đặt' }, rev))
+  await pack('a', 'b')
+  await kit.sounds.installPack(folder)
+  expect((await kit.sounds.list()).map((s) => s.name)).toEqual(['Tên tôi đặt', 'b'])
+  await kit.sounds.remove('pack-b', (await kit.sounds.view()).rev)
+  await kit.sounds.installPack(folder)
+  expect((await kit.sounds.list()).map((s) => s.name)).toEqual(['Tên tôi đặt'])
+})
+
+test('bộ tiếng đi kèm app: file nào cũng có, chỉ CC0, đủ mô tả và nguồn', async () => {
+  const folder = new URL('../assets/sounds/', import.meta.url)
+  const pack = PackSchema.parse(JSON.parse(await readFile(new URL('pack.json', folder), 'utf8')))
+  expect(new Set(pack.map((p) => p.slug)).size).toBe(pack.length)
+  for (const p of pack) {
+    expect(p.license, p.slug).toBe('CC0')
+    expect(p.source, p.slug).toMatch(/^https:\/\//)
+    expect(p.description.length, p.slug).toBeGreaterThan(15)
+    expect((await readFile(new URL(p.file, folder))).length, p.slug).toBeGreaterThan(500)
+  }
 })

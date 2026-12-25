@@ -5,6 +5,9 @@ export const FPS = 30
 export const FRAME = 1 / FPS
 /** Cảnh không có câu nào dài bấy nhiêu giây. */
 const SILENT_SECONDS = 2
+/** Tiếng dài hơn mức này là tiếng nền: dừng ở cuối cảnh thay vì tràn sang cảnh sau. */
+export const BED_SECONDS = 6
+const FADE = 0.5
 const EPSILON = 0.005
 
 /** x, y tính theo khung (0-1), điểm tựa là chân hình. `scale` là chiều cao so với khung. */
@@ -54,6 +57,8 @@ export const ClipSchema = z.object({
   kept: z.array(z.string()),
   /** Bản thu lúc khối giọng được dựng hoặc cắt. Khác bản đang dùng nghĩa là chỗ cắt có thể không còn đúng. */
   take: z.string().optional(),
+  /** Khối tiếng do cảnh đặt: đi theo câu nào (không có là đầu cảnh), và file dài bao nhiêu giây. */
+  anchor: z.object({ lineId: z.string().optional(), at: z.enum(['start', 'end']), seconds: z.number() }).optional(),
 })
 export type Clip = z.infer<typeof ClipSchema>
 export const TimelineSceneSchema = z.object({
@@ -141,7 +146,18 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
       if (!spoken.length) continue
       if (isFree(clip, 'start')) clip.start = Math.min(...spoken.map((v) => v.start))
       if (isFree(clip, 'duration')) clip.duration = Math.max(FRAME, Math.max(...spoken.map(clipEnd)) - clip.start)
-    } else if (clip.track !== 'voice' && clip.track !== 'sound') {
+    } else if (clip.track === 'sound') {
+      if (!clip.anchor) continue
+      const { lineId, at, seconds: file } = clip.anchor
+      const spoken = voices.filter((v) => v.ref === lineId)
+      if (isFree(clip, 'start') && spoken.length) clip.start = at === 'end' ? Math.max(...spoken.map(clipEnd)) : Math.min(...spoken.map((v) => v.start))
+      if (file <= BED_SECONDS) continue
+      if (isFree(clip, 'duration')) clip.duration = Math.max(FRAME, Math.min(file, seconds - clip.start))
+      if (isFree(clip, 'effects')) {
+        const fade = Math.min(FADE, clip.duration / 2)
+        clip.effects = [{ name: 'fade-in', start: 0, duration: fade }, { name: 'fade-out', start: clip.duration - fade, duration: fade }]
+      }
+    } else if (clip.track !== 'voice') {
       if (clip.fill || isFree(clip, 'duration')) clip.duration = Math.max(FRAME, seconds - clip.start)
       if (clip.track === 'actor' && isFree(clip, 'effects')) {
         clip.effects = [
@@ -196,6 +212,8 @@ function shortScene(scene: TimelineScene, wanted: Set<string>): TimelineScene | 
   const end = Math.max(...chosen.map((v) => at(clipEnd(v)))) + scene.tail
   const clips = scene.clips.flatMap((clip): Clip[] => {
     if ((clip.track === 'voice' || clip.track === 'caption') && clip.ref && !isWanted(clip)) return []
+    // Tiếng của câu bị bỏ thì bỏ theo, trừ khi đã có người tự đặt lại chỗ của nó.
+    if (clip.anchor?.lineId && !wanted.has(clip.anchor.lineId) && isFree(clip, 'start')) return []
     const start = at(clip.start)
     const stop = clip.track === 'sound' ? at(clipEnd(clip)) : Math.min(end, at(clipEnd(clip)))
     if (stop - start < FRAME / 2) return []

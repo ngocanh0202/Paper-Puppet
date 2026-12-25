@@ -1,9 +1,9 @@
-import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView } from '../shared/episode.ts'
+import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView, StoryPoint, StoryReviewsView } from '../shared/episode.ts'
 import type { AssetStatus, Character, FaceBox, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import type { RenderCheck, RenderView } from '../shared/render.ts'
 import type { AgentName, AgentView } from '../shared/agents.ts'
 import type { SettingsView, UpdateView } from '../shared/settings.ts'
-import type { Sound } from '../shared/sound.ts'
+import type { SoundAbout, SoundsView } from '../shared/sound.ts'
 import type { ClipPatch, TimelineView } from '../shared/timeline.ts'
 import type { TtsStatus, VideoAssets, VoiceView } from '../shared/voice.ts'
 import type { Job } from '../server/jobs.ts'
@@ -78,6 +78,8 @@ export const api = {
   addItemImage: (x: LibraryItem, file: Blob) => call<LibraryItem>(`${item(x)}/image`, file),
   reviewItem: (x: LibraryItem, assetId: string, status: AssetStatus) => call<LibraryItem>(`${item(x)}/review`, { assetId, status, rev: x.rev }),
 
+  decidePoint: (d: EpisodeDetail, id: string, decision: StoryPoint['decision']) => call<StoryReviewsView>(episode(d.episode.slug, `/review/${id}/decide`), { decision, rev: d.review.rev }),
+
   addShort: (d: EpisodeDetail, title: string, lineIds: string[]) => call<ShortsView>(episode(d.episode.slug, '/shorts'), { title, lineIds }),
   editShort: (d: EpisodeDetail, id: string, change: { title?: string; lineIds?: string[] }) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/edit`), { ...change, rev: d.shorts.rev }),
   approveShort: (d: EpisodeDetail, id: string, approved: boolean) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/approve`), { approved, rev: d.shorts.rev }),
@@ -101,8 +103,10 @@ export const api = {
   renderCheck: (slug: string, shortId?: string) => call<RenderCheck>(episode(slug, `/render-check${shortId ? `?${new URLSearchParams({ short: shortId })}` : ''}`)),
   startRender: (slug: string, what: { shortId?: string; draft: boolean }) => call<RenderView>(episode(slug, '/renders'), what),
   cancelRender: (slug: string, id: string) => call<{ cancelled: boolean }>(episode(slug, `/renders/${encodeURIComponent(id)}/cancel`), {}),
-  sounds: () => call<Sound[]>('/api/sounds'),
-  addSound: (file: Blob, about: { name: string; source: string; license: string }) => call<Sound[]>(`/api/sounds?${new URLSearchParams(about)}`, file),
+  sounds: () => call<SoundsView>('/api/sounds'),
+  addSound: (file: Blob, about: Required<SoundAbout>) => call<SoundsView>(`/api/sounds?${new URLSearchParams(about)}`, file),
+  editSound: (id: string, change: Partial<SoundAbout>, rev: number) => call<SoundsView>(`/api/sounds/${encodeURIComponent(id)}/edit`, { ...change, rev }),
+  removeSound: (id: string, rev: number) => call<SoundsView>(`/api/sounds/${encodeURIComponent(id)}/remove`, { rev }),
   assets: (slug: string) => call<VideoAssets>(episode(slug, '/assets')),
 
   profile: () => call<Profile>('/api/profile'),

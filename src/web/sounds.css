@@ -1,0 +1,15 @@
+.sound { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); align-content: start; }
+.sound p { margin: 0; overflow-wrap: anywhere; }
+.sound small { overflow-wrap: anywhere; min-width: 0; }
+.sound audio { width: 100%; height: 30px; }
+.soundname { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+.soundname small { flex: none; }
+.soundsearch { display: flex; gap: 8px; margin: 8px 0; max-width: 560px; }
+.soundsearch select { flex: none; }
+.soundform form, form.soundform { display: grid; gap: 8px; margin: 8px 0; max-width: 560px; }
+.soundform label { display: grid; gap: 4px; }
+.soundform button { justify-self: start; }
+.soundgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin-top: 14px; }
+.soundgrid .sound { background: var(--panel); border: 0; border-radius: 8px; padding: 12px; }
+.sound .line { margin-top: 4px; flex-wrap: wrap; }
+.subnav { display: flex; gap: 4px; flex: none; padding: 8px 18px; border-bottom: 1px solid var(--line); }

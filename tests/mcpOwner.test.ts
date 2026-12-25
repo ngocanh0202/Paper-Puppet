@@ -80,6 +80,14 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('approve', { slug, part: 'script', id: beat, approved: true, rev: s.rev, researchRev: s.researchRev, ownerSaid })
   s = await part('script')
   expect(s.beats[0].approved).toBe(true)
+  // Góp ý cả tập
+  await json('propose_story_review', { slug, summary: 'Mở đầu chậm', points: [{ kind: 'hook', beatId: beat, problem: 'Vào chuyện chậm', suggestion: 'Mở bằng câu hỏi' }] })
+  let r = await part('review')
+  const point = r.reviews[0].points[0].id
+  await json('decide_story_point', { slug, id: point, decision: 'fix', rev: r.rev, ownerSaid })
+  await json('finish_story_point', { slug, id: point, reply: 'Đã gửi cách diễn mới' })
+  r = await part('review')
+  expect(r.reviews[0]).toMatchObject({ stale: false, points: [{ decision: 'fix', reply: 'Đã gửi cách diễn mới' }] })
   // Cảnh
   const ids = s.beats[0].lines.map((l: any) => l.id)
   await json('propose_scenes', { slug, beat, scenes: [scene(ids)] })
@@ -129,8 +137,14 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('undo_timeline', { slug, rev: cut.rev + 1, ownerSaid })
   await json('redo_timeline', { slug, rev: cut.rev + 2, ownerSaid })
   expect((await kit.timeline.get(slug))!.timeline.scenes[0]!.clips.find((c) => c.id === clip.id)).toMatchObject({ text: 'To lên', size: 1.2, locked: ['text'] })
-  await json('add_sound', { path: file, name: 'Bíp', source: 'tự làm', license: 'CC0' })
-  expect((await json('list_sounds'))[0]).toMatchObject({ name: 'Bíp', license: 'CC0', nonCommercial: false })
+  const beep = await json('add_sound', { path: file, name: 'Bíp', description: 'Tiếng bíp ngắn, cao', kind: 'comic', source: 'tự làm', license: 'CC0' })
+  expect(beep).toMatchObject({ name: 'Bíp', kind: 'comic' })
+  expect((await json('list_sounds', { text: 'bip ngan' })).sounds[0]).toMatchObject({ id: beep.id, description: 'Tiếng bíp ngắn, cao', license: 'CC0', nonCommercial: false })
+  expect((await json('list_sounds', { kind: 'battle' })).sounds).toEqual([])
+  await json('edit_sound', { id: beep.id, description: 'Bíp như máy tính', rev: (await json('list_sounds')).rev, ownerSaid })
+  expect((await json('list_sounds')).sounds[0]).toMatchObject({ name: 'Bíp', description: 'Bíp như máy tính' })
+  await json('remove_sound', { id: beep.id, rev: (await json('list_sounds')).rev, ownerSaid })
+  expect((await json('list_sounds')).sounds).toEqual([])
   const frame = (await client.callTool({ name: 'view_frame', arguments: { slug, at: 0.5, width: 320 } })) as { content: { type: string; mimeType: string }[] }
   expect(frame.content[0]).toMatchObject({ type: 'image', mimeType: 'image/png' })
   expect((await json('get_video_assets', { slug })).missing).toContain('Nền "Trại đêm"')
@@ -195,7 +209,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await expect.poll(async () => (await json('get_update')).install).toMatchObject({ file: expect.stringContaining('9.9.9') })
   expect(await json('set_update_token', { remove: true, ownerSaid })).toMatchObject({ token: false })
   // Văn bản tới agent nguyên dạng, không bọc thành chuỗi JSON đầy dấu gạch chéo.
-  for (const topic of ['style', 'script', 'video']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
+  for (const topic of ['style', 'script', 'director', 'video']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
   settings.rev = (await json('get_settings')).rev - 1
   await json('use_data_folder', { dataDir: join(tmpdir(), `pup-moved-${Date.now()}`), rev: settings.rev + 1, ownerSaid })
   expect(await json('get_settings')).toMatchObject({ theme: 'light', nextDataDir: expect.stringContaining('pup-moved-') })

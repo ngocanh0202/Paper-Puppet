@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { LineSchema, ProfileSchema, SceneSchema } from '../shared/episode.ts'
+import { LineSchema, ProfileSchema, SceneSchema, StoryPointSchema } from '../shared/episode.ts'
+import { SoundAboutSchema } from '../shared/sound.ts'
 import { AssetStatusSchema, ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, Tool } from './episodeTools.ts'
 import { addSettingsTools } from './settingsTools.ts'
@@ -15,7 +16,7 @@ Làm thay chủ kênh. Bạn có đủ công cụ để làm mọi việc trên 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập')
 const Beat = Id.describe('id của ý')
-const Rev = z.number().int().describe('rev của bản bạn vừa đọc: get_episode đúng phần đang sửa, get_character, list_styles, get_voice, get_timeline hoặc get_settings')
+const Rev = z.number().int().describe('rev của bản bạn vừa đọc: get_episode đúng phần đang sửa, get_character, list_styles, get_voice, get_timeline, list_sounds hoặc get_settings')
 export const OwnerSaid = z.string().trim().min(1).describe('Chép nguyên văn câu chủ kênh đã nói để giao đúng việc này')
 
 /** Công cụ cho đường dẫn OWNER_ONLY: `to` trả về đường dẫn và nội dung gửi đi. */
@@ -66,6 +67,14 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void 
   }, ({ slug, id: short, title, lineIds }) => [at(slug, `shorts/${id(short)}/edit`), { title, lineIds }])
   owner('remove_short', 'Xóa một bản short. Không lấy lại được; video dài không bị ảnh hưởng.', { slug: Slug, id: Id },
     ({ slug, id: short }) => [at(slug, `shorts/${id(short)}/remove`), {}])
+
+  owner('decide_story_point', 'Chọn sửa (fix), bỏ qua (skip) hoặc để lại sau (open) một góp ý cho cả tập. rev lấy ở phần review.', {
+    slug: Slug, id: Id.describe('id của góp ý'), decision: StoryPointSchema.shape.decision,
+  }, ({ slug, id: point, decision }) => [at(slug, `review/${id(point)}/decide`), { decision }])
+  owner('edit_sound', 'Sửa tên, mô tả, nhóm, nguồn hoặc giấy phép của một âm thanh trong kho. Chỉ gửi trường cần đổi.', {
+    id: Id, ...SoundAboutSchema.partial().shape,
+  }, ({ id: sound, rev, ...change }) => [`/api/sounds/${id(sound)}/edit`, change])
+  owner('remove_sound', 'Bỏ một âm thanh khỏi kho. Video đang dùng nó vẫn còn tiếng.', { id: Id }, ({ id: sound }) => [`/api/sounds/${id(sound)}/remove`, {}])
 
   owner('pick_style_image', 'Chọn hình đại diện cho một nhân vật mẫu của style, trước khi khóa style.', {
     id: Id.describe('id của style'), sample: Id, assetId: Id,

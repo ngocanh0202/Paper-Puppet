@@ -14,6 +14,7 @@ import { ScriptService } from './script.ts'
 import { ShortService } from './shorts.ts'
 import { SoundService } from './sounds.ts'
 import { Store } from './store.ts'
+import { StoryReviewService } from './storyReview.ts'
 import { StoryboardService } from './storyboard.ts'
 import { StyleService } from './styles.ts'
 import { TimelineService } from './timeline.ts'
@@ -38,13 +39,14 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const episodes = new EpisodeService(store)
   const research = new ResearchService(store, episodes)
   const script = new ScriptService(store, episodes, research, profiles)
-  const board = new StoryboardService(store, script, characters, library)
+  const review = new StoryReviewService(store, episodes, script)
+  const sounds = new SoundService(store)
+  const board = new StoryboardService(store, script, characters, library, sounds)
   const shorts = new ShortService(store, script)
   const voice = new VoiceService(store, script)
   const tts = new TtsClient(settings.get().voiceUrl)
   const speech = new TtsQueue(tts, voice, episodes, profiles, opts.pollMs)
-  const timeline = new TimelineService(store, script, board, voice)
-  const sounds = new SoundService(store)
+  const timeline = new TimelineService(store, script, board, voice, sounds)
   const frames = new FrameService(store, script, characters, library, voice, timeline, shorts, sounds)
   const renders = new RenderService(store, script, board, voice, timeline, shorts, frames, sounds)
   const ownerActions = new OwnerActions(store)
@@ -67,6 +69,6 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
   const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
-  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, profiles, episodes, research, script, board, shorts, voice, speech, timeline, sounds, frames, renders, ownerActions, start }
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, profiles, episodes, research, script, review, board, shorts, voice, speech, timeline, sounds, frames, renders, ownerActions, start }
 }
 export type Services = ReturnType<typeof createServices>

@@ -1,4 +1,5 @@
 import { StoryboardSchema, type BeatView, type BoardBeat, type BoardView, type Needs, type Scene, type SceneInput, type ScriptView, type Storyboard } from '../shared/episode.ts'
+import type { Sound } from '../shared/sound.ts'
 import { mutate } from './assets.ts'
 import type { CharacterService } from './characters.ts'
 import { sameName } from '../shared/names.ts'
@@ -6,19 +7,26 @@ import { InvalidError, NotFoundError } from './errors.ts'
 import type { LibraryService } from './library.ts'
 import { EXPRESSIONS } from './prompts.ts'
 import { clearAnswered, hash, newId, putNote, type ScriptService } from './script.ts'
+import type { SoundService } from './sounds.ts'
 import { ConflictError, type Store } from './store.ts'
 
 const MAX_SCENES = 12
 const MAX_ACTORS = 4
+const MAX_SOUNDS = 6
 const linesBasis = (beat: BeatView) => hash(beat.lines)
 const approvalBasis = ({ basis, current }: BoardBeat) => hash([basis, current?.scenes])
 const empty = (): Storyboard => ({ rev: 0, beats: {} })
 
-function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: ScriptView): void {
+function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: ScriptView, sounds: { id: string }[]): void {
   if (!scenes.length || scenes.length > MAX_SCENES) throw new InvalidError(`Mỗi ý cần từ 1 đến ${MAX_SCENES} cảnh`)
-  for (const { background, actors } of scenes) {
+  for (const { background, actors, lineIds, sounds: cues = [] } of scenes) {
     if (!background.trim()) throw new InvalidError('Mỗi cảnh cần mô tả nền')
     if (actors.length > MAX_ACTORS) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_ACTORS} nhân vật`)
+    if (cues.length > MAX_SOUNDS) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_SOUNDS} tiếng động`)
+    for (const { sound, lineId } of cues) {
+      if (!sounds.some((s) => s.id === sound)) throw new InvalidError(`Kho không có âm thanh "${sound}". Lấy id ở list_sounds`)
+      if (lineId !== undefined && !lineIds.includes(lineId)) throw new InvalidError(`Tiếng động gắn vào câu "${lineId}" không thuộc cảnh đó`)
+    }
     for (const { character, expression } of actors) {
       if (!cast.some((c) => c.slug === character)) throw new InvalidError(`"${character}" chưa có trong danh sách nhân vật (cast) của tập`)
       if (!Object.hasOwn(EXPRESSIONS, expression)) throw new InvalidError(`Không có biểu cảm "${expression}". Chọn một trong: ${Object.keys(EXPRESSIONS).join(', ')}`)
@@ -34,7 +42,7 @@ function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: Script
 }
 
 export class StoryboardService {
-  constructor(private readonly store: Store, private readonly script: ScriptService, private readonly characters: CharacterService, private readonly library: LibraryService) {}
+  constructor(private readonly store: Store, private readonly script: ScriptService, private readonly characters: CharacterService, private readonly library: LibraryService, private readonly sounds: SoundService) {}
 
   /** Chỉ hiện các ý đang có trong kịch bản; cảnh của ý đã bỏ vẫn nằm trong file. */
   async get(slug: string): Promise<BoardView> {
@@ -54,7 +62,7 @@ export class StoryboardService {
   async propose(slug: string, beatId: string, scenes: SceneInput[], answeredNote?: string): Promise<BoardView> {
     const { script, beat } = await this.find(slug, beatId)
     if (!beat.approved) throw new InvalidError(`Lời của ý "${beat.idea}" chưa được duyệt, hoặc đã đổi sau khi duyệt`)
-    checkScenes(scenes, beat, script)
+    checkScenes(scenes, beat, script, await this.sounds.list())
     await mutate(this.store, this.path(slug), StoryboardSchema, (board) => {
       const entry = (board.beats[beatId] ??= { edited: false })
       if (entry.note && !answeredNote?.trim()) throw new InvalidError(`Chủ kênh có nhận xét: "${entry.note}". Hãy sửa theo và gửi kèm answeredNote`)
@@ -68,11 +76,11 @@ export class StoryboardService {
 
   /** `seen`: id của đề xuất chủ kênh đang xem, vì agent có thể vừa thay nó. */
   acceptProposal(slug: string, beatId: string, rev: number, seen?: string): Promise<BoardView> {
-    return this.change(slug, beatId, rev, (entry, beat, script) => {
+    return this.change(slug, beatId, rev, (entry, beat, script, sounds) => {
       const { proposal } = entry
       if (!proposal) throw new InvalidError('Ý này không có đề xuất đang chờ')
       if (seen && proposal.id !== seen) throw new ConflictError()
-      checkScenes(proposal.scenes, beat, script)
+      checkScenes(proposal.scenes, beat, script, sounds)
       Object.assign(entry, { current: proposal, basis: linesBasis(beat), edited: false })
       delete entry.proposal
     })
@@ -87,9 +95,9 @@ export class StoryboardService {
   }
 
   editScenes(slug: string, beatId: string, scenes: Scene[], rev: number): Promise<BoardView> {
-    return this.change(slug, beatId, rev, (entry, beat, script) => {
+    return this.change(slug, beatId, rev, (entry, beat, script, sounds) => {
       if (new Set(scenes.map((s) => s.id)).size !== scenes.length) throw new InvalidError('Có hai cảnh trùng id')
-      checkScenes(scenes, beat, script)
+      checkScenes(scenes, beat, script, sounds)
       entry.edited ||= hash(scenes) !== hash(entry.current?.scenes)
       entry.current = { id: entry.current?.id ?? newId(), scenes }
       entry.basis = linesBasis(beat)
@@ -149,11 +157,12 @@ export class StoryboardService {
     return { script, beat }
   }
 
-  private async change(slug: string, beatId: string, rev: number, edit: (entry: BoardBeat, beat: BeatView, script: ScriptView) => void): Promise<BoardView> {
+  private async change(slug: string, beatId: string, rev: number, edit: (entry: BoardBeat, beat: BeatView, script: ScriptView, sounds: Sound[]) => void): Promise<BoardView> {
     const { script, beat } = await this.find(slug, beatId)
-    const board = await this.read(slug)
+    // Kể cả tiếng đã bỏ khỏi kho: cảnh đang dùng nó vẫn phải sửa được.
+    const [board, sounds] = await Promise.all([this.read(slug), this.sounds.all()])
     if (board.rev !== rev) throw new ConflictError()
-    edit((board.beats[beatId] ??= { edited: false }), beat, script)
+    edit((board.beats[beatId] ??= { edited: false }), beat, script, sounds)
     await this.store.write(this.path(slug), board, rev)
     return this.get(slug)
   }

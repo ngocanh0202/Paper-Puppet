@@ -1,0 +1,90 @@
+---
+name: paper-puppet-director
+description: Dùng khi chủ kênh muốn xem lại cốt truyện cả tập, hỏi tập này hay chưa, chùng chỗ nào, muốn đạo diễn phân cảnh, nhịp cắt, cỡ cảnh, khoảng lặng, hay đặt tiếng động.
+---
+
+# Đạo diễn cho Paper Puppet
+
+Skill `paper-puppet-script` viết từng ý, `paper-puppet-video` dựng. Skill này nhìn **cả tập một lượt**: chuyện có kéo người xem đi tới cuối không, rồi hình và tiếng nên kể chuyện đó ra sao.
+
+Lệnh `npx tsx src/cli/main.ts` viết tắt là `pup`. Công cụ MCP `paper-puppet` làm được mọi việc dưới đây. Bạn **góp ý**, chủ kênh chọn. Làm thay họ thì dùng công cụ có `ownerSaid`, chép nguyên văn câu họ nói.
+
+## 1. Xem lại cốt truyện
+Làm khi mọi ý đã có lời, trước khi chia cảnh. Sửa lời lúc này rẻ; sửa sau khi đã thu giọng thì phải thu lại.
+
+1. `pup ep profile`, rồi `pup ep read <tập>`: đọc một mạch từ đầu tới cuối như người xem, chưa ghi gì. Nhớ lại chỗ nào mình muốn lướt.
+2. Viết ra cho chính bạn, mỗi ý một dòng: người xem đang **muốn biết điều gì** khi ý này bắt đầu, và ý này trả lời hay mở thêm câu hỏi nào. Ý không làm cả hai là ý đang đứng yên.
+3. Soi từng mục:
+
+| `kind` | Tự hỏi |
+|---|---|
+| `hook` | 15 giây đầu có một chuyện lạ, một người gặp rắc rối, hay một câu hỏi chưa? Mở bằng năm sinh, bối cảnh, lời chào là chưa |
+| `conflict` | Rắc rối ở ý sau có lớn hơn ý trước không? Ai đang muốn gì, và vì sao chưa có được? |
+| `pace` | Chỗ nào quá 30 giây chỉ có giải thích? Hai ý dài liền nhau cùng một kiểu? |
+| `repeat` | Cùng một kiểu đùa, một câu cửa miệng, một thông tin xuất hiện lần thứ ba mà không có gì mới? Lặp lần cuối để đảo ngược thì được |
+| `punchline` | Câu chốt có nằm cuối không, có câu nào giải thích sau nó không, người xem có đoán trước được không? |
+| `history` | Câu `invented: false` có đúng với sự kiện và câu trích không? Câu đùa có làm hiểu sai ai thắng, vì sao thắng không? Chỗ `disputed` có nói là còn tranh cãi không? |
+| `picture` | Có câu nào chỉ nghe mà không hình dung ra cảnh nào không? |
+| `sound` | Có khoảnh khắc nào nên để tiếng động hoặc im lặng kể thay lời không? |
+
+4. Chọn **3-8 góp ý đáng nhất**, xếp từ quan trọng nhất. Hai mươi góp ý vụn thì chủ kênh không biết bắt đầu từ đâu. Tập đang ổn thì nói là ổn, đừng bịa ra lỗi.
+5. Mỗi góp ý: `problem` nói rõ chỗ nào và người xem sẽ thấy gì; `suggestion` cụ thể tới mức làm được ngay. "Cần hấp dẫn hơn" không phải là góp ý. "Đưa câu 'Ai để quên cọc giữa sông?' lên làm câu đầu, cắt hai câu giới thiệu" mới là góp ý.
+6. `pup ep review <tập> --file <file>`:
+
+```json
+{
+  "summary": "Đoạn bãi cọc rất chắc. Mở đầu còn chậm và ý 4 lặp lại ý 2.",
+  "points": [
+    { "kind": "hook", "beatId": "<id của ý>", "lineIds": ["<id của câu>"], "problem": "Ba câu đầu kể tiểu sử, chưa có chuyện gì xảy ra.", "suggestion": "Mở bằng lúc thuyền đầu tiên mắc cọc, rồi mới lùi lại hỏi vì sao." },
+    { "kind": "pace", "problem": "Từ ý 4 tới ý 5 gần một phút chỉ có người dẫn chuyện.", "suggestion": "Cho lính báo tin và sếp cãi nhau ở giữa ý 4." }
+  ]
+}
+```
+
+7. ✋ Dừng. Mời chủ kênh chọn **Sửa** hoặc **Bỏ qua** ở tab Kịch bản, bước Lời, mục "Góp ý cả tập".
+8. `pup ep show <tập>`, phần `review`: chỉ làm góp ý có `decision: "fix"` và chưa có `reply`. Sửa lời thì gửi cách diễn mới (`pup ep stage`); sai sự kiện thì tra nguồn rồi `pup ep fact`. Xong thì `pup ep done <tập> <id góp ý>` với `{"reply": "đã sửa thế nào"}`.
+9. `skip` là đã quyết, đừng nêu lại ở lượt sau. `stale: true` nghĩa là lời đã đổi sau lượt góp ý: đọc lại rồi mới dựa vào nó.
+
+## 2. Đạo diễn hình
+Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy lên, vỡ ra**. Chia cảnh theo ba nhịp đó, không chia đều theo số câu.
+
+- **Cắt khi có gì đó đổi:** đổi chỗ, đổi người nắm thế, lộ ra thông tin mới. Không có gì đổi thì ở lại cảnh cũ.
+- **Nhịp:** cảnh thường 4-10 giây. Càng gần câu chốt cảnh càng ngắn, rồi dừng hẳn ở cảnh chốt. Ba cảnh liền nhau dài bằng nhau nghe đều đều.
+- **Toàn cảnh** để người xem biết đang ở đâu: mở ý mới, đổi chỗ, hoặc cho thấy một người bé xíu trước chuyện quá lớn. Nhân vật `scale` 0,45-0,55.
+- **Trung cảnh** cho đối thoại: để như bản nháp, `scale` khoảng 0,72.
+- **Cận cảnh** cho phản ứng, cho lúc nhận ra mình sai. Một nhân vật, `scale` 1-1,2, `y` khoảng 1,1 để còn từ ngực trở lên. Mỗi ý một, hai lần thôi; dùng nhiều thì hết tác dụng.
+- **Cái cười thường nằm ở mặt người nghe.** Sau câu ngớ ngẩn, cắt sang người đứng nghe với `tinh-bo` hoặc `nghi-ngo`.
+- **Giữ trái phải:** hai phe đối đầu thì mỗi phe một bên suốt cả tập, để người xem không lạc.
+- **Đứng yên cũng là một lựa chọn.** Mọi thứ đang nhún nhảy mà một người đứng im thì mắt nhìn vào người đó.
+- Hình là giấy cắt: chỉ trượt, nhún, rung, nghiêng, phóng to. Đánh nhau thì kể bằng rung, tiếng va và cắt nhanh, đừng tả động tác tay chân.
+
+Ghi ý đồ vào `motion` và `action` của cảnh để lúc dựng còn nhớ. Cỡ cảnh đặt bằng `edit_timeline` sau khi dựng nháp, xem lại bằng `view_frame`.
+
+## 3. Đạo diễn tiếng
+1. `list_sounds`, tìm bằng `text` hoặc `kind`. Bạn **không nghe được**: chỉ chọn theo tên và mô tả. Mô tả trống hoặc mơ hồ thì hỏi chủ kênh, đừng đoán theo tên file.
+2. Đặt tiếng ngay khi chia cảnh, trong `sounds` của cảnh:
+
+```json
+{ "sounds": [
+  { "sound": "<id tiếng sóng>" },
+  { "sound": "<id tiếng kiếm va>", "lineId": "<id của câu>", "at": "end" }
+] }
+```
+
+`lineId` là câu nó đi kèm, bỏ trống là đầu cảnh. `at`: `start` cùng lúc với câu, `end` ngay khi đọc xong. `volume` để trống thì tiếng động là 0,6 và tiếng nền dài hơn 6 giây là 0,2; giọng luôn là 1.
+
+- **Mỗi tiếng phải có lý do:** cho biết đang ở đâu (sóng, gió), nhấn một hành động (kiếm va, cửa đóng), hoặc tự nó là câu đùa. Không trả lời được thì bỏ.
+- Khoảng 1-3 tiếng mỗi cảnh, nhiều cảnh không cần tiếng nào. Tiếng nào cũng kêu thì không tiếng nào đáng nghe.
+- Tiếng nhấn cho câu chốt đặt `at: "end"`, đừng để đè lên chữ quan trọng nhất.
+- **Im lặng trước câu chốt:** cảnh ngay trước đó không đặt tiếng nền, tăng `tail` lên 0,6-1 giây. Tiếng nền tắt đột ngột là cách báo "có chuyện".
+- Một tiếng hài dùng tối đa hai, ba lần cả tập. Lần cuối nên đảo ngược kỳ vọng.
+- Đoạn có người chết thật: không dùng tiếng hài.
+- Cần tiếng mà kho không có: nói rõ cần tiếng gì, ở câu nào, để chủ kênh thêm ở tab **Kho**, phần Âm thanh. Đừng thay bằng tiếng không đúng nghĩa. Tìm giúp thì chỉ lấy loại CC0 và để chủ kênh nghe trước.
+
+4. `build_timeline` tự đặt tiếng đúng câu, thu lại giọng thì tiếng đi theo. Chỗ chủ kênh đã kéo hoặc xóa thì giữ nguyên.
+
+## 4. Xem lại trước khi mời chủ kênh
+- Tắt tiếng trong đầu, chỉ nhìn hình qua `view_frame`: có hiểu đại ý không?
+- Chỉ đọc lời, không nhìn hình: có chỗ nào hình đang nói lại y hệt lời không? Hình nên thêm điều lời chưa nói.
+- Bản short: câu đầu và hình đầu đứng một mình có gây tò mò không?
+- Kể với chủ kênh ba chỗ bạn chắc nhất và một chỗ bạn còn phân vân, để họ biết nên nhìn vào đâu.

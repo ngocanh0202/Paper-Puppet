@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { NARRATOR, type BeatView, type EpisodeDetail, type Line, type Staging } from '../../shared/episode.ts'
 import { api } from '../api.ts'
 import { Review } from './Review.tsx'
+import { StoryNotes, storyNote } from './StoryNotes.tsx'
 import { DraftText, Facts, Status, minutes, runSettled, type Run } from './common.tsx'
+
+const STORY = 'gop-y'
 
 /** Dời theo id trên bản mới nhất, nên bấm nhanh nhiều lần vẫn đúng. */
 function shift<T extends { id: string }>(list: T[], id: string, step: 1 | -1): T[] {
@@ -18,9 +21,10 @@ export function ScriptStep({ detail, run }: { detail: EpisodeDetail; run: Run })
   return (
     <>
       {waiting && <p className="dim">Các ý đã sẵn sàng. Nhắn agent: <code>viết cách diễn cho tập {episode.title}</code>. Bạn cũng có thể tự viết lời ngay bên dưới.</p>}
-      <Review name={`${episode.slug}/script`} label="Các ý" items={script.beats.map((b) => ({ id: b.id, title: b.idea, note: minutes(b.seconds), approved: b.approved, stale: b.stale }))}
+      <Review name={`${episode.slug}/script`} label="Các ý" extra={waiting ? undefined : { id: STORY, title: 'Góp ý cả tập', note: storyNote(detail) }}
+        items={script.beats.map((b) => ({ id: b.id, title: b.idea, note: minutes(b.seconds), approved: b.approved, stale: b.stale }))}
         foot={<button onClick={() => run((d) => api.setBeats(d, [...d.script!.beats, { idea: 'Ý mới', factIds: [] }]))}>+ Thêm ý</button>}>
-        {(id) => <BeatCard beat={script.beats.find((b) => b.id === id)!} index={script.beats.findIndex((b) => b.id === id)} detail={detail} run={run} />}
+        {(id) => id === STORY ? <StoryNotes detail={detail} run={run} /> : <BeatCard beat={script.beats.find((b) => b.id === id)!} index={script.beats.findIndex((b) => b.id === id)} detail={detail} run={run} />}
       </Review>
     </>
   )

@@ -28,6 +28,8 @@ const settings = await openSettings(home
 const fakeUpdates = process.env.PAPER_PUPPET_UPDATES?.match(/^http:\/\/127\.0\.0\.1:\d+$/)?.[0]
 const services = createServices({ settings, restart: () => void quit(EXIT.restart), updates: { api: fakeUpdates } })
 const app = createApp(services)
+// Chép ở phía sau để trang mở ngay. Hỏng thì lần mở sau chép tiếp.
+void services.sounds.installPack(at('assets/sounds')).catch((e) => console.error('Chưa chép được bộ tiếng có sẵn:', e))
 let quitting = false
 async function quit(code: number): Promise<void> {
   if (quitting) return

@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
+import { SoundAboutSchema } from '../shared/sound.ts'
 import { ClipPatchSchema } from '../shared/timeline.ts'
 import { OWNER_MAY, OWNER_ONLY } from './episodeRoutes.ts'
 import type { Services } from './services.ts'
@@ -14,7 +15,8 @@ const Bodies = {
   frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional() }),
   short: z.object({ short: z.string().optional() }),
   render: z.object({ shortId: z.string().optional(), draft: z.boolean(), width: z.number().int().min(160).max(1920).optional() }),
-  sound: z.object({ name: z.string(), source: z.string(), license: z.string() }),
+  sound: SoundAboutSchema,
+  editSound: SoundAboutSchema.partial().extend({ rev: Rev }),
   choose: z.object({ takeId: z.string(), rev: Rev }),
 }
 
@@ -50,9 +52,16 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
     return voice.choose(req.params.slug, req.params.id, takeId, rev)
   })
 
-  app.get('/api/sounds', () => sounds.list())
-  app.post('/api/sounds', { bodyLimit: MAX_AUDIO_BYTES }, (req) =>
-    sounds.add(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), Bodies.sound.parse(req.query)))
+  app.get('/api/sounds', () => sounds.view())
+  app.post('/api/sounds', { bodyLimit: MAX_AUDIO_BYTES }, async (req) => {
+    await sounds.add(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), Bodies.sound.parse(req.query))
+    return sounds.view()
+  })
+  app.post<{ Params: { id: string } }>('/api/sounds/:id/edit', OWNER_ONLY, (req) => {
+    const { rev, ...change } = Bodies.editSound.parse(req.body)
+    return sounds.edit(req.params.id, change, rev)
+  })
+  app.post<{ Params: { id: string } }>('/api/sounds/:id/remove', OWNER_ONLY, (req) => sounds.remove(req.params.id, Bodies.rev.parse(req.body).rev))
 
   const cut = '/api/episodes/:slug/timeline'
   app.get<Slug>(cut, (req) => timeline.get(req.params.slug).then((v) => v ?? { timeline: null }))

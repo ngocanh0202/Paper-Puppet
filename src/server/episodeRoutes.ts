@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import {
-  AngleSchema, CastMemberSchema, CitationSchema, FactSchema, LineSchema, ProfileSchema, SceneInputSchema, SceneSchema, SourceSchema, StagingInputSchema,
+  AngleSchema, CastMemberSchema, CitationSchema, FactSchema, LineSchema, PointInputSchema, ProfileSchema, SceneInputSchema, SceneSchema, SourceSchema, StagingInputSchema, StoryPointSchema,
   type EpisodeDetail,
 } from '../shared/episode.ts'
 import { episodeMarkdown } from './episodeExport.ts'
@@ -24,6 +24,9 @@ const Bodies = {
   accept: z.object({ proposalId: z.string(), rev: Rev }),
   decline: z.object({ proposalId: z.string(), note: z.string().optional(), rev: Rev }),
   scenes: z.object({ scenes: z.array(SceneSchema), rev: Rev }),
+  review: z.object({ summary: z.string(), points: z.array(PointInputSchema) }),
+  decide: z.object({ decision: StoryPointSchema.shape.decision, rev: Rev }),
+  finish: z.object({ reply: z.string() }),
   short: z.object({ title: z.string(), reason: z.string().optional(), lineIds: z.array(z.string()) }),
   editShort: z.object({ title: z.string().optional(), lineIds: z.array(z.string()).optional(), rev: Rev }),
   approve: z.object({ approved: z.boolean(), rev: Rev }),
@@ -38,7 +41,7 @@ export const OWNER_ONLY = { config: { ownerOnly: true } }
 export const OWNER_MAY = { config: { ownerMay: true } }
 
 export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { episodes, profiles, research, script, board, shorts } = services
+  const { episodes, profiles, research, script, review, board, shorts } = services
   const channel = DEFAULT_CHANNEL.slug
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
@@ -52,8 +55,8 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
   app.get('/api/episodes', () => episodes.list())
   app.post('/api/episodes', (req) => episodes.create(channel, Bodies.create.parse(req.body)))
   app.get<Slug>('/api/episodes/:slug', async ({ params: { slug } }): Promise<EpisodeDetail> => {
-    const [e, r, s, b, needs, cuts] = await Promise.all([episodes.get(slug), research.get(slug), script.get(slug), board.get(slug), board.needs(slug), shorts.get(slug)])
-    return { episode: e, research: r, script: s, board: b, needs, shorts: cuts }
+    const [e, r, s, b, needs, cuts, notes] = await Promise.all([episodes.get(slug), research.get(slug), script.get(slug), board.get(slug), board.needs(slug), shorts.get(slug), review.get(slug)])
+    return { episode: e, research: r, script: s, board: b, needs, shorts: cuts, review: notes }
   })
   app.get<Slug>('/api/episodes/:slug/markdown', async (req) => ({ markdown: await episodeMarkdown(services, req.params.slug) }))
   app.post<Slug>('/api/episodes/:slug/research', (req) => research.add(req.params.slug, Bodies.research.parse(req.body)))
@@ -66,6 +69,13 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     const { beats, rev } = Bodies.beats.parse(req.body)
     return script.setBeats(req.params.slug, beats, rev)
   })
+
+  app.post<Slug>('/api/episodes/:slug/review', (req) => review.propose(req.params.slug, Bodies.review.parse(req.body)))
+  app.post<Item>('/api/episodes/:slug/review/:id/decide', OWNER_ONLY, (req) => {
+    const { decision, rev } = Bodies.decide.parse(req.body)
+    return review.decide(req.params.slug, req.params.id, decision, rev)
+  })
+  app.post<Item>('/api/episodes/:slug/review/:id/finish', (req) => review.finish(req.params.slug, req.params.id, Bodies.finish.parse(req.body).reply))
 
   app.post<Slug>('/api/episodes/:slug/shorts', (req) => shorts.propose(req.params.slug, Bodies.short.parse(req.body)))
   const short = '/api/episodes/:slug/shorts/:id'

@@ -83,14 +83,14 @@ export class RenderService {
     warn(lines.filter((l) => l.stale).length, '# câu có giọng đã cũ, không khớp lời hiện tại', 'voice')
     warn(lines.filter((l) => chosenTake(l)?.nonCommercial).length, 'Có # câu dùng giọng không được phép kiếm tiền', 'voice')
     const heard = new Set(cut.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'sound').map((c) => c.ref)))
-    for (const s of await this.sounds.list()) if (heard.has(s.id) && s.nonCommercial) warnings.push({ message: `Âm thanh "${s.name}" không được phép kiếm tiền (${s.license})`, go: 'timeline' })
+    for (const s of await this.sounds.all()) if (heard.has(s.id) && s.nonCommercial) warnings.push({ message: `Âm thanh "${s.name}" không được phép kiếm tiền (${s.license})`, go: 'timeline' })
     const beats = new Set(cut.scenes.map((s) => s.beatId))
     warn(script!.beats.filter((b) => beats.has(b.id) && !b.approved).length, '# ý có lời chưa duyệt', 'script')
     warn(board.beats.filter((b) => beats.has(b.beatId) && !b.approved).length, '# ý có cảnh chưa duyệt', 'script')
     if (shortId && !shorts.find((s) => s.id === shortId)!.approved) warnings.push({ message: 'Bản short này chưa duyệt', go: 'script' })
     if (shortId && totalSeconds(cut) > MAX_SHORT_SECONDS) warnings.push({ message: 'Dài quá 3 phút, YouTube sẽ không coi là Shorts', go: 'script' })
     const scenes = new Set(cut.scenes.map((s) => s.id))
-    if (shortId) for (const name of lostSounds(view.timeline, scenes, await this.sounds.list())) {
+    if (shortId) for (const name of lostSounds(view.timeline, scenes, await this.sounds.all())) {
       warnings.push({ message: `Âm thanh "${name}" bắt đầu ở cảnh không có trong bản short này nên short sẽ không có nó`, go: 'timeline' })
     }
     for (const { sceneId, message } of view.overlaps) if (scenes.has(sceneId)) warnings.push({ message, sceneId, go: 'timeline' })

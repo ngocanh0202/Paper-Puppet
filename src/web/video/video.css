@@ -34,9 +34,6 @@
 .slide span { width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
 .effect { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
 .effect button { justify-self: end; padding: 1px 8px; }
-.sound { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
-.sound small { overflow-wrap: anywhere; }
-.sound audio { width: 100%; height: 30px; }
 .inspector form { display: grid; gap: 8px; margin-top: 8px; }
 .tools { flex: none; flex-wrap: wrap; margin: 2px 0 8px; }
 .tools select { flex: none; }

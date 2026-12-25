@@ -26,7 +26,7 @@ export type Act = (work: () => Promise<unknown>) => Promise<boolean>
 /** Chuyển tới một tab; `step` là bước trong tab Kịch bản. */
 export type Go = (tab: Tab, step?: number) => void
 
-const NAMES: Record<Tab, string> = { script: 'Kịch bản', style: 'Style', character: 'Nhân vật', library: 'Kho hình', video: 'Dựng video', settings: 'Cài đặt' }
+const NAMES: Record<Tab, string> = { script: 'Kịch bản', style: 'Style', character: 'Nhân vật', library: 'Kho', video: 'Dựng video', settings: 'Cài đặt' }
 const LAST = 'paper-puppet-tab'
 const firstTab = (): Tab => TABS.find((t) => t === localStorage.getItem(LAST)) ?? 'script'
 

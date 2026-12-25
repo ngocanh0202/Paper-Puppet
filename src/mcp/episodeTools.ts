@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AngleSchema, CastMemberSchema, CitationSchema, FactSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail } from '../shared/episode.ts'
+import { AngleSchema, CastMemberSchema, CitationSchema, FactSchema, POINT_KINDS, PointInputSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail } from '../shared/episode.ts'
 
 export const EPISODE_INSTRUCTIONS = `
 Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn, sửa và duyệt ở tab Kịch bản, hoặc bảo bạn làm thay.
@@ -9,6 +9,8 @@ Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn
 - Mỗi ý 2-3 cách diễn khác nhau về tình huống: ai muốn gì, ai cản, câu chốt bất ngờ nằm ở cuối, đọc to không gượng.
 - Mọi chi tiết thêm vào để gây cười phải có invented: true. Câu đùa không được làm người xem hiểu sai kết quả thật.
 - Có note của chủ kênh thì sửa đúng theo đó, ghi reply và gửi answeredNote chép nguyên văn note.
+- Cả tập đã có lời thì đọc read_guide director, đọc một mạch rồi góp ý bằng propose_story_review. Chỉ sửa góp ý chủ kênh đã chọn (decision: fix), xong thì finish_story_point.
+- Chia cảnh thì đặt luôn tiếng động trong sounds, chọn theo mô tả ở list_sounds. Ít mà đúng chỗ.
 - Dừng lại ở ba chỗ: chọn góc kể, duyệt lời, duyệt cảnh. Chỉ chia cảnh cho ý đã duyệt lời.
 - Video dài nằm ngang, từ 10 phút trở lên. Bản short dọc cắt từ chính video đó: chọn 2-4 đoạn tự đứng được, có câu mở gây tò mò và câu chốt.`
 
@@ -20,8 +22,9 @@ const Slug = Id.describe('slug của tập, xem list_episodes')
 const Beat = Id.describe('id của ý, xem get_episode phần script')
 const AnsweredNote = z.string().optional().describe('Chép nguyên văn note của chủ kênh mà lần gửi này trả lời')
 
-function part({ episode, research, script, board, shorts }: EpisodeDetail, name: 'research' | 'script' | 'storyboard' | 'shorts'): object {
+function part({ episode, research, script, board, shorts, review }: EpisodeDetail, name: 'research' | 'script' | 'storyboard' | 'shorts' | 'review'): object {
   if (name === 'research') return { episode, ...research }
+  if (name === 'review') return { episode, ...review }
   if (!script) return { episode, message: 'Chưa có kịch bản: chủ kênh cần chọn góc kể trên trang, hoặc bảo bạn chọn thay (choose_angle).' }
   if (name === 'script') return { episode, researchRev: research.rev, ...script, beats: script.beats.map(({ approvedBasis, previousLines, lineSeconds, ...beat }) => beat) }
   if (name === 'shorts') return { episode, rev: shorts.rev, shorts: shorts.shorts.map(({ approvedBasis, ...short }) => short) }
@@ -35,8 +38,8 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
 
   tool('get_channel_profile', 'Hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, luật tư liệu. Đọc trước khi viết.', {}, true, () => get('/api/profile'))
   tool('list_episodes', 'Danh sách các tập.', {}, true, () => get('/api/episodes'))
-  tool('get_episode', 'Một phần của tập: research (nguồn, sự kiện, góc kể), script (ý, cách diễn, lời, nhận xét) storyboard (cảnh) hoặc shorts (bản dọc cắt ra).', {
-    slug: Slug, part: z.enum(['research', 'script', 'storyboard', 'shorts']),
+  tool('get_episode', 'Một phần của tập: research (nguồn, sự kiện, góc kể), script (ý, cách diễn, lời, nhận xét) storyboard (cảnh), shorts (bản dọc cắt ra) hoặc review (góp ý cho cả tập, và chủ kênh đã chọn sửa góp ý nào).', {
+    slug: Slug, part: z.enum(['research', 'script', 'storyboard', 'shorts', 'review']),
   }, true, async ({ slug, part: name }) => part(await get(at(slug)), name))
   tool('get_drawing_needs', 'Những gì storyboard cần mà chưa có: nhân vật, biểu cảm, nền, đạo cụ.', { slug: Slug }, true, async ({ slug }) => (await get(at(slug))).needs)
 
@@ -48,6 +51,17 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
   }, false, async ({ slug, ...short }) => {
     const { shorts } = await post(at(slug, '/shorts'), short)
     return { ...saved, seconds: Math.round(shorts.at(-1).seconds) }
+  })
+  tool('propose_story_review', 'Gửi một lượt góp ý cho cả tập sau khi đọc một mạch bằng read_episode. Không đổi lời nào; chủ kênh chọn sửa góp ý nào. Đọc read_guide director trước.', {
+    slug: Slug, summary: Id.describe('Nhận xét chung, 1-3 câu, nói cả chỗ đang hay'),
+    points: z.array(PointInputSchema).min(1).describe(`Quan trọng nhất đứng đầu. kind: ${Object.entries(POINT_KINDS).map(([k, v]) => `${k} (${v})`).join(', ')}. suggestion phải đủ cụ thể để làm ngay`),
+  }, false, async ({ slug, ...batch }) => {
+    await post(at(slug, '/review'), batch)
+    return { saved: true, next: 'Mời chủ kênh chọn ở tab Kịch bản, bước Lời, mục "Góp ý cả tập". Chỉ sửa góp ý có decision là fix.' }
+  })
+  tool('finish_story_point', 'Báo đã làm xong một góp ý mà chủ kênh chọn sửa, kèm một câu nói đã sửa thế nào.', { slug: Slug, id: Id.describe('id của góp ý'), reply: Id }, false, async ({ slug, id, reply }) => {
+    await post(at(slug, `/review/${encodeURIComponent(id)}/finish`), { reply })
+    return { saved: true }
   })
   tool('add_research', 'Thêm nguồn, sự kiện và góc kể. Chỉ thêm, không sửa mục cũ. Sai một mục thì cả lô không được ghi.', {
     slug: Slug, sources: z.array(SourceSchema).optional(), facts: z.array(FactSchema).optional().describe('Mỗi sự kiện cần trích dẫn: sourceId và quote nguyên văn, tối đa 300 ký tự'),
@@ -69,7 +83,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     const { beats } = await post(beatAt(slug, beat, 'stagings'), batch)
     return { ...saved, stagings: beats.find((b: { id: string }) => b.id === beat).stagings.map((s: { id: string }) => s.id) }
   })
-  tool('propose_scenes', 'Đề xuất cảnh cho một ý đã duyệt lời. lineIds của các cảnh phải đủ và đúng thứ tự các câu của ý.', {
+  tool('propose_scenes', 'Đề xuất cảnh cho một ý đã duyệt lời. lineIds của các cảnh phải đủ và đúng thứ tự các câu của ý. sounds là tiếng động: id ở list_sounds, lineId là câu nó đi kèm (bỏ trống là đầu cảnh), at end là ngay khi đọc xong câu.', {
     slug: Slug, beat: Beat, scenes: z.array(SceneInputSchema), answeredNote: AnsweredNote,
   }, false, async ({ slug, beat, ...batch }) => {
     await post(beatAt(slug, beat, 'scenes'), batch)

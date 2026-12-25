@@ -1,13 +1,15 @@
 import { z } from 'zod'
 import { NARRATOR, type BoardView, type Scene, type ScriptView } from '../shared/episode.ts'
 import {
-  TimelineSceneSchema, TimelineSchema, arrange, findOverlaps, totalSeconds, withFill,
+  BED_SECONDS, TimelineSceneSchema, TimelineSchema, arrange, findOverlaps, totalSeconds, withFill,
   type Clip, type ClipFields, type ClipPatch, type Effect, type Overlap, type Place, type Timeline, type TimelineScene, type TimelineView, type Track,
 } from '../shared/timeline.ts'
+import type { Sound } from '../shared/sound.ts'
 import type { VoiceView } from '../shared/voice.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { hash, newId, type ScriptService } from './script.ts'
 import { ConflictError, type Store } from './store.ts'
+import type { SoundService } from './sounds.ts'
 import type { StoryboardService } from './storyboard.ts'
 import type { VoiceService } from './voice.ts'
 
@@ -18,6 +20,8 @@ const SLIDE = 0.4
 const X = { left: 0.22, center: 0.5, right: 0.78 }
 /** Hai người cùng đứng một chỗ thì đứng cách nhau bấy nhiêu. */
 const CROWD = 0.14
+/** Luôn nhỏ hơn giọng (1). */
+const VOLUME = { bed: 0.2, hit: 0.6 }
 const ENTER = { left: 'slide-left', center: 'slide-up', right: 'slide-right' } as const
 
 /** Nội dung các cảnh trước và sau một lần chỉnh. */
@@ -32,7 +36,7 @@ interface Draft { scenes: TimelineScene[]; basis: string; pause: number; unplace
 export class TimelineService {
   constructor(
     private readonly store: Store, private readonly script: ScriptService,
-    private readonly board: StoryboardService, private readonly voice: VoiceService,
+    private readonly board: StoryboardService, private readonly voice: VoiceService, private readonly sounds: SoundService,
   ) {}
 
   async get(slug: string): Promise<TimelineView | null> {
@@ -94,8 +98,8 @@ export class TimelineService {
 
   /** Bản nháp dựng hoàn toàn từ kịch bản, cảnh và giọng. Cùng đầu vào thì luôn ra cùng kết quả. */
   private async draft(slug: string): Promise<Draft> {
-    const [script, board, voice] = await Promise.all([this.script.get(slug), this.board.get(slug), this.voice.get(slug)])
-    return script ? draftOf(script, board, voice) : { scenes: [], basis: hash([]), pause: 0, unplaced: 0, takes: new Map() }
+    const [script, board, voice, sounds] = await Promise.all([this.script.get(slug), this.board.get(slug), this.voice.get(slug), this.sounds.all()])
+    return script ? draftOf(script, board, voice, sounds) : { scenes: [], basis: hash([]), pause: 0, unplaced: 0, takes: new Map() }
   }
 
   private async archive(slug: string, doc: Doc): Promise<void> {
@@ -128,7 +132,7 @@ function view({ undo, redo, ...timeline }: Doc, { basis, unplaced, takes }: Draf
 const isEdited = ({ clips, removed, locked, kept }: TimelineScene) =>
   removed.length + locked.length + kept.length > 0 || clips.some((c) => !c.auto || c.locked.length > 0 || c.kept.length > 0)
 
-function draftOf(script: ScriptView, board: BoardView, voice: VoiceView): Draft {
+function draftOf(script: ScriptView, board: BoardView, voice: VoiceView, sounds: Sound[]): Draft {
   const pause = voice.pauseSeconds
   const placed = new Set<string>()
   let before: string[] = []
@@ -136,7 +140,7 @@ function draftOf(script: ScriptView, board: BoardView, voice: VoiceView): Draft 
     const drawn = board.beats.find((b) => b.beatId === beat.id)?.current?.scenes ?? []
     return drawn.map((s, i) => {
       s.lineIds.forEach((id) => placed.add(id))
-      const scene = draftScene(s, beat.id, voice, before, i === drawn.length - 1 ? LAST_TAIL : TAIL)
+      const scene = draftScene(s, beat.id, voice, sounds, before, i === drawn.length - 1 ? LAST_TAIL : TAIL)
       before = s.actors.map((a) => a.character)
       return arrange(scene, pause)
     })
@@ -164,11 +168,11 @@ function freeSpots(people: number[], count: number): number[] {
   return best.spots.sort((a, b) => a - b)
 }
 
-function draftScene(scene: Scene, beatId: string, voice: VoiceView, before: string[], tail: number): TimelineScene {
+function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Sound[], before: string[], tail: number): TimelineScene {
   const clips: Clip[] = []
   const used = new Set<string>()
-  const add = (track: Track, ref: string, extra: Partial<Clip> = {}) => {
-    let id = `${scene.id}.${track}.${ref}`
+  const add = (track: Track, ref: string, extra: Partial<Clip> = {}, key = ref) => {
+    let id = `${scene.id}.${track}.${key}`
     while (used.has(id)) id += '+'
     used.add(id)
     clips.push({ id, track, ref, start: 0, duration: 1, effects: [], auto: true, locked: [], kept: [], ...extra })
@@ -188,6 +192,12 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, before: stri
   const lines = scene.lineIds.flatMap((id) => voice.lines.find((l) => l.lineId === id) ?? []).filter((l) => l.seconds > 0)
   for (const { lineId, seconds, speaker, chosen } of lines) add('voice', lineId, { duration: seconds, speaker, volume: 1, take: chosen ?? '' })
   for (const { lineId, text, speaker } of lines) add('caption', lineId, { text, ...(speaker !== NARRATOR && { speaker }) })
+  for (const { sound, lineId, at = 'start', volume } of scene.sounds ?? []) {
+    const found = sounds.find((s) => s.id === sound)
+    if (!found || (lineId && !lines.some((l) => l.lineId === lineId))) continue
+    const { seconds } = found
+    add('sound', sound, { duration: seconds, volume: volume ?? (seconds > BED_SECONDS ? VOLUME.bed : VOLUME.hit), anchor: { ...(lineId && { lineId }), at, seconds } }, `${sound}.${lineId ?? ''}.${at}`)
+  }
   return { id: scene.id, beatId, tail, clips, removed: [], locked: [], kept: [] }
 }
 

@@ -43,7 +43,7 @@ public sealed partial class MainWindow : Window
         Main.ItemsSource = new Screen[]
         {
             new("script", "Kịch bản", "\uE8A5"), new("style", "Style", "\uE790"), new("character", "Nhân vật", "\uE77B"),
-            new("library", "Kho hình", "\uEB9F"), new("video", "Dựng video", "\uE714"),
+            new("library", "Kho", "\uEB9F"), new("video", "Dựng video", "\uE714"),
         };
         Bottom.ItemsSource = new Screen[] { new("settings", "Cài đặt", "\uE713") };
         NewPath.Text = Places.NewData;

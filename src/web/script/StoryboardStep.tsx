@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import type { BeatView, BoardView, EpisodeDetail, Scene, SceneActor, ScriptView } from '../../shared/episode.ts'
+import type { BeatView, BoardView, EpisodeDetail, Scene, SceneActor, SceneSound, ScriptView } from '../../shared/episode.ts'
 import type { Act, Data } from '../App.tsx'
+import { SOUND_KINDS, type Sound, type SoundKind } from '../../shared/sound.ts'
+import { useLive } from '../useLive.ts'
 import { api, media } from '../api.ts'
 import { DraftText, Status, runSettled, type Run } from './common.tsx'
 import { Review } from './Review.tsx'
@@ -12,6 +14,8 @@ type Entry = BoardView['beats'][number]
 
 export function StoryboardStep({ detail, data, run, act }: { detail: EpisodeDetail; data: Data; run: Run; act: Act }) {
   const { script, board } = detail
+  const { value: stock } = useLive(() => api.sounds(), 5000, [])
+  const sounds = stock?.sounds ?? []
   if (!script) return <p className="dim">Hãy chọn góc kể ở bước Góc kể trước.</p>
   const { characters, expressions, backgrounds, props } = detail.needs
   const wanted = characters.length + expressions.length + backgrounds.length + props.length
@@ -27,14 +31,14 @@ export function StoryboardStep({ detail, data, run, act }: { detail: EpisodeDeta
         {(id) => {
           if (id === NEEDS) return <NeedsList detail={detail} data={data} act={act} />
           const entry = board.beats.find((b) => b.beatId === id)
-          return entry && <BeatScenes beat={script.beats.find((b) => b.id === id)!} entry={entry} index={script.beats.findIndex((b) => b.id === id)} script={script} data={data} run={run} />
+          return entry && <BeatScenes beat={script.beats.find((b) => b.id === id)!} entry={entry} index={script.beats.findIndex((b) => b.id === id)} script={script} data={data} run={run} sounds={sounds} />
         }}
       </Review>
     </>
   )
 }
 
-function BeatScenes({ beat, entry, index, script, data, run }: { beat: BeatView; entry: Entry; index: number; script: ScriptView; data: Data; run: Run }) {
+function BeatScenes({ beat, entry, index, script, data, run, sounds }: { sounds: Sound[]; beat: BeatView; entry: Entry; index: number; script: ScriptView; data: Data; run: Run }) {
   const group = `${beat.id}-scenes`
   // Còn chữ chưa lưu từ lần trước thì mở sẵn khung sửa để chủ kênh thấy.
   const [editing, setEditing] = useState(() => hasKept(group))
@@ -78,8 +82,8 @@ function BeatScenes({ beat, entry, index, script, data, run }: { beat: BeatView;
             <div className="scenes">
               {current.scenes.map((s, n) => (
                 <div key={s.id}>
-                  <Frame scene={s} beat={beat} script={script} data={data} />
-                  {editing && <SceneEditor group={group} scene={s} index={n} count={current.scenes.length} script={script} data={data} save={save} />}
+                  <Frame scene={s} beat={beat} script={script} data={data} sounds={sounds} />
+                  {editing && <SceneEditor group={group} scene={s} index={n} count={current.scenes.length} beat={beat} sounds={sounds} script={script} data={data} save={save} />}
                 </div>
               ))}
             </div>
@@ -89,7 +93,7 @@ function BeatScenes({ beat, entry, index, script, data, run }: { beat: BeatView;
         {proposal && (
           <div className="proposal">
             <h3>Đề xuất mới của AI</h3>
-            <div className="scenes">{proposal.scenes.map((s) => <Frame key={s.id} scene={s} beat={beat} script={script} data={data} />)}</div>
+            <div className="scenes">{proposal.scenes.map((s) => <Frame key={s.id} scene={s} beat={beat} script={script} data={data} sounds={sounds} />)}</div>
             <button className="main" onClick={() => runSettled(run, [group], (d) => api.acceptScenes(d, beat.id, proposal.id))}>Nhận</button> <button onClick={() => run((d) => api.declineScenes(d, beat.id, proposal.id))}>Từ chối</button>
           </div>
         )}
@@ -109,7 +113,7 @@ function BeatScenes({ beat, entry, index, script, data, run }: { beat: BeatView;
 }
 
 /** `only`: chỉ hiện các câu này; `tall`: khung dọc 9:16. */
-export function Frame({ scene, beat, script, data, tall, only }: { scene: Scene; beat: BeatView; script: ScriptView; data: Data; tall?: boolean; only?: string[] }) {
+export function Frame({ scene, beat, script, data, tall, only, sounds }: { sounds?: Sound[]; scene: Scene; beat: BeatView; script: ScriptView; data: Data; tall?: boolean; only?: string[] }) {
   const nameOf = (slug: string) => script.cast.find((c) => c.slug === slug)?.name ?? slug
   return (
     <figure className={tall ? 'frame tall' : 'frame'}>
@@ -129,6 +133,7 @@ export function Frame({ scene, beat, script, data, tall, only }: { scene: Scene;
         })}
         {scene.actors.some((a) => a.action) && <small>{scene.actors.filter((a) => a.action).map((a) => `${nameOf(a.character)}: ${a.action}`).join('; ')}</small>}
         {scene.motion && <small>Chuyển động: {scene.motion}</small>}
+        {sounds && scene.sounds?.map((cue, i) => <small key={i}>Tiếng: {soundName(sounds, cue.sound)}, {cueText(cue, beat).toLowerCase()}</small>)}
       </figcaption>
     </figure>
   )
@@ -140,9 +145,38 @@ function Puppet({ actor, name, data }: { actor: SceneActor; name: string; data: 
   return file ? <img src={media(file)} alt={`${name}, ${mood}`} /> : <span className="shadow"><b>{name}</b>{mood}</span>
 }
 
+const soundName = (sounds: Sound[], id: string) => sounds.find((s) => s.id === id)?.name ?? 'tiếng đã bỏ khỏi kho'
+const cut = (text: string) => (text.length > 40 ? `${text.slice(0, 40)}…` : text)
+const cueText = ({ lineId, at }: SceneSound, { lines }: BeatView) =>
+  lineId ? `${at === 'end' ? 'Sau câu' : 'Cùng câu'} “${cut(lines.find((l) => l.id === lineId)?.text ?? '')}”` : 'Đầu cảnh'
+
+/** Chọn tiếng và lúc nó vang lên. Độ to và vị trí chính xác thì chỉnh ở tab Dựng video. */
+function CueRow({ cue, scene, beat, sounds, change, remove }: { cue: SceneSound; scene: Scene; beat: BeatView; sounds: Sound[]; change: (cue: SceneSound) => void; remove: () => void }) {
+  const { lineId, at, ...rest } = cue
+  return (
+    <div className="cue">
+      <select aria-label="Tiếng động" value={cue.sound} onChange={(e) => change({ ...cue, sound: e.target.value })}>
+        {!sounds.some((s) => s.id === cue.sound) && <option value={cue.sound}>{soundName(sounds, cue.sound)}</option>}
+        {(Object.keys(SOUND_KINDS) as SoundKind[]).map((kind) => sounds.some((s) => s.kind === kind) && (
+          <optgroup key={kind} label={SOUND_KINDS[kind]}>{sounds.filter((s) => s.kind === kind).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>
+        ))}
+      </select>
+      <select aria-label="Vang lên lúc nào" value={lineId ? `${at ?? 'start'}:${lineId}` : ''} onChange={(e) => {
+        const [when, ...id] = e.target.value.split(':')
+        change(e.target.value ? { ...rest, lineId: id.join(':'), at: when as 'start' | 'end' } : rest)
+      }}>
+        <option value="">Đầu cảnh</option>
+        {scene.lineIds.flatMap((id) => (['start', 'end'] as const).map((when) => <option key={when + id} value={`${when}:${id}`}>{cueText({ sound: '', lineId: id, at: when }, beat)}</option>))}
+      </select>
+      <button aria-label="Bỏ tiếng này" onClick={remove}>✕</button>
+    </div>
+  )
+}
+
 const cleanList = (text: string) => text.split(',').map((p) => p.trim()).filter(Boolean)
 
-function SceneEditor({ group, scene, index, count, script, data, save }: {
+function SceneEditor({ group, scene, index, count, beat, sounds, script, data, save }: {
+  beat: BeatView; sounds: Sound[]
   group: string; scene: Scene; index: number; count: number; script: ScriptView; data: Data; save: (edit: (scenes: Scene[]) => Scene[]) => Promise<boolean>
 }) {
   const patch = (change: Partial<Scene> | ((s: Scene) => Partial<Scene>)) =>
@@ -161,7 +195,12 @@ function SceneEditor({ group, scene, index, count, script, data, save }: {
           <button aria-label="Bỏ nhân vật này" onClick={() => patch((s) => ({ actors: s.actors.filter((x, k) => k !== i || x.character !== a.character) }))}>✕</button>
         </div>
       ))}
+      {scene.sounds?.map((cue, i) => (
+        <CueRow key={i} cue={cue} scene={scene} beat={beat} sounds={sounds} change={(next) => patch((s) => ({ sounds: s.sounds?.map((x, k) => (k === i ? next : x)) }))}
+          remove={() => patch((s) => ({ sounds: s.sounds?.filter((_, k) => k !== i) }))} />
+      ))}
       <div className="line">
+        <button disabled={!sounds.length || (scene.sounds?.length ?? 0) >= 6} title={sounds.length ? undefined : 'Kho chưa có âm thanh. Thêm ở tab Kho'} onClick={() => patch((s) => ({ sounds: [...(s.sounds ?? []), { sound: sounds[0]!.id }] }))}>+ Tiếng động</button>
         <button disabled={scene.actors.length >= 4} onClick={() => patch((s) => ({ actors: [...s.actors, { character: script.cast.at(-1)!.slug, expression: 'tinh-bo', position: 'center' }] }))}>+ Nhân vật</button>
         <button disabled={index === 0 || !scene.lineIds.length} onClick={() => save((scenes) => moveLine(scenes, scenes.findIndex((s) => s.id === scene.id), -1))}>Câu đầu ← cảnh trước</button>
         <button disabled={index === count - 1 || !scene.lineIds.length} onClick={() => save((scenes) => moveLine(scenes, scenes.findIndex((s) => s.id === scene.id), 1))}>Câu cuối → cảnh sau</button>
@@ -200,7 +239,7 @@ function NeedsList({ detail: { needs, script }, data, act }: { detail: EpisodeDe
         {backgrounds.map((b) => <li key={b.description}>Nền <b>{b.description}</b> <span className="dim">{beatNumbers(b.beatIds)}</span></li>)}
         {props.map((p) => <li key={p.description}>Đạo cụ <b>{p.description}</b> <span className="dim">{beatNumbers(p.beatIds)}</span></li>)}
       </ul>
-      {(backgrounds.length > 0 || props.length > 0) && <p className="dim">Thêm và duyệt nền, đạo cụ ở tab Kho hình. Đặt tên đúng như trên đây.</p>}
+      {(backgrounds.length > 0 || props.length > 0) && <p className="dim">Thêm và duyệt nền, đạo cụ ở tab Kho. Đặt tên đúng như trên đây.</p>}
     </section>
   )
 }

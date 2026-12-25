@@ -86,6 +86,15 @@ export const SceneActorSchema = z.object({
   action: z.string().optional(),
 })
 export type SceneActor = z.infer<typeof SceneActorSchema>
+/** Tiếng động của cảnh. Không có `lineId` là đầu cảnh; `at: 'end'` là ngay khi đọc xong câu. */
+export const SceneSoundSchema = z.object({
+  /** id trong kho âm thanh. */
+  sound: z.string(),
+  lineId: z.string().optional(),
+  at: z.enum(['start', 'end']).optional(),
+  volume: z.number().min(0).max(2).optional(),
+})
+export type SceneSound = z.infer<typeof SceneSoundSchema>
 export const SceneSchema = z.object({
   id: z.string(),
   background: z.string(),
@@ -93,6 +102,7 @@ export const SceneSchema = z.object({
   actors: z.array(SceneActorSchema),
   lineIds: z.array(z.string()),
   motion: z.string().optional(),
+  sounds: z.array(SceneSoundSchema).optional(),
 })
 export type Scene = z.infer<typeof SceneSchema>
 export const SceneInputSchema = SceneSchema.omit({ id: true })
@@ -127,7 +137,30 @@ export const ShortsSchema = z.object({ rev: z.number(), shorts: z.array(ShortSch
 export type Shorts = z.infer<typeof ShortsSchema>
 export interface ShortsView { rev: number; shorts: (Short & { seconds: number; missing: number; approved: boolean; stale: boolean })[] }
 
-export interface EpisodeDetail { episode: Episode; research: Research; script: ScriptView | null; board: BoardView; needs: Needs; shorts: ShortsView }
+export const POINT_KINDS = {
+  hook: 'Mở đầu', conflict: 'Mâu thuẫn', pace: 'Nhịp', repeat: 'Lặp ý', punchline: 'Câu chốt', history: 'Sai sử', picture: 'Hình', sound: 'Tiếng', other: 'Khác',
+} as const
+export type PointKind = keyof typeof POINT_KINDS
+/** Một góp ý cho cả tập. Chủ kênh đặt `decision`; agent sửa xong thì ghi `reply`. */
+export const StoryPointSchema = z.object({
+  id: z.string(),
+  kind: z.enum(Object.keys(POINT_KINDS) as [PointKind, ...PointKind[]]),
+  beatId: z.string().optional(),
+  lineIds: z.array(z.string()).optional(),
+  problem: z.string(),
+  suggestion: z.string(),
+  decision: z.enum(['open', 'fix', 'skip']),
+  reply: z.string().optional(),
+})
+export type StoryPoint = z.infer<typeof StoryPointSchema>
+export const PointInputSchema = StoryPointSchema.omit({ id: true, decision: true, reply: true })
+export type PointInput = z.infer<typeof PointInputSchema>
+export const StoryReviewSchema = z.object({ id: z.string(), at: z.string(), basis: z.string(), summary: z.string(), points: z.array(StoryPointSchema) })
+export const StoryReviewsSchema = z.object({ rev: z.number(), reviews: z.array(StoryReviewSchema) })
+export type StoryReviews = z.infer<typeof StoryReviewsSchema>
+export interface StoryReviewsView { rev: number; reviews: (Omit<z.infer<typeof StoryReviewSchema>, 'basis'> & { stale: boolean })[] }
+
+export interface EpisodeDetail { episode: Episode; research: Research; script: ScriptView | null; board: BoardView; needs: Needs; shorts: ShortsView; review: StoryReviewsView }
 
 export function lineSeconds(text: string, { secondsPerWord, pauseSeconds }: Pick<Profile, 'secondsPerWord' | 'pauseSeconds'>): number {
   const words = text.split(/\s+/).filter(Boolean).length

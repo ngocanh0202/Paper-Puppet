@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { imageKey, placeOf } from '../../shared/draw.ts'
 import { EFFECTS, type EffectName } from '../../shared/motion.ts'
-import type { Sound } from '../../shared/sound.ts'
+import type { Sound, SoundsView } from '../../shared/sound.ts'
 import { clipEnd, type Clip, type ClipFields, type Overlap, type Place, type Timeline } from '../../shared/timeline.ts'
 import type { VideoAssets } from '../../shared/voice.ts'
 import type { Act, Data } from '../App.tsx'
 import { api, media } from '../api.ts'
+import { NewSound, SoundCard, useSoundSearch } from '../sounds.tsx'
 import { addClip, findClip, isSounding, placeClip, setClip, unlockClip, type Make } from './edits.ts'
 import type { Player } from './player.ts'
 
@@ -13,7 +14,7 @@ const TITLE: Record<Clip['track'], string> = { background: 'Cảnh nền', prop:
 
 export interface InspectorProps {
   timeline: Timeline; selected: string | null; save: (make: Make) => void; act: Act; data: Data; assets: VideoAssets
-  player: Player; size: { width: number; height: number }; sounds: Sound[]; overlaps: Overlap[]; onSounds: (all: Sound[]) => void; select: (id: string) => void
+  player: Player; size: { width: number; height: number }; sounds: Sound[]; overlaps: Overlap[]; onSounds: (all: SoundsView) => void; select: (id: string) => void
   /** File tiếng vừa kéo từ Explorer vào timeline. */
   dropped: File | null; onDropped: () => void
 }
@@ -105,6 +106,7 @@ function Effects({ clip, save }: { clip: Clip; save: (effects: Clip['effects']) 
 
 function Nothing({ timeline, overlaps, sounds, onSounds, act, save, player, select, size, dropped, onDropped }: InspectorProps) {
   const tall = size.height > size.width
+  const { found, box } = useSoundSearch('video', sounds)
   return (
     <>
       <h2>Chưa chọn khối nào</h2>
@@ -119,53 +121,14 @@ function Nothing({ timeline, overlaps, sounds, onSounds, act, save, player, sele
         }}>{o.message}</button>)}
       </>}
       <h2>Kho âm thanh</h2>
-      {sounds.map((s) => (
-        <div key={s.id} className="sound">
-          <b>{s.name}</b><small className="dim">{s.license}, {s.source}</small>
-          {s.nonCommercial && <small className="warning">Không được phép kiếm tiền</small>}
-          <audio controls preload="none" src={media(s.file)} />
+      {box}
+      {found.map((s) => (
+        <SoundCard key={s.id} sound={s}>
           {!tall && <button onClick={() => save((t) => addClip(t, 'sound', player.time, { ref: s.id, duration: s.seconds, volume: s.seconds > 15 ? 0.2 : 1 }))}>Thêm vào đầu phát</button>}
-        </div>
+        </SoundCard>
       ))}
       <NewSound key={dropped ? `${dropped.name}${dropped.lastModified}` : ''} act={act} onSounds={onSounds} dropped={dropped} onDone={onDropped} />
     </>
-  )
-}
-
-function NewSound({ act, onSounds, dropped, onDone }: { act: Act; onSounds: (all: Sound[]) => void; dropped: File | null; onDone: () => void }) {
-  const [file, setFile] = useState<File | null>(dropped)
-  const [about, setAbout] = useState({ name: dropped?.name.replace(/\.\w+$/, '') ?? '', source: '', license: '' })
-  const form = useRef<HTMLDetailsElement>(null)
-  useEffect(() => { if (dropped) form.current?.scrollIntoView({ block: 'nearest' }) }, [dropped])
-  const [busy, setBusy] = useState(false)
-  const text = (key: keyof typeof about, label: string, placeholder: string) => (
-    <label>{label}<input value={about[key]} placeholder={placeholder} onChange={(e) => setAbout({ ...about, [key]: e.target.value })} /></label>
-  )
-  return (
-    <details ref={form} open={dropped ? true : undefined}>
-      <summary>Thêm nhạc hoặc tiếng động</summary>
-      <form onSubmit={async (e) => {
-        e.preventDefault()
-        setBusy(true)
-        if (await act(async () => onSounds(await api.addSound(file!, about)))) {
-          setFile(null)
-          setAbout({ name: '', source: '', license: '' })
-          onDone()
-        }
-        setBusy(false)
-      }}>
-        <label className="file">{file?.name ?? 'Chọn file'}<input type="file" accept="audio/*" onChange={(e) => {
-          const picked = e.target.files?.[0]
-          if (!picked) return
-          setFile(picked)
-          if (!about.name) setAbout({ ...about, name: picked.name.replace(/\.\w+$/, '') })
-        }} /></label>
-        {text('name', 'Tên', 'Trống trận')}
-        {text('source', 'Nguồn', 'Đường dẫn hoặc tên người làm')}
-        {text('license', 'Giấy phép', 'CC0, tự thu')}
-        <button disabled={busy || !file || Object.values(about).some((v) => !v.trim())}>{busy ? 'Đang thêm' : 'Thêm vào kho'}</button>
-      </form>
-    </details>
   )
 }
 

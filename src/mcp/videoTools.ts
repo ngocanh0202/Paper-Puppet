@@ -1,3 +1,4 @@
+import { SOUND_KINDS, SoundKindSchema, findSounds, type SoundsView } from '../shared/sound.ts'
 import { readFile } from 'node:fs/promises'
 import { extname, isAbsolute } from 'node:path'
 import { z } from 'zod'
@@ -85,10 +86,17 @@ export function addVideoTools(tool: Tool, { get, post, upload }: Api): void {
     if (!isAbsolute(path) || !AUDIO.includes(extname(path).toLowerCase())) throw new Error(`Cần đường dẫn tuyệt đối tới file ${AUDIO.join(', ')}`)
     return readFile(path).catch(() => { throw new Error(`Không đọc được file ${path}`) })
   }
-  tool('list_sounds', 'Kho nhạc và tiếng động: id, độ dài, nguồn, giấy phép.', {}, true, () => get('/api/sounds'))
-  tool('add_sound', `Thêm nhạc hoặc tiếng động có sẵn trên máy này vào kho (${AUDIO.join(', ')}). Tối đa 10 phút và 20 MB. Đưa vào video bằng edit_timeline: track sound, ref là id.`, {
-    path: Id.describe('Đường dẫn tuyệt đối tới file'), name: Id, source: Id.describe('Lấy từ đâu: đường dẫn hoặc tên người làm'), license: Id.describe('Giấy phép đúng như trang nguồn ghi, ví dụ CC0'),
-  }, false, async ({ path, ...about }) => (await upload(`/api/sounds?${new URLSearchParams(about)}`, await readAudio(path))).at(-1))
+  tool('list_sounds', 'Kho nhạc và tiếng động: id, tên, nhóm, mô tả, độ dài, giấy phép. Bạn không nghe được nên chọn theo mô tả. Tìm theo tên và mô tả, không cần gõ dấu.', {
+    text: z.string().optional(), kind: SoundKindSchema.optional().describe(Object.entries(SOUND_KINDS).map(([k, v]) => `${k}: ${v}`).join(', ')),
+  }, true, async ({ text = '', kind }) => {
+    const { rev, sounds }: SoundsView = await get('/api/sounds')
+    return { rev, sounds: findSounds(sounds, text, kind).map(({ file, createdAt, ...s }) => s) }
+  })
+  tool('add_sound', `Thêm nhạc hoặc tiếng động có sẵn trên máy này vào kho (${AUDIO.join(', ')}). Tối đa 10 phút và 20 MB. Đưa vào video bằng sounds của cảnh (propose_scenes), hoặc edit_timeline: track sound, ref là id.`, {
+    path: Id.describe('Đường dẫn tuyệt đối tới file'), name: Id,
+    description: z.string().describe('Nghe thấy gì, hợp lúc nào. Bạn không nghe được: chép từ trang nguồn hoặc hỏi chủ kênh, đừng đoán'), kind: SoundKindSchema,
+    source: Id.describe('Lấy từ đâu: đường dẫn hoặc tên người làm'), license: Id.describe('Giấy phép đúng như trang nguồn ghi, ví dụ CC0'),
+  }, false, async ({ path, ...about }) => (await upload(`/api/sounds?${new URLSearchParams(about)}`, await readAudio(path))).sounds.at(-1))
   tool('add_voice_file', `Thêm một file tiếng có sẵn trên máy này làm bản thu của một câu (${AUDIO.join(', ')}). Tối đa 60 giây và 20 MB.`, {
     slug: Slug, lineId: Id, path: Id.describe('Đường dẫn tuyệt đối tới file'),
   }, false, async ({ slug, lineId, path }) => {
