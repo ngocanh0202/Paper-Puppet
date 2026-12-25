@@ -129,6 +129,20 @@ begin
   end;
 end;
 
+{ App vừa đóng để cập nhật có thể mất vài giây mới tắt hẳn. Còn chạy thì Windows giữ file của nó. }
+procedure WaitForApp(const Exe: String);
+var
+  Tries: Integer;
+begin
+  for Tries := 1 to 60 do
+  try
+    TFileStream.Create(Exe, fmOpenReadWrite or fmShareExclusive).Free;
+    Exit;
+  except
+    Sleep(500);
+  end;
+end;
+
 { Dời cả thư mục server cũ đi trước khi chép: bản mới không lẫn file cũ, và hỏng giữa chừng thì còn bản cũ để trả lại. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
@@ -148,6 +162,7 @@ begin
     Result := 'Thư mục này có sẵn một thư mục "server" không phải của Paper Puppet. Hãy quay lại chọn nơi khác để cài.';
     Exit;
   end;
+  WaitForApp(ExpandConstant('{app}\Paper Puppet.exe'));
   DelTree(Server + '.old', True, True, True);
   for Tries := 1 to 20 do
   begin

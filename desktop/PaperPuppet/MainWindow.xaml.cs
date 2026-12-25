@@ -445,7 +445,7 @@ public sealed partial class MainWindow : Window
             try { Program.HandOver(installer); }
             catch (Exception x) { File.AppendAllText(Places.Log, $"Không chạy được bộ cài: {x.Message}\n"); }
         }
-        AppWindow.Destroy();
+        // Đừng hủy cửa sổ trước: hủy cửa sổ cuối là WinUI tự dọn, gọi Exit sau đó thì app chết ở 0xC0000005.
         Application.Current.Exit();
     }
 

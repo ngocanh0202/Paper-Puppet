@@ -88,11 +88,13 @@ jobs:
           $env:PAPER_PUPPET_UPDATES = 'http://127.0.0.1:4398'
           $feed = Start-Process node '--import', 'tsx', 'tests/fakeGithub.ts', ".out\Paper-Puppet-Setup-$env:VERSION.exe", '99.0.0', '4398' -PassThru
           $old = Start-Process "$app\Paper Puppet.exe" -PassThru
+          $null = $old.Handle # giữ lại để đọc được mã thoát
           function Wait-For($What, $Seconds, $Check) { foreach ($i in 1..$Seconds) { Start-Sleep 1; try { if (& $Check) { return } } catch { } }; Get-Content "$env:RUNNER_TEMP\pup\logs\server.log" -Tail 20; throw "Đợi $Seconds giây mà $What" }
           Wait-For 'app chưa thấy bản mới' 60 { (Invoke-RestMethod http://127.0.0.1:4310/api/status).update.version -eq '99.0.0' }
           "bản cũ" | Set-Content "$app\server\file-cu.txt"
           Invoke-RestMethod http://127.0.0.1:4310/api/update/install -Method Post -ContentType application/json -Body '{}' | Out-Null
           Wait-For 'app không tự đóng để cập nhật' 60 { $old.HasExited }
+          if ($old.ExitCode) { throw "App bị lỗi lúc đóng, mã $($old.ExitCode)" }
           Wait-For 'app không tự mở lại sau khi cập nhật' 120 { (Get-Process 'Paper Puppet' | Where-Object Id -NE $old.Id) -and (Invoke-RestMethod http://127.0.0.1:4310/api/status).version -eq $env:VERSION }
           if ((Test-Path "$app\server\file-cu.txt") -or (Test-Path "$app\server.old")) { Get-ChildItem $app; Get-Content "$env:RUNNER_TEMP\pup\logs\update.log" | Select-String -NotMatch 'Dest filename|Time stamp|Installing the file|Successfully installed|-- File entry|Dest file' | Select-Object -Last 80; throw 'App mở lại mà còn file của bản cũ' }
           Get-Process 'Paper Puppet' | Stop-Process -Force
