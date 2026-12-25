@@ -136,6 +136,27 @@ function followLines(scenes: Scene[]): Scene[] {
   })
 }
 
+/** Thêm một cảnh trống lời ở cuối, giống cảnh trước nhưng không chép tiếng động. */
+export function newScene(scenes: Scene[], id: string): Scene[] {
+  const { sounds, ...last } = scenes.at(-1)!
+  return [...scenes, { ...last, id, lineIds: [] }]
+}
+
+/** Bỏ một cảnh; câu của nó, kèm tiếng gắn vào câu, sang cảnh ngay trước, hoặc ngay sau nếu nó đứng đầu. */
+export function dropScene(scenes: Scene[], id: string): Scene[] {
+  const at = scenes.findIndex((s) => s.id === id)
+  const gone = scenes[at]
+  if (!gone || scenes.length === 1) return scenes
+  const home = scenes[at - 1] ?? scenes[at + 1]!
+  const cues = [...(home.sounds ?? []), ...(gone.sounds ?? []).filter((c) => c.lineId !== undefined)]
+  const lineIds = at ? [...home.lineIds, ...gone.lineIds] : [...gone.lineIds, ...home.lineIds]
+  return scenes.filter((s) => s !== gone).map((s) => (s === home ? { ...s, lineIds, ...(cues.length && { sounds: cues }) } : s))
+}
+
+/** Những trường khác với lúc mở mẫu sửa. */
+export const changedFields = <T extends object>(opened: T, now: T): Partial<T> =>
+  Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== opened[k as keyof T])) as Partial<T>
+
 /** Đưa câu cuối sang cảnh sau (step 1) hoặc câu đầu về cảnh trước (step -1). */
 export function moveLine(scenes: Scene[], from: number, step: 1 | -1): Scene[] {
   const next = scenes.map((s) => ({ ...s, lineIds: [...s.lineIds] }))

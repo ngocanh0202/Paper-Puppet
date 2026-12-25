@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { clipEnd, forShort, sceneSeconds, type TimelineScene } from '../src/shared/timeline.ts'
-import { fitLines, moveLine } from '../src/web/script/drafts.ts'
+import { ClipPatchSchema, clipEnd, forShort, sceneSeconds, type TimelineScene } from '../src/shared/timeline.ts'
+import { changedFields, dropScene, fitLines, moveLine, newScene } from '../src/web/script/drafts.ts'
+import { duplicateClip, splitClip } from '../src/web/video/edits.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { sound } from './sounds.ts'
 
@@ -80,4 +81,45 @@ test('trên trang: chuyển câu sang cảnh khác thì tiếng đi theo; câu m
   const gone = fitLines(scenes, ['a', 'c'])
   expect(gone[0]!.sounds).toEqual([{ sound: 'x' }, { sound: 'nền' }])
   expect(gone[1]).not.toHaveProperty('sounds')
+})
+
+test('cắt đôi và nhân bản được khối tiếng của cảnh', async () => {
+  await kit.board.propose(kit.slug, beat, [scene(ids, { sounds: [{ sound: clash, lineId: ids[1] }] })])
+  let t = await build()
+  const cue = () => sounds(t.scenes[0]!)[0]!
+  t = (await kit.timeline.edit(kit.slug, duplicateClip(t, cue().id).map((p) => ClipPatchSchema.parse(p)), t.rev, 'owner')).timeline
+  t = (await kit.timeline.edit(kit.slug, splitClip(t, cue().id, cue().start + 0.2).map((p) => ClipPatchSchema.parse(p)), t.rev, 'owner')).timeline
+  expect(sounds(t.scenes[0]!)).toHaveLength(3)
+})
+
+test('tiếng ngắn hơn một khung hình: timeline dựng xong vẫn đọc lại được', async () => {
+  const tick = (await kit.sounds.add(sound([0.02, 0.5]), { name: 'Tách', source: 'tự làm', license: 'CC0' })).at(-1)!.id
+  await kit.board.propose(kit.slug, beat, [scene(ids, { sounds: [{ sound: tick }] })])
+  await build()
+  expect((await kit.timeline.get(kit.slug))!.timeline.scenes).toHaveLength(1)
+})
+
+test('short: tiếng ngắn phát hết dù câu ngay sau hoặc câu mở đầu bị bỏ', async () => {
+  const gong = (await kit.sounds.add(sound([3, 0.5]), { name: 'Cồng', source: 'tự làm', license: 'CC0' })).at(-1)!.id
+  await kit.board.propose(kit.slug, beat, [scene(ids, { sounds: [{ sound: gong, lineId: ids[0], at: 'end' }, { sound: clash }] })])
+  const t = await build()
+  expect(sounds(forShort(t, [ids[0]!]).scenes[0]!).find((c) => c.ref === gong)!.duration).toBeCloseTo(3)
+  expect(sounds(forShort(t, [ids[1]!]).scenes[0]!)).toMatchObject([{ ref: clash, start: 0, duration: expect.closeTo(0.5) }])
+})
+
+test('trên trang: thêm cảnh không chép tiếng; bỏ cảnh thì tiếng theo câu sang cảnh bên', () => {
+  const s = (id: string, lineIds: string[], sounds?: object[]) => ({ id, background: 'a', props: [], actors: [], lineIds, ...(sounds && { sounds }) }) as never
+  const scenes = [s('1', ['a']), s('2', ['b'], [{ sound: 'x', lineId: 'b' }, { sound: 'nền' }])]
+  const added = fitLines(newScene(scenes, '3'), ['a', 'b'])
+  expect(added.map((x) => x.sounds)).toEqual([undefined, [{ sound: 'x', lineId: 'b' }, { sound: 'nền' }], undefined])
+  for (const [id, home] of [['2', '1'], ['1', '2']] as const) {
+    const [left, ...rest] = fitLines(dropScene(scenes, id), ['a', 'b'])
+    expect([left!.id, left!.lineIds, rest]).toEqual([home, ['a', 'b'], []])
+    expect(left!.sounds).toContainEqual({ sound: 'x', lineId: 'b' })
+  }
+  expect(dropScene(scenes, '2')[0]!.sounds).toEqual([{ sound: 'x', lineId: 'b' }])
+})
+
+test('mẫu sửa chỉ gửi chỗ người dùng đã đổi so với lúc mở', () => {
+  expect(changedFields({ name: 'A', description: 'cũ' }, { name: 'B', description: 'cũ' })).toEqual({ name: 'B' })
 })

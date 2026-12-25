@@ -6,7 +6,7 @@ import { useLive } from '../useLive.ts'
 import { api, media } from '../api.ts'
 import { DraftText, Status, runSettled, type Run } from './common.tsx'
 import { Review } from './Review.tsx'
-import { fitLines, hasKept, moveLine, settle } from './drafts.ts'
+import { dropScene, fitLines, hasKept, moveLine, newScene, settle } from './drafts.ts'
 
 const POSITIONS = { left: 'Trái', center: 'Giữa', right: 'Phải' }
 const NEEDS = 'can-ve'
@@ -87,7 +87,7 @@ function BeatScenes({ beat, entry, index, script, data, run, sounds }: { sounds:
                 </div>
               ))}
             </div>
-            {editing && <button disabled={current.scenes.length >= 12} onClick={() => save((scenes) => [...scenes, { ...scenes.at(-1)!, id: crypto.randomUUID().slice(0, 8), lineIds: [] }])}>+ Thêm cảnh</button>}
+            {editing && <button disabled={current.scenes.length >= 12} onClick={() => save((scenes) => newScene(scenes, crypto.randomUUID().slice(0, 8)))}>+ Thêm cảnh</button>}
           </div>
         )}
         {proposal && (
@@ -197,14 +197,14 @@ function SceneEditor({ group, scene, index, count, beat, sounds, script, data, s
       ))}
       {scene.sounds?.map((cue, i) => (
         <CueRow key={i} cue={cue} scene={scene} beat={beat} sounds={sounds} change={(next) => patch((s) => ({ sounds: s.sounds?.map((x, k) => (k === i ? next : x)) }))}
-          remove={() => patch((s) => ({ sounds: s.sounds?.filter((_, k) => k !== i) }))} />
+          remove={() => patch((s) => ({ sounds: s.sounds?.filter((x, k) => k !== i || x.sound !== cue.sound || x.lineId !== cue.lineId || x.at !== cue.at) }))} />
       ))}
       <div className="line">
         <button disabled={!sounds.length || (scene.sounds?.length ?? 0) >= 6} title={sounds.length ? undefined : 'Kho chưa có âm thanh. Thêm ở tab Kho'} onClick={() => patch((s) => ({ sounds: [...(s.sounds ?? []), { sound: sounds[0]!.id }] }))}>+ Tiếng động</button>
         <button disabled={scene.actors.length >= 4} onClick={() => patch((s) => ({ actors: [...s.actors, { character: script.cast.at(-1)!.slug, expression: 'tinh-bo', position: 'center' }] }))}>+ Nhân vật</button>
         <button disabled={index === 0 || !scene.lineIds.length} onClick={() => save((scenes) => moveLine(scenes, scenes.findIndex((s) => s.id === scene.id), -1))}>Câu đầu ← cảnh trước</button>
         <button disabled={index === count - 1 || !scene.lineIds.length} onClick={() => save((scenes) => moveLine(scenes, scenes.findIndex((s) => s.id === scene.id), 1))}>Câu cuối → cảnh sau</button>
-        <button disabled={count === 1} onClick={() => save((scenes) => scenes.filter((s) => s.id !== scene.id))}>Bỏ cảnh</button>
+        <button disabled={count === 1} onClick={() => save((scenes) => dropScene(scenes, scene.id))}>Bỏ cảnh</button>
       </div>
     </div>
   )

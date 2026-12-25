@@ -42,7 +42,7 @@ Làm khi mọi ý đã có lời, trước khi chia cảnh. Sửa lời lúc nà
 ```
 
 7. ✋ Dừng. Mời chủ kênh chọn **Sửa** hoặc **Bỏ qua** ở tab Kịch bản, bước Lời, mục "Góp ý cả tập".
-8. `pup ep show <tập>`, phần `review`: chỉ làm góp ý có `decision: "fix"` và chưa có `reply`. Sửa lời thì gửi cách diễn mới (`pup ep stage`); sai sự kiện thì tra nguồn rồi `pup ep fact`. Xong thì `pup ep done <tập> <id góp ý>` với `{"reply": "đã sửa thế nào"}`.
+8. `pup ep show <tập>`, phần `review`: chỉ làm góp ý có `decision: "fix"` và chưa có `reply`. Sửa lời thì gửi cách diễn mới (`pup ep stage`); sai sự kiện thì tra nguồn rồi `pup ep fact`. Thêm, bỏ, gộp hay đổi thứ tự ý là việc của chủ kênh: nói rõ cách xếp mới rồi mời họ sửa trên trang, hoặc họ bảo làm thay thì dùng `set_beats` có `ownerSaid`. Xong thì `pup ep done <tập> <id góp ý>` với `{"reply": "đã sửa thế nào"}`.
 9. `skip` là đã quyết, đừng nêu lại ở lượt sau. `stale: true` nghĩa là lời đã đổi sau lượt góp ý: đọc lại rồi mới dựa vào nó.
 
 ## 2. Đạo diễn hình

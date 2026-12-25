@@ -23,7 +23,7 @@ function need(t: Timeline, id: string) {
   if (!found) throw new Error('Khối này không còn trong timeline. Có thể nó vừa bị xóa hoặc cảnh vừa đổi')
   return found
 }
-const fieldsOf = ({ id, track, auto, locked, kept, take, ...fields }: Clip): ClipFields => structuredClone(fields)
+const fieldsOf = ({ id, track, auto, locked, kept, take, anchor, ...fields }: Clip): ClipFields => structuredClone(fields)
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v))
 
 /** Dời khối tới giây `start` của cảnh chứa nó. Khối tự thêm kéo quá mép cảnh thì sang cảnh bên cạnh. */

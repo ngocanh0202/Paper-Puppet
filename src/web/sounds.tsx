@@ -3,6 +3,7 @@ import { SOUND_KINDS, findSounds, type Sound, type SoundAbout, type SoundKind, t
 import type { Act } from './App.tsx'
 import { api, media } from './api.ts'
 import { isAudio, useDrop } from './drop.ts'
+import { changedFields } from './script/drafts.ts'
 import { useKept } from './useKept.ts'
 import { useLive } from './useLive.ts'
 import './sounds.css'
@@ -92,10 +93,11 @@ export function NewSound({ act, onSounds, dropped, onDone }: { act: Act; onSound
 }
 
 function EditSound({ sound, rev, act, onSounds, onDone }: { sound: Sound; rev: number; act: Act; onSounds: (all: SoundsView) => void; onDone: () => void }) {
-  const [about, setAbout] = useState<Required<SoundAbout>>({ name: sound.name, description: sound.description, kind: sound.kind, source: sound.source, license: sound.license })
+  // So với lúc mở mẫu, không so với bản vừa tải lại: chỗ người khác mới sửa thì không gửi đè.
+  const [opened] = useState<Required<SoundAbout>>({ name: sound.name, description: sound.description, kind: sound.kind, source: sound.source, license: sound.license })
+  const [about, setAbout] = useState(opened)
   const [asking, setAsking] = useState(false)
-  // Chỉ gửi chỗ đã đổi, để không đè lên chỗ khác.
-  const changed = Object.fromEntries(Object.entries(about).filter(([k, v]) => v !== sound[k as keyof Sound])) as Partial<SoundAbout>
+  const changed = changedFields(opened, about)
   const run = async (work: () => Promise<SoundsView>) => { if (await act(async () => onSounds(await work()))) onDone() }
   return (
     <form className="soundform" onSubmit={(e) => {

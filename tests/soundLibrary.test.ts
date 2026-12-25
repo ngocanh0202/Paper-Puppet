@@ -100,6 +100,16 @@ test('bộ tiếng có sẵn: chép vào kho một lần, không dựng lại th
   expect((await kit.sounds.list()).map((s) => s.name)).toEqual(['Tên tôi đặt'])
 })
 
+test('chép bộ tiếng bị ngắt giữa chừng: lần sau chép tiếp; một file hỏng không chặn các file sau', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'pup-pack-'))
+  const entry = (slug: string) => ({ slug, file: `${slug}.wav`, name: slug, description: 'mô tả', kind: 'battle', source: 'https://example.org', license: 'CC0' })
+  for (const slug of ['a', 'c']) await writeFile(join(folder, `${slug}.wav`), sound([0.2, 0.5]))
+  await writeFile(join(folder, 'pack.json'), JSON.stringify(['a', 'b', 'c'].map(entry)))
+  await kit.store.saveMedia('library/sounds/pack-a.wav', sound([0.2, 0.5])) // app tắt trước khi kịp ghi sounds.json
+  await expect(kit.sounds.installPack(folder)).rejects.toThrow('b')
+  expect((await kit.sounds.list()).map((s) => s.name)).toEqual(['a', 'c'])
+})
+
 test('bộ tiếng đi kèm app: file nào cũng có, chỉ CC0, đủ mô tả và nguồn', async () => {
   const folder = new URL('../assets/sounds/', import.meta.url)
   const pack = PackSchema.parse(JSON.parse(await readFile(new URL('pack.json', folder), 'utf8')))

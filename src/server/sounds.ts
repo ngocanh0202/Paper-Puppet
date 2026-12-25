@@ -32,10 +32,13 @@ export class SoundService {
   async installPack(folder: string): Promise<void> {
     const pack = PackSchema.parse(JSON.parse(await readFile(join(folder, 'pack.json'), 'utf8')))
     const known = new Set((await this.all()).map((s) => s.id))
+    const failed: string[] = []
     for (const { slug, file, ...about } of pack) {
       const id = `pack-${slug}`
-      if (!known.has(id)) await this.save(id, await readFile(join(folder, file)), check(about))
+      if (known.has(id)) continue
+      await readFile(join(folder, file)).then((audio) => this.save(id, audio, check(about))).catch((e: Error) => failed.push(`${slug}: ${e.message}`))
     }
+    if (failed.length) throw new Error(failed.join('; '))
   }
 
   edit(id: string, change: Partial<SoundAbout>, rev: number): Promise<SoundsView> {
@@ -53,7 +56,9 @@ export class SoundService {
   private async save(id: string, audio: Buffer, about: ReturnType<typeof check>): Promise<void> {
     const { wav, seconds } = await toSound(audio)
     const sound: Sound = { id, ...about, file: `library/sounds/${id}.wav`, seconds, createdAt: new Date().toISOString() }
-    await this.store.saveMedia(sound.file, wav)
+    await this.store.saveMedia(sound.file, wav).catch((e) => {
+      if (e.code !== 'EEXIST') throw e // lần chép trước bị ngắt ngay sau khi ghi file này
+    })
     await mutate(this.store, PATH, SoundsSchema, ({ sounds }) => { if (!sounds.some((s) => s.id === id)) sounds.push(sound) }, { rev: 0, sounds: [] })
   }
 

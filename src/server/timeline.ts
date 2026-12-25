@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { NARRATOR, type BoardView, type Scene, type ScriptView } from '../shared/episode.ts'
 import {
-  BED_SECONDS, TimelineSceneSchema, TimelineSchema, arrange, findOverlaps, totalSeconds, withFill,
+  BED_SECONDS, FRAME, TimelineSceneSchema, TimelineSchema, arrange, findOverlaps, totalSeconds, withFill,
   type Clip, type ClipFields, type ClipPatch, type Effect, type Overlap, type Place, type Timeline, type TimelineScene, type TimelineView, type Track,
 } from '../shared/timeline.ts'
 import type { Sound } from '../shared/sound.ts'
@@ -196,7 +196,7 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const found = sounds.find((s) => s.id === sound)
     if (!found || (lineId && !lines.some((l) => l.lineId === lineId))) continue
     const { seconds } = found
-    add('sound', sound, { duration: seconds, volume: volume ?? (seconds > BED_SECONDS ? VOLUME.bed : VOLUME.hit), anchor: { ...(lineId && { lineId }), at, seconds } }, `${sound}.${lineId ?? ''}.${at}`)
+    add('sound', sound, { duration: Math.max(FRAME, seconds), volume: volume ?? (seconds > BED_SECONDS ? VOLUME.bed : VOLUME.hit), anchor: { ...(lineId && { lineId }), at, seconds } }, `${sound}.${lineId ?? ''}.${at}`)
   }
   return { id: scene.id, beatId, tail, clips, removed: [], locked: [], kept: [] }
 }

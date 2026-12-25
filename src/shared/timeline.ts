@@ -215,7 +215,9 @@ function shortScene(scene: TimelineScene, wanted: Set<string>): TimelineScene | 
     // Tiếng của câu bị bỏ thì bỏ theo, trừ khi đã có người tự đặt lại chỗ của nó.
     if (clip.anchor?.lineId && !wanted.has(clip.anchor.lineId) && isFree(clip, 'start')) return []
     const start = at(clip.start)
-    const stop = clip.track === 'sound' ? at(clipEnd(clip)) : Math.min(end, at(clipEnd(clip)))
+    // Tiếng ngắn của cảnh phát hết, dù phần lời bên dưới nó bị cắt.
+    const whole = clip.anchor && clip.anchor.seconds <= BED_SECONDS
+    const stop = whole ? start + clip.duration : clip.track === 'sound' ? at(clipEnd(clip)) : Math.min(end, at(clipEnd(clip)))
     if (stop - start < FRAME / 2) return []
     const effects = clip.effects.flatMap((e): Effect[] => {
       const from = at(clip.start + e.start) - start
