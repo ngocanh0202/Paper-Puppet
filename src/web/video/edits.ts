@@ -1,0 +1,157 @@
+import { FRAME, arrange, clipEnd, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track } from '../../shared/timeline.ts'
+
+const SNAP_PX = 8
+/** Dời khối hình sát cuối cảnh thì vẫn chừa lại bấy nhiêu giây để còn nhìn thấy. */
+const LEAST = 0.1
+/** Giọng dời ra sau thì cảnh dài thêm; tối đa bấy nhiêu giây một lần. */
+const STRETCH = 10
+const ENTERING = ['slide-left', 'slide-right', 'slide-up', 'fade-in']
+const NEW_PLACE: Place = { x: 0.5, y: 0.95, scale: 0.5, rotate: 0, flip: false }
+
+export type Make = (t: Timeline) => ClipPatch[]
+export const isSounding = ({ track }: Pick<Clip, 'track'>) => track === 'voice' || track === 'sound'
+
+export function findClip(t: Timeline, id: string): { scene: TimelineScene; clip: Clip } | null {
+  for (const scene of t.scenes) {
+    const clip = scene.clips.find((c) => c.id === id)
+    if (clip) return { scene, clip }
+  }
+  return null
+}
+function need(t: Timeline, id: string) {
+  const found = findClip(t, id)
+  if (!found) throw new Error('Khối này không còn trong timeline. Có thể nó vừa bị xóa hoặc cảnh vừa đổi')
+  return found
+}
+const fieldsOf = ({ id, track, auto, locked, kept, ...fields }: Clip): ClipFields => structuredClone(fields)
+const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v))
+
+/** Dời khối tới giây `start` của cảnh chứa nó. Khối tự thêm kéo quá mép cảnh thì sang cảnh bên cạnh. */
+export function moveClip(t: Timeline, id: string, start: number): ClipPatch[] {
+  const { scene, clip } = need(t, id)
+  const seconds = sceneSeconds(scene)
+  if (!clip.auto && (start < 0 || start >= seconds)) {
+    const times = layoutTimes(t)
+    const at = Math.max(0, times[t.scenes.indexOf(scene)]!.start + start)
+    const to = Math.max(0, times.findLastIndex((x) => x.start <= at + 1e-6))
+    const target = t.scenes[to]!
+    if (target !== scene) {
+      return [{ sceneId: scene.id, id, remove: true }, { sceneId: target.id, track: clip.track, set: { ...fieldsOf(clip), start: at - times[to]!.start } }]
+    }
+  }
+  if (isSounding(clip)) return [{ sceneId: scene.id, id, set: { start: clamp(start, 0, seconds + (clip.track === 'voice' ? STRETCH : 0)) } }]
+  const to = clamp(start, 0, Math.max(0, seconds - LEAST))
+  // Hình đang kéo dài hết cảnh thì vẫn hết cảnh; chữ và khối đã chỉnh độ dài thì giữ độ dài.
+  const follows = clip.auto && clip.track !== 'caption' && !clip.locked.includes('duration') && !clip.kept.includes('duration')
+  return [{ sceneId: scene.id, id, set: { start: to, ...(!follows && { duration: Math.max(FRAME, Math.min(clip.duration, seconds - to)) }) } }]
+}
+
+/** Kéo một mép tới giây `to` của cảnh. `fileSeconds` là độ dài file tiếng, để không kéo quá. */
+export function trimClip(t: Timeline, id: string, edge: 'start' | 'end', to: number, fileSeconds = Infinity): ClipPatch[] {
+  const { scene, clip } = need(t, id)
+  const offset = clip.offset ?? 0
+  if (edge === 'end') {
+    const most = isSounding(clip) ? Math.max(FRAME, fileSeconds - offset) : Infinity
+    return [{ sceneId: scene.id, id, set: { duration: clamp(to - clip.start, FRAME, most) } }]
+  }
+  const end = clipEnd(clip)
+  const start = clamp(to, isSounding(clip) ? Math.max(0, clip.start - offset) : 0, Math.max(0, end - FRAME))
+  return [{ sceneId: scene.id, id, set: { start, duration: end - start, ...(isSounding(clip) && { offset: Math.max(0, offset + start - clip.start) }) } }]
+}
+
+/** Phần hiệu ứng nằm trong đoạn [from, to] của khối, tính lại giờ theo đầu đoạn. */
+function effectsIn(effects: Effect[], from: number, to: number, end: number): Effect[] {
+  return effects.flatMap((e): Effect[] => {
+    const stop = e.duration ? e.start + e.duration : end
+    if (e.start >= to || stop <= from) return []
+    if (ENTERING.includes(e.name) && e.start < from) return []
+    if (e.name === 'fade-out' && to < stop) return []
+    const start = Math.max(e.start, from)
+    return [{ ...e, start: start - from, duration: e.duration && Math.min(stop, to) - start }]
+  })
+}
+
+/** Cắt đôi ở giây `at` của cảnh. */
+export function splitClip(t: Timeline, id: string, at: number): ClipPatch[] {
+  const { scene, clip } = need(t, id)
+  const cut = at - clip.start
+  if (cut < FRAME || cut > clip.duration - FRAME) throw new Error('Đưa đầu phát vào giữa khối rồi mới cắt được')
+  const fields = fieldsOf(clip)
+  const half = (from: number, to: number) => effectsIn(clip.effects, from, to, clip.duration)
+  return [
+    { sceneId: scene.id, id, set: { duration: cut, ...(clip.effects.length > 0 && { effects: half(0, cut) }) } },
+    { sceneId: scene.id, track: clip.track, after: id, set: {
+      ...fields, start: at, duration: clip.duration - cut, effects: half(cut, clip.duration), ...(isSounding(clip) && { offset: (clip.offset ?? 0) + cut }) } },
+  ]
+}
+
+/** Tiếng và chữ thì nối phía sau; hình thì nằm lệch sang bên cho dễ thấy. */
+export function duplicateClip(t: Timeline, id: string): ClipPatch[] {
+  const { scene, clip } = need(t, id)
+  const fields = fieldsOf(clip)
+  const change = isSounding(clip) || clip.track === 'caption' ? { start: clipEnd(clip) }
+    : clip.place ? { place: { ...clip.place, x: clip.place.x + 0.08 } } : {}
+  return [{ sceneId: scene.id, track: clip.track, after: id, set: { ...fields, ...change } }]
+}
+
+export const removeClip = (t: Timeline, id: string): ClipPatch[] => [{ sceneId: need(t, id).scene.id, id, remove: true }]
+export const setClip = (t: Timeline, id: string, set: Partial<ClipFields>): ClipPatch[] => [{ sceneId: need(t, id).scene.id, id, set }]
+export const unlockClip = (t: Timeline, id: string, field: string): ClipPatch[] => [{ sceneId: need(t, id).scene.id, id, unlock: [field] }]
+
+/** Đổi vị trí. Đang xem khung dọc thì chỉ ghi vào `tall`, khung ngang giữ nguyên. */
+export function placeClip(t: Timeline, id: string, change: Partial<Place>, tall: boolean, base: Place = NEW_PLACE): ClipPatch[] {
+  const { clip } = need(t, id)
+  return setClip(t, id, tall ? { tall: { ...clip.tall, ...change } } : { place: { ...(clip.place ?? base), ...change } })
+}
+
+/** Khối mới từ kho, đặt vào giây `at` của cả video. */
+export function addClip(t: Timeline, track: Track, at: number, set: Partial<ClipFields>): ClipPatch[] {
+  const times = layoutTimes(t)
+  const i = Math.max(0, times.findLastIndex((x) => x.start <= at + 1e-6))
+  const scene = t.scenes[i]
+  if (!scene) throw new Error('Timeline đang trống')
+  const start = Math.max(0, at - times[i]!.start)
+  const rest = Math.max(LEAST, times[i]!.seconds - start)
+  const look = track === 'prop' ? { place: { ...NEW_PLACE, y: 0.6, scale: 0.32 }, layer: 10 } : track === 'actor' ? { place: { ...NEW_PLACE, scale: 0.72 }, layer: 30 } : {}
+  return [{ sceneId: scene.id, track, set: { start, duration: rest, effects: [], ...look, ...set } }]
+}
+
+/** Trả về điểm gần `t` nhất trong 8 px, không có thì giữ nguyên. */
+export function snap(t: number, points: number[], pxPerSecond: number): number {
+  const near = points.reduce((best, p) => (Math.abs(p - t) < Math.abs(best - t) ? p : best), Infinity)
+  return Math.abs(near - t) * pxPerSecond <= SNAP_PX ? near : t
+}
+
+/** Kết quả của một lần chỉnh, tính ngay trên trang để xem trong lúc kéo. Bản lưu thật do server ghi. */
+export function previewEdit(t: Timeline, patches: ClipPatch[]): Timeline {
+  const touched = new Set(patches.map((p) => p.sceneId))
+  return { ...t, scenes: t.scenes.map((old) => {
+    if (!touched.has(old.id)) return old
+    const scene = { ...old, clips: [...old.clips] }
+    for (const [i, { id, sceneId, set = {}, remove, track, after, tail }] of patches.entries()) {
+      if (sceneId !== old.id) continue
+      if (tail !== undefined) scene.tail = tail
+      const at = scene.clips.findIndex((c) => c.id === id)
+      if (id === undefined && track) {
+        const clip = { effects: [], ...set, id: `mới-${i}`, track, auto: false, locked: [], kept: [] } as unknown as Clip
+        const behind = scene.clips.findIndex((c) => c.id === after)
+        scene.clips.splice(behind < 0 ? scene.clips.length : behind + 1, 0, clip)
+      } else if (at >= 0 && remove) scene.clips.splice(at, 1)
+      else if (at >= 0) scene.clips[at] = { ...scene.clips[at]!, ...set, locked: [...scene.clips[at]!.locked, ...Object.keys(set)] }
+    }
+    return arrange(scene, t.pause)
+  }) }
+}
+
+/** Lưu một lần chỉnh. Có người vừa sửa chỗ khác (409) thì tính lại trên bản mới rồi lưu, để không mất việc của bên nào. */
+export async function saveEdit<T>(make: Make, first: Timeline, io: { send: (patches: ClipPatch[], rev: number) => Promise<T>; reload: () => Promise<Timeline> }): Promise<T> {
+  let t = first
+  for (let tries = 0; ; tries++) {
+    try {
+      return await io.send(make(t), t.rev)
+    } catch (e) {
+      if ((e as { status?: number }).status !== 409 || tries >= 5) throw e
+      t = await io.reload()
+    }
+  }
+}

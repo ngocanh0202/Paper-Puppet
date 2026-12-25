@@ -1,6 +1,7 @@
 import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView } from '../shared/episode.ts'
 import type { AssetStatus, Character, FaceBox, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
-import type { TimelineView } from '../shared/timeline.ts'
+import type { Sound } from '../shared/sound.ts'
+import type { ClipPatch, TimelineView } from '../shared/timeline.ts'
 import type { TtsStatus, VideoAssets, VoiceView } from '../shared/voice.ts'
 import type { Job } from '../server/jobs.ts'
 
@@ -78,6 +79,11 @@ export const api = {
 
   timeline: (slug: string) => call<TimelineView | { timeline: null }>(episode(slug, '/timeline')),
   buildTimeline: (slug: string) => call<TimelineView>(episode(slug, '/timeline/build'), {}),
+  editTimeline: (slug: string, patches: ClipPatch[], rev: number) => call<TimelineView>(episode(slug, '/timeline/edit'), { patches, rev }),
+  undoTimeline: (slug: string, rev: number) => call<TimelineView>(episode(slug, '/timeline/undo'), { rev }),
+  redoTimeline: (slug: string, rev: number) => call<TimelineView>(episode(slug, '/timeline/redo'), { rev }),
+  sounds: () => call<Sound[]>('/api/sounds'),
+  addSound: (file: Blob, about: { name: string; source: string; license: string }) => call<Sound[]>(`/api/sounds?${new URLSearchParams(about)}`, file),
   assets: (slug: string) => call<VideoAssets>(episode(slug, '/assets')),
 
   profile: () => call<Profile>('/api/profile'),

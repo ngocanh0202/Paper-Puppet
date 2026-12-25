@@ -10,6 +10,7 @@ import { InvalidError } from './errors.ts'
 
 export const RATE = 48_000
 const MAX_SECONDS = 60
+const MAX_SOUND_SECONDS = 600
 const SILENCE_DB = -50
 /** Chừa lại ở mỗi đầu sau khi cắt im lặng, để không mất phụ âm đầu và cuối. */
 const KEEP_SECONDS = 0.04
@@ -124,19 +125,19 @@ function mouthOf(pcm: Int16Array): string {
   }).join('')
 }
 
-/** Đổi file tiếng bất kỳ sang mono 48 kHz. Không có tiếng thì ném InvalidError. */
-async function decode(input: Buffer, maxSeconds: number): Promise<Int16Array> {
+/** Đổi file tiếng bất kỳ sang mẫu 16-bit 48 kHz. Không có tiếng thì ném InvalidError. */
+async function decode(input: Buffer, maxSeconds: number, channels = 1): Promise<Int16Array> {
   // Ghi ra file tạm: m4a và mp4 cần nhảy tới lui nên không đọc qua pipe được.
   const dir = await mkdtemp(join(tmpdir(), 'pup-audio-'))
   try {
     const file = join(dir, 'in')
     await writeFile(file, input)
-    const raw = await ffmpeg(['-i', file, '-vn', '-t', String(maxSeconds), '-ac', '1', '-ar', String(RATE), '-f', 's16le', '-']).catch((e: Error) => {
+    const raw = await ffmpeg(['-i', file, '-vn', '-t', String(maxSeconds), '-ac', String(channels), '-ar', String(RATE), '-f', 's16le', '-']).catch((e: Error) => {
       if (!e.message.startsWith('ffmpeg lỗi')) throw e
       return Buffer.alloc(0)
     })
     if (raw.length < 2) throw new InvalidError('Không đọc được file tiếng này. Hãy dùng wav, mp3, m4a, webm hoặc ogg')
-    return new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length - (raw.length % 2)))
+    return new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length - (raw.length % (2 * channels))))
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -158,6 +159,14 @@ export async function toWav(input: Buffer): Promise<{ wav: Buffer; seconds: numb
     wav: wavFile(Buffer.from(cut.buffer, cut.byteOffset, cut.byteLength)),
     seconds: cut.length / RATE, peakDb, mouth: mouthOf(cut),
   }
+}
+
+/** Nhạc và tiếng động: stereo, giữ nguyên độ dài và khoảng lặng. */
+export async function toSound(input: Buffer): Promise<{ wav: Buffer; seconds: number }> {
+  const pcm = await decode(input, MAX_SOUND_SECONDS + 1, 2)
+  const seconds = pcm.length / 2 / RATE
+  if (seconds > MAX_SOUND_SECONDS) throw new InvalidError('Âm thanh dài tối đa 10 phút')
+  return { wav: wavFile(Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength), 2), seconds }
 }
 
 const HEADER = 44

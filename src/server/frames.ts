@@ -9,6 +9,7 @@ import type { LibraryService } from './library.ts'
 import { EXPRESSIONS } from './prompts.ts'
 import type { ScriptService } from './script.ts'
 import type { ShortService } from './shorts.ts'
+import type { SoundService } from './sounds.ts'
 import type { Store } from './store.ts'
 import type { TimelineService } from './timeline.ts'
 import type { VoiceService } from './voice.ts'
@@ -16,7 +17,7 @@ import type { VoiceService } from './voice.ts'
 export class FrameService {
   constructor(
     private readonly store: Store, private readonly script: ScriptService, private readonly characters: CharacterService,
-    private readonly library: LibraryService, private readonly voice: VoiceService, private readonly timelines: TimelineService, private readonly shorts: ShortService,
+    private readonly library: LibraryService, private readonly voice: VoiceService, private readonly timelines: TimelineService, private readonly shorts: ShortService, private readonly sounds: SoundService,
   ) {}
 
   /** Timeline đang lưu, hoặc phần của nó thuộc một bản short. */
@@ -31,8 +32,8 @@ export class FrameService {
 
   /** Mọi thứ cần để vẽ và phát: hình đã duyệt, giọng, khung miệng, tên nhân vật, và danh sách hình còn thiếu. */
   async assets(slug: string, timeline?: Timeline): Promise<VideoAssets> {
-    const [cut, script, voice, characters, backgrounds, props] = await Promise.all([
-      timeline ?? this.timeline(slug), this.script.get(slug), this.voice.get(slug), this.characters.list(), this.library.list('background'), this.library.list('prop'),
+    const [cut, script, voice, characters, backgrounds, props, sounds] = await Promise.all([
+      timeline ?? this.timeline(slug), this.script.get(slug), this.voice.get(slug), this.characters.list(), this.library.list('background'), this.library.list('prop'), this.sounds.list(),
     ])
     const names = Object.fromEntries([...characters, ...(script?.cast ?? [])].map((c) => [c.slug, c.name]))
     const images: Record<string, string> = {}
@@ -58,7 +59,8 @@ export class FrameService {
     })
     return {
       names, images, missing: [...missing.values()],
-      mouths: Object.fromEntries(takes.map(([id, t]) => [id, t.mouth])), voices: Object.fromEntries(takes.map(([id, t]) => [id, t.file])), sounds: {},
+      mouths: Object.fromEntries(takes.map(([id, t]) => [id, t.mouth])), voices: Object.fromEntries(takes.map(([id, t]) => [id, t.file])), 
+      sounds: Object.fromEntries(sounds.map((s) => [s.id, s.file])),
     }
   }
 

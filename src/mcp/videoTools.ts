@@ -15,6 +15,7 @@ Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu,
 - Đọc chỉ dẫn action, motion trong storyboard rồi chỉnh bằng edit_timeline. Trường trong locked là chủ kênh đã tự chỉnh, đừng đụng tới.
 - Hiệu ứng: ${Object.entries(EFFECTS).map(([k, v]) => `${k} (${v})`).join(', ')}. duration 0 là tới hết khối.
 - Xuất bản nháp cho chủ kênh xem trước; bản thật (draft: false) chỉ khi chủ kênh đã đồng ý với bản nháp.
+- Nhạc và tiếng động: chỉ dùng file được phép dùng cho video kiếm tiền, ghi đúng nguồn và giấy phép (add_sound). Nhạc nền dưới giọng để volume khoảng 0.2.
 - Bản thu của chủ kênh luôn được ưu tiên: file hay giọng AI bạn thêm sau không thay nó.`
 
 const Id = z.string().min(1)
@@ -80,11 +81,18 @@ export function addVideoTools(tool: Tool, { get, post, upload }: Api): void {
   }, false, ({ slug, ...body }) => post(at(slug, 'renders'), body))
   tool('list_renders', 'Các bản đã và đang xuất: trạng thái, tiến độ 0-1, đường dẫn file trong data/, đã cũ hay chưa.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'renders')))
   tool('cancel_render', 'Hủy một bản đang xuất hoặc đang chờ. File đã xuất xong không bị xóa.', { slug: Slug, id: Id }, false, ({ slug, id }) => post(at(slug, `renders/${encodeURIComponent(id)}/cancel`)))
+  const readAudio = async (path: string) => {
+    if (!isAbsolute(path) || !AUDIO.includes(extname(path).toLowerCase())) throw new Error(`Cần đường dẫn tuyệt đối tới file ${AUDIO.join(', ')}`)
+    return readFile(path).catch(() => { throw new Error(`Không đọc được file ${path}`) })
+  }
+  tool('list_sounds', 'Kho nhạc và tiếng động: id, độ dài, nguồn, giấy phép.', {}, true, () => get('/api/sounds'))
+  tool('add_sound', `Thêm nhạc hoặc tiếng động có sẵn trên máy này vào kho (${AUDIO.join(', ')}). Tối đa 10 phút và 20 MB. Đưa vào video bằng edit_timeline: track sound, ref là id.`, {
+    path: Id.describe('Đường dẫn tuyệt đối tới file'), name: Id, source: Id.describe('Lấy từ đâu: đường dẫn hoặc tên người làm'), license: Id.describe('Giấy phép đúng như trang nguồn ghi, ví dụ CC0'),
+  }, false, async ({ path, ...about }) => (await upload(`/api/sounds?${new URLSearchParams(about)}`, await readAudio(path))).at(-1))
   tool('add_voice_file', `Thêm một file tiếng có sẵn trên máy này làm bản thu của một câu (${AUDIO.join(', ')}). Tối đa 60 giây và 20 MB.`, {
     slug: Slug, lineId: Id, path: Id.describe('Đường dẫn tuyệt đối tới file'),
   }, false, async ({ slug, lineId, path }) => {
-    if (!isAbsolute(path) || !AUDIO.includes(extname(path).toLowerCase())) throw new Error(`Cần đường dẫn tuyệt đối tới file ${AUDIO.join(', ')}`)
-    const audio = await readFile(path).catch(() => { throw new Error(`Không đọc được file ${path}`) })
+    const audio = await readAudio(path)
     const { lines }: VoiceView = await upload(at(slug, `voice/${encodeURIComponent(lineId)}/takes?source=upload`), audio)
     return lineView(lines.find((l) => l.lineId === lineId)!)
   })

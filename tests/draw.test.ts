@@ -119,6 +119,12 @@ test('chỉnh riêng cho khung dọc chỉ đổi khung dọc', () => {
   expect(render(s({ x: 0.8 }), 0, { w: 540, h: 960 }).box(colored).x0).toBeGreaterThan(render(s(), 0, { w: 540, h: 960 }).box(colored).x0)
 })
 
+test('chữ đã dời ở khung ngang không kéo chữ khung dọc xuống chỗ bị che; khung dọc có vị trí riêng', () => {
+  const bottom = (extra: Partial<Clip>) => render(scene(clip('c', 'caption', { text: 'Nước rút', ...extra })), 0.5, { w: 360, h: 640 }).box((r, g, b) => r > 250 && g > 250 && b > 250).y1
+  expect(bottom({ place: { x: 0.5, y: 0.98, scale: 1, rotate: 0, flip: false } })).toBe(bottom({}))
+  expect(bottom({ tall: { y: 0.5 } })).toBeLessThan(340)
+})
+
 test('thiếu hình: bản nháp có khung thế chỗ và chữ NHÁP, bản thật ném lỗi nêu tên', () => {
   const s = scene(actor('la', { expression: 'vui' }), clip('Cửa sông', 'background'))
   expect(() => render(s, 0)).toThrow(/Cửa sông/)

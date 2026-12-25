@@ -1,0 +1,192 @@
+import { useState, type ReactNode } from 'react'
+import { imageKey, placeOf } from '../../shared/draw.ts'
+import { EFFECTS, type EffectName } from '../../shared/motion.ts'
+import type { Sound } from '../../shared/sound.ts'
+import { clipEnd, type Clip, type ClipFields, type Overlap, type Place, type Timeline } from '../../shared/timeline.ts'
+import type { VideoAssets } from '../../shared/voice.ts'
+import type { Act, Data } from '../App.tsx'
+import { api, media } from '../api.ts'
+import { addClip, findClip, isSounding, placeClip, setClip, unlockClip, type Make } from './edits.ts'
+import type { Player } from './player.ts'
+
+const TITLE: Record<Clip['track'], string> = { background: 'Cảnh nền', prop: 'Đạo cụ', actor: 'Nhân vật', caption: 'Chữ thoại', voice: 'Giọng kể', sound: 'Âm thanh' }
+
+export interface InspectorProps {
+  timeline: Timeline; selected: string | null; save: (make: Make) => void; act: Act; data: Data; assets: VideoAssets
+  player: Player; size: { width: number; height: number }; sounds: Sound[]; overlaps: Overlap[]; onSounds: (all: Sound[]) => void; select: (id: string) => void
+}
+
+export function Inspector(props: InspectorProps) {
+  const found = props.selected ? findClip(props.timeline, props.selected) : null
+  return <div className="inspector">{found ? <ClipPanel key={found.clip.id} {...props} {...found} /> : <Nothing {...props} />}</div>
+}
+
+function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds, timeline }: InspectorProps & NonNullable<ReturnType<typeof findClip>>) {
+  const tall = size.height > size.width
+  const set = (change: Partial<ClipFields>) => save((t) => setClip(t, clip.id, change))
+  const field = (name: string, label: string, input: ReactNode) => (
+    <div className="field">
+      <span>{label}{clip.auto && (clip.locked.includes(name) || clip.kept.includes(name)) && (
+        <button className="lock" title="Đã chỉnh tay. Bấm để trả về tự động" aria-label={`Trả ${label} về tự động`} onClick={() => save((t) => unlockClip(t, clip.id, name))}>Đã chỉnh ↺</button>
+      )}</span>
+      {input}
+    </div>
+  )
+  const number = (label: string, value: number, change: (v: number) => void, { step = 0.1, min, max }: { step?: number; min?: number; max?: number } = {}) => (
+    <label key={label}>{label}<NumberInput value={value} save={change} step={step} min={min} max={max} /></label>
+  )
+  const looks = clip.track === 'actor' || clip.track === 'prop'
+  const place: Place = clip.track === 'caption'
+    ? { x: 0.5, y: tall ? 0.8 : 0.95, scale: 1, rotate: 0, flip: false, ...(tall ? clip.tall : clip.place) } : placeOf(clip, scene, { images: player.images, ...size })
+  const move = (change: Partial<Place>) => save((t) => placeClip(t, clip.id, change, tall, place))
+  const undrawn = clip.track === 'actor' && !assets.images[imageKey(clip)!]
+  const names = clip.track === 'background' || clip.track === 'prop' ? [...new Set([clip.ref!, ...data.library[clip.track].map((x) => x.name)])] : []
+  return (
+    <>
+      <h2>{TITLE[clip.track]}: {clip.track === 'actor' ? assets.names[clip.ref!] ?? clip.ref : clip.track === 'sound' ? sounds.find((s) => s.id === clip.ref)?.name : names.length ? clip.ref : ''}</h2>
+      {names.length > 1 && field('ref', 'Hình', <select value={clip.ref} onChange={(e) => set({ ref: e.target.value })}>{names.map((n) => <option key={n}>{n}</option>)}</select>)}
+      {clip.track === 'actor' && field('expression', 'Biểu cảm', <>
+        <select value={clip.expression} onChange={(e) => set({ expression: e.target.value })}>
+          {Object.entries(data.meta.expressions).map(([key, { name }]) => (
+            <option key={key} value={key}>{name}{assets.images[imageKey({ ...clip, expression: key })!] ? '' : ' (chưa vẽ)'}</option>
+          ))}
+        </select>
+        {undrawn && <button onClick={() => act(() => api.express(clip.ref!, clip.expression!))}>Vẽ biểu cảm này</button>}
+      </>)}
+      {clip.track === 'caption' && field('text', 'Lời hiện trên màn hình', <TextInput value={clip.text ?? ''} save={(text) => set({ text })} />)}
+      {clip.track === 'caption' && field('size', 'Cỡ chữ', <Slider value={clip.size ?? 1} min={0.3} max={3} save={(v) => set({ size: v })} />)}
+      {isSounding(clip) && field('volume', 'Âm lượng', <Slider value={clip.volume ?? 1} min={0} max={2} save={(v) => set({ volume: v })} />)}
+      {clip.track === 'voice' && <p className="dim">Đọc lại câu này ở tab Kịch bản, bước Giọng.</p>}
+      {(looks || clip.track === 'caption') && field(tall ? 'tall' : 'place', tall ? 'Vị trí ở khung dọc' : 'Vị trí', <div className="grid">
+        {number('Ngang %', place.x * 100, (v) => move({ x: v / 100 }), { step: 1, min: -100, max: 200 })}
+        {number('Dọc %', place.y * 100, (v) => move({ y: v / 100 }), { step: 1, min: -100, max: 200 })}
+        {looks && number('Cao %', place.scale * 100, (v) => move({ scale: v / 100 }), { step: 1, min: 2, max: 400 })}
+        {looks && number('Xoay °', place.rotate, (v) => move({ rotate: v }), { step: 1, min: -360, max: 360 })}
+        {looks && <button onClick={() => move({ flip: !place.flip })}>Lật ngang</button>}
+      </div>)}
+      {looks && field('layer', 'Lớp', <div className="line"><button onClick={() => set({ layer: (clip.layer ?? 20) + 5 })}>Lên trên</button><button onClick={() => set({ layer: (clip.layer ?? 20) - 5 })}>Xuống dưới</button></div>)}
+      {tall ? <p className="dim">Đang xem short nên chỉ chỉnh được khung dọc và nội dung. Giờ, độ dài và hiệu ứng thì chỉnh ở Video dài.</p> : <>
+        {field('start', 'Bắt đầu (giây trong cảnh)', <NumberInput value={clip.start} save={(v) => set({ start: v })} step={0.1} min={0} />)}
+        {field('duration', 'Dài (giây)', <NumberInput value={clip.duration} save={(v) => set({ duration: v })} step={0.1} min={0.034} />)}
+        {field('effects', 'Hiệu ứng', <Effects clip={clip} save={(effects) => set({ effects })} />)}
+      </>}
+      {!tall && timeline.scenes.at(-1) !== scene && clip.track === 'voice' && (
+        <label className="field"><span>Nghỉ cuối cảnh (giây)</span><NumberInput value={scene.tail} step={0.1} min={0} max={30} save={(tail) => save(() => [{ sceneId: scene.id, tail }])} /></label>
+      )}
+    </>
+  )
+}
+
+function Effects({ clip, save }: { clip: Clip; save: (effects: Clip['effects']) => void }) {
+  const change = (i: number, next: Partial<Clip['effects'][number]>) => save(clip.effects.map((e, j) => (j === i ? { ...e, ...next } : e)))
+  const allowed = (Object.keys(EFFECTS) as EffectName[]).filter((n) => (isSounding(clip) || clip.track === 'caption' ? n.startsWith('fade') : clip.track === 'background' ? /zoom|shake/.test(n) : true))
+  return (
+    <>
+      {clip.effects.map((e, i) => (
+        <div key={i} className="effect">
+          <b>{EFFECTS[e.name]}</b><button aria-label={`Bỏ ${EFFECTS[e.name]}`} onClick={() => save(clip.effects.filter((_, j) => j !== i))}>Bỏ</button>
+          <label>Từ<NumberInput value={e.start} step={0.1} min={0} save={(start) => change(i, { start })} /></label>
+          <label>Dài (0: hết khối)<NumberInput value={e.duration} step={0.1} min={0} save={(duration) => change(i, { duration })} /></label>
+        </div>
+      ))}
+      <select value="" onChange={(e) => {
+        const name = e.target.value as EffectName
+        const length = Math.min(0.4, clip.duration)
+        save([...clip.effects, name === 'fade-out' ? { name, start: clip.duration - length, duration: length } : { name, start: 0, duration: /slide|fade/.test(name) ? length : 0 }])
+      }}>
+        <option value="" disabled>Thêm hiệu ứng</option>
+        {allowed.map((n) => <option key={n} value={n}>{EFFECTS[n]}</option>)}
+      </select>
+    </>
+  )
+}
+
+function Nothing({ timeline, overlaps, sounds, onSounds, act, save, player, select, size }: InspectorProps) {
+  const tall = size.height > size.width
+  return (
+    <>
+      <h2>Chưa chọn khối nào</h2>
+      <p className="dim">Bấm một khối ở dưới, hoặc bấm thẳng vào hình trên khung xem để chỉnh.</p>
+      {overlaps.length > 0 && <>
+        <h2>Cần xem lại</h2>
+        {overlaps.slice(0, 20).map((o) => <button key={o.clipIds.join()} className="item" onClick={() => {
+          select(o.clipIds[0]!)
+          let start = 0
+          for (const s of timeline.scenes) { if (s.id === o.sceneId) break; start += Math.max(...s.clips.filter((c) => c.track === 'voice').map(clipEnd), 0) + s.tail }
+          player.seek(start)
+        }}>{o.message}</button>)}
+      </>}
+      <h2>Kho âm thanh</h2>
+      {sounds.map((s) => (
+        <div key={s.id} className="sound">
+          <b>{s.name}</b><small className="dim">{s.license}, {s.source}</small>
+          {s.nonCommercial && <small className="warning">Không được phép kiếm tiền</small>}
+          <audio controls preload="none" src={media(s.file)} />
+          {!tall && <button onClick={() => save((t) => addClip(t, 'sound', player.time, { ref: s.id, duration: s.seconds, volume: s.seconds > 15 ? 0.2 : 1 }))}>Thêm vào đầu phát</button>}
+        </div>
+      ))}
+      <NewSound act={act} onSounds={onSounds} />
+    </>
+  )
+}
+
+function NewSound({ act, onSounds }: { act: Act; onSounds: (all: Sound[]) => void }) {
+  const [file, setFile] = useState<File | null>(null)
+  const [about, setAbout] = useState({ name: '', source: '', license: '' })
+  const [busy, setBusy] = useState(false)
+  const text = (key: keyof typeof about, label: string, placeholder: string) => (
+    <label>{label}<input value={about[key]} placeholder={placeholder} onChange={(e) => setAbout({ ...about, [key]: e.target.value })} /></label>
+  )
+  return (
+    <details>
+      <summary>Thêm nhạc hoặc tiếng động</summary>
+      <form onSubmit={async (e) => {
+        e.preventDefault()
+        setBusy(true)
+        if (await act(async () => onSounds(await api.addSound(file!, about)))) {
+          setFile(null)
+          setAbout({ name: '', source: '', license: '' })
+        }
+        setBusy(false)
+      }}>
+        <label className="file">{file?.name ?? 'Chọn file'}<input type="file" accept="audio/*" onChange={(e) => {
+          const picked = e.target.files?.[0]
+          if (!picked) return
+          setFile(picked)
+          if (!about.name) setAbout({ ...about, name: picked.name.replace(/\.\w+$/, '') })
+        }} /></label>
+        {text('name', 'Tên', 'Trống trận')}
+        {text('source', 'Nguồn', 'Đường dẫn hoặc tên người làm')}
+        {text('license', 'Giấy phép', 'CC0, tự thu')}
+        <button disabled={busy || !file || Object.values(about).some((v) => !v.trim())}>{busy ? 'Đang thêm' : 'Thêm vào kho'}</button>
+      </form>
+    </details>
+  )
+}
+
+const shown = (v: number) => String(Math.round(v * 100) / 100)
+/** Lưu khi rời ô hoặc nhấn Enter, để mỗi lần sửa là một bước hoàn tác. */
+function NumberInput({ value, save, step, min, max }: { value: number; save: (v: number) => void; step: number; min?: number; max?: number }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const done = () => {
+    const v = Number(draft)
+    if (draft !== null && draft.trim() !== '' && Number.isFinite(v) && draft !== shown(value)) save(Math.max(min ?? -Infinity, Math.min(max ?? Infinity, v)))
+    setDraft(null)
+  }
+  return <input type="number" step={step} min={min} max={max} value={draft ?? shown(value)} onChange={(e) => setDraft(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done() }} />
+}
+function TextInput({ value, save }: { value: string; save: (v: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return <textarea rows={3} value={draft ?? value} onChange={(e) => setDraft(e.target.value)} onBlur={() => {
+    if (draft !== null && draft !== value) save(draft)
+    setDraft(null)
+  }} />
+}
+function Slider({ value, min, max, save }: { value: number; min: number; max: number; save: (v: number) => void }) {
+  const [draft, setDraft] = useState<number | null>(null)
+  const done = () => {
+    if (draft !== null && draft !== value) save(draft)
+    setDraft(null)
+  }
+  return <div className="line slide"><input type="range" min={min} max={max} step={0.05} value={draft ?? value} onChange={(e) => setDraft(Number(e.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} /><span>{Math.round((draft ?? value) * 100)}%</span></div>
+}

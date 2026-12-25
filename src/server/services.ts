@@ -10,6 +10,7 @@ import { RenderService } from './render.ts'
 import { ResearchService } from './research.ts'
 import { ScriptService } from './script.ts'
 import { ShortService } from './shorts.ts'
+import { SoundService } from './sounds.ts'
 import { Store } from './store.ts'
 import { StoryboardService } from './storyboard.ts'
 import { StyleService } from './styles.ts'
@@ -36,14 +37,15 @@ export function createServices(opts: { dataDir: string; comfyUrl: string; voiceU
   const voice = new VoiceService(store, script)
   const speech = new TtsQueue(new TtsClient(opts.voiceUrl ?? DEFAULT_VOICE_URL), voice, episodes, profiles, opts.pollMs)
   const timeline = new TimelineService(store, script, board, voice)
-  const frames = new FrameService(store, script, characters, library, voice, timeline, shorts)
-  const renders = new RenderService(store, script, board, voice, timeline, shorts, frames)
+  const sounds = new SoundService(store)
+  const frames = new FrameService(store, script, characters, library, voice, timeline, shorts, sounds)
+  const renders = new RenderService(store, script, board, voice, timeline, shorts, frames, sounds)
   const ownerActions = new OwnerActions(store)
   const start = async () => {
     await styles.ensureChannel(DEFAULT_CHANNEL.slug, DEFAULT_CHANNEL.name)
     await renders.recover()
     await queue.start()
   }
-  return { store, client, queue, styles, characters, library, profiles, episodes, research, script, board, shorts, voice, speech, timeline, frames, renders, ownerActions, start }
+  return { store, client, queue, styles, characters, library, profiles, episodes, research, script, board, shorts, voice, speech, timeline, sounds, frames, renders, ownerActions, start }
 }
 export type Services = ReturnType<typeof createServices>

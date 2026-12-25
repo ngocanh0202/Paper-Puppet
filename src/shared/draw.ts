@@ -150,7 +150,8 @@ function drawCaption(ctx: Context2D, clip: Clip, input: FrameInput, t: number, a
   if (!page) return
   const px = captionSize(clip, width, height)
   const safe = isTall(input) ? SAFE.tall : SAFE.wide
-  const place = isTall(input) && clip.tall ? { ...clip.place, ...clip.tall } : clip.place
+  // Vị trí của khung ngang không dùng được cho khung dọc: nó có thể rơi vào chỗ bị giao diện Shorts che.
+  const place = isTall(input) ? clip.tall : clip.place
   const lineHeight = px * 1.28
   const x = (place?.x ?? 0.5) * width
   // Chừa chỗ cho đuôi chữ và viền, để không chạm mép vùng an toàn.

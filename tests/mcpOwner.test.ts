@@ -125,6 +125,8 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('undo_timeline', { slug, rev: cut.rev + 1, ownerSaid })
   await json('redo_timeline', { slug, rev: cut.rev + 2, ownerSaid })
   expect((await kit.timeline.get(slug))!.timeline.scenes[0]!.clips.find((c) => c.id === clip.id)).toMatchObject({ text: 'To lên', size: 1.2, locked: ['text'] })
+  await json('add_sound', { path: file, name: 'Bíp', source: 'tự làm', license: 'CC0' })
+  expect((await json('list_sounds'))[0]).toMatchObject({ name: 'Bíp', license: 'CC0', nonCommercial: false })
   const frame = (await client.callTool({ name: 'view_frame', arguments: { slug, at: 0.5, width: 320 } })) as { content: { type: string; mimeType: string }[] }
   expect(frame.content[0]).toMatchObject({ type: 'image', mimeType: 'image/png' })
   expect((await json('get_video_assets', { slug })).missing).toContain('Nền "Trại đêm"')

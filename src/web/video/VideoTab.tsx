@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { Episode, EpisodeDetail } from '../../shared/episode.ts'
-import { forShort, layoutTimes, type Timeline } from '../../shared/timeline.ts'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { NARRATOR, type Episode, type EpisodeDetail } from '../../shared/episode.ts'
+import { forShort, layoutTimes, type Clip, type Timeline, type Track } from '../../shared/timeline.ts'
+import { MOUTH_FPS } from '../../shared/voice.ts'
 import type { Act, Data } from '../App.tsx'
 import { api } from '../api.ts'
 import { minutes } from '../script/common.tsx'
 import { useLive } from '../useLive.ts'
-import { Preview, usePlayer } from './Preview.tsx'
+import { addClip, duplicateClip, findClip, previewEdit, removeClip, splitClip, type Make } from './edits.ts'
+import { Inspector } from './Inspector.tsx'
+import { Preview, useKeys, usePlayer } from './Preview.tsx'
+import { Stage } from './Stage.tsx'
+import { TimelineBoard } from './Timeline.tsx'
 import type { Player, PlayerInput } from './player.ts'
 import { useCut } from './useCut.ts'
 import './video.css'
@@ -25,21 +30,88 @@ export function VideoTab({ data, act }: { data: Data; act: Act }) {
   return <Editor key={current.slug} episode={current} episodes={episodes} open={open} data={data} act={act} />
 }
 
-function Editor({ episode, episodes, open, act }: { episode: Episode; episodes: Episode[]; open: (slug: string) => void; data: Data; act: Act }) {
+function Editor({ episode, episodes, open, data, act }: { episode: Episode; episodes: Episode[]; open: (slug: string) => void; data: Data; act: Act }) {
   const { slug } = episode
   const cut = useCut(slug, act)
   const { value: assets } = useLive(() => api.assets(slug), 3000, [slug, cut.view !== null])
   const { value: detail } = useLive(() => api.episode(slug), 3000, [slug])
+  const { value: sounds, put: putSounds } = useLive(() => api.sounds(), 5000, [])
   const [shortId, setShortId] = useState<string | null>(null)
+  const [selected, select] = useState<string | null>(null)
+  /** Thao tác đang kéo dở, hoặc đang lưu. */
+  const [pending, setPending] = useState<{ make: Make } | null>(null)
   const short = detail?.shorts.shorts.find((s) => s.id === shortId)
-  const full = cut.view?.timeline
+  const saved = cut.view?.timeline
   const lines = short?.lineIds.join()
-  const timeline = useMemo(() => full && (lines !== undefined ? forShort(full, lines.split(',')) : full), [full, lines])
-  const input = useMemo<PlayerInput | null>(() => (timeline && assets
-    ? { timeline, assets, ...(short ? { width: 720, height: 1280 } : { width: 1280, height: 720 }) } : null), [timeline, assets, Boolean(short)])
+  const timeline = useMemo(() => {
+    if (!saved) return null
+    let full = saved
+    if (pending) try { full = previewEdit(saved, pending.make(saved)) } catch { /* khối vừa mất: lúc lưu sẽ báo */ }
+    return lines !== undefined ? forShort(full, lines.split(',')) : full
+  }, [saved, lines, pending])
+  const size = useMemo(() => (short ? { width: 720, height: 1280 } : { width: 1280, height: 720 }), [Boolean(short)])
+  const input = useMemo<PlayerInput | null>(() => (timeline && assets ? { timeline, assets, ...size } : null), [timeline, assets, size])
   const screen = usePlayer(input)
+  const { player } = screen
   // Giờ của video dài và của short không liên quan nhau.
-  useEffect(() => screen.player?.seek(0), [screen.player, shortId])
+  useEffect(() => player?.seek(0), [player, shortId])
+
+  const preview = useCallback((make: Make | null) => setPending(make && { make }), [])
+  /** Lưu một thao tác. Thao tác có thêm khối mới thì chọn luôn khối đó. */
+  const save = useCallback(async (make: Make) => {
+    const mine = { make }
+    const settle = () => setPending((now) => (now === mine ? null : now))
+    setPending(mine)
+    await act(async () => {
+      const ids = (v: Timeline | undefined) => v?.scenes.flatMap((s) => s.clips.map((c) => c.id)) ?? []
+      const before = new Set<string>()
+      const { timeline: next } = await cut.edit((t) => {
+        before.clear()
+        for (const id of ids(t)) before.add(id)
+        return make(t)
+      })
+      // Bỏ bản xem thử ngay khi có bản đã lưu, nếu không khối mới sẽ hiện hai lần.
+      settle()
+      const added = ids(next).filter((id) => !before.has(id))
+      if (added.length === 1) select(added[0]!)
+    })
+    settle()
+  }, [act, cut.edit])
+
+  const found = selected && timeline ? findClip(timeline, selected) : null
+  const chosen = found?.clip.id
+  const editable = !short
+  const split = () => {
+    if (!found || !timeline || !player) return
+    const at = player.time - layoutTimes(timeline)[timeline.scenes.indexOf(found.scene)]!.start
+    void save((t) => splitClip(t, chosen!, at))
+  }
+  useKeys((e) => {
+    const key = e.key.toLowerCase()
+    const command = e.ctrlKey || e.metaKey
+    if (command && key === 'z') void act(e.shiftKey ? cut.redo : cut.undo)
+    else if (command && key === 'y') void act(cut.redo)
+    else if (!editable || !chosen) return
+    else if (command && key === 'd') void save((t) => duplicateClip(t, chosen))
+    else if (!command && key === 's') split()
+    else if (key === 'delete' || key === 'backspace') void save((t) => removeClip(t, chosen))
+    else return
+    return true
+  })
+  const label = useCallback((c: Clip) => {
+    const who = (id?: string) => assets?.names[id ?? ''] ?? id ?? ''
+    if (c.track === 'actor') return `${who(c.ref)}, ${data.meta.expressions[c.expression ?? '']?.name ?? c.expression}`
+    if (c.track === 'caption') return c.text ?? ''
+    if (c.track === 'voice') return c.speaker === NARRATOR || !c.speaker ? 'Người dẫn chuyện' : who(c.speaker)
+    return c.track === 'sound' ? sounds?.find((s) => s.id === c.ref)?.name ?? 'Âm thanh' : c.ref ?? ''
+  }, [assets?.names, data.meta, sounds])
+  const fileSeconds = (c: Clip) => (c.track === 'voice' ? (assets?.mouths[c.ref ?? '']?.length ?? Infinity) / MOUTH_FPS : sounds?.find((s) => s.id === c.ref)?.seconds ?? Infinity)
+  const add = (value: string) => {
+    if (!player) return
+    const [track, ref] = [value.slice(0, value.indexOf(':')) as Track, value.slice(value.indexOf(':') + 1)]
+    const extra = track === 'actor' ? { ref, expression: Object.keys(data.meta.expressions)[0] } : track === 'caption' ? { text: 'Chữ mới' } : { ref }
+    void save((t) => addClip(t, track, player.time, extra))
+  }
 
   return (
     <main className="video">
@@ -59,9 +131,30 @@ function Editor({ episode, episodes, open, act }: { episode: Episode; episodes: 
         <>
           {cut.view!.unplaced > 0 && <p className="notice">{cut.view!.unplaced} câu chưa nằm trong cảnh nào nên không có trong video. Chia cảnh cho chúng ở tab Kịch bản, bước 3.</p>}
           <div className="desk">
-            <SceneList timeline={timeline} detail={detail} player={screen.player} />
-            <Preview {...screen} tall={Boolean(short)} />
+            <SceneList timeline={timeline} detail={detail} player={player} />
+            <Preview {...screen} tall={Boolean(short)}>
+              {player && <Stage timeline={timeline} player={player} selected={chosen ?? null} select={select} preview={preview} save={save} {...size} />}
+            </Preview>
+            {player && assets && <Inspector timeline={timeline} selected={chosen ?? null} select={select} save={save} act={act} data={data} assets={assets} player={player} size={size}
+              sounds={sounds ?? []} onSounds={putSounds} overlaps={cut.view!.overlaps} />}
           </div>
+          <div className="line tools">
+            <button disabled={!cut.view!.canUndo} onClick={() => act(cut.undo)} title="Ctrl+Z">Hoàn tác</button>
+            <button disabled={!cut.view!.canRedo} onClick={() => act(cut.redo)} title="Ctrl+Shift+Z">Làm lại</button>
+            <button disabled={!editable || !chosen} onClick={split} title="S">Cắt đôi</button>
+            <button disabled={!editable || !chosen} onClick={() => save((t) => duplicateClip(t, chosen!))} title="Ctrl+D">Nhân bản</button>
+            <button disabled={!editable || !chosen} onClick={() => save((t) => removeClip(t, chosen!))} title="Delete">Xóa</button>
+            {editable && <select aria-label="Thêm khối vào đầu phát" value="" onChange={(e) => add(e.target.value)}>
+              <option value="" disabled>Thêm vào đầu phát</option>
+              <option value="caption:">Chữ</option>
+              <optgroup label="Nhân vật">{data.characters.map((c) => <option key={c.slug} value={`actor:${c.slug}`}>{c.name}</option>)}</optgroup>
+              <optgroup label="Đạo cụ">{data.library.prop.map((x) => <option key={x.slug} value={`prop:${x.name}`}>{x.name}</option>)}</optgroup>
+              <optgroup label="Nền">{data.library.background.map((x) => <option key={x.slug} value={`background:${x.name}`}>{x.name}</option>)}</optgroup>
+            </select>}
+            {!editable && <small className="dim">Đang xem short, cắt từ video dài. Muốn đổi giờ hay cắt khối thì chuyển sang Video dài.</small>}
+          </div>
+          <TimelineBoard timeline={timeline} player={player} selected={chosen ?? null} select={select} preview={preview} save={save} overlaps={cut.view!.overlaps}
+            readOnly={!editable} label={label} fileSeconds={fileSeconds} />
         </>
       )}
     </main>

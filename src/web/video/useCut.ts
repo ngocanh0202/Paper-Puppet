@@ -3,23 +3,57 @@ import type { TimelineView } from '../../shared/timeline.ts'
 import type { Act } from '../App.tsx'
 import { api } from '../api.ts'
 import { useLive } from '../useLive.ts'
+import { saveEdit, type Make } from './edits.ts'
+
+type Loaded = TimelineView | { timeline: null }
+const same = (a: Loaded, b: Loaded) => a.timeline && b.timeline && a.timeline.rev === b.timeline.rev && a.stale === b.stale && a.unplaced === b.unplaced
 
 /** Timeline đang mở. Giọng, lời hay cảnh đổi thì tự cập nhật; chỗ đã chỉnh tay do server giữ. */
 export function useCut(slug: string, act: Act) {
-  const { value: view, put, reload } = useLive(() => api.timeline(slug), 2000, [slug])
-  const latest = useRef<TimelineView | null>(null)
-  latest.current = view?.timeline ? view : null
+  const kept = useRef<Loaded | null>(null)
+  // Bản tải lại mà không có gì mới thì giữ đối tượng cũ, để trang không vẽ lại hàng trăm khối.
+  const steady = useCallback((next: Loaded) => (kept.current = kept.current && same(kept.current, next) ? kept.current : next), [])
+  const { value: loaded, put } = useLive(async () => steady(await api.timeline(slug)), 2000, [slug])
+  const show = useCallback((next: Loaded) => put(steady(next)), [put, steady])
+  const view = loaded?.timeline ? loaded : null
+
+  // Mỗi lúc một thao tác, để thao tác sau luôn tính trên kết quả của thao tác trước.
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const run = useCallback((work: (now: TimelineView) => Promise<TimelineView>) => {
+    const next = queue.current.then(async () => {
+      const now = kept.current
+      if (!now?.timeline) throw new Error('Tập này chưa dựng timeline')
+      const done = await work(now)
+      show(done)
+      return done
+    })
+    queue.current = next.catch(() => {})
+    return next
+  }, [show])
+  const edit = useCallback((make: Make) => run((now) => saveEdit(make, now.timeline, {
+    send: (patches, rev) => api.editTimeline(slug, patches, rev),
+    reload: async () => {
+      const fresh = await api.timeline(slug)
+      if (!fresh.timeline) throw new Error('Tập này chưa dựng timeline')
+      show(fresh)
+      return fresh.timeline
+    },
+  })), [slug, run, show])
+  const undo = useCallback(() => run((now) => api.undoTimeline(slug, now.timeline.rev)), [slug, run])
+  const redo = useCallback(() => run((now) => api.redoTimeline(slug, now.timeline.rev)), [slug, run])
+
   const building = useRef(false)
   const build = useCallback(async () => {
     if (building.current) return
     building.current = true
     try {
-      await act(async () => put(await api.buildTimeline(slug)))
+      await act(async () => show(await api.buildTimeline(slug)))
     } finally {
       building.current = false
     }
-  }, [slug, act, put])
-  const stale = Boolean(latest.current?.stale)
-  useEffect(() => { if (stale) void build() }, [stale])
-  return { loaded: view !== null, view: latest.current, latest, build, put, reload }
+  }, [slug, act, show])
+  const stale = Boolean(view?.stale)
+  useEffect(() => { if (stale) void build() }, [stale, view?.timeline.rev])
+  return { loaded: loaded !== null, view, build, edit, undo, redo }
 }
+export type Cut = ReturnType<typeof useCut>

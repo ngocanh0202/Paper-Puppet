@@ -47,6 +47,9 @@ export class Player {
     return Math.min(this.seconds, this.origin.at + Math.max(0, heard))
   }
 
+  /** Hình đã nạp, tra theo `imageKey`. */
+  readonly images = { get: (key: string) => this.sprites.get(this.input?.assets.images[key] ?? '') }
+
   onTick(cb: (t: number, playing: boolean) => void): () => void {
     this.ticks.add(cb)
     return () => void this.ticks.delete(cb)
@@ -166,9 +169,8 @@ export class Player {
     if (!input || this.closed) return
     const t = this.time
     this.preload(input, t)
-    const images = { get: (key: string) => this.sprites.get(input.assets.images[key] ?? '') }
     const { timeline, assets, width, height } = input
-    drawFrame(this.canvas.getContext('2d') as unknown as Context2D, { timeline, images, mouths: assets.mouths, names: assets.names, width, height, draft: true }, t)
+    drawFrame(this.canvas.getContext('2d') as unknown as Context2D, { timeline, images: this.images, mouths: assets.mouths, names: assets.names, width, height, draft: true }, t)
     for (const tick of this.ticks) tick(t, this.playing)
   }
 

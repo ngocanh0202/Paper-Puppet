@@ -17,6 +17,7 @@ import type { FrameService } from './frames.ts'
 import type { Chunk, WorkerInput, WorkerReply } from './renderWorker.ts'
 import { hash, newId, type ScriptService } from './script.ts'
 import type { ShortService } from './shorts.ts'
+import type { SoundService } from './sounds.ts'
 import type { Store } from './store.ts'
 import type { StoryboardService } from './storyboard.ts'
 import type { TimelineService } from './timeline.ts'
@@ -44,7 +45,7 @@ export class RenderService {
 
   constructor(
     private readonly store: Store, private readonly script: ScriptService, private readonly board: StoryboardService,
-    private readonly voice: VoiceService, private readonly timelines: TimelineService, private readonly shorts: ShortService, private readonly frames: FrameService,
+    private readonly voice: VoiceService, private readonly timelines: TimelineService, private readonly shorts: ShortService, private readonly frames: FrameService, private readonly sounds: SoundService,
   ) {}
 
   async check(slug: string, shortId?: string): Promise<RenderCheck> {
@@ -70,6 +71,8 @@ export class RenderService {
     warn(lines.filter((l) => !l.chosen).length, '# câu chưa có giọng', 'voice')
     warn(lines.filter((l) => l.stale).length, '# câu có giọng đã cũ, không khớp lời hiện tại', 'voice')
     warn(lines.filter((l) => chosenTake(l)?.nonCommercial).length, 'Có # câu dùng giọng không được phép kiếm tiền', 'voice')
+    const heard = new Set(cut.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'sound').map((c) => c.ref)))
+    for (const s of await this.sounds.list()) if (heard.has(s.id) && s.nonCommercial) warnings.push({ message: `Âm thanh "${s.name}" không được phép kiếm tiền (${s.license})`, go: 'timeline' })
     const beats = new Set(cut.scenes.map((s) => s.beatId))
     warn(script!.beats.filter((b) => beats.has(b.id) && !b.approved).length, '# ý có lời chưa duyệt', 'script')
     warn(board.beats.filter((b) => beats.has(b.beatId) && !b.approved).length, '# ý có cảnh chưa duyệt', 'script')

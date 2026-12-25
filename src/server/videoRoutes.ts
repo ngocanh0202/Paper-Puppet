@@ -14,6 +14,7 @@ const Bodies = {
   frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional() }),
   short: z.object({ short: z.string().optional() }),
   render: z.object({ shortId: z.string().optional(), draft: z.boolean(), width: z.number().int().min(160).max(1920).optional() }),
+  sound: z.object({ name: z.string(), source: z.string(), license: z.string() }),
   choose: z.object({ takeId: z.string(), rev: Rev }),
 }
 
@@ -29,7 +30,7 @@ export function ownerSaid(headers: Record<string, unknown>): string {
 export const isAgent = (req: FastifyRequest) => req.headers['x-paper-puppet-actor'] === 'agent'
 
 export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { voice, speech, timeline, frames, renders } = services
+  const { voice, speech, timeline, frames, renders, sounds } = services
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
@@ -48,6 +49,10 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
     const { takeId, rev } = Bodies.choose.parse(req.body)
     return voice.choose(req.params.slug, req.params.id, takeId, rev)
   })
+
+  app.get('/api/sounds', () => sounds.list())
+  app.post('/api/sounds', { bodyLimit: MAX_AUDIO_BYTES }, (req) =>
+    sounds.add(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), Bodies.sound.parse(req.query)))
 
   const cut = '/api/episodes/:slug/timeline'
   app.get<Slug>(cut, (req) => timeline.get(req.params.slug).then((v) => v ?? { timeline: null }))
