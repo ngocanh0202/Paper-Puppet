@@ -1,0 +1,79 @@
+import { z } from 'zod'
+
+export const AssetStatusSchema = z.enum(['pending', 'approved', 'rejected'])
+export type AssetStatus = z.infer<typeof AssetStatusSchema>
+
+export const ImageAssetSchema = z.object({
+  id: z.string(),
+  file: z.string(),
+  cutoutFile: z.string().optional(),
+  status: AssetStatusSchema,
+  seed: z.number(),
+  prompt: z.string(),
+  workflow: z.string(),
+  styleVersion: z.number().nullable(),
+  note: z.string().optional(),
+  warning: z.string().optional(),
+  createdAt: z.string(),
+})
+export type ImageAsset = z.infer<typeof ImageAssetSchema>
+
+export const StyleCandidateSchema = z.object({
+  rev: z.number(),
+  id: z.string(),
+  name: z.string(),
+  prompt: z.string(),
+  refs: z.array(z.string()),
+  images: z.record(z.string(), z.array(ImageAssetSchema)),
+})
+export type StyleCandidate = z.infer<typeof StyleCandidateSchema>
+
+export const StyleSetSchema = z.object({
+  rev: z.number(),
+  version: z.number(),
+  name: z.string(),
+  prompt: z.string(),
+  palette: z.array(z.string()),
+  lineWeight: z.string(),
+  headBodyRatio: z.string(),
+  refs: z.array(z.string()),
+  /** Hình của từng nhân vật mẫu tại thời điểm khóa style. */
+  samples: z.record(z.string(), ImageAssetSchema),
+  workflows: z.object({ create: z.string(), edit: z.string() }),
+  lockedAt: z.string(),
+})
+export type StyleSet = z.infer<typeof StyleSetSchema>
+
+/** Tính bằng pixel trên hình gốc. */
+export const FaceBoxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })
+export type FaceBox = z.infer<typeof FaceBoxSchema>
+
+export const ExpressionSchema = z.object({
+  closed: ImageAssetSchema.optional(),
+  open: ImageAssetSchema.optional(),
+  status: AssetStatusSchema,
+  note: z.string().optional(),
+})
+export type Expression = z.infer<typeof ExpressionSchema>
+
+export const CharacterSchema = z.object({
+  rev: z.number(),
+  slug: z.string(),
+  name: z.string(),
+  description: z.string(),
+  styleVersion: z.number(),
+  options: z.array(ImageAssetSchema),
+  baseId: z.string().optional(),
+  faceBox: FaceBoxSchema.optional(),
+  /** Mỗi biểu cảm có nhiều lượt vẽ, lượt cuối là mới nhất. */
+  expressions: z.record(z.string(), z.array(ExpressionSchema)),
+})
+export type Character = z.infer<typeof CharacterSchema>
+
+export const ChannelSchema = z.object({
+  rev: z.number(),
+  slug: z.string(),
+  name: z.string(),
+  activeStyle: z.number().nullable(),
+})
+export type Channel = z.infer<typeof ChannelSchema>
