@@ -1,6 +1,7 @@
-import { mkdtemp } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { openSettings } from '../src/server/settings.ts'
 import { createServices } from '../src/server/services.ts'
 import { startFakeComfy } from './fakeComfy.ts'
 import { objectInfo } from './objectInfo.ts'
@@ -9,11 +10,14 @@ import { puppet } from './drawing.ts'
 export const CHANNEL = 'lich-su-hai'
 
 /** Toàn bộ hệ thống chạy thật trên thư mục tạm, chỉ ComfyUI là giả. */
-export async function startKit(opts: { voiceUrl?: string } = {}) {
+export async function startKit({ voiceUrl, app = false, restart }: { voiceUrl?: string; app?: boolean; restart?: () => void } = {}) {
   const comfy = await startFakeComfy()
   comfy.objectInfo = objectInfo()
   comfy.setImage(() => puppet())
-  const services = createServices({ dataDir: await mkdtemp(join(tmpdir(), 'pup-kit-')), comfyUrl: comfy.url, pollMs: 5, ...opts })
+  const home = await mkdtemp(join(tmpdir(), 'pup-home-'))
+  await writeFile(join(home, 'settings.json'), JSON.stringify({ comfyUrl: comfy.url, voiceUrl }))
+  const settings = await openSettings({ file: join(home, 'settings.json'), app, dataDir: await mkdtemp(join(tmpdir(), 'pup-kit-')), resultsDir: join(home, 'results') })
+  const services = createServices({ settings, restart, agents: { home, path: '' }, pollMs: 5 })
   await services.start()
   const lockedStyle = async () => {
     const [style] = await services.styles.seed(CHANNEL)

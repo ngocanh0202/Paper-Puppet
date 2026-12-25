@@ -75,20 +75,20 @@ test('view_image trả hình thu nhỏ kèm kích thước gốc để đặt kh
 test('mọi công cụ làm việc của chủ kênh đều bắt buộc có ownerSaid', async () => {
   const { tools } = await client.listTools()
   const owner = tools.filter((t) => 'ownerSaid' in (t.inputSchema.properties ?? {}))
-  expect(owner.map((t) => t.name).sort()).toEqual(['answer_scene_proposal', 'approve', 'choose_angle', 'choose_base', 'choose_staging', 'choose_take', 'edit_lines', 'edit_scenes', 'edit_short', 'edit_timeline_as_owner', 'pick_style_image', 'redo_timeline', 'remove_short', 'review_image', 'review_library_item', 'set_beats', 'undo_lines', 'undo_timeline', 'update_profile', 'write_note'])
+  expect(owner.map((t) => t.name).sort()).toEqual(['answer_scene_proposal', 'approve', 'back_up', 'change_settings', 'choose_angle', 'choose_base', 'choose_staging', 'choose_take', 'connect_agent', 'edit_lines', 'edit_scenes', 'edit_short', 'edit_timeline_as_owner', 'pick_style_image', 'redo_timeline', 'remove_short', 'review_image', 'review_library_item', 'set_beats', 'undo_lines', 'undo_timeline', 'update_profile', 'use_data_folder', 'write_note'])
   for (const t of owner) expect(t.inputSchema.required, t.name).toContain('ownerSaid')
 })
 
 test('công cụ chỉ đọc được đánh dấu để agent không hỏi phép thừa', async () => {
   const readOnly = (await client.listTools()).tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort()
-  expect(readOnly).toEqual(['check_comfyui', 'check_render', 'check_voice', 'get_channel_profile', 'get_character', 'get_drawing_needs', 'get_episode', 'get_timeline', 'get_video_assets', 'get_voice', 'list_characters', 'list_episodes', 'list_jobs', 'list_library', 'list_owner_actions', 'list_renders', 'list_sounds', 'list_styles', 'read_episode', 'view_frame', 'view_image'])
+  expect(readOnly).toEqual(['check_comfyui', 'check_render', 'check_voice', 'get_channel_profile', 'get_character', 'get_drawing_needs', 'get_episode', 'get_settings', 'get_status', 'get_timeline', 'get_video_assets', 'get_voice', 'list_agents', 'list_characters', 'list_episodes', 'list_jobs', 'list_library', 'list_owner_actions', 'list_renders', 'list_sounds', 'list_styles', 'read_episode', 'read_guide', 'view_frame', 'view_image'])
 })
 
 test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớt kết nối', async () => {
   expect(await call('get_character', { slug: 'khong-co' })).toMatchObject({ isError: true, text: 'Không có nhân vật "khong-co"' })
   expect((await call('set_face_box', { slug: 'a', x: 'hai' })).isError).toBe(true)
   const lost = await connect('http://127.0.0.1:9')
-  expect((await call('list_styles', {}, lost)).text).toBe('Chưa bật Paper Puppet. Chạy: npm start')
+  expect((await call('list_styles', {}, lost)).text).toBe('Paper Puppet chưa mở. Hãy mở app Paper Puppet, hoặc chạy npm start nếu dùng bản mã nguồn')
   await lost.close()
   expect(await json('list_styles')).toBeTruthy()
 })
@@ -96,7 +96,7 @@ test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớ
 test('chạy thật qua stdio từ thư mục khác', async () => {
   const c = new Client({ name: 'test', version: '1' })
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../scripts/mcp.mjs', import.meta.url))], cwd: tmpdir() }))
-  expect((await c.listTools()).tools).toHaveLength(68)
+  expect((await c.listTools()).tools).toHaveLength(76)
   expect(c.getInstructions()).toContain('chủ kênh')
   await c.close()
 })

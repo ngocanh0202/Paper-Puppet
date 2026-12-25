@@ -47,12 +47,17 @@ function parseJson(body: Buffer): any {
 }
 
 export class ComfyClient {
-  readonly baseUrl: string
+  baseUrl = ''
   private readonly clientId: string
 
   constructor(baseUrl: string, clientId: string) {
-    this.baseUrl = baseUrl.replace(/\/+$/, '')
+    this.connect(baseUrl)
     this.clientId = clientId
+  }
+
+  /** Đổi địa chỉ khi đang chạy. */
+  connect(baseUrl: string): void {
+    this.baseUrl = baseUrl.replace(/\/+$/, '')
   }
 
   async systemStats(): Promise<{ version: string; devices: Device[] }> {

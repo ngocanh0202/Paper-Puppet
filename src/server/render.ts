@@ -147,6 +147,18 @@ export class RenderService {
     await this.idle()
   }
 
+  /** Bản xuất vừa xong hoặc vừa hỏng, tính từ lúc bật server. Bản bị hủy thì không tính. */
+  last: { id: string; title: string; seconds: number; state: 'done' | 'failed' } | null = null
+
+  current(): { title: string; progress: number } | null {
+    const render = this.tasks[0]?.render
+    return render ? { title: render.title, progress: render.progress } : null
+  }
+
+  private finished({ render: { id, title, seconds } }: Task, state: 'done' | 'failed'): void {
+    this.last = { id, title, seconds, state }
+  }
+
   /** Lúc khởi động: bản đang dở từ lần chạy trước không thể tiếp tục. */
   async recover(): Promise<void> {
     for (const slug of await this.store.list('episodes')) {
@@ -193,11 +205,13 @@ export class RenderService {
         await this.update(task, { state: 'running' })
         const file = await this.export(task)
         await this.update(task, { state: 'done', progress: 1, file })
+        this.finished(task, 'done')
       } catch (e) {
         await this.clean(slug, render.id).catch((x) => console.error('Không xóa được file tạm của bản xuất:', x))
         // Không ghi được trạng thái (ổ đĩa đầy) thì hàng đợi vẫn phải chạy tiếp; lần khởi động sau sẽ đánh dấu bản này bị lỗi.
         await this.update(task, abort.signal.aborted ? { state: 'cancelled' } : { state: 'failed', error: (e as Error).message })
           .catch((x) => console.error('Không ghi được trạng thái bản xuất:', x))
+        if (!abort.signal.aborted) this.finished(task, 'failed')
       }
       this.tasks.splice(this.tasks.indexOf(task), 1)
     }

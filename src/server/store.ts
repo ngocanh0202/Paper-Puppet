@@ -50,6 +50,12 @@ export class Store {
     return schema.parse(JSON.parse(text))
   }
 
+  /** Đọc nguyên file, xếp hàng với các lần ghi. */
+  readBytes(rel: string): Promise<Buffer> {
+    const path = this.mediaPath(rel)
+    return this.locked(path, () => readFile(path))
+  }
+
   write<T extends { rev: number }>(rel: string, value: T, expectedRev: number): Promise<T> {
     const path = this.mediaPath(rel)
     return this.locked(path, async () => {
@@ -96,7 +102,7 @@ export class Store {
 
   private async currentRev(path: string): Promise<number> {
     try {
-      return (JSON.parse(await readFile(path, 'utf8')) as { rev: number }).rev
+      return (JSON.parse(await readFile(path, 'utf8')) as { rev?: number }).rev ?? 0 // file chủ kênh tự viết thì chưa có rev
     } catch (e) {
       if (isMissing(e)) return 0
       throw e

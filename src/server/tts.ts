@@ -4,7 +4,6 @@ import type { EpisodeService } from './episodes.ts'
 import type { ProfileService } from './profile.ts'
 import type { VoiceService } from './voice.ts'
 
-export const DEFAULT_VOICE_URL = 'http://127.0.0.1:8100'
 const SPEAK_TIMEOUT = 5 * 60_000
 
 export class TtsOfflineError extends Error {
@@ -21,13 +20,25 @@ function isPrivate(host: string): boolean {
   return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b! >= 16 && b! <= 31)
 }
 
+/** Lời kịch bản không được gửi ra ngoài. */
+export function checkVoiceUrl(url: string): void {
+  if (!URL.canParse(url) || !isPrivate(new URL(url).hostname)) {
+    throw new InvalidError(`voiceUrl "${url}" không hợp lệ: chỉ nhận địa chỉ của máy này hoặc máy trong mạng nhà`)
+  }
+}
+
 /** Gọi server giọng nói kiểu OpenAI của VieNeu-TTS (`apps/openai_speech.py`). */
 export class TtsClient {
-  constructor(private readonly baseUrl: string) {
-    // Lời kịch bản không được gửi ra ngoài.
-    if (!URL.canParse(baseUrl) || !isPrivate(new URL(baseUrl).hostname)) {
-      throw new InvalidError(`voiceUrl "${baseUrl}" không hợp lệ: chỉ nhận địa chỉ của máy này hoặc máy trong mạng nhà`)
-    }
+  private baseUrl = ''
+
+  constructor(baseUrl: string) {
+    this.connect(baseUrl)
+  }
+
+  /** Đổi địa chỉ khi đang chạy. */
+  connect(baseUrl: string): void {
+    checkVoiceUrl(baseUrl)
+    this.baseUrl = baseUrl
   }
 
   async voices(): Promise<TtsVoice[]> {
@@ -105,6 +116,8 @@ export class TtsQueue {
     this.stop = new AbortController()
     return count
   }
+
+  get waiting(): number { return this.items.length }
 
   idle = async (): Promise<void> => { while (this.running) await this.running }
 

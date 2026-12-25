@@ -1,0 +1,49 @@
+import { z } from 'zod'
+
+export const THEMES = { system: 'Theo Windows', light: 'Sáng', dark: 'Tối' } as const
+export const ThemeSchema = z.enum(['system', 'light', 'dark'])
+export type Theme = z.infer<typeof ThemeSchema>
+
+/** Giữ cả khóa lạ, vì `config.local.json` là file chủ kênh có thể tự viết. */
+export const SettingsSchema = z.looseObject({
+  rev: z.number().default(0),
+  theme: ThemeSchema.default('system'),
+  comfyUrl: z.string().default('http://127.0.0.1:8000'),
+  voiceUrl: z.string().default('http://127.0.0.1:8100'),
+  /** Chỉ app dùng. Bản mã nguồn lấy từ PAPER_PUPPET_DATA hoặc `data/`. */
+  dataDir: z.string().optional(),
+  resultsDir: z.string().optional(),
+  backupDir: z.string().optional(),
+  lastBackup: z.string().optional(),
+})
+export type Settings = z.infer<typeof SettingsSchema>
+
+export interface SettingsView {
+  rev: number
+  theme: Theme
+  comfyUrl: string
+  voiceUrl: string
+  /** Thư mục server đang dùng. */
+  dataDir: string
+  /** Thư mục sẽ dùng sau khi bật lại, nếu vừa đổi. */
+  nextDataDir?: string
+  canMoveData: boolean
+  resultsDir: string
+  backupDir?: string
+  lastBackup?: string
+  version: string
+}
+
+export interface StatusView {
+  app: 'paper-puppet'
+  version: string
+  dataDir: string
+  theme: Theme
+  /** Tên card khi ComfyUI đang nối, null khi chưa nối hoặc chưa biết. */
+  comfy: string | null
+  drawing: number
+  failed: number
+  speaking: number
+  render: { title: string; progress: number } | null
+  lastRender: { id: string; title: string; seconds: number; state: 'done' | 'failed' } | null
+}

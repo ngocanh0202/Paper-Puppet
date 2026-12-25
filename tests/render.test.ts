@@ -165,7 +165,7 @@ test('server khởi động lại: bản đang xuất thành lỗi, file dở b�
   await kit.store.write(`${path}.json`, { ...saved, state: 'running', file: undefined }, saved.rev)
   const part = kit.store.mediaPath(`${path}.part.mp4`)
   await writeFile(part, 'dở')
-  const again = createServices({ dataDir: join(kit.store.mediaPath('episodes'), '..'), comfyUrl: kit.comfy.url })
+  const again = createServices({ settings: kit.settings })
   await again.renders.recover()
   expect((await again.renders.list(kit.slug))[0]).toMatchObject({ state: 'failed', error: expect.stringContaining('Server đã tắt giữa chừng') })
   expect(existsSync(part)).toBe(false)
@@ -184,8 +184,7 @@ test('hủy ngay sau khi bấm xuất, ở bất kỳ thời điểm nào: khôn
 test('mở server lần thứ hai trên cùng dữ liệu: báo cổng bận, bản đang xuất không bị hỏng', async () => {
   const url = await serve(createApp(kit), async () => {}, 0)
   await start()
-  const dataDir = kit.store.mediaPath('x').slice(0, -2)
-  const second = createServices({ dataDir, comfyUrl: 'http://127.0.0.1:9' })
+  const second = createServices({ settings: kit.settings })
   await expect(serve(createApp(second), second.start, Number(new URL(url).port))).rejects.toThrow('EADDRINUSE')
   await kit.renders.idle()
   expect((await only()).state).toBe('done')

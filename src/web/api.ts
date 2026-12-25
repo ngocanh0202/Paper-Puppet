@@ -23,9 +23,9 @@ async function call<T>(path: string, body?: object | Blob): Promise<T> {
   try {
     res = await fetch(path, body && { method: 'POST', headers: { 'content-type': binary ? 'application/octet-stream' : 'application/json' }, body: binary ? body : JSON.stringify(body) })
   } catch {
-    throw new ApiError(0, 'Paper Puppet chưa chạy. Mở lại bằng lệnh: npm start')
+    throw new ApiError(0, 'Mất kết nối với Paper Puppet. Hãy mở lại app, hoặc chạy npm start nếu dùng bản mã nguồn')
   }
-  const data = await res.json().catch(() => ({ error: 'Paper Puppet chưa chạy. Mở lại bằng lệnh: npm start' }))
+  const data = await res.json().catch(() => ({ error: 'Mất kết nối với Paper Puppet. Hãy mở lại app, hoặc chạy npm start nếu dùng bản mã nguồn' }))
   if (!res.ok) throw new ApiError(res.status, data.error)
   return data
 }

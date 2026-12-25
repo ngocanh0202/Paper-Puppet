@@ -1,4 +1,5 @@
-export const DEFAULT_URL = 'http://127.0.0.1:4310'
+/** Cổng khác chỉ để thử, vì trang, CLI và MCP phải cùng nói chuyện với một server. */
+export const DEFAULT_URL = `http://127.0.0.1:${process.env.PAPER_PUPPET_PORT || 4310}`
 
 /** CLI và MCP luôn xưng là agent. Việc dành riêng cho chủ kênh chỉ qua được khi kèm lời chủ kênh đã nói. */
 const AGENT = { 'x-paper-puppet-actor': 'agent' }
@@ -12,7 +13,7 @@ async function send(url: string, body?: object, ownerSaid?: string): Promise<Res
       ? { method: 'POST', headers: { ...headers, 'content-type': binary ? 'application/octet-stream' : 'application/json' }, body: binary ? new Uint8Array(body) : JSON.stringify(body) }
       : { headers })
   } catch {
-    throw new Error('Chưa bật Paper Puppet. Chạy: npm start')
+    throw new Error('Paper Puppet chưa mở. Hãy mở app Paper Puppet, hoặc chạy npm start nếu dùng bản mã nguồn')
   }
   if (!res.ok) {
     const { error } = (await res.json().catch(() => ({}))) as { error?: string }

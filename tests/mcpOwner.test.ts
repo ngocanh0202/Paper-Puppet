@@ -1,9 +1,9 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { FastifyInstance } from 'fastify'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createMcpServer } from '../src/mcp/server.ts'
 import { createApp } from '../src/server/app.ts'
@@ -20,7 +20,7 @@ const used = new Set<string>()
 beforeEach(async () => {
   used.clear()
   tts = await startFakeTts()
-  kit = await startKit({ voiceUrl: tts.url })
+  kit = await startKit({ voiceUrl: tts.url, app: true })
   app = createApp(kit, await mkdtemp(join(tmpdir(), 'pup-results-')))
   app.addHook('onResponse', async (req, reply) => { if (reply.statusCode < 400) used.add(`${req.method} ${req.routeOptions.url}`) })
   const [a, b] = InMemoryTransport.createLinkedPair()
@@ -169,6 +169,20 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('share_results')
   await json('cancel_jobs', { id: 'all' })
   await json('cancel_jobs', { id: (await kit.queue.list())[0]!.id })
+  // Cài đặt
+  expect(await json('get_status')).toMatchObject({ drawing: 0, lastRender: { state: 'done' } })
+  const settings = await json('get_settings')
+  await json('change_settings', { theme: 'light', rev: settings.rev, ownerSaid })
+  const saved = await json('back_up', { folder: await mkdtemp(join(tmpdir(), 'pup-luu-')), ownerSaid })
+  expect(saved.files).toBeGreaterThan(5)
+  const opencode = join(dirname(kit.settings.file), '.config', 'opencode')
+  await mkdir(opencode, { recursive: true })
+  await json('connect_agent', { agent: 'opencode', connected: true, ownerSaid })
+  expect((await json('list_agents')).find((a: any) => a.id === 'opencode').state).toBe('connected')
+  for (const topic of ['style', 'script', 'video']) expect(await json('read_guide', { topic })).toContain('ownerSaid')
+  settings.rev = (await json('get_settings')).rev - 1
+  await json('use_data_folder', { dataDir: join(tmpdir(), `pup-moved-${Date.now()}`), rev: settings.rev + 1, ownerSaid })
+  expect(await json('get_settings')).toMatchObject({ theme: 'light', nextDataDir: expect.stringContaining('pup-moved-') })
   // Nhật ký các việc làm thay
   const log = (await json('list_owner_actions')).actions
   expect(log[0]).toMatchObject({ ownerSaid, action: '/api/profile', at: expect.any(String) })

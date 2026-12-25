@@ -1,19 +1,45 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { z } from 'zod'
 import { createApp } from './app.ts'
 import { serve } from './serve.ts'
 import { createServices } from './services.ts'
+import { DataDirError, openSettings } from './settings.ts'
+
+/** Mã thoát để app desktop biết phải làm gì tiếp. */
+const EXIT = { restart: 75, dataDir: 76, portBusy: 77 }
 
 const at = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url))
-const Config = z.object({ comfyUrl: z.url().default('http://127.0.0.1:8000'), voiceUrl: z.url().optional() })
-const configFile = at('config.local.json')
-const { comfyUrl, voiceUrl } = Config.parse(existsSync(configFile) ? JSON.parse(readFileSync(configFile, 'utf8')) : {})
+/** App desktop đặt biến này: cấu hình nằm ở đó, thư mục cài đặt chỉ để đọc. */
+const home = process.env.PAPER_PUPPET_HOME
+const dataDir = process.env.PAPER_PUPPET_DATA
+const port = Number(process.env.PAPER_PUPPET_PORT) || undefined
 
-const services = createServices({ dataDir: process.env.PAPER_PUPPET_DATA ?? at('data'), comfyUrl, voiceUrl })
-const url = await serve(createApp(services), services.start).catch((e: NodeJS.ErrnoException) => {
-  if (e.code !== 'EADDRINUSE') throw e
-  console.error('Paper Puppet đang chạy sẵn rồi. Mở http://127.0.0.1:4310')
-  process.exit(1)
-})
-console.log(`Paper Puppet đang chạy tại ${url}. ComfyUI: ${comfyUrl}`)
+const fail = (code: number, message: string): never => {
+  console.error(message)
+  process.exit(code)
+}
+
+const settings = await openSettings(home
+  ? { file: join(home, 'settings.json'), app: true, dataDir, resultsDir: process.env.PAPER_PUPPET_RESULTS ?? join(home, 'results'), appDir: at('..') }
+  : { file: at('config.local.json'), app: false, dataDir: dataDir ?? at('data'), resultsDir: at('results') },
+).catch((e: Error) => fail(e instanceof DataDirError ? EXIT.dataDir : 1, e.message))
+
+const services = createServices({ settings, restart: () => void quit(EXIT.restart) })
+const app = createApp(services)
+let quitting = false
+async function quit(code: number): Promise<void> {
+  if (quitting) return
+  quitting = true
+  await services.stop().catch(console.error)
+  await app.close().catch(console.error)
+  process.exit(code)
+}
+
+const url = await serve(app, services.start, port).catch((e: NodeJS.ErrnoException) =>
+  e.code === 'EADDRINUSE' ? fail(EXIT.portBusy, 'Paper Puppet đang chạy sẵn rồi. Mở http://127.0.0.1:4310') : Promise.reject(e))
+console.log(`Paper Puppet đang chạy tại ${url}. ComfyUI: ${settings.get().comfyUrl}`)
+
+if (home) {
+  // App đóng, kể cả khi bị tắt đột ngột, thì đường ống này đóng theo.
+  process.stdin.on('end', () => void quit(0)).on('error', () => void quit(0)).resume()
+}

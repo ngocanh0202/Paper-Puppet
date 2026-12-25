@@ -11,13 +11,13 @@ import { OWNER_ONLY, episodeRoutes } from './episodeRoutes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { EXPRESSIONS, SAMPLES } from './prompts.ts'
 import { DEFAULT_CHANNEL, type Services } from './services.ts'
+import { settingsRoutes } from './settingsRoutes.ts'
 import { share } from './share.ts'
 import { ConflictError } from './store.ts'
 import { TtsOfflineError } from './tts.ts'
 import { isAgent, ownerSaid, videoRoutes } from './videoRoutes.ts'
 
 const DIST = fileURLToPath(new URL('../../dist/', import.meta.url))
-const RESULTS = fileURLToPath(new URL('../../results/', import.meta.url))
 const MEDIA = new Set(['.png', '.wav', '.mp4'])
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
 const isLocal = (url: string) => URL.canParse(url) && LOCAL_HOSTS.has(new URL(url).hostname)
@@ -56,7 +56,7 @@ function statusOf(error: unknown): number {
   return (error as { statusCode?: number }).statusCode ?? 500
 }
 
-export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULTS): FastifyInstance {
+export function createApp(services: Omit<Services, 'start'>, resultsDir?: string): FastifyInstance {
   const { client, queue, styles, characters, library, store, ownerActions } = services
   const app = Fastify()
   app.decorate('apiRoutes', [])
@@ -93,7 +93,13 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
 
   app.get('/api/meta', () => ({ samples: SAMPLES, expressions: EXPRESSIONS }))
   app.get('/api/owner-actions', () => ownerActions.list())
-  app.get('/api/doctor', () => doctor(client))
+  let device: string | null = null
+  app.get('/api/doctor', async () => {
+    device = null
+    const found = await doctor(client)
+    device = found.device
+    return found
+  })
   app.get('/api/jobs', () => queue.list())
   app.post('/api/jobs/cancel-all', async () => ({ cancelled: await queue.cancelAll() }))
   app.post<Id>('/api/jobs/:id/cancel', async (req) => {
@@ -102,7 +108,10 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
   })
   app.post<Id>('/api/jobs/:id/retry', (req) => queue.retry(req.params.id))
 
-  app.post('/api/share', async () => ({ folder: resultsDir, files: await share(services, resultsDir) }))
+  app.post('/api/share', async () => {
+    const folder = resultsDir ?? services.settings.resultsDir
+    return { folder, files: await share(services, folder) }
+  })
 
   app.get('/api/styles', async () => ({ candidates: await styles.list(channel), active: await styles.active(channel) }))
   app.post('/api/styles', (req) => styles.add(channel, Bodies.addStyle.parse(req.body)))
@@ -145,6 +154,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir = RESULT
 
   episodeRoutes(app, services)
   videoRoutes(app, services)
+  settingsRoutes(app, services, () => device)
 
   app.get<{ Params: { '*': string } }>('/media/*', async (req, reply) => {
     const rel = req.params['*']

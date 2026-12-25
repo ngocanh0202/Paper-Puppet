@@ -125,6 +125,11 @@ export class JobQueue {
     }
   }
 
+  /** Số lượt vẽ chưa xong. */
+  active(): number {
+    return this.jobs.filter(isActive).length
+  }
+
   list(): Job[] {
     return structuredClone(this.jobs)
   }

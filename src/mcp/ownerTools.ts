@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { LineSchema, ProfileSchema, SceneSchema } from '../shared/episode.ts'
 import { AssetStatusSchema, ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, Tool } from './episodeTools.ts'
+import { addSettingsTools } from './settingsTools.ts'
 import { Patches } from './videoTools.ts'
 
 export const OWNER_INSTRUCTIONS = `
@@ -14,14 +15,17 @@ Làm thay chủ kênh. Bạn có đủ công cụ để làm mọi việc trên 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập')
 const Beat = Id.describe('id của ý')
-const Rev = z.number().int().describe('rev của bản bạn vừa đọc: get_episode đúng phần đang sửa, get_character, list_styles, get_voice hoặc get_timeline')
-const OwnerSaid = z.string().trim().min(1).describe('Chép nguyên văn câu chủ kênh đã nói để giao đúng việc này')
+const Rev = z.number().int().describe('rev của bản bạn vừa đọc: get_episode đúng phần đang sửa, get_character, list_styles, get_voice, get_timeline hoặc get_settings')
+export const OwnerSaid = z.string().trim().min(1).describe('Chép nguyên văn câu chủ kênh đã nói để giao đúng việc này')
 
-export function addOwnerTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post'>): void {
+/** Công cụ cho đường dẫn OWNER_ONLY: `to` trả về đường dẫn và nội dung gửi đi. */
+export type Owner = <S extends z.ZodRawShape>(name: string, description: string, shape: S, to: (args: any) => [string, object]) => void
+
+export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void {
+  const { get, post } = api
   const id = encodeURIComponent
   const at = (slug: string, rest: string) => `/api/episodes/${id(slug)}/${rest}`
-  /** Công cụ cho đường dẫn OWNER_ONLY: `to` trả về đường dẫn và nội dung gửi đi. */
-  const owner = <S extends z.ZodRawShape>(name: string, description: string, shape: S, to: (args: any) => [string, object]) =>
+  const owner: Owner = (name, description, shape, to) =>
     tool(name, description, { ...shape, rev: Rev, ownerSaid: OwnerSaid }, false, async ({ ownerSaid, ...args }: any) => {
       const [path, body] = to(args)
       const result = await post(path, { ...body, rev: args.rev }, ownerSaid)
@@ -84,6 +88,8 @@ export function addOwnerTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post
   }, ({ slug, patches }) => [at(slug, 'timeline/edit'), { patches }])
   owner('undo_timeline', 'Hoàn tác lần chỉnh timeline gần nhất, của chủ kênh hay của agent.', { slug: Slug }, ({ slug }) => [at(slug, 'timeline/undo'), {}])
   owner('redo_timeline', 'Làm lại lần chỉnh timeline vừa hoàn tác.', { slug: Slug }, ({ slug }) => [at(slug, 'timeline/redo'), {}])
+
+  addSettingsTools(tool, owner, api)
 
   tool('read_episode', 'Cả tập ở dạng Markdown để đọc một mạch.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'markdown')))
   tool('list_owner_actions', 'Nhật ký các việc của chủ kênh mà agent đã làm thay, kèm câu chủ kênh đã nói.', {}, true, () => get('/api/owner-actions'))

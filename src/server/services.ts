@@ -1,3 +1,4 @@
+import { AgentLinks, type AgentOptions } from './agents.ts'
 import { ComfyClient } from './comfy/client.ts'
 import { CharacterService } from './characters.ts'
 import { EpisodeService } from './episodes.ts'
@@ -15,14 +16,17 @@ import { Store } from './store.ts'
 import { StoryboardService } from './storyboard.ts'
 import { StyleService } from './styles.ts'
 import { TimelineService } from './timeline.ts'
-import { DEFAULT_VOICE_URL, TtsClient, TtsQueue } from './tts.ts'
+import type { SettingsService } from './settings.ts'
+import { TtsClient, TtsQueue } from './tts.ts'
 import { VoiceService } from './voice.ts'
 
 export const DEFAULT_CHANNEL = { slug: 'lich-su-hai', name: 'Lịch sử hài' }
 
-export function createServices(opts: { dataDir: string; comfyUrl: string; voiceUrl?: string; pollMs?: number }) {
-  const store = new Store(opts.dataDir)
-  const client = new ComfyClient(opts.comfyUrl, 'paper-puppet')
+/** `restart`: bật lại server, sau khi đổi thư mục dữ liệu. */
+export function createServices(opts: { settings: SettingsService; restart?: () => void; agents?: AgentOptions; pollMs?: number }) {
+  const { settings } = opts
+  const store = new Store(settings.dataDir)
+  const client = new ComfyClient(settings.get().comfyUrl, 'paper-puppet')
   const queue: JobQueue = new JobQueue(store, client, (job, image) =>
     job.target.kind === 'style' ? styles.receive(job, image) : job.target.kind === 'item' ? library.receive(job, image) : characters.receive(job, image), opts.pollMs)
   const styles = new StyleService(store, queue)
@@ -35,7 +39,8 @@ export function createServices(opts: { dataDir: string; comfyUrl: string; voiceU
   const board = new StoryboardService(store, script, characters, library)
   const shorts = new ShortService(store, script)
   const voice = new VoiceService(store, script)
-  const speech = new TtsQueue(new TtsClient(opts.voiceUrl ?? DEFAULT_VOICE_URL), voice, episodes, profiles, opts.pollMs)
+  const tts = new TtsClient(settings.get().voiceUrl)
+  const speech = new TtsQueue(tts, voice, episodes, profiles, opts.pollMs)
   const timeline = new TimelineService(store, script, board, voice)
   const sounds = new SoundService(store)
   const frames = new FrameService(store, script, characters, library, voice, timeline, shorts, sounds)
@@ -46,6 +51,18 @@ export function createServices(opts: { dataDir: string; comfyUrl: string; voiceU
     await renders.recover()
     await queue.start()
   }
-  return { store, client, queue, styles, characters, library, profiles, episodes, research, script, board, shorts, voice, speech, timeline, sounds, frames, renders, ownerActions, start }
+  const applySettings = () => {
+    client.connect(settings.get().comfyUrl)
+    tts.connect(settings.get().voiceUrl)
+  }
+  /** Dừng gọn: bản xuất dở được đánh dấu hủy, lượt vẽ dở được nhớ để lần sau vẽ tiếp. */
+  const stop = async () => {
+    speech.cancel()
+    await renders.stop()
+    await queue.stop()
+  }
+  const restart = opts.restart ?? (() => {})
+  const agents = new AgentLinks(opts.agents)
+  return { settings, agents, applySettings, restart, stop, store, client, queue, styles, characters, library, profiles, episodes, research, script, board, shorts, voice, speech, timeline, sounds, frames, renders, ownerActions, start }
 }
 export type Services = ReturnType<typeof createServices>

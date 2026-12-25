@@ -71,5 +71,5 @@ test('thiếu tham số thì báo cách dùng', async () => {
 
 test('lỗi từ server hiện nguyên văn; server chưa bật thì chỉ cách bật', async () => {
   await expect(pup('char', 'show', 'khong-co')).rejects.toThrow('Không có nhân vật "khong-co"')
-  await expect(runCli(['jobs'], 'http://127.0.0.1:9')).rejects.toThrow('Chưa bật Paper Puppet. Chạy: npm start')
+  await expect(runCli(['jobs'], 'http://127.0.0.1:9')).rejects.toThrow('Paper Puppet chưa mở')
 })
