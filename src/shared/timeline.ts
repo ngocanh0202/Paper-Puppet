@@ -38,6 +38,8 @@ export const ClipFieldsSchema = z.strictObject({
   /** Bỏ qua bấy nhiêu giây đầu của file tiếng. */
   offset: z.number().min(0).optional(),
   effects: z.array(EffectSchema),
+  /** Khối tự thêm nhưng luôn kéo tới hết cảnh, ví dụ nửa sau của người bị cắt đôi. Đổi `duration` thì tự tắt. */
+  fill: z.boolean().optional(),
 })
 export type ClipFields = z.infer<typeof ClipFieldsSchema>
 export const ClipSchema = z.object({
@@ -50,6 +52,8 @@ export const ClipSchema = z.object({
   locked: z.array(z.string()),
   /** Trường agent đã chỉnh: dựng lại không đè. */
   kept: z.array(z.string()),
+  /** Bản thu lúc khối giọng được dựng hoặc cắt. Khác bản đang dùng nghĩa là chỗ cắt có thể không còn đúng. */
+  take: z.string().optional(),
 })
 export type Clip = z.infer<typeof ClipSchema>
 export const TimelineSceneSchema = z.object({
@@ -115,6 +119,11 @@ export const totalSeconds = (t: Timeline) => t.scenes.reduce((sum, s) => sum + s
 
 const isFree = (clip: Clip, field: string) => clip.auto && !clip.locked.includes(field) && !clip.kept.includes(field)
 
+/** Hình tự kéo dài tới hết cảnh, chưa bị ai đặt độ dài. */
+export const fillsScene = (clip: Clip) => !['voice', 'sound', 'caption'].includes(clip.track) && (Boolean(clip.fill) || isFree(clip, 'duration'))
+/** Những gì thay đổi khi đặt `set` lên một khối đã có. */
+export const withFill = (set: Partial<ClipFields>): Partial<ClipFields> => (set.duration !== undefined && set.fill === undefined ? { ...set, fill: undefined } : set)
+
 /** Xếp lại những gì đi theo nhau: câu nối câu, chữ theo giọng, người đang nói thì nhún, hình phủ hết cảnh. Trường đã chỉnh tay giữ nguyên. */
 export function arrange(scene: TimelineScene, pause: number): TimelineScene {
   const clips = scene.clips.map((c) => ({ ...c }))
@@ -133,7 +142,7 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
       if (isFree(clip, 'start')) clip.start = Math.min(...spoken.map((v) => v.start))
       if (isFree(clip, 'duration')) clip.duration = Math.max(FRAME, Math.max(...spoken.map(clipEnd)) - clip.start)
     } else if (clip.track !== 'voice' && clip.track !== 'sound') {
-      if (isFree(clip, 'duration')) clip.duration = Math.max(FRAME, seconds - clip.start)
+      if (clip.fill || isFree(clip, 'duration')) clip.duration = Math.max(FRAME, seconds - clip.start)
       if (clip.track === 'actor' && isFree(clip, 'effects')) {
         clip.effects = [
           ...clip.effects.filter((e) => e.name !== 'bob'),

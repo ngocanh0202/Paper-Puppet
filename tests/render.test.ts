@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ffmpeg, mixAudio, probe, wavFile } from '../src/server/audio.ts'
+import { createApp } from '../src/server/app.ts'
+import { serve } from '../src/server/serve.ts'
 import { createServices } from '../src/server/services.ts'
 import { FPS } from '../src/shared/timeline.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
@@ -167,4 +169,44 @@ test('server khởi động lại: bản đang xuất thành lỗi, file dở b�
   await again.renders.recover()
   expect((await again.renders.list(kit.slug))[0]).toMatchObject({ state: 'failed', error: expect.stringContaining('Server đã tắt giữa chừng') })
   expect(existsSync(part)).toBe(false)
+})
+
+test('hủy ngay sau khi bấm xuất, ở bất kỳ thời điểm nào: không bản nào kẹt ở "Đang xuất"', async () => {
+  for (const ms of [0, 1, 3, 5]) {
+    const { id } = await start()
+    await new Promise((r) => setTimeout(r, ms))
+    await kit.renders.cancel(kit.slug, id)
+    await kit.renders.idle()
+    expect((await only()).state).toBe('cancelled')
+  }
+})
+
+test('mở server lần thứ hai trên cùng dữ liệu: báo cổng bận, bản đang xuất không bị hỏng', async () => {
+  const url = await serve(createApp(kit), async () => {}, 0)
+  await start()
+  const dataDir = kit.store.mediaPath('x').slice(0, -2)
+  const second = createServices({ dataDir, comfyUrl: 'http://127.0.0.1:9' })
+  await expect(serve(createApp(second), second.start, Number(new URL(url).port))).rejects.toThrow('EADDRINUSE')
+  await kit.renders.idle()
+  expect((await only()).state).toBe('done')
+})
+
+test('server chỉ trả lời sau khi khởi động xong', async () => {
+  let ready = false
+  const app = createApp(kit)
+  const url = await serve(app, async () => { await new Promise((r) => setTimeout(r, 200)); ready = true }, 0)
+  await fetch(`${url}/api/meta`)
+  expect(ready).toBe(true)
+  await app.close()
+})
+
+test('short cắt từ cảnh sau: nhạc bắt đầu ở cảnh trước không theo sang thì phải báo', async () => {
+  const [music] = await kit.sounds.add(sound([5, 0.5]), { name: 'Trống trận', source: 'tự làm', license: 'CC0' })
+  const { timeline } = (await kit.timeline.get(kit.slug))!
+  await kit.timeline.edit(kit.slug, [{ sceneId: timeline.scenes[0]!.id, track: 'sound', set: { start: 0, duration: 5, ref: music!.id } }], timeline.rev, 'owner')
+  const line = (i: number) => timeline.scenes[i]!.clips.find((c) => c.track === 'voice')!.ref!
+  const add = async (ref: string) => (await kit.shorts.propose(kit.slug, { title: 'Ngắn', lineIds: [ref] })).shorts.at(-1)!.id
+  const messages = async (id: string) => (await kit.renders.check(kit.slug, id)).warnings.map((w) => w.message).join()
+  expect(await messages(await add(line(1)))).toContain('Trống trận')
+  expect(await messages(await add(line(0)))).not.toContain('Trống trận')
 })

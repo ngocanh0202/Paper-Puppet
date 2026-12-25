@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { duplicateClip, moveClip, placeClip, previewEdit, removeClip, saveEdit, snap, splitClip, trimClip } from '../src/web/video/edits.ts'
+import { duplicateClip, latestView, moveClip, placeClip, previewEdit, removeClip, saveEdit, snap, splitClip, trimClip } from '../src/web/video/edits.ts'
+import { soundKey } from '../src/shared/mix.ts'
 import { FRAME, clipEnd, type Clip, type ClipPatch, type Timeline, type Track } from '../src/shared/timeline.ts'
 
 const clip = (id: string, track: Track, start: number, duration: number, extra: Partial<Clip> = {}): Clip =>
@@ -65,6 +66,24 @@ describe('đổi độ dài và dời', () => {
   })
 })
 
+test('cắt đôi hình phủ hết cảnh rồi cảnh dài ra: nửa sau vẫn tới cuối cảnh; tự đặt độ dài thì thôi', () => {
+  const t = previewEdit(cut(), splitClip(cut(), 'a', 2))
+  const tail = t.scenes[0]!.clips.find((c) => c.track === 'actor' && !c.auto)!
+  t.scenes[0]!.clips.find((c) => c.id === 'v')!.duration = 9
+  const longer = previewEdit(t, [{ sceneId: 's1', tail: 0 }]).scenes[0]!.clips.find((c) => c.id === tail.id)!
+  expect(clipEnd(longer)).toBeCloseTo(9)
+  const set = previewEdit(t, [{ sceneId: 's1', id: tail.id, set: { duration: 1 } }]).scenes[0]!.clips.find((c) => c.id === tail.id)!
+  expect(set.duration).toBe(1)
+})
+
+test('thêm mờ dần hoặc đổi âm lượng thì phần xem thử biết là tiếng đã đổi', () => {
+  const files = { voices: {}, sounds: { trong: 'trong.wav' } }
+  const key = (set: Partial<Clip>) => soundKey(previewEdit(cut(), [{ sceneId: 's2', id: 'm', set }]), files)
+  expect(key({})).toBe(soundKey(cut(), files))
+  expect(key({ effects: [{ name: 'fade-in', start: 0, duration: 0.2 }] })).not.toBe(key({}))
+  expect(key({ volume: 0.5 })).not.toBe(key({}))
+})
+
 test('hít vào mép gần nhất trong 8 px, xa hơn thì không', () => {
   expect(snap(2.07, [0, 2, 2.1], 100)).toBe(2.1)
   expect(snap(2.09, [2], 100)).toBe(2.09)
@@ -101,4 +120,14 @@ describe('lưu', () => {
     await expect(saveEdit((t) => removeClip(t, 'a'), cut(), { send, reload: async () => gone })).rejects.toThrow('không còn')
     await expect(saveEdit((t) => removeClip(t, 'a'), cut(), { send: async () => { throw new Error('mạng') }, reload: async () => gone })).rejects.toThrow('mạng')
   })
+})
+
+test('câu trả lời cũ về muộn không đè bản mới; không có gì mới thì giữ nguyên đối tượng', () => {
+  const view = (rev: number, stale = false) => ({ timeline: { ...cut(), rev }, stale, overlaps: [], unplaced: 0, seconds: 9, canUndo: true, canRedo: false })
+  const now = view(5)
+  expect(latestView(now, view(4))).toBe(now)
+  expect(latestView(now, view(5))).toBe(now)
+  expect(latestView(now, view(5, true)).stale).toBe(true)
+  expect(latestView(now, view(6)).timeline.rev).toBe(6)
+  expect(latestView(null, now)).toBe(now)
 })

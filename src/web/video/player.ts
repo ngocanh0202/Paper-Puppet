@@ -1,5 +1,5 @@
 import { FONT, drawFrame, imageKeys } from '../../shared/draw.ts'
-import { soundParts, type SoundPart } from '../../shared/mix.ts'
+import { soundKey, soundParts, type SoundPart } from '../../shared/mix.ts'
 import { cutoutSprite, flatSprite, type CanvasLike, type Context2D, type Sprite } from '../../shared/sprite.ts'
 import { layoutTimes, totalSeconds, type Timeline } from '../../shared/timeline.ts'
 import type { VideoAssets } from '../../shared/voice.ts'
@@ -56,7 +56,7 @@ export class Player {
   }
 
   load(input: PlayerInput): void {
-    const heard = (x?: PlayerInput) => x && JSON.stringify([soundParts(x.timeline, x.assets).map((p) => ({ ...p, gain: p.gain(p.duration / 2) }))])
+    const heard = (x?: PlayerInput) => x && soundKey(x.timeline, x.assets)
     const changed = heard(this.input) !== heard(input)
     this.input = input
     if (this.canvas.width !== input.width || this.canvas.height !== input.height) Object.assign(this.canvas, { width: input.width, height: input.height })

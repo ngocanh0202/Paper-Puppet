@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { createApp } from '../src/server/app.ts'
 import { InvalidError } from '../src/server/errors.ts'
 import { ConflictError } from '../src/server/store.ts'
-import { findOverlaps, forShort, layoutTimes, sceneSeconds, totalSeconds, type Clip, type ClipPatch, type Timeline, type TimelineScene, type Track } from '../src/shared/timeline.ts'
+import { clipEnd, findOverlaps, forShort, layoutTimes, sceneSeconds, totalSeconds, type Clip, type ClipPatch, type Timeline, type TimelineScene, type Track } from '../src/shared/timeline.ts'
+import { splitClip } from '../src/web/video/edits.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { sound } from './sounds.ts'
 
@@ -107,6 +108,28 @@ describe('TimelineService', () => {
     expect(view.stale).toBe(false)
     layoutTimes(t).slice(1).forEach((x, i) => expect(x.start - before[i + 1]!.start).toBeCloseTo(2, 1))
     expect(find(t, 1, 'prop').start).toBe(0.5)
+  })
+
+  test('khối giọng đã cắt mà câu được đọc lại: giữ chỗ cắt nhưng báo cần xem lại; chỉnh lại khối đó thì hết báo', async () => {
+    const id = lineIds[0]![0]!
+    await record(id, 2)
+    const { timeline: t } = await build()
+    const { duration } = find(t, 0, 'voice')
+    expect((await edit('owner', patch(t, 0, 'voice', { duration: duration - 0.1 }))).overlaps).toEqual([])
+    await record(id, 5)
+    const { overlaps, timeline } = await build()
+    expect(find(timeline, 0, 'voice').duration).toBeCloseTo(duration - 0.1)
+    expect(overlaps).toMatchObject([{ sceneId: t.scenes[0]!.id, clipIds: [find(t, 0, 'voice').id], message: expect.stringContaining('đọc lại') }])
+    expect((await edit('owner', patch(timeline, 0, 'voice', { duration: 4.5 }))).overlaps).toEqual([])
+  })
+
+  test('cắt đôi người rồi thu lại dài hơn: người không biến mất trước cuối cảnh', async () => {
+    await record(lineIds[0]![0]!, 1)
+    const { timeline: t } = await build()
+    await edit('owner', ...splitClip(t, find(t, 0, 'actor').id, 0.5))
+    await record(lineIds[0]![0]!, 4)
+    const [s] = (await build()).timeline.scenes
+    expect(clipEnd(find({ ...t, scenes: [s!] }, 0, 'actor', 1))).toBeCloseTo(sceneSeconds(s!))
   })
 
   test('dựng lại: giữ trường đã khóa và trường agent chỉnh, cập nhật trường khác, giữ khối tự thêm, không dựng lại khối đã xóa', async () => {

@@ -113,6 +113,19 @@ test('khung dọc có cả người và đạo cụ: không che nhau', () => {
   expect(prop.y).toBeGreaterThanOrEqual(960 * 0.12)
 })
 
+test('khung dọc: cắt đôi một người để đổi biểu cảm thì người đó vẫn đứng nguyên chỗ, nguyên cỡ', () => {
+  const input = { images: sprites, width: 540, height: 960 }
+  const whole = scene(actor('a'), actor('b', { place: { ...place, x: 0.78 } }))
+  const split = scene(actor('a', { duration: 1 }), actor('a2', { ref: 'a', start: 1, duration: 1 }), actor('b', { place: { ...place, x: 0.78 } }))
+  const at = (s: TimelineScene, id: string) => boundsOf(s.clips.find((c) => c.id === id)!, s, input)
+  expect(at(split, 'a')).toEqual(at(whole, 'a'))
+  expect(at(split, 'a2')).toEqual(at(whole, 'a'))
+  expect(at(split, 'b')).toEqual(at(whole, 'b'))
+  // Hai bản của cùng một người hiện cùng lúc thì vẫn đứng cạnh nhau.
+  const twins = scene(actor('a'), actor('a2', { ref: 'a' }))
+  expect(at(twins, 'a').x).not.toBe(at(twins, 'a2').x)
+})
+
 test('chỉnh riêng cho khung dọc chỉ đổi khung dọc', () => {
   const s = (tall?: Clip['tall']) => scene(actor('a', { tall }))
   expect(render(s({ x: 0.8 }), 0).data.equals(render(s(), 0).data)).toBe(true)

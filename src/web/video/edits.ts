@@ -1,4 +1,4 @@
-import { FRAME, arrange, clipEnd, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track } from '../../shared/timeline.ts'
+import { FRAME, arrange, clipEnd, fillsScene, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
 
 const SNAP_PX = 8
 /** Dời khối hình sát cuối cảnh thì vẫn chừa lại bấy nhiêu giây để còn nhìn thấy. */
@@ -23,7 +23,7 @@ function need(t: Timeline, id: string) {
   if (!found) throw new Error('Khối này không còn trong timeline. Có thể nó vừa bị xóa hoặc cảnh vừa đổi')
   return found
 }
-const fieldsOf = ({ id, track, auto, locked, kept, ...fields }: Clip): ClipFields => structuredClone(fields)
+const fieldsOf = ({ id, track, auto, locked, kept, take, ...fields }: Clip): ClipFields => structuredClone(fields)
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v))
 
 /** Dời khối tới giây `start` của cảnh chứa nó. Khối tự thêm kéo quá mép cảnh thì sang cảnh bên cạnh. */
@@ -42,8 +42,7 @@ export function moveClip(t: Timeline, id: string, start: number): ClipPatch[] {
   if (isSounding(clip)) return [{ sceneId: scene.id, id, set: { start: clamp(start, 0, seconds + (clip.track === 'voice' ? STRETCH : 0)) } }]
   const to = clamp(start, 0, Math.max(0, seconds - LEAST))
   // Hình đang kéo dài hết cảnh thì vẫn hết cảnh; chữ và khối đã chỉnh độ dài thì giữ độ dài.
-  const follows = clip.auto && clip.track !== 'caption' && !clip.locked.includes('duration') && !clip.kept.includes('duration')
-  return [{ sceneId: scene.id, id, set: { start: to, ...(!follows && { duration: Math.max(FRAME, Math.min(clip.duration, seconds - to)) }) } }]
+  return [{ sceneId: scene.id, id, set: { start: to, ...(!fillsScene(clip) && { duration: Math.max(FRAME, Math.min(clip.duration, seconds - to)) }) } }]
 }
 
 /** Kéo một mép tới giây `to` của cảnh. `fileSeconds` là độ dài file tiếng, để không kéo quá. */
@@ -56,7 +55,7 @@ export function trimClip(t: Timeline, id: string, edge: 'start' | 'end', to: num
   }
   const end = clipEnd(clip)
   const start = clamp(to, isSounding(clip) ? Math.max(0, clip.start - offset) : 0, Math.max(0, end - FRAME))
-  return [{ sceneId: scene.id, id, set: { start, duration: end - start, ...(isSounding(clip) && { offset: Math.max(0, offset + start - clip.start) }) } }]
+  return [{ sceneId: scene.id, id, set: { start, duration: end - start, ...(clip.fill && { fill: true }), ...(isSounding(clip) && { offset: Math.max(0, offset + start - clip.start) }) } }]
 }
 
 /** Phần hiệu ứng nằm trong đoạn [from, to] của khối, tính lại giờ theo đầu đoạn. */
@@ -81,7 +80,7 @@ export function splitClip(t: Timeline, id: string, at: number): ClipPatch[] {
   return [
     { sceneId: scene.id, id, set: { duration: cut, ...(clip.effects.length > 0 && { effects: half(0, cut) }) } },
     { sceneId: scene.id, track: clip.track, after: id, set: {
-      ...fields, start: at, duration: clip.duration - cut, effects: half(cut, clip.duration), ...(isSounding(clip) && { offset: (clip.offset ?? 0) + cut }) } },
+      ...fields, start: at, duration: clip.duration - cut, effects: half(cut, clip.duration), ...(fillsScene(clip) && { fill: true }), ...(isSounding(clip) && { offset: (clip.offset ?? 0) + cut }) } },
   ]
 }
 
@@ -137,7 +136,7 @@ export function previewEdit(t: Timeline, patches: ClipPatch[]): Timeline {
         const behind = scene.clips.findIndex((c) => c.id === after)
         scene.clips.splice(behind < 0 ? scene.clips.length : behind + 1, 0, clip)
       } else if (at >= 0 && remove) scene.clips.splice(at, 1)
-      else if (at >= 0) scene.clips[at] = { ...scene.clips[at]!, ...set, locked: [...scene.clips[at]!.locked, ...Object.keys(set)] }
+      else if (at >= 0) scene.clips[at] = { ...scene.clips[at]!, ...withFill(set), locked: [...scene.clips[at]!.locked, ...Object.keys(set)] }
     }
     return arrange(scene, t.pause)
   }) }
@@ -154,4 +153,12 @@ export async function saveEdit<T>(make: Make, first: Timeline, io: { send: (patc
       t = await io.reload()
     }
   }
+}
+
+/** Chọn giữa bản đang giữ và bản vừa nhận. Trang hỏi định kỳ, nên câu trả lời gửi trước một lần sửa có thể về sau nó: bản cũ hơn thì bỏ. */
+export function latestView<T extends { timeline: Timeline | null; stale?: boolean; unplaced?: number }>(kept: T | null, next: T): T {
+  if (!kept?.timeline || !next.timeline) return next
+  if (next.timeline.rev < kept.timeline.rev) return kept
+  const about = ({ stale, unplaced }: T) => `${stale} ${unplaced}`
+  return kept.timeline.rev === next.timeline.rev && about(kept) === about(next) ? kept : next
 }

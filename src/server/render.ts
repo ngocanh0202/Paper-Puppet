@@ -1,5 +1,5 @@
 import { once } from 'node:events'
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +8,8 @@ import { Worker } from 'node:worker_threads'
 import { imageKeys } from '../shared/draw.ts'
 import { soundParts } from '../shared/mix.ts'
 import { RenderSchema, type Render, type RenderCheck, type RenderIssue, type RenderView } from '../shared/render.ts'
-import { FPS, forShort, totalSeconds, type Timeline } from '../shared/timeline.ts'
+import type { Sound } from '../shared/sound.ts'
+import { FPS, clipEnd, forShort, layoutTimes, totalSeconds, type Timeline } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
 import { mutate } from './assets.ts'
 import { ffmpeg, mixAudio, probe } from './audio.ts'
@@ -18,7 +19,7 @@ import type { Chunk, WorkerInput, WorkerReply } from './renderWorker.ts'
 import { hash, newId, type ScriptService } from './script.ts'
 import type { ShortService } from './shorts.ts'
 import type { SoundService } from './sounds.ts'
-import type { Store } from './store.ts'
+import { replaceFile, type Store } from './store.ts'
 import type { StoryboardService } from './storyboard.ts'
 import type { TimelineService } from './timeline.ts'
 import type { VoiceService } from './voice.ts'
@@ -29,13 +30,23 @@ const THREADS = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 3)))
 const TSX = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href
 const DIED = 'Server đã tắt giữa chừng. Hãy xuất lại'
 
-interface Task { slug: string; render: Render; input: WorkerInput; voices: Record<string, string>; sounds: Record<string, string>; chunkSeconds: number; threads: number; abort: AbortController }
+interface Task { slug: string; render: Render; input: WorkerInput; voices: Record<string, string>; sounds: Record<string, string>; chunkSeconds: number; threads: number; abort: AbortController; saving: Promise<void> }
 
 const linesOf = (t: Timeline) => new Set(t.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'voice').map((c) => c.ref)))
 /** Chỉ tính hình và giọng mà timeline này thật sự dùng. */
 function basisOf(timeline: Timeline, { images, voices, sounds }: VideoAssets): string {
   const pick = (all: Record<string, string>, keys: Iterable<string | undefined>) => [...keys].map((k) => all[k ?? ''] ?? null)
   return hash([timeline.scenes, pick(images, imageKeys(timeline)), pick(voices, linesOf(timeline)), pick(sounds, timeline.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'sound').map((c) => c.ref)))])
+}
+
+/** Âm thanh kéo dài qua các cảnh của short, nhưng thuộc về một cảnh đứng trước không được chọn. */
+function lostSounds(full: Timeline, kept: Set<string>, sounds: Sound[]): string[] {
+  const times = layoutTimes(full)
+  const names = full.scenes.flatMap((s, i) => (kept.has(s.id) ? [] : s.clips.filter((c) => {
+    const [from, to] = [times[i]!.start + c.start, times[i]!.start + clipEnd(c)]
+    return c.track === 'sound' && times.some((x) => kept.has(x.sceneId) && x.start < to && x.start + x.seconds > from)
+  }).map((c) => sounds.find((x) => x.id === c.ref)?.name ?? 'không tên')))
+  return [...new Set(names)]
 }
 
 /** Xuất MP4, mỗi lần một video. */
@@ -79,6 +90,9 @@ export class RenderService {
     if (shortId && !shorts.find((s) => s.id === shortId)!.approved) warnings.push({ message: 'Bản short này chưa duyệt', go: 'script' })
     if (shortId && totalSeconds(cut) > MAX_SHORT_SECONDS) warnings.push({ message: 'Dài quá 3 phút, YouTube sẽ không coi là Shorts', go: 'script' })
     const scenes = new Set(cut.scenes.map((s) => s.id))
+    if (shortId) for (const name of lostSounds(view.timeline, scenes, await this.sounds.list())) {
+      warnings.push({ message: `Âm thanh "${name}" bắt đầu ở cảnh không có trong bản short này nên short sẽ không có nó`, go: 'timeline' })
+    }
     for (const { sceneId, message } of view.overlaps) if (scenes.has(sceneId)) warnings.push({ message, sceneId, go: 'timeline' })
     return { blockers, warnings }
   }
@@ -99,7 +113,7 @@ export class RenderService {
     }, 0)
     const absolute = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([k, f]) => [k, this.store.mediaPath(f)]))
     this.tasks.push({
-      slug, render, voices: absolute(assets.voices), sounds: absolute(assets.sounds), abort: new AbortController(), threads: speed.threads ?? THREADS, chunkSeconds: speed.chunkSeconds ?? CHUNK_SECONDS,
+      slug, render, voices: absolute(assets.voices), sounds: absolute(assets.sounds), abort: new AbortController(), saving: Promise.resolve(), threads: speed.threads ?? THREADS, chunkSeconds: speed.chunkSeconds ?? CHUNK_SECONDS,
       input: { timeline, files: absolute(assets.images), mouths: assets.mouths, names: assets.names, width, height, draft },
     })
     const saved = structuredClone(render)
@@ -215,8 +229,9 @@ export class RenderService {
     const made = await probe(part)
     if (made.frames !== frames || Math.abs(made.seconds - seconds) > 0.1) throw new Error(`File xuất ra dài ${made.seconds} giây, đáng lẽ ${seconds.toFixed(2)} giây`)
     signal.throwIfAborted()
-    await rename(part, this.store.mediaPath(file))
-    await rm(dir, { recursive: true, force: true })
+    await replaceFile(part, this.store.mediaPath(file))
+    // Video đã xong; file tạm còn sót thì không phải là lỗi của nó.
+    await this.clean(slug, id).catch((e) => console.error('Không xóa được file tạm của bản xuất:', e))
     return file
   }
 
@@ -257,7 +272,14 @@ export class RenderService {
     }))
   }
 
-  private async update(task: Task, change: Partial<Render>): Promise<void> {
+  /** Bấm hủy và luồng xuất có thể ghi cùng lúc, nên ghi lần lượt. */
+  private update(task: Task, change: Partial<Render>): Promise<void> {
+    const saved = task.saving.then(() => this.save(task, change))
+    task.saving = saved.catch(() => {})
+    return saved
+  }
+
+  private async save(task: Task, change: Partial<Render>): Promise<void> {
     if (task.render.state === 'cancelled') return
     Object.assign(task.render, change)
     const { progress } = task.render

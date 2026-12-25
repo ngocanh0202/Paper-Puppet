@@ -3,16 +3,15 @@ import type { TimelineView } from '../../shared/timeline.ts'
 import type { Act } from '../App.tsx'
 import { api } from '../api.ts'
 import { useLive } from '../useLive.ts'
-import { saveEdit, type Make } from './edits.ts'
+import { latestView, saveEdit, type Make } from './edits.ts'
 
 type Loaded = TimelineView | { timeline: null }
-const same = (a: Loaded, b: Loaded) => a.timeline && b.timeline && a.timeline.rev === b.timeline.rev && a.stale === b.stale && a.unplaced === b.unplaced
 
 /** Timeline đang mở. Giọng, lời hay cảnh đổi thì tự cập nhật; chỗ đã chỉnh tay do server giữ. */
 export function useCut(slug: string, act: Act) {
   const kept = useRef<Loaded | null>(null)
   // Bản tải lại mà không có gì mới thì giữ đối tượng cũ, để trang không vẽ lại hàng trăm khối.
-  const steady = useCallback((next: Loaded) => (kept.current = kept.current && same(kept.current, next) ? kept.current : next), [])
+  const steady = useCallback((next: Loaded) => (kept.current = latestView(kept.current, next)), [])
   const { value: loaded, put } = useLive(async () => steady(await api.timeline(slug)), 2000, [slug])
   const show = useCallback((next: Loaded) => put(steady(next)), [put, steady])
   const view = loaded?.timeline ? loaded : null

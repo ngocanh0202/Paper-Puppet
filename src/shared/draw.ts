@@ -1,7 +1,7 @@
 import { NARRATOR } from './episode.ts'
 import { nameKey } from './names.ts'
 import type { Context2D, Sprite } from './sprite.ts'
-import { layoutTimes, type Clip, type Effect, type Place, type Timeline, type TimelineScene } from './timeline.ts'
+import { clipEnd, layoutTimes, type Clip, type Effect, type Place, type Timeline, type TimelineScene } from './timeline.ts'
 import { MOUTH_FPS } from './voice.ts'
 
 export const FONT = 'Be Vietnam Pro'
@@ -78,14 +78,20 @@ export function placeOf(clip: Clip, scene: TimelineScene, input: Pick<FrameInput
   if (!isTall(input)) return base
   if (clip.track !== 'actor' && clip.track !== 'prop') return { ...base, ...clip.tall }
   const x = (c: Clip) => c.place?.x ?? 0.5
-  const row = scene.clips.filter((c) => c.track === clip.track).sort((a, b) => x(a) - x(b) || (a.id < b.id ? -1 : 1))
+  // Một người bị cắt thành nhiều khối nối nhau vẫn chỉ chiếm một chỗ.
+  const row: Clip[][] = []
+  for (const c of scene.clips.filter((o) => o.track === clip.track).sort((a, b) => x(a) - x(b) || (a.id < b.id ? -1 : 1))) {
+    const same = row.find((spot) => spot[0]!.ref === c.ref && spot.every((o) => clipEnd(o) <= c.start + 0.001 || clipEnd(c) <= o.start + 0.001))
+    if (same) same.push(c)
+    else row.push([c])
+  }
   const has = (track: Clip['track']) => scene.clips.some((c) => c.track === track)
   const slot = 1 / row.length
   // Có cả người lẫn đạo cụ thì đạo cụ nằm phía trên, người thấp lại, để không che nhau.
   const mixed = clip.track === 'prop' ? has('actor') : has('prop')
   const want = clip.track === 'actor' ? Math.min(base.scale * 0.92, mixed ? TALL_SPLIT.actor : 1) : Math.min(base.scale * 0.6, TALL_SPLIT.prop)
   const widest = (slot * 0.9 * input.width) / (aspect(clip, input.images) * input.height)
-  return { ...base, x: (row.indexOf(clip) + 0.5) * slot, y: mixed && clip.track === 'prop' ? TALL_SPLIT.propY : SAFE.tall.bottom, scale: Math.min(want, widest), ...clip.tall }
+  return { ...base, x: (row.findIndex((spot) => spot.includes(clip)) + 0.5) * slot, y: mixed && clip.track === 'prop' ? TALL_SPLIT.propY : SAFE.tall.bottom, scale: Math.min(want, widest), ...clip.tall }
 }
 
 /** Khung chữ nhật (điểm ảnh) mà hình chiếm, chưa tính xoay. Trang dùng để bắt chuột. */

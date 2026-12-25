@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { NARRATOR, type BoardView, type Scene, type ScriptView } from '../shared/episode.ts'
 import {
-  TimelineSceneSchema, TimelineSchema, arrange, findOverlaps, totalSeconds,
-  type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type TimelineView, type Track,
+  TimelineSceneSchema, TimelineSchema, arrange, findOverlaps, totalSeconds, withFill,
+  type Clip, type ClipFields, type ClipPatch, type Effect, type Overlap, type Place, type Timeline, type TimelineScene, type TimelineView, type Track,
 } from '../shared/timeline.ts'
 import type { VoiceView } from '../shared/voice.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
@@ -27,7 +27,7 @@ const DocSchema = TimelineSchema.extend({ undo: z.array(StepSchema), redo: z.arr
 type Doc = z.infer<typeof DocSchema>
 export type EditedBy = 'owner' | 'agent'
 
-interface Draft { scenes: TimelineScene[]; basis: string; pause: number; unplaced: number }
+interface Draft { scenes: TimelineScene[]; basis: string; pause: number; unplaced: number; takes: Map<string, string> }
 
 export class TimelineService {
   constructor(
@@ -62,7 +62,7 @@ export class TimelineService {
       const ids = new Set(patches.map((p) => p.sceneId))
       const pick = () => structuredClone(doc.scenes.filter((s) => ids.has(s.id)))
       const before = pick()
-      for (const patch of patches) apply(doc, patch, by)
+      for (const patch of patches) apply(doc, patch, by, draft.takes)
       const next = patches.some((p) => p.unlock?.length) ? merge(doc, draft) : { ...doc, scenes: doc.scenes.map((s) => (ids.has(s.id) ? arrange(s, doc.pause) : s)) }
       const after = structuredClone(next.scenes.filter((s) => ids.has(s.id)))
       return { ...next, undo: [...doc.undo, { before, after }].slice(-MAX_UNDO), redo: [] }
@@ -95,7 +95,7 @@ export class TimelineService {
   /** Bản nháp dựng hoàn toàn từ kịch bản, cảnh và giọng. Cùng đầu vào thì luôn ra cùng kết quả. */
   private async draft(slug: string): Promise<Draft> {
     const [script, board, voice] = await Promise.all([this.script.get(slug), this.board.get(slug), this.voice.get(slug)])
-    return script ? draftOf(script, board, voice) : { scenes: [], basis: hash([]), pause: 0, unplaced: 0 }
+    return script ? draftOf(script, board, voice) : { scenes: [], basis: hash([]), pause: 0, unplaced: 0, takes: new Map() }
   }
 
   private async archive(slug: string, doc: Doc): Promise<void> {
@@ -108,9 +108,19 @@ export class TimelineService {
   private path = (slug: string) => `episodes/${slug}/timeline.json`
 }
 
-function view({ undo, redo, ...timeline }: Doc, { basis, unplaced }: Draft): TimelineView {
+/** Khối giọng đã cắt theo bản thu cũ mà câu vừa được đọc lại: có thể mất chữ, nên phải nghe lại. */
+function reread({ scenes }: Timeline, takes: Draft['takes']): Overlap[] {
+  return scenes.flatMap((s) => s.clips.flatMap((c) => {
+    const now = takes.get(c.ref ?? '')
+    if (c.track !== 'voice' || now === undefined || c.take === undefined || c.take === now) return []
+    const text = s.clips.find((x) => x.track === 'caption' && x.ref === c.ref)?.text ?? ''
+    return [{ sceneId: s.id, clipIds: [c.id], message: `Câu "${text}" vừa được đọc lại nhưng khối giọng vẫn cắt theo bản cũ. Nghe lại rồi chỉnh độ dài` }]
+  }))
+}
+
+function view({ undo, redo, ...timeline }: Doc, { basis, unplaced, takes }: Draft): TimelineView {
   return {
-    timeline, stale: timeline.basis !== basis, overlaps: findOverlaps(timeline), unplaced,
+    timeline, stale: timeline.basis !== basis, overlaps: [...findOverlaps(timeline), ...reread(timeline, takes)], unplaced,
     seconds: totalSeconds(timeline), canUndo: undo.length > 0, canRedo: redo.length > 0,
   }
 }
@@ -132,7 +142,7 @@ function draftOf(script: ScriptView, board: BoardView, voice: VoiceView): Draft 
     })
   })
   const unplaced = voice.lines.filter((l) => !placed.has(l.lineId)).length
-  return { scenes, pause, unplaced, basis: hash([scenes, pause]) }
+  return { scenes, pause, unplaced, takes: new Map(voice.lines.map((l) => [l.lineId, l.chosen ?? ''])), basis: hash([scenes, pause]) }
 }
 
 const SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88]
@@ -176,7 +186,7 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, before: stri
   }
   // Câu đã bị bỏ khỏi kịch bản thì bỏ qua.
   const lines = scene.lineIds.flatMap((id) => voice.lines.find((l) => l.lineId === id) ?? []).filter((l) => l.seconds > 0)
-  for (const { lineId, seconds, speaker } of lines) add('voice', lineId, { duration: seconds, speaker, volume: 1 })
+  for (const { lineId, seconds, speaker, chosen } of lines) add('voice', lineId, { duration: seconds, speaker, volume: 1, take: chosen ?? '' })
   for (const { lineId, text, speaker } of lines) add('caption', lineId, { text, ...(speaker !== NARRATOR && { speaker }) })
   return { id: scene.id, beatId, tail, clips, removed: [], locked: [], kept: [] }
 }
@@ -190,7 +200,7 @@ function merge(doc: Doc, { scenes, basis, pause }: Draft): Doc {
       if (!old) return fresh
       const clips = fresh.clips.filter((c) => !old.removed.includes(c.id)).map((c) => {
         const edited = old.clips.find((x) => x.id === c.id)
-        return edited ? { ...c, ...take(edited, [...edited.locked, ...edited.kept]), locked: edited.locked, kept: edited.kept } : c
+        return edited ? { ...c, ...take(edited, [...edited.locked, ...edited.kept]), locked: edited.locked, kept: edited.kept, ...(isCut(edited) && { take: edited.take }) } : c
       })
       // Khối tự thêm đứng lại sau đúng khối nó từng đứng sau, để nửa sau của câu bị cắt đôi vẫn nối liền.
       old.clips.forEach((c, i) => {
@@ -204,6 +214,7 @@ function merge(doc: Doc, { scenes, basis, pause }: Draft): Doc {
   }
 }
 
+const isCut = ({ track, locked, kept }: Clip) => track === 'voice' && [...locked, ...kept].some((f) => f === 'duration' || f === 'offset')
 const take = (clip: Clip, fields: string[]): Partial<ClipFields> => Object.fromEntries(fields.map((f) => [f, clip[f as keyof Clip]]))
 
 function restore(doc: Doc, scenes: TimelineScene[], draft: Draft): Doc {
@@ -214,7 +225,7 @@ const without = (list: string[], gone: string[]) => list.filter((x) => !gone.inc
 const label = (clip: Clip) => `${clip.track} "${clip.text ?? clip.ref ?? clip.id}"`
 
 /** Áp một thay đổi thẳng vào `doc`. Ném lỗi thì cả lô bị bỏ vì `doc` chưa được ghi. */
-function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy): void {
+function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy, takes: Draft['takes']): void {
   const scene = scenes.find((s) => s.id === patch.sceneId)
   if (!scene) throw new NotFoundError(`Không có cảnh "${patch.sceneId}" trong timeline`)
   const refuse = (clip: string, field: string) => {
@@ -233,7 +244,7 @@ function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy): void {
   if (patch.id === undefined) {
     if (!patch.set && patch.tail !== undefined) return
     if (!patch.track || patch.set?.start === undefined || patch.set.duration === undefined) throw new InvalidError('Khối mới cần có track, start và duration')
-    const clip: Clip = { effects: [], ...patch.set, start: patch.set.start, duration: patch.set.duration, id: newId(), track: patch.track, auto: false, locked: [], kept: [] }
+    const clip: Clip = { effects: [], ...patch.set, start: patch.set.start, duration: patch.set.duration, id: newId(), track: patch.track, auto: false, locked: [], kept: [], ...(patch.track === 'voice' && { take: takes.get(patch.set.ref ?? '') }) }
     mark(clip, Object.keys(patch.set))
     const after = scene.clips.findIndex((c) => c.id === patch.after)
     scene.clips.splice(after < 0 ? scene.clips.length : after + 1, 0, clip)
@@ -250,7 +261,8 @@ function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy): void {
   const fields = Object.keys(patch.set ?? {})
   const locked = [...fields, ...(patch.unlock ?? [])].find((f) => clip.locked.includes(f))
   if (locked) refuse(label(clip), locked)
-  Object.assign(clip, patch.set)
+  Object.assign(clip, withFill(patch.set ?? {}))
+  if (clip.track === 'voice' && fields.some((f) => f === 'duration' || f === 'offset')) clip.take = takes.get(clip.ref ?? '')
   mark(clip, fields)
   if (patch.unlock && clip.auto) {
     clip.locked = without(clip.locked, patch.unlock)
