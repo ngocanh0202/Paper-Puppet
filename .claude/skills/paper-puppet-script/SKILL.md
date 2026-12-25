@@ -42,6 +42,7 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
 5. `narration` luôn do `nguoi-dan-chuyen` nói. Nhân vật khác nói bằng `dialogue`, và phải có trong `cast`. `slug` là tên viết thường không dấu, nối bằng gạch ngang; `description` tả ngoại hình bằng tiếng Anh để vẽ.
 6. `pup ep stage <tập> <ý> --file <file>`. Tổng thời lượng ước tính nằm ở `script.seconds`; `script.tooShort` là true khi dưới 10 phút, lúc đó nói cho chủ kênh biết. Không có mức tối đa. Một ý có thể dài 2 phút (tối đa 40 câu); cứ 20-30 giây cần một chuyện mới xảy ra hoặc một câu chốt nhỏ.
 7. ✋ Dừng. Mời chủ kênh chọn, sửa và duyệt lời.
+8. Mọi ý đã có lời thì đọc skill `paper-puppet-director` (MCP: `read_guide` `director`), xem lại cả tập và gửi góp ý trước khi chia cảnh.
 
 ```json
 {
@@ -63,8 +64,9 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
 2. Mỗi ý 1-12 cảnh, mỗi cảnh tối đa 4 nhân vật. `lineIds` lấy từ `beats[].lines[].id`: đủ mọi câu, không lặp, đúng thứ tự.
 3. Biểu cảm: `tinh-bo`, `venh-vao`, `so`, `tuc`, `vui`, `buon`, `ngac-nhien`, `nghi-ngo`. `position`: `left`, `center`, `right`. Nhân vật là hình giấy cắt: chỉ trượt, nhún, rung, xoay, phóng to; đừng viết động tác cần tay chân cử động.
 4. Dùng lại nền và đạo cụ giữa các cảnh, viết y hệt nhau, để ít phải vẽ.
-5. `pup ep board <tập> <ý> --file <file>`. Ý đã có cảnh thì bản mới là đề xuất chờ chủ kênh nhận. Có `note` ở cảnh thì gửi kèm `answeredNote`.
-6. ✋ Dừng. Mời chủ kênh duyệt cảnh. Sau đó `pup ep needs <tập>` cho biết còn phải vẽ gì; vẽ nhân vật theo skill `paper-puppet-characters`.
+5. Tiếng động đặt luôn trong `sounds` của cảnh, chọn theo mô tả ở `list_sounds`; cách chọn ở skill `paper-puppet-director`. Không cần thì bỏ trống.
+6. `pup ep board <tập> <ý> --file <file>`. Ý đã có cảnh thì bản mới là đề xuất chờ chủ kênh nhận. Có `note` ở cảnh thì gửi kèm `answeredNote`.
+7. ✋ Dừng. Mời chủ kênh duyệt cảnh. Sau đó `pup ep needs <tập>` cho biết còn phải vẽ gì; vẽ nhân vật theo skill `paper-puppet-characters`.
 
 ```json
 {

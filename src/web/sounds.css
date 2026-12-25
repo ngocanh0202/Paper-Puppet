@@ -4,8 +4,9 @@
 .sound audio { width: 100%; height: 30px; }
 .soundname { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
 .soundname small { flex: none; }
-.soundsearch { display: flex; gap: 8px; margin: 8px 0; max-width: 560px; }
-.soundsearch select { flex: none; }
+.soundsearch { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; max-width: 560px; }
+.soundsearch input { flex: 1 1 160px; min-width: 0; }
+.soundsearch select { flex: 0 1 auto; }
 .soundform form, form.soundform { display: grid; gap: 8px; margin: 8px 0; max-width: 560px; }
 .soundform label { display: grid; gap: 4px; }
 .soundform button { justify-self: start; }

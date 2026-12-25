@@ -80,6 +80,8 @@ Không cần ComfyUI, và không cần chốt style trước.
 3. Nhắn: *chia cảnh*. Xem khung hình nháp, tự sửa bằng *Sửa cảnh*, rồi *Duyệt cảnh*. Mục *Cần vẽ* ở cuối danh sách cho biết còn phải vẽ gì.
 4. Nhắn: *cắt short*. Agent chọn đoạn hay từ video dài làm bản dọc cho Shorts và TikTok. Xem ở bước *Short*, thêm bớt câu nếu muốn, rồi duyệt.
 
+**Xem lại cốt truyện:** khi mọi ý đã có lời, nhắn agent *xem lại cốt truyện tập này*. Agent đọc cả tập rồi góp ý chỗ mở đầu chậm, chỗ chùng, chỗ lặp, chỗ sai sử. Bạn chọn *Sửa* hoặc *Bỏ qua* từng điểm ở bước *Lời*, mục *Góp ý cả tập*; agent chỉ sửa điểm bạn chọn.
+
 Video dài dưới 10 phút thì trang nhắc là đang ngắn. Không có mức tối đa.
 
 Nhãn **Đã cũ** nghĩa là lời hoặc sự kiện đã đổi sau khi bạn duyệt: xem lại rồi bấm *Duyệt lại*. Nút *Hồ sơ kênh* giữ giọng kể, kiểu hài và
@@ -94,7 +96,9 @@ Làm được cả khi chưa vẽ hình: chỗ thiếu có khung thế chỗ.
 3. **Tự chỉnh:** bấm vào hình để dời, kéo góc để phóng, kéo núm trên để xoay. Ở hàng dưới, kéo khối để đổi thời điểm, kéo mép để đổi độ dài.
    `S` cắt đôi, `Delete` xóa, `Ctrl+D` nhân bản, `Ctrl+Z` hoàn tác; bấm chuột phải lên khối cũng có các việc này. Chỗ bạn đã chỉnh có dấu *Đã chỉnh*: agent không đổi được, và thu lại giọng cũng không làm mất.
 4. **Khung dọc:** chọn một short ở đầu trang. Dời hình lúc này chỉ đổi khung dọc, video dài giữ nguyên.
-5. **Nhạc và tiếng động:** bấm ra ngoài mọi khối để thấy *Kho âm thanh*. Mỗi file phải ghi nguồn và giấy phép.
+5. **Nhạc và tiếng động:** kho nằm ở tab **Kho**, phần *Âm thanh*. Kéo file vào đó để thêm, ghi tên, nguồn, giấy phép và **mô tả**: nghe thấy gì, hợp lúc nào. AI không nghe được nên nó chọn tiếng theo mô tả.
+   - Agent đặt tiếng ngay khi chia cảnh. Bạn đổi ở bước *Cảnh* → *Sửa cảnh* → *+ Tiếng động*. Dựng video thì tiếng tự vào đúng câu, nhỏ hơn giọng.
+   - Muốn chỉnh kỹ hơn thì kéo, đổi độ to hay xóa khối tiếng trong *Dựng video*. Dựng lại không đụng tới chỗ bạn đã chỉnh.
 6. **Xuất video:** *Xuất nháp* lúc nào cũng được. *Xuất thật* cần đủ hình đã duyệt. Xong thì bấm *Mở thư mục* để lấy file.
 
 Nhờ agent thì nhắn: *dựng video tập Bạch Đằng*, *cảnh 3 cho rung lúc hô xung phong*, *xuất nháp cả tập và các short*.

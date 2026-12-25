@@ -12,8 +12,10 @@ Trả lời chủ kênh bằng **tiếng Việt**, dễ hiểu, ít thuật ng�
 | Viết code | kế hoạch của mốc tương ứng trong `docs/superpowers/plans/` |
 | Chọn style, vẽ nhân vật | `.claude/skills/paper-puppet-characters/SKILL.md` |
 | Tìm tư liệu, viết kịch bản, chia cảnh | `.claude/skills/paper-puppet-script/SKILL.md` |
+| Xem lại cốt truyện, đạo diễn hình và tiếng | `.claude/skills/paper-puppet-director/SKILL.md` |
 | Đọc giọng, dựng và xuất video | `.claude/skills/paper-puppet-video/SKILL.md` |
 | Cài đặt, chạy, MCP | `README.md` |
+| Kho âm thanh, tiếng theo cảnh | `docs/superpowers/specs/2026-12-26-am-thanh-va-dao-dien-design.md` |
 | Vỏ app Windows, bộ cài | `docs/superpowers/specs/2026-12-25-desktop-app-design.md` |
 
 **Tiến độ:** mốc 1 (style, nhân vật) đã có code, đang chờ chạy thử trên ComfyUI thật. Mốc 2 (kịch bản, storyboard, short) đã có code, tập đầu Bạch Đằng 938 đã có lời, cảnh và short chờ chủ kênh duyệt. Mốc 3 (giọng, dựng video) đã có code; chưa nghe giọng VieNeu thật và chưa xuất với hình thật. App Windows (WinUI 3) và bộ cài đã có. Mốc 4-5: ghim cho AI, hoàn thiện tập đầu.
@@ -36,8 +38,8 @@ Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm,
 ## Cấu trúc
 
 - `src/server/`: Fastify và toàn bộ logic. `services.ts` ghép các phần; `app.ts` chỉ có đường dẫn API.
-- Tập phim: `episodes.ts`, `research.ts` (nguồn, sự kiện, góc kể), `script.ts` (ý, cách diễn, lời), `storyboard.ts` (cảnh), `shorts.ts` (bản dọc cắt từ video dài), `profile.ts` (hồ sơ kênh), `episodeRoutes.ts` (API). Trạng thái "đã cũ" được tính bằng cách so giá trị băm lúc duyệt với hiện tại, không lưu cờ.
-- Giọng và video: `voice.ts` (bản thu), `tts.ts` (VieNeu), `sounds.ts` (nhạc, tiếng động), `library.ts` (nền, đạo cụ), `timeline.ts` (dựng, chỉnh, hoàn tác), `frames.ts` (hình và giọng để vẽ một khung), `render.ts` + `renderWorker.ts` (MP4), `videoRoutes.ts` (API).
+- Tập phim: `episodes.ts`, `research.ts` (nguồn, sự kiện, góc kể), `script.ts` (ý, cách diễn, lời), `storyboard.ts` (cảnh), `storyReview.ts` (góp ý cho cả tập, chủ kênh chọn sửa điểm nào), `shorts.ts` (bản dọc cắt từ video dài), `profile.ts` (hồ sơ kênh), `episodeRoutes.ts` (API). Trạng thái "đã cũ" được tính bằng cách so giá trị băm lúc duyệt với hiện tại, không lưu cờ.
+- Giọng và video: `voice.ts` (bản thu), `tts.ts` (VieNeu), `sounds.ts` (nhạc, tiếng động; bộ có sẵn ở `assets/sounds/`, chỉ nhận CC0 mà chủ kênh đã nghe và chọn), `library.ts` (nền, đạo cụ), `timeline.ts` (dựng, chỉnh, hoàn tác), `frames.ts` (hình và giọng để vẽ một khung), `render.ts` + `renderWorker.ts` (MP4), `videoRoutes.ts` (API).
 - App: `settings.ts` (cấu hình, nơi để dữ liệu), `backup.ts`, `agents.ts` (nối MCP với agent khác), `guides.ts` (đưa SKILL.md qua MCP), `updates.ts` (tìm và tải bản mới), `secret.ts` (mã hóa token GitHub), `settingsRoutes.ts` (API). Mã thoát 75, 76, 77 trong `main.ts` là lời nhắn cho vỏ.
 - `src/server/comfy/`: gọi ComfyUI, điền tham số vào `workflows/*.api.json` theo `workflows/manifest.json`.
 - `src/shared/`: schema Zod dùng chung cho server và web. `draw.ts` vẽ một khung hình, `mix.ts` xếp tiếng: trang xem thử và bản xuất dùng chung, nên đừng viết cách vẽ riêng cho bên nào.

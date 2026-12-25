@@ -43,7 +43,7 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 ## 4. Xem lại
 Mỗi cảnh vừa chỉnh: `view_frame` ở đầu, giữa và cuối. Soi: người có che nhau không, chữ có đè mặt không, đạo cụ có bị che không, biểu cảm có hợp câu không. Có short thì xem lại cả ở `shortId`; bố cục dọc chỉnh bằng `tall`, không đổi `place`.
 
-Nhạc và tiếng động: `list_sounds`, `add_sound`. Chỉ dùng file được phép dùng cho video kiếm tiền, ghi đúng nguồn và giấy phép. Nhạc nền để `volume` khoảng 0.2, thêm `fade-in` và `fade-out`.
+Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc và tiếng khác: `list_sounds`, `add_sound` kèm mô tả. Nhịp cắt, cỡ cảnh, khoảng lặng: skill `paper-puppet-director`. Chỉ dùng file được phép dùng cho video kiếm tiền, ghi đúng nguồn và giấy phép. Nhạc nền để `volume` khoảng 0.2, thêm `fade-in` và `fade-out`.
 
 ## 5. Xuất
 1. `check_render`. `blockers` là hình chưa duyệt, chặn bản thật; bản nháp vẫn xuất được, có khung thế chỗ và chữ NHÁP.
