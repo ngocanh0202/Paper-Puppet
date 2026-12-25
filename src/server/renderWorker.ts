@@ -45,7 +45,7 @@ async function draw(chunk: Chunk): Promise<void> {
       '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-r', String(FPS), '-i', '-',
       '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-threads', '2', chunk.file,
-    ], frames(chunk), abort.signal)
+    ], frames(chunk), abort.signal, true)
     parentPort!.postMessage({ done: true } satisfies WorkerReply)
   } catch (e) {
     parentPort!.postMessage({ error: (e as Error).message } satisfies WorkerReply)

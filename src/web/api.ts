@@ -1,5 +1,6 @@
 import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView } from '../shared/episode.ts'
 import type { AssetStatus, Character, FaceBox, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
+import type { RenderCheck, RenderView } from '../shared/render.ts'
 import type { Sound } from '../shared/sound.ts'
 import type { ClipPatch, TimelineView } from '../shared/timeline.ts'
 import type { TtsStatus, VideoAssets, VoiceView } from '../shared/voice.ts'
@@ -82,6 +83,10 @@ export const api = {
   editTimeline: (slug: string, patches: ClipPatch[], rev: number) => call<TimelineView>(episode(slug, '/timeline/edit'), { patches, rev }),
   undoTimeline: (slug: string, rev: number) => call<TimelineView>(episode(slug, '/timeline/undo'), { rev }),
   redoTimeline: (slug: string, rev: number) => call<TimelineView>(episode(slug, '/timeline/redo'), { rev }),
+  renders: (slug: string) => call<RenderView[]>(episode(slug, '/renders')),
+  renderCheck: (slug: string, shortId?: string) => call<RenderCheck>(episode(slug, `/render-check${shortId ? `?${new URLSearchParams({ short: shortId })}` : ''}`)),
+  startRender: (slug: string, what: { shortId?: string; draft: boolean }) => call<RenderView>(episode(slug, '/renders'), what),
+  cancelRender: (slug: string, id: string) => call<{ cancelled: boolean }>(episode(slug, `/renders/${encodeURIComponent(id)}/cancel`), {}),
   sounds: () => call<Sound[]>('/api/sounds'),
   addSound: (file: Blob, about: { name: string; source: string; license: string }) => call<Sound[]>(`/api/sounds?${new URLSearchParams(about)}`, file),
   assets: (slug: string) => call<VideoAssets>(episode(slug, '/assets')),

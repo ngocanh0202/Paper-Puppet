@@ -1,9 +1,11 @@
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createApp } from '../src/server/app.ts'
 import { ffmpeg } from '../src/server/audio.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { sound } from './sounds.ts'
 
+// Phần nén hình nhường CPU cho việc khác, nên lúc cả bộ test cùng chạy thì lâu hơn bình thường.
+vi.setConfig({ testTimeout: 60_000 })
 let kit: EpisodeKit
 beforeEach(async () => { kit = await startApprovedKit() })
 afterEach(() => kit.close())

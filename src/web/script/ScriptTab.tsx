@@ -12,7 +12,7 @@ import './script.css'
 
 const REMEMBERED = 'paper-puppet-episode'
 
-export function ScriptTab({ data, act }: { data: Data; act: Act }) {
+export function ScriptTab({ data, act, at }: { data: Data; act: Act; at?: number }) {
   const [episodes, setEpisodes] = useState<Episode[] | null>(null)
   const [slug, setSlug] = useState(() => localStorage.getItem(REMEMBERED))
   const [panel, setPanel] = useState<'new' | 'profile' | null>(null)
@@ -43,15 +43,16 @@ export function ScriptTab({ data, act }: { data: Data; act: Act }) {
       {panel === 'new' && <NewEpisode act={act} onCreated={async (s) => { await load(); open(s); setPanel(null) }} />}
       {panel === 'profile' && <ProfileForm act={act} onDone={() => setPanel(null)} />}
       {current
-        ? <EpisodePage key={current.slug} episode={current} data={data} act={act} />
+        ? <EpisodePage key={current.slug} episode={current} data={data} act={act} at={at} />
         : <div className="empty"><p>Chưa có tập nào. Nhắn agent: <code>làm tập về trận Bạch Đằng</code></p><p className="dim">hoặc bấm <i>+ Tập mới</i> để tạo tập trống.</p></div>}
     </main>
   )
 }
 
-function EpisodePage({ episode, data, act }: { episode: Episode; data: Data; act: Act }) {
+type Step = 1 | 2 | 3 | 4 | 5
+function EpisodePage({ episode, data, act, at }: { episode: Episode; data: Data; act: Act; at?: number }) {
   const { detail, run } = useEpisode(episode.slug, act)
-  const [picked, setStep] = useState<1 | 2 | 3 | 4 | 5 | null>(null)
+  const [picked, setStep] = useState<Step | null>((at as Step) ?? null)
   if (!detail) return <p className="dim">Đang mở {episode.title}</p>
   const { script, board, shorts } = detail
   const step = picked ?? (!script ? 1 : board.beats.some((b) => b.current) ? 3 : 2)

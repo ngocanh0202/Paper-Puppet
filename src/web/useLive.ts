@@ -17,7 +17,14 @@ export function useLive<T>(load: () => Promise<T>, ms: number, deps: unknown[]):
   }, deps)
   useEffect(() => {
     void reload()
-    const timer = setInterval(reload, ms)
+    // Server đang bận thì đợi câu trả lời trước, không hỏi dồn.
+    let busy = false
+    const timer = setInterval(async () => {
+      if (busy) return
+      busy = true
+      await reload()
+      busy = false
+    }, ms)
     return () => clearInterval(timer)
   }, [reload, ms])
   return { value, reload, put }

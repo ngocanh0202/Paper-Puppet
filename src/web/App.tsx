@@ -18,10 +18,15 @@ export interface Data {
 /** Chạy một thao tác, báo lỗi nếu có, rồi tải lại dữ liệu. Trả về true khi thành công. */
 export type Act = (work: () => Promise<unknown>) => Promise<boolean>
 
+type Tab = 'script' | 'style' | 'character' | 'library' | 'video'
+/** Chuyển tới một tab; `step` là bước trong tab Kịch bản. */
+export type Go = (tab: Tab, step?: number) => void
+
 const isActive = (j: Job) => j.state === 'queued' || j.state === 'waiting' || j.state === 'running'
 
 export function App() {
-  const [tab, setTab] = useState<'script' | 'style' | 'character' | 'library' | 'video'>('script')
+  const [tab, setTab] = useState<Tab>('script')
+  const [step, setStep] = useState<number>()
   const [data, setData] = useState<Data | null>(null)
   const [doctor, setDoctor] = useState<Doctor | string | null>(null)
   const [message, setMessage] = useState('')
@@ -61,6 +66,10 @@ export function App() {
     }
   }, [refresh])
 
+  const go: Go = (to, at) => {
+    setStep(at)
+    setTab(to)
+  }
   const active = data?.jobs.filter(isActive) ?? []
   const failed = data?.jobs.filter((j) => j.state === 'failed') ?? []
   const drawing = tab !== 'script' && tab !== 'video'
@@ -70,11 +79,11 @@ export function App() {
       <header>
         <b>Paper Puppet</b>
         <nav>
-          <button aria-current={tab === 'script'} onClick={() => setTab('script')}>Kịch bản</button>
+          <button aria-current={tab === 'script'} onClick={() => go('script')}>Kịch bản</button>
           <button aria-current={tab === 'style'} onClick={() => setTab('style')}>Style</button>
           <button aria-current={tab === 'character'} onClick={() => setTab('character')}>Nhân vật</button>
           <button aria-current={tab === 'library'} onClick={() => setTab('library')}>Nền, đạo cụ</button>
-          <button aria-current={tab === 'video'} onClick={() => setTab('video')}>Dựng video</button>
+          <button aria-current={tab === 'video'} onClick={() => go('video')}>Dựng video</button>
         </nav>
         {active.length > 0 && <span className="busy">Đang vẽ, còn {active.length} hình <button onClick={() => act(api.cancelAll)}>Dừng hết</button></span>}
         <span className={connected ? 'online' : 'offline'}>
@@ -98,7 +107,7 @@ export function App() {
           <ul>{failed.map((j) => <li key={j.id}>{j.error} <button onClick={() => act(() => api.retry(j.id))}>Vẽ lại</button></li>)}</ul>
         </details>
       )}
-      {data && (tab === 'script' ? <ScriptTab data={data} act={act} /> : tab === 'video' ? <VideoTab data={data} act={act} /> : tab === 'style'
+      {data && (tab === 'script' ? <ScriptTab data={data} act={act} at={step} /> : tab === 'video' ? <VideoTab data={data} act={act} go={go} /> : tab === 'style'
         ? <StyleTab data={data} act={act} isDrawing={(id) => active.some((j) => j.target.kind === 'style' && j.target.candidateId === id)} />
         : tab === 'library' ? <LibraryTab data={data} act={act} active={active} />
           : <CharacterTab data={data} act={act} active={active} />)}

@@ -8,7 +8,7 @@ import { Worker } from 'node:worker_threads'
 import { imageKeys } from '../shared/draw.ts'
 import { soundParts } from '../shared/mix.ts'
 import { RenderSchema, type Render, type RenderCheck, type RenderIssue, type RenderView } from '../shared/render.ts'
-import { FPS, totalSeconds, type Timeline } from '../shared/timeline.ts'
+import { FPS, forShort, totalSeconds, type Timeline } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
 import { mutate } from './assets.ts'
 import { ffmpeg, mixAudio, probe } from './audio.ts'
@@ -110,10 +110,9 @@ export class RenderService {
   /** Mới nhất đứng đầu. */
   async list(slug: string): Promise<RenderView[]> {
     const saved = await this.saved(slug)
-    const now = new Map<string | undefined, string | null>()
-    for (const { shortId } of saved) if (!now.has(shortId)) now.set(shortId, await this.currentBasis(slug, shortId))
+    const now = saved.length ? await this.currentBasis(slug) : () => null
     return saved.map(({ basis, rev, ...r }) => ({
-      ...r, progress: this.tasks.find((t) => t.render.id === r.id)?.render.progress ?? r.progress, outdated: basis !== now.get(r.shortId),
+      ...r, progress: this.tasks.find((t) => t.render.id === r.id)?.render.progress ?? r.progress, outdated: basis !== now(r.shortId),
     }))
   }
 
@@ -145,13 +144,17 @@ export class RenderService {
     }
   }
 
-  private async currentBasis(slug: string, shortId?: string): Promise<string | null> {
-    try {
-      const timeline = await this.frames.timeline(slug, shortId)
-      return basisOf(timeline, await this.frames.assets(slug, timeline))
-    } catch (e) {
-      if (e instanceof InvalidError || e instanceof NotFoundError) return null
-      throw e
+  /** Trang hỏi danh sách liên tục trong lúc xuất, nên dữ liệu chỉ đọc một lần cho mọi bản short. */
+  private async currentBasis(slug: string): Promise<(shortId?: string) => string | null> {
+    const [view, { shorts }] = await Promise.all([this.timelines.get(slug), this.shorts.get(slug)])
+    if (!view) return () => null
+    const assets = await this.frames.assets(slug, view.timeline)
+    const known = new Map<string | undefined, string>([[undefined, basisOf(view.timeline, assets)]])
+    return (shortId) => {
+      const short = shorts.find((s) => s.id === shortId)
+      if (shortId && !short) return null
+      if (!known.has(shortId)) known.set(shortId, basisOf(forShort(view.timeline, short!.lineIds), assets))
+      return known.get(shortId)!
     }
   }
 

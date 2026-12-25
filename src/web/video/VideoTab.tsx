@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NARRATOR, type Episode, type EpisodeDetail } from '../../shared/episode.ts'
 import { forShort, layoutTimes, type Clip, type Timeline, type Track } from '../../shared/timeline.ts'
 import { MOUTH_FPS } from '../../shared/voice.ts'
-import type { Act, Data } from '../App.tsx'
+import type { Act, Data, Go } from '../App.tsx'
 import { api } from '../api.ts'
 import { minutes } from '../script/common.tsx'
 import { useLive } from '../useLive.ts'
 import { addClip, duplicateClip, findClip, previewEdit, removeClip, splitClip, type Make } from './edits.ts'
 import { Inspector } from './Inspector.tsx'
 import { Preview, useKeys, usePlayer } from './Preview.tsx'
+import { RenderPanel } from './RenderPanel.tsx'
 import { Stage } from './Stage.tsx'
 import { TimelineBoard } from './Timeline.tsx'
 import type { Player, PlayerInput } from './player.ts'
@@ -17,26 +18,29 @@ import './video.css'
 
 const REMEMBERED = 'paper-puppet-episode'
 
-export function VideoTab({ data, act }: { data: Data; act: Act }) {
+export function VideoTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
   const { value: episodes } = useLive(() => api.episodes(), 3000, [])
   const [slug, setSlug] = useState(() => localStorage.getItem(REMEMBERED))
-  const current = episodes?.find((e) => e.slug === slug) ?? episodes?.[0]
-  if (!episodes) return null
-  if (!current) return <main className="empty"><p>Chưa có tập nào. Bắt đầu ở tab Kịch bản.</p></main>
   const open = (next: string) => {
     localStorage.setItem(REMEMBERED, next)
     setSlug(next)
   }
-  return <Editor key={current.slug} episode={current} episodes={episodes} open={open} data={data} act={act} />
+  const current = episodes?.find((e) => e.slug === slug) ?? episodes?.[0]
+  // Nhớ ngay tập đang mở, để agent tạo tập khác không làm trang nhảy đi.
+  useEffect(() => { if (current) open(current.slug) }, [current?.slug])
+  if (!episodes) return null
+  if (!current) return <main className="empty"><p>Chưa có tập nào. Bắt đầu ở tab Kịch bản.</p></main>
+  return <Editor key={current.slug} episode={current} episodes={episodes} open={open} data={data} act={act} go={go} />
 }
 
-function Editor({ episode, episodes, open, data, act }: { episode: Episode; episodes: Episode[]; open: (slug: string) => void; data: Data; act: Act }) {
+function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; episodes: Episode[]; open: (slug: string) => void; data: Data; act: Act; go: Go }) {
   const { slug } = episode
   const cut = useCut(slug, act)
   const { value: assets } = useLive(() => api.assets(slug), 3000, [slug, cut.view !== null])
   const { value: detail } = useLive(() => api.episode(slug), 3000, [slug])
   const { value: sounds, put: putSounds } = useLive(() => api.sounds(), 5000, [])
   const [shortId, setShortId] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
   const [selected, select] = useState<string | null>(null)
   /** Thao tác đang kéo dở, hoặc đang lưu. */
   const [pending, setPending] = useState<{ make: Make } | null>(null)
@@ -121,6 +125,7 @@ function Editor({ episode, episodes, open, data, act }: { episode: Episode; epis
           <button aria-current={!short} onClick={() => setShortId(null)}>Video dài</button>
           {detail?.shorts.shorts.map((s) => <button key={s.id} aria-current={s.id === shortId} onClick={() => setShortId(s.id)}>Short: {s.title}</button>)}
         </nav>
+        {timeline && <button aria-pressed={exporting} onClick={() => setExporting(!exporting)}>Xuất video</button>}
       </div>
       {!cut.loaded ? null : !timeline ? (
         <div className="empty">
@@ -130,6 +135,10 @@ function Editor({ episode, episodes, open, data, act }: { episode: Episode; epis
       ) : (
         <>
           {cut.view!.unplaced > 0 && <p className="notice">{cut.view!.unplaced} câu chưa nằm trong cảnh nào nên không có trong video. Chia cảnh cho chúng ở tab Kịch bản, bước 3.</p>}
+          {exporting && <RenderPanel slug={slug} rev={cut.view!.timeline.rev} shorts={detail?.shorts.shorts ?? []} shortId={shortId} act={act} go={go} jump={(sceneId) => {
+            const i = timeline.scenes.findIndex((s) => s.id === sceneId)
+            if (i >= 0) player?.seek(layoutTimes(timeline)[i]!.start)
+          }} />}
           <div className="desk">
             <SceneList timeline={timeline} detail={detail} player={player} />
             <Preview {...screen} tall={Boolean(short)}>

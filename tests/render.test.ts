@@ -3,13 +3,15 @@ import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ffmpeg, mixAudio, probe, wavFile } from '../src/server/audio.ts'
 import { createServices } from '../src/server/services.ts'
 import { FPS } from '../src/shared/timeline.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { sound } from './sounds.ts'
 
+// Phần nén hình nhường CPU cho việc khác, nên lúc cả bộ test cùng chạy thì lâu hơn bình thường.
+vi.setConfig({ testTimeout: 60_000 })
 let kit: EpisodeKit
 beforeEach(async () => {
   kit = await startApprovedKit()

@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { constants, setPriority, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import ffmpegPath from 'ffmpeg-static'
 import type { SoundPart } from '../shared/mix.ts'
@@ -45,9 +45,10 @@ export async function ffmpeg(args: string[], input?: Buffer): Promise<Buffer> {
   return Buffer.concat(out)
 }
 
-/** Đổ dần từng khối dữ liệu vào ffmpeg; `signal` dừng giữa chừng. */
-export async function feedFfmpeg(args: string[], blocks: Iterable<Buffer> | AsyncIterable<Buffer>, signal?: AbortSignal): Promise<void> {
+/** Đổ dần từng khối dữ liệu vào ffmpeg; `signal` dừng giữa chừng. `yieldCpu`: nhường CPU cho trang duyệt. */
+export async function feedFfmpeg(args: string[], blocks: Iterable<Buffer> | AsyncIterable<Buffer>, signal?: AbortSignal, yieldCpu = false): Promise<void> {
   const child = spawnFfmpeg(args)
+  if (yieldCpu && child.pid) try { setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL) } catch { /* ffmpeg đã thoát */ }
   const stop = () => child.kill('SIGKILL')
   signal?.addEventListener('abort', stop)
   const done = finished(child)
