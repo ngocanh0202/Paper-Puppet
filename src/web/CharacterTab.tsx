@@ -7,6 +7,11 @@ const ROUND = 4
 const picture = (a: ImageAsset) => media(a.cutoutFile ?? a.file)
 const latestApproved = (c: Character) => Object.values(c.expressions).flatMap((takes) => takes.findLast((t) => t.status === 'approved') ?? [])
 
+const coreProgress = (c: Character, { meta }: Data) => {
+  const core = Object.keys(meta.expressions).filter((id) => meta.expressions[id]!.core)
+  return `${core.filter((id) => c.expressions[id]?.some((t) => t.status === 'approved')).length}/${core.length} biểu cảm chính đã duyệt`
+}
+
 export function CharacterTab({ data, act, active }: { data: Data; act: Act; active: Job[] }) {
   const [slug, setSlug] = useState<string | null>(null)
   const { characters } = data
@@ -19,7 +24,7 @@ export function CharacterTab({ data, act, active }: { data: Data; act: Act; acti
         {characters.map((c) => (
           <button key={c.slug} className="item" aria-current={c.slug === current?.slug} onClick={() => setSlug(c.slug)}>
             {c.name}
-            <small>{c.baseId ? `${latestApproved(c).length}/${Object.keys(data.meta.expressions).length} biểu cảm đã duyệt` : 'Chờ chọn hình gốc'}</small>
+            <small>{c.baseId ? coreProgress(c, data) : 'Chờ chọn hình gốc'}</small>
           </button>
         ))}
         <NewCharacter act={act} samples={Object.values(data.meta.samples).map((s) => s.name).filter((n) => !characters.some((c) => c.name === n))} onCreated={setSlug} />

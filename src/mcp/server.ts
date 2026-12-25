@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import sharp from 'sharp'
 import { z } from 'zod'
-import { request, requestImage } from '../client/request.ts'
+import { coreExpressions, request, requestImage } from '../client/request.ts'
 
 const MAX_VIEW = 1024
 const INSTRUCTIONS = `Paper Puppet thiết kế style và nhân vật cắt giấy đồng nhất cho video YouTube, vẽ bằng ComfyUI.
@@ -89,10 +89,10 @@ export function createMcpServer(baseUrl: string): McpServer {
     const { faceBox } = await post(at('characters', slug, '/face-box'), { box, rev })
     return { slug, faceBox }
   })
-  tool('draw_expressions', 'Vẽ một biểu cảm, hoặc mọi biểu cảm nếu là "all". Cần có hình gốc và khung mặt.', {
-    slug: Id, expression: Id.describe('tinh-bo, venh-vao, so, tuc hoặc all'), note: Note,
+  tool('draw_expressions', 'Vẽ một biểu cảm, hoặc 4 biểu cảm chính nếu là "all". Cần có hình gốc và khung mặt.', {
+    slug: Id, expression: Id.describe('Chính: tinh-bo, venh-vao, so, tuc. Thêm: vui, buon, ngac-nhien, nghi-ngo. Hoặc all'), note: Note,
   }, false, async ({ slug, expression, note }) => {
-    const names = expression === 'all' ? Object.keys((await get('/api/meta')).expressions) : [expression]
+    const names = expression === 'all' ? await coreExpressions(baseUrl) : [expression]
     return drawAll(names.map((n) => at('characters', slug, `/expressions/${encodeURIComponent(n)}`)), { note })
   })
 

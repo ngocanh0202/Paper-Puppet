@@ -1,0 +1,128 @@
+import { z } from 'zod'
+
+export const NARRATOR = 'nguoi-dan-chuyen'
+
+export const ProfileSchema = z.object({
+  rev: z.number(),
+  voice: z.string(),
+  humor: z.string(),
+  avoid: z.array(z.string()),
+  research: z.array(z.string()),
+  /** Ước lượng tốc độ đọc, sẽ chỉnh theo giọng thật. */
+  secondsPerWord: z.number(),
+  pauseSeconds: z.number(),
+})
+export type Profile = z.infer<typeof ProfileSchema>
+
+export const EpisodeSchema = z.object({
+  rev: z.number(),
+  slug: z.string(),
+  channel: z.string(),
+  title: z.string(),
+  topic: z.string(),
+  minMinutes: z.number(),
+  maxMinutes: z.number(),
+})
+export type Episode = z.infer<typeof EpisodeSchema>
+
+export const SourceSchema = z.object({ id: z.string(), title: z.string(), url: z.string() })
+export type Source = z.infer<typeof SourceSchema>
+/** `quote` là đoạn nguyên văn trong nguồn chứng minh sự kiện. */
+export const CitationSchema = z.object({ sourceId: z.string(), quote: z.string() })
+export const FactSchema = z.object({ id: z.string(), text: z.string(), citations: z.array(CitationSchema), disputed: z.boolean().default(false) })
+export type Fact = z.infer<typeof FactSchema>
+export const OutlineSchema = z.object({ id: z.string(), idea: z.string(), factIds: z.array(z.string()) })
+export const AngleSchema = z.object({ id: z.string(), title: z.string(), hook: z.string(), summary: z.string(), outline: z.array(OutlineSchema) })
+export type Angle = z.infer<typeof AngleSchema>
+export const ResearchSchema = z.object({
+  rev: z.number(),
+  sources: z.array(SourceSchema),
+  facts: z.array(FactSchema),
+  angles: z.array(AngleSchema),
+  chosenAngle: z.string().optional(),
+})
+export type Research = z.infer<typeof ResearchSchema>
+
+/** `invented`: chi tiết thêm vào để gây cười, không phải lời khẳng định sự thật. */
+export const LineSchema = z.object({ id: z.string(), kind: z.enum(['narration', 'dialogue']), speaker: z.string(), text: z.string(), invented: z.boolean() })
+export type Line = z.infer<typeof LineSchema>
+export const StagingSchema = z.object({
+  id: z.string(),
+  situation: z.string(),
+  conflict: z.string(),
+  punchline: z.string(),
+  lines: z.array(LineSchema),
+  /** Cách diễn này đáp lại nhận xét của chủ kênh ra sao. */
+  reply: z.string().optional(),
+})
+export type Staging = z.infer<typeof StagingSchema>
+export const StagingInputSchema = StagingSchema.omit({ id: true }).extend({ lines: z.array(LineSchema.omit({ id: true })) })
+export type StagingInput = z.infer<typeof StagingInputSchema>
+export const CastMemberSchema = z.object({ slug: z.string(), name: z.string(), description: z.string().optional() })
+export type CastMember = z.infer<typeof CastMemberSchema>
+export const BeatSchema = z.object({
+  id: z.string(),
+  idea: z.string(),
+  factIds: z.array(z.string()),
+  stagings: z.array(StagingSchema),
+  chosen: z.string().optional(),
+  lines: z.array(LineSchema),
+  /** Chủ kênh đã tự sửa `lines` sau khi chọn cách diễn. */
+  edited: z.boolean(),
+  previousLines: z.array(LineSchema).optional(),
+  note: z.string().optional(),
+  approvedBasis: z.string().optional(),
+})
+export type Beat = z.infer<typeof BeatSchema>
+export const ScriptSchema = z.object({ rev: z.number(), angleId: z.string(), cast: z.array(CastMemberSchema), beats: z.array(BeatSchema) })
+export type Script = z.infer<typeof ScriptSchema>
+export interface BeatView extends Beat { stale: boolean; approved: boolean; seconds: number }
+export interface ScriptView extends Omit<Script, 'beats'> { beats: BeatView[]; seconds: number; range: 'short' | 'ok' | 'long' }
+
+export const SceneActorSchema = z.object({
+  character: z.string(),
+  expression: z.string(),
+  position: z.enum(['left', 'center', 'right']),
+  action: z.string().optional(),
+})
+export type SceneActor = z.infer<typeof SceneActorSchema>
+export const SceneSchema = z.object({
+  id: z.string(),
+  background: z.string(),
+  props: z.array(z.string()),
+  actors: z.array(SceneActorSchema),
+  lineIds: z.array(z.string()),
+  motion: z.string().optional(),
+})
+export type Scene = z.infer<typeof SceneSchema>
+export const SceneInputSchema = SceneSchema.omit({ id: true })
+export type SceneInput = z.infer<typeof SceneInputSchema>
+export const SceneSetSchema = z.object({ id: z.string(), scenes: z.array(SceneSchema) })
+export const BoardBeatSchema = z.object({
+  current: SceneSetSchema.optional(),
+  proposal: SceneSetSchema.optional(),
+  edited: z.boolean(),
+  note: z.string().optional(),
+  basis: z.string().optional(),
+  approvedBasis: z.string().optional(),
+})
+export type BoardBeat = z.infer<typeof BoardBeatSchema>
+/** Khóa của `beats` là `Beat.id`. */
+export const StoryboardSchema = z.object({ rev: z.number(), beats: z.record(z.string(), BoardBeatSchema) })
+export type Storyboard = z.infer<typeof StoryboardSchema>
+export interface BoardView { rev: number; beats: (BoardBeat & { beatId: string; stale: boolean; approved: boolean })[] }
+export interface Needs {
+  /** Nhân vật chưa có trong kho. */
+  characters: CastMember[]
+  /** Nhân vật đã có nhưng biểu cảm chưa được duyệt. */
+  expressions: { character: string; expression: string }[]
+  backgrounds: { description: string; beatIds: string[] }[]
+  props: { description: string; beatIds: string[] }[]
+}
+
+export interface EpisodeDetail { episode: Episode; research: Research; script: ScriptView | null; board: BoardView; needs: Needs }
+
+export function lineSeconds(text: string, { secondsPerWord, pauseSeconds }: Pick<Profile, 'secondsPerWord' | 'pauseSeconds'>): number {
+  const words = text.split(/\s+/).filter(Boolean).length
+  return words ? words * secondsPerWord + pauseSeconds : 0
+}

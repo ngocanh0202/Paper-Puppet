@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util'
-import { request } from '../client/request.ts'
+import { coreExpressions, request } from '../client/request.ts'
 
 export const USAGE = `Cách dùng: pup <lệnh>
   doctor | jobs | retry <id> | cancel <id|all> | share
@@ -61,7 +61,7 @@ export async function runCli(argv: string[], baseUrl: string): Promise<unknown> 
     }
     case 'char express': {
       const wanted = need(rest[0], 'tên biểu cảm')
-      const names = wanted === 'all' ? Object.keys((await send('/api/meta')).expressions) : [wanted]
+      const names = wanted === 'all' ? await coreExpressions(baseUrl) : [wanted]
       return each(names, (n) => `/api/characters/${id()}/expressions/${encodeURIComponent(n)}`, { note: values.note })
     }
     default:

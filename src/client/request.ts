@@ -20,6 +20,12 @@ export async function request(baseUrl: string, path: string, body?: object): Pro
   return res.json()
 }
 
+/** Các biểu cảm mà "all" vẽ. */
+export async function coreExpressions(baseUrl: string): Promise<string[]> {
+  const { expressions } = await request(baseUrl, '/api/meta')
+  return Object.keys(expressions).filter((id) => expressions[id].core)
+}
+
 export async function requestImage(baseUrl: string, file: string): Promise<Buffer> {
   const res = await send(`${baseUrl}/media/${file.split('/').map(encodeURIComponent).join('/')}`)
   return Buffer.from(await res.arrayBuffer())

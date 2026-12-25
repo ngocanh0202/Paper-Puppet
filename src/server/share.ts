@@ -21,7 +21,7 @@ export async function share({ store, client, queue, styles, characters }: Omit<S
       Object.entries(SAMPLES).map(([id, sample]): Tile => ({ label: `${s.name}: ${sample.name}`, asset: pickedImage(s, id) }))),
     'characters.jpg': people.filter((c) => c.baseId).map((c) => [
       { label: `${c.name}: gốc`, asset: c.options.find((o) => o.id === c.baseId) },
-      ...Object.entries(EXPRESSIONS).flatMap(([id, { name }]): Tile[] => {
+      ...Object.entries(EXPRESSIONS).filter(([id, { core }]) => core || c.expressions[id]).flatMap(([id, { name }]): Tile[] => {
         const take = c.expressions[id]?.at(-1)
         const mark = take?.status === 'approved' ? ' ✓' : take?.status === 'rejected' ? ' ✗' : ''
         return [{ label: `${name}${mark}`, asset: take?.closed }, { label: `${name}, mở`, asset: take?.open }]

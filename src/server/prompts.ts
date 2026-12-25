@@ -25,11 +25,16 @@ export const SEED_STYLES = [
   { id: 'phac-chi', name: 'Phác bút chì', prompt: '2D cartoon, loose sketchy charcoal pencil outlines, limited palette of cream, grey and one red accent, long lanky body' },
 ]
 
-export const EXPRESSIONS: Record<string, { name: string; prompt: string }> = {
-  'tinh-bo': { name: 'Tỉnh bơ', prompt: 'deadpan and unimpressed' },
-  'venh-vao': { name: 'Vênh váo', prompt: 'smug, one eyebrow raised' },
-  so: { name: 'Sợ', prompt: 'terrified, eyebrows up, sweat drop' },
-  tuc: { name: 'Tức', prompt: 'furious, eyebrows down' },
+/** `core`: bộ tối thiểu nhân vật nào cũng cần; các biểu cảm khác chỉ vẽ khi storyboard cần. */
+export const EXPRESSIONS: Record<string, { name: string; prompt: string; core: boolean }> = {
+  'tinh-bo': { name: 'Tỉnh bơ', prompt: 'deadpan and unimpressed', core: true },
+  'venh-vao': { name: 'Vênh váo', prompt: 'smug, one eyebrow raised', core: true },
+  so: { name: 'Sợ', prompt: 'terrified, eyebrows up, sweat drop', core: true },
+  tuc: { name: 'Tức', prompt: 'furious, eyebrows down', core: true },
+  vui: { name: 'Vui', prompt: 'cheerful, big smile', core: false },
+  buon: { name: 'Buồn', prompt: 'sad, drooping eyebrows, watery eyes', core: false },
+  'ngac-nhien': { name: 'Ngạc nhiên', prompt: 'surprised, eyes wide, eyebrows raised high', core: false },
+  'nghi-ngo': { name: 'Nghi ngờ', prompt: 'suspicious, squinting, one eyebrow lowered', core: false },
 }
 
 const REFERENCE_PROMPT =

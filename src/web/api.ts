@@ -2,7 +2,7 @@ import type { AssetStatus, Character, FaceBox, StyleCandidate, StyleSet } from '
 import type { Job } from '../server/jobs.ts'
 
 export type { Job }
-export interface Meta { samples: Record<string, { name: string }>; expressions: Record<string, { name: string }> }
+export interface Meta { samples: Record<string, { name: string }>; expressions: Record<string, { name: string; core: boolean }> }
 export interface Doctor { ok: boolean; device: string; vramTotalGb: number; problems: string[] }
 export type ReviewTarget = { assetId: string } | { expression: string; index: number }
 
