@@ -3,8 +3,12 @@ import { NARRATOR, type EpisodeDetail } from '../../shared/episode.ts'
 import { plainText, type Take, type TtsStatus, type VoiceLineView, type VoiceView } from '../../shared/voice.ts'
 import type { Act } from '../App.tsx'
 import { api, media } from '../api.ts'
+import { inShell } from '../shell.ts'
 import { minutes } from '../script/common.tsx'
+import { isAudio, useDrop } from '../drop.ts'
+import { useKept } from '../useKept.ts'
 import { useLive } from '../useLive.ts'
+import { useKeys } from '../video/Preview.tsx'
 import { useRecorder, type Recorder } from './recorder.ts'
 import './voice.css'
 
@@ -40,6 +44,7 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
   const begin = async (line: VoiceLineView) => {
     player.current?.pause()
     target.current = line
+    setPicked(line.lineId)
     await recorder.start()
   }
   const finish = async (): Promise<boolean> => {
@@ -49,10 +54,24 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
     return save(line, await recorder.stop(), 'record')
   }
 
-  if (!detail.script) return <p className="dim">Chọn góc kể ở bước 1 trước.</p>
+  const speakable = voice?.lines.filter((l) => l.text.trim()) ?? []
+  const [picked, setPicked] = useKept(`${slug}/voice`, () => '')
+  const current = speakable.find((l) => l.lineId === picked) ?? speakable.find(needsVoice) ?? speakable[0]
+  // Chốt câu đang xem, để thu xong câu này trang không tự nhảy sang câu khác.
+  useEffect(() => { if (current && current.lineId !== picked) setPicked(current.lineId) }, [current?.lineId])
+  const drop = useDrop(isAudio, (file) => { if (current) void save(current, file, 'upload') })
+  useKeys((e) => {
+    const step = { ArrowUp: -1, ArrowDown: 1 }[e.key]
+    // Đang thu thì ở yên câu đó.
+    if (studio !== null || !step || !current || recorder.state === 'recording') return
+    setPicked(speakable[Math.max(0, Math.min(speakable.length - 1, speakable.indexOf(current) + step))]!.lineId)
+    return true
+  })
+  useEffect(() => { document.querySelector('.take[aria-current=true]')?.scrollIntoView({ block: 'nearest' }) }, [current?.lineId])
+
+  if (!detail.script) return <p className="dim">Chọn góc kể ở bước Góc kể trước.</p>
   if (!voice) return <p className="dim">Đang tải giọng</p>
   const { lines } = voice
-  const speakable = lines.filter((l) => l.text.trim())
   // Cùng quy tắc với server: đã có một bản đọc đúng lời thì không đọc thêm.
   const missing = speakable.filter((l) => !l.takes.some((t) => matches(t, l)))
   const actions: LineActions = {
@@ -63,7 +82,7 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
   }
   return (
     <div className="voice">
-      <p className="dim">Một người dẫn chuyện đọc hết, kể cả lời thoại của nhân vật. Thu lại bao nhiêu lần cũng được, bản cũ vẫn còn.</p>
+      <p className="dim">Một người dẫn chuyện đọc hết, kể cả lời thoại của nhân vật. Thu lại bao nhiêu lần cũng được, bản cũ vẫn còn. Kéo file thu sẵn vào một câu cũng được.</p>
       <div className="bar">
         <b>{speakable.filter((l) => l.chosen).length}/{speakable.length} câu đã có giọng</b>
         <span className="online">{minutes(voice.seconds)}</span>
@@ -71,12 +90,21 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
       </div>
       <Narrator tts={tts} act={act} missing={missing.length} onSpeak={() => act(() => api.speak(slug)).then(reloadTts)} onCancel={() => act(api.cancelSpeaking).then(reloadTts)} lines={lines} slug={slug} />
       {recorder.state === 'denied' && <MicHelp />}
-      {detail.script.beats.map((beat, i) => (
-        <section key={beat.id}>
-          <h3>{i + 1}. {beat.idea}</h3>
-          {lines.filter((l) => l.beatId === beat.id && l.text.trim()).map((l) => <Line key={l.lineId} line={l} name={nameOf(detail, l.speaker)} {...actions} />)}
-        </section>
-      ))}
+      <div className="takes" {...drop.target}>
+        {detail.script.beats.map((beat, i) => (
+          <section key={beat.id}>
+            <h3>{i + 1}. {beat.idea}</h3>
+            {speakable.filter((l) => l.beatId === beat.id).map((l) => (
+              <button key={l.lineId} data-line={l.lineId} className="take" aria-current={l === current} onClick={() => setPicked(l.lineId)}
+                onDragEnter={() => setPicked(l.lineId)}>
+                <span>{nameOf(detail, l.speaker) && <b>{nameOf(detail, l.speaker)}: </b>}{l.text}</span>
+                <small className={l.stale ? 'warning' : l.chosen ? 'online' : 'dim'}>{l.stale ? 'Lời vừa đổi' : l.chosen ? `${l.takes.find((t) => t.id === l.chosen)!.seconds.toFixed(1)} giây` : 'Chưa có'}</small>
+              </button>
+            ))}
+          </section>
+        ))}
+      </div>
+      {current && <div className={drop.over ? 'dock over' : 'dock'} {...drop.target}><Line key={current.lineId} line={current} name={nameOf(detail, current.speaker)} {...actions} /></div>}
       {studio !== null && <Studio lines={speakable} index={studio} setIndex={setStudio} nameOf={(s) => nameOf(detail, s)} {...actions} />}
     </div>
   )
@@ -100,7 +128,7 @@ interface LineActions {
 function MicHelp() {
   return (
     <p className="notice" role="alert">
-      Trình duyệt chưa cho dùng micro. Bấm biểu tượng ổ khóa ở đầu thanh địa chỉ, cho phép Micrô, rồi tải lại trang. Bạn vẫn tải file thu sẵn lên được bằng nút <i>Tải lên</i>.
+      Trình duyệt chưa cho dùng micro. {inShell ? 'Mở Cài đặt của Windows, mục Quyền riêng tư, Micrô, rồi cho phép ứng dụng trên máy dùng micro.' : 'Bấm biểu tượng ổ khóa ở đầu thanh địa chỉ, cho phép Micrô, rồi tải lại trang.'} Bạn vẫn tải file thu sẵn lên được bằng nút <i>Tải lên</i>.
     </p>
   )
 }
@@ -139,7 +167,7 @@ function Line({ line, name, recorder, busy, target, canSpeak, play, begin, finis
   const recording = recorder.state === 'recording' && target === line.lineId
   const occupied = recorder.state === 'recording' && !recording
   return (
-    <div className="take" data-line={line.lineId}>
+    <div className="now" data-now={line.lineId}>
       <p>{name && <b>{name}: </b>}{line.text}</p>
       <div className="line">
         {recording

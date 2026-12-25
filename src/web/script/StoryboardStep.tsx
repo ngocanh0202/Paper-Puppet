@@ -3,22 +3,33 @@ import type { BeatView, BoardView, EpisodeDetail, Scene, SceneActor, ScriptView 
 import type { Act, Data } from '../App.tsx'
 import { api, media } from '../api.ts'
 import { DraftText, Status, runSettled, type Run } from './common.tsx'
+import { Review } from './Review.tsx'
 import { fitLines, hasKept, moveLine, settle } from './drafts.ts'
 
 const POSITIONS = { left: 'Trái', center: 'Giữa', right: 'Phải' }
+const NEEDS = 'can-ve'
 type Entry = BoardView['beats'][number]
 
 export function StoryboardStep({ detail, data, run, act }: { detail: EpisodeDetail; data: Data; run: Run; act: Act }) {
   const { script, board } = detail
-  if (!script) return <p className="dim">Hãy chọn góc kể ở bước 1 trước.</p>
+  if (!script) return <p className="dim">Hãy chọn góc kể ở bước Góc kể trước.</p>
+  const { characters, expressions, backgrounds, props } = detail.needs
+  const wanted = characters.length + expressions.length + backgrounds.length + props.length
   return (
     <>
-      {board.beats.every((b) => !b.current) && <p className="dim">Duyệt lời ở bước 2, rồi nhắn agent: <code>chia cảnh cho tập {detail.episode.title}</code></p>}
-      {script.beats.map((beat, i) => {
-        const entry = board.beats.find((b) => b.beatId === beat.id)
-        return entry && <BeatScenes key={beat.id} beat={beat} entry={entry} index={i} script={script} data={data} run={run} />
-      })}
-      <NeedsList detail={detail} data={data} act={act} />
+      {board.beats.every((b) => !b.current) && <p className="dim">Duyệt lời ở bước Lời, rồi nhắn agent: <code>chia cảnh cho tập {detail.episode.title}</code></p>}
+      <Review name={`${detail.episode.slug}/storyboard`} label="Cảnh của các ý" extra={wanted ? { id: NEEDS, title: 'Cần vẽ', note: `${wanted} thứ` } : undefined}
+        items={script.beats.map((beat) => {
+          const entry = board.beats.find((b) => b.beatId === beat.id)
+          const count = entry?.current?.scenes.length
+          return { id: beat.id, title: beat.idea, note: entry?.proposal ? 'Có đề xuất mới' : count ? `${count} cảnh` : 'Chưa chia cảnh', approved: Boolean(entry?.approved), stale: entry?.stale }
+        })}>
+        {(id) => {
+          if (id === NEEDS) return <NeedsList detail={detail} data={data} act={act} />
+          const entry = board.beats.find((b) => b.beatId === id)
+          return entry && <BeatScenes beat={script.beats.find((b) => b.id === id)!} entry={entry} index={script.beats.findIndex((b) => b.id === id)} script={script} data={data} run={run} />
+        }}
+      </Review>
     </>
   )
 }
@@ -85,12 +96,12 @@ function BeatScenes({ beat, entry, index, script, data, run }: { beat: BeatView;
       </div>
       {current && unplaced.length > 0 && <div className="warning">Câu chưa nằm trong cảnh nào:{unplaced.map((l) => <p key={l.id}>{l.text}</p>)}</div>}
       {current && (
-        <div className="line">
+        <div className="line act">
           <DraftText group={group} id={`${beat.id}-scene-note`} label={`Nhận xét cho AI về cảnh của ý ${index + 1}`} placeholder="Nhận xét cho AI về cảnh" saved={entry.note ?? ''} save={(note) => run((d) => api.noteScenes(d, beat.id, note))} />
           {entry.approved
             ? <button onClick={() => run((d) => api.approveScenes(d, beat.id, false))}>Bỏ duyệt</button>
             : misfit ? <button className="main" onClick={() => save((scenes) => scenes)}>Xếp lại câu vào cảnh</button>
-            : <button className="main" disabled={!beat.approved || Boolean(proposal)} title={!beat.approved ? 'Duyệt lời ở bước 2 trước' : proposal ? 'Nhận hoặc từ chối đề xuất trước' : ''} onClick={approve}>{entry.stale ? 'Vẫn ổn, duyệt lại' : 'Duyệt cảnh'}</button>}
+            : <button className="main" data-approve disabled={!beat.approved || Boolean(proposal)} title={!beat.approved ? 'Duyệt lời ở bước Lời trước' : proposal ? 'Nhận hoặc từ chối đề xuất trước' : 'Ctrl+Enter: duyệt rồi sang ý kế tiếp'} onClick={approve}>{entry.stale ? 'Vẫn ổn, duyệt lại' : 'Duyệt cảnh'}</button>}
         </div>
       )}
     </article>
@@ -189,7 +200,7 @@ function NeedsList({ detail: { needs, script }, data, act }: { detail: EpisodeDe
         {backgrounds.map((b) => <li key={b.description}>Nền <b>{b.description}</b> <span className="dim">{beatNumbers(b.beatIds)}</span></li>)}
         {props.map((p) => <li key={p.description}>Đạo cụ <b>{p.description}</b> <span className="dim">{beatNumbers(p.beatIds)}</span></li>)}
       </ul>
-      {(backgrounds.length > 0 || props.length > 0) && <p className="dim">Thêm và duyệt nền, đạo cụ ở tab Nền, đạo cụ. Đặt tên đúng như trên đây.</p>}
+      {(backgrounds.length > 0 || props.length > 0) && <p className="dim">Thêm và duyệt nền, đạo cụ ở tab Kho hình. Đặt tên đúng như trên đây.</p>}
     </section>
   )
 }

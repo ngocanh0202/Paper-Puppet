@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { Episode, Profile } from '../../shared/episode.ts'
 import type { Act, Data } from '../App.tsx'
 import { api } from '../api.ts'
+import { useKept } from '../useKept.ts'
 import { ScriptStep } from './BeatCard.tsx'
 import { ResearchStep } from './ResearchStep.tsx'
 import { ShortStep } from './ShortStep.tsx'
@@ -33,42 +34,56 @@ export function ScriptTab({ data, act, at }: { data: Data; act: Act; at?: number
   }, [current?.slug])
   if (!episodes) return null
   const toggle = (name: 'new' | 'profile') => setPanel(panel === name ? null : name)
+  const picker = (
+    <>
+      {current && <label>Tập <select value={current.slug} onChange={(e) => open(e.target.value)}>{episodes.map((e) => <option key={e.slug} value={e.slug}>{e.title}</option>)}</select></label>}
+      <button aria-pressed={panel === 'new'} onClick={() => toggle('new')}>+ Tập mới</button>
+    </>
+  )
+  const profile = <button aria-pressed={panel === 'profile'} onClick={() => toggle('profile')}>Hồ sơ kênh</button>
   return (
     <main className="script">
-      <div className="bar">
-        {current && <label>Tập <select value={current.slug} onChange={(e) => open(e.target.value)}>{episodes.map((e) => <option key={e.slug} value={e.slug}>{e.title}</option>)}</select></label>}
-        <button aria-pressed={panel === 'new'} onClick={() => toggle('new')}>+ Tập mới</button>
-        <button className="end" aria-pressed={panel === 'profile'} onClick={() => toggle('profile')}>Hồ sơ kênh</button>
-      </div>
-      {panel === 'new' && <NewEpisode act={act} onCreated={async (s) => { await load(); open(s); setPanel(null) }} />}
-      {panel === 'profile' && <ProfileForm act={act} onDone={() => setPanel(null)} />}
       {current
-        ? <EpisodePage key={current.slug} episode={current} data={data} act={act} at={at} />
-        : <div className="empty"><p>Chưa có tập nào. Nhắn agent: <code>làm tập về trận Bạch Đằng</code></p><p className="dim">hoặc bấm <i>+ Tập mới</i> để tạo tập trống.</p></div>}
+        ? <EpisodePage key={current.slug} episode={current} data={data} act={act} at={at} picker={picker} end={profile} />
+        : <>
+            <div className="bar">{picker}<span className="end">{profile}</span></div>
+            <div className="empty"><p>Chưa có tập nào. Nhắn agent: <code>làm tập về trận Bạch Đằng</code></p><p className="dim">hoặc bấm <i>+ Tập mới</i> để tạo tập trống.</p></div>
+          </>}
+      {panel && (
+        <div className={`sheet pop ${panel}`} onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
+          {panel === 'new' ? <NewEpisode act={act} onCreated={async (s) => { await load(); open(s); setPanel(null) }} /> : <ProfileForm act={act} onDone={() => setPanel(null)} />}
+        </div>
+      )}
     </main>
   )
 }
 
 type Step = 1 | 2 | 3 | 4 | 5
-function EpisodePage({ episode, data, act, at }: { episode: Episode; data: Data; act: Act; at?: number }) {
+function EpisodePage({ episode, data, act, at, picker, end }: { episode: Episode; data: Data; act: Act; at?: number; picker: ReactNode; end: ReactNode }) {
   const { detail, run } = useEpisode(episode.slug, act)
-  const [picked, setStep] = useState<Step | null>((at as Step) ?? null)
-  if (!detail) return <p className="dim">Đang mở {episode.title}</p>
+  const [picked, setStep] = useKept<Step | null>(`${episode.slug}/step`, () => null)
+  // Nơi khác trong trang bảo mở đúng một bước.
+  useEffect(() => { if (at) setStep(at as Step) }, [at])
+  if (!detail) return <div className="bar">{picker}<span className="dim">Đang mở {episode.title}</span></div>
   const { script, board, shorts } = detail
   const step = picked ?? (!script ? 1 : board.beats.some((b) => b.current) ? 3 : 2)
   const count = (list: { approved: boolean }[]) => `${list.filter((x) => x.approved).length}/${list.length}`
-  const steps = [[1, '1. Góc kể'], [2, `2. Lời${script ? ` (${count(script.beats)})` : ''}`], [3, `3. Cảnh${script ? ` (${count(board.beats)})` : ''}`], [4, `4. Short${shorts.shorts.length ? ` (${count(shorts.shorts)})` : ''}`], [5, '5. Giọng']] as const
+  const steps = [[1, 'Góc kể'], [2, `Lời${script ? ` (${count(script.beats)})` : ''}`], [3, `Cảnh${script ? ` (${count(board.beats)})` : ''}`], [4, `Short${shorts.shorts.length ? ` (${count(shorts.shorts)})` : ''}`], [5, 'Giọng']] as const
   return (
     <>
       <div className="bar">
+        {picker}
         <nav>{steps.map(([n, name]) => <button key={n} aria-current={step === n} onClick={() => setStep(n)}>{name}</button>)}</nav>
         {script && <span className={script.tooShort ? 'busy' : 'online'}>Ước tính {minutes(script.seconds)}{script.tooShort && ', đang ngắn (dưới 10 phút)'}</span>}
+        <span className="end">{end}</span>
       </div>
+      <div key={step} className={step === 1 ? 'step enter scroll' : 'step enter'}>
       {step === 1 ? <ResearchStep detail={detail} run={run} onChosen={() => setStep(2)} />
         : step === 2 ? <ScriptStep detail={detail} run={run} />
           : step === 3 ? <StoryboardStep detail={detail} data={data} run={run} act={act} />
             : step === 4 ? <ShortStep detail={detail} data={data} run={run} />
               : <VoiceStep detail={detail} act={act} />}
+      </div>
     </>
   )
 }

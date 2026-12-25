@@ -42,38 +42,48 @@ function lanesOf(timeline: Timeline) {
 }
 type Lanes = ReturnType<typeof lanesOf>
 
+/** Bề ngang cột tên, khớp với `.lanes` trong video.css. */
+const NAMES_PX = 118
+
 interface Drag { id: string; mode: 'move' | 'start' | 'end'; x: number; from: number; duration: number; sceneStart: number; points: number[]; make: Make | null }
 
-export function TimelineBoard({ timeline, player, selected, select, preview, save, overlaps, readOnly, label, fileSeconds }: {
+export function TimelineBoard({ timeline, player, selected, select, preview, save, overlaps, readOnly, label, fileSeconds, flash, onMenu }: {
   timeline: Timeline; player: Player | null; selected: string | null; select: (id: string | null) => void
   /** Xem thử trong lúc kéo; null là thôi. */
   preview: (make: Make | null) => void
   save: (make: Make) => void
   overlaps: Overlap[]; readOnly: boolean; label: (clip: Clip) => string; fileSeconds: (clip: Clip) => number
+  /** Các khối vừa đổi do hoàn tác hoặc làm lại. */
+  flash: Set<string>; onMenu?: (at: { x: number; y: number }) => void
 }) {
   const [px, setPx] = useState(28)
   const lanes = useMemo(() => lanesOf(timeline), [timeline])
   const times = useMemo(() => layoutTimes(timeline), [timeline])
   const wrong = useMemo(() => new Set(overlaps.flatMap((o) => o.clipIds)), [overlaps])
+  /** Vùng cuộn, gồm cả cột tên bên trái đứng yên. */
   const box = useRef<HTMLDivElement>(null)
+  const film = useRef<HTMLDivElement>(null)
   const head = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
-  const at = (e: PointerEvent) => (e.clientX - box.current!.getBoundingClientRect().left + box.current!.scrollLeft) / px
+  const at = (e: PointerEvent) => (e.clientX - film.current!.getBoundingClientRect().left) / px
 
   useEffect(() => {
+    let last = 0
     const show = (t: number, playing: boolean) => {
       if (head.current) head.current.style.transform = `translateX(${t * px}px)`
       const view = box.current
-      if (!view || !playing) return
+      // Sửa khối cũng vẽ lại hình, nhưng giờ không đổi: khi đó để yên chỗ chủ kênh đang cuộn tới.
+      if (!view || (!playing && t === last)) return
+      last = t
       const x = t * px - view.scrollLeft
-      if (x < 0 || x > view.clientWidth - 40) view.scrollLeft = t * px - 60
+      if (x < 0 || x > view.clientWidth - NAMES_PX - 40) view.scrollLeft = t * px - 60
     }
     show(player?.time ?? 0, false)
     return player?.onTick(show)
   }, [player, px])
   // Đổi độ phóng thì giữ đầu phát trong tầm nhìn.
   useEffect(() => {
-    if (box.current && player) box.current.scrollLeft = player.time * px - box.current.clientWidth / 2
+    if (box.current && player) box.current.scrollLeft = player.time * px - (box.current.clientWidth - NAMES_PX) / 2
   }, [px])
 
   const down = (e: PointerEvent) => {
@@ -125,25 +135,33 @@ export function TimelineBoard({ timeline, player, selected, select, preview, sav
 
   return (
     <div className="board">
+      <div ref={box} className="lanes">
       <div className="names" style={{ height: lanes.height }}>
         {lanes.rows.map((r) => <span key={r.track} style={{ top: r.top }}>{r.name}</span>)}
       </div>
-      <div ref={box} className="tracks" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
-        <div className="film" style={{ width: totalSeconds(timeline) * px + 80, height: lanes.height }}>
+      <div className="tracks" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={(e) => {
+        e.preventDefault()
+        const id = (e.target as HTMLElement).closest<HTMLElement>('[data-id]')?.dataset.id
+        if (!id || !onMenu) return
+        select(id)
+        onMenu({ x: e.clientX, y: e.clientY })
+      }}>
+        <div ref={film} className="film" style={{ width: totalSeconds(timeline) * px + 80, height: lanes.height }}>
           {timeline.scenes.map((s, i) => (
             <SceneClips key={s.id} scene={s} left={times[i]!.start * px} width={times[i]!.seconds * px} time={times[i]!.start} px={px} lanes={lanes} wrong={wrong} label={label}
-              selected={s.clips.some((c) => c.id === selected) ? selected : null} readOnly={readOnly} />
+              selected={s.clips.some((c) => c.id === selected) ? selected : null} readOnly={readOnly} flash={flash} />
           ))}
           <div ref={head} className="head" />
         </div>
+      </div>
       </div>
       <label className="zoomer">Phóng <input type="range" min={4} max={160} value={px} onChange={(e) => setPx(Number(e.target.value))} /></label>
     </div>
   )
 }
 
-const SceneClips = memo(function SceneClips({ scene, left, width, time, px, lanes, wrong, label, selected, readOnly }: {
-  scene: TimelineScene; left: number; width: number; time: number; px: number; lanes: Lanes; wrong: Set<string>; label: (clip: Clip) => string; selected: string | null; readOnly: boolean
+const SceneClips = memo(function SceneClips({ scene, left, width, time, px, lanes, wrong, label, selected, readOnly, flash }: {
+  scene: TimelineScene; left: number; width: number; time: number; px: number; lanes: Lanes; wrong: Set<string>; label: (clip: Clip) => string; selected: string | null; readOnly: boolean; flash: Set<string>
 }) {
   return (
     <div className="part" style={{ left, width }}>
@@ -152,7 +170,7 @@ const SceneClips = memo(function SceneClips({ scene, left, width, time, px, lane
         const row = lanes.rows.find((r) => r.track === c.track)!
         const style = { left: c.start * px, width: Math.max(3, c.duration * px - 1), top: row.top + (lanes.lane.get(c.id) ?? 0) * row.height, height: row.height - 2 }
         return (
-          <div key={c.id} data-id={c.id} className={`clip ${c.track}${wrong.has(c.id) ? ' wrong' : ''}`} aria-current={c.id === selected} title={label(c)} style={style}>
+          <div key={c.id} data-id={c.id} className={`clip ${c.track}${wrong.has(c.id) ? ' wrong' : ''}${flash.has(c.id) ? ' flash' : ''}`} aria-current={c.id === selected} title={label(c)} style={style}>
             {label(c)}
             {!readOnly && <><i data-edge="start" /><i data-edge="end" /></>}
           </div>

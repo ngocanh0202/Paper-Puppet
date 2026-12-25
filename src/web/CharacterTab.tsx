@@ -2,6 +2,8 @@ import { useState, type PointerEvent } from 'react'
 import type { Character, Expression, FaceBox, ImageAsset } from '../shared/schema.ts'
 import type { Act, Data } from './App.tsx'
 import { api, media, type Job } from './api.ts'
+import { useArrivals } from './useArrivals.ts'
+import { useKept } from './useKept.ts'
 
 const ROUND = 4
 const picture = (a: ImageAsset) => media(a.cutoutFile ?? a.file)
@@ -13,7 +15,7 @@ const coreProgress = (c: Character, { meta }: Data) => {
 }
 
 export function CharacterTab({ data, act, active }: { data: Data; act: Act; active: Job[] }) {
-  const [slug, setSlug] = useState<string | null>(null)
+  const [slug, setSlug] = useKept<string | null>('character', () => null)
   const { characters } = data
   const current = characters.find((c) => c.slug === slug) ?? characters[0]
   if (!data.active) return <main className="empty"><p>Hãy chốt style trước. Nhân vật nào cũng vẽ theo style đó nên mới đồng nhất.</p></main>
@@ -31,7 +33,7 @@ export function CharacterTab({ data, act, active }: { data: Data; act: Act; acti
       </aside>
       {current
         ? <Detail key={current.slug} character={current} data={data} act={act} active={active} />
-        : <div className="page"><p className="dim">Chưa có nhân vật nào. Bấm tên một nhân vật mẫu bên trái, hoặc nhờ Claude Code tạo.</p></div>}
+        : <div className="page"><p className="dim">Chưa có nhân vật nào. Bấm tên một nhân vật mẫu bên trái, hoặc nhờ agent tạo.</p></div>}
     </main>
   )
 }
@@ -68,8 +70,9 @@ function Detail({ character: c, data, act, active }: { character: Character; dat
   const drawing = active.filter((j) => j.target.kind === 'option' && j.target.character === c.slug).length
   const recent = c.options.slice(-ROUND)
   const older = c.options.slice(0, -ROUND)
+  const arrived = useArrivals(c.options.map((o) => o.id))
   const option = (o: ImageAsset) => (
-    <figure key={o.id} className={o.id === c.baseId ? 'chosen' : ''}>
+    <figure key={o.id} className={`${o.id === c.baseId ? 'chosen' : ''} ${arrived(o.id)}`}>
       <img src={picture(o)} alt={`Phương án của ${c.name}`} />
       {o.warning && <p className="warning">{o.warning}</p>}
       {o.id === c.baseId
@@ -152,6 +155,7 @@ function ExpressionCard({ character: c, id, name, act, drawing }: { character: C
   const index = takes.length - 1
   const take: Expression | undefined = takes[index]
   const ready = take?.closed && take.open
+  const arrived = useArrivals(ready ? [take.open!.id] : [])
   const blocked = ready && !(take.closed!.cutoutFile && take.open!.cutoutFile)
   const warning = take?.closed?.warning ?? take?.open?.warning
   const draw = async () => (await act(() => api.express(c.slug, id, note))) && setNote('')
@@ -159,7 +163,7 @@ function ExpressionCard({ character: c, id, name, act, drawing }: { character: C
   return (
     <figure className={take?.status === 'approved' ? 'chosen' : ''}>
       {ready
-        ? <div className="talk"><img src={picture(take.closed!)} alt={`${name}, miệng đóng`} /><img src={picture(take.open!)} alt={`${name}, miệng mở`} /></div>
+        ? <div key={take.open!.id} className={`talk ${arrived(take.open!.id)}`}><img src={picture(take.closed!)} alt={`${name}, miệng đóng`} /><img src={picture(take.open!)} alt={`${name}, miệng mở`} /></div>
         : <div className="blank">{drawing ? 'Đang vẽ' : 'Chưa vẽ'}</div>}
       <figcaption>{name}{ready && <small>{STATUS[take.status]}{take.note ? `: ${take.note}` : ''}</small>}</figcaption>
       {warning && <p className="warning">{warning}{blocked && '. Hãy vẽ lại.'}</p>}

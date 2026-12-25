@@ -1,4 +1,5 @@
 import sharp from 'sharp'
+import { InvalidError } from './errors.ts'
 import type { FaceBox } from '../shared/schema.ts'
 
 /** Màu nền dành riêng để tách nhân vật, không dùng trong bảng màu của style. */
@@ -138,4 +139,17 @@ export async function compositeFace(base: Buffer, edited: Buffer, box: FaceBox):
     }
   }
   return { image: await toPng(out), seamDiff: seamCount ? seam / seamCount : 0 }
+}
+
+const MAX_SIDE = 4096
+/** Hình chủ kênh đưa vào: xoay đúng chiều, thu về cỡ vừa phải, đổi sang PNG. `transparent` là đã có nền trong suốt. */
+export async function importImage(data: Buffer): Promise<{ image: Buffer; transparent: boolean }> {
+  try {
+    const { format } = await sharp(data).metadata()
+    if (!['png', 'jpeg', 'webp'].includes(format ?? '')) throw new Error(format)
+    const image = await sharp(data).rotate().resize(MAX_SIDE, MAX_SIDE, { fit: 'inside', withoutEnlargement: true }).png().toBuffer()
+    return { image, transparent: !(await sharp(image).stats()).isOpaque }
+  } catch {
+    throw new InvalidError('Không đọc được hình này. Dùng file PNG, JPEG hoặc WebP')
+  }
 }

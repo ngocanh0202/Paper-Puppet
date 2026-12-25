@@ -2,10 +2,12 @@ import { existsSync } from 'node:fs'
 import { randomInt } from 'node:crypto'
 import { LibraryItemSchema, type AssetStatus, type ImageAsset, type ItemKind, type LibraryItem } from '../shared/schema.ts'
 import { sameName } from '../shared/names.ts'
-import { mutate, saveAsset } from './assets.ts'
+import { cutInto, mutate, saveAsset } from './assets.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
+import { importImage } from './images.ts'
 import type { Job, JobQueue } from './jobs.ts'
 import { ITEM_SIZE, itemPrompt } from './prompts.ts'
+import { newId } from './script.ts'
 import { uniqueSlug } from './slug.ts'
 import { ConflictError, type Store } from './store.ts'
 import type { StyleService } from './styles.ts'
@@ -63,6 +65,21 @@ export class LibraryService {
     await mutate(this.store, this.path(itemKind, slug), LibraryItemSchema, ({ options }) => {
       if (!options.some((o) => o.id === asset.id)) options.push(asset)
     })
+  }
+
+  /** Thêm hình chủ kênh đã có sẵn. Vẫn phải duyệt như hình vẽ. */
+  async addImage(kind: ItemKind, slug: string, data: Buffer): Promise<LibraryItem> {
+    const { styleVersion } = await this.get(kind, slug)
+    const { image, transparent } = await importImage(data)
+    const id = newId()
+    const file = `${FOLDER[kind]}/${slug}/${id}.png`
+    const asset: ImageAsset = { id, file, status: 'pending', seed: 0, prompt: 'Hình có sẵn', workflow: 'import', styleVersion, createdAt: new Date().toISOString() }
+    await this.store.saveMedia(file, image)
+    if (kind === 'prop') {
+      if (transparent) asset.cutoutFile = file
+      else await cutInto(this.store, asset, `${FOLDER[kind]}/${slug}/${id}.cut.png`, image)
+    }
+    return mutate(this.store, this.path(kind, slug), LibraryItemSchema, ({ options }) => void options.push(asset))
   }
 
   /** Mỗi thứ chỉ có một hình đang dùng: duyệt hình khác thì hình cũ về lại chờ duyệt. */

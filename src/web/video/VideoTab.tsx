@@ -6,17 +6,24 @@ import type { Act, Data, Go } from '../App.tsx'
 import { api } from '../api.ts'
 import { minutes } from '../script/common.tsx'
 import { useLive } from '../useLive.ts'
-import { addClip, duplicateClip, findClip, previewEdit, removeClip, splitClip, type Make } from './edits.ts'
+import { isAudio, useDrop } from '../drop.ts'
+import { useSplit } from '../Splitter.tsx'
+import { useKept } from '../useKept.ts'
+import { ClipMenu } from './ClipMenu.tsx'
+import { addClip, duplicateClip, findClip, previewEdit, removeClip, setClip, splitClip, type Make } from './edits.ts'
 import { Inspector } from './Inspector.tsx'
 import { Preview, useKeys, usePlayer } from './Preview.tsx'
 import { RenderPanel } from './RenderPanel.tsx'
 import { Stage } from './Stage.tsx'
 import { TimelineBoard } from './Timeline.tsx'
 import type { Player, PlayerInput } from './player.ts'
-import { useCut } from './useCut.ts'
+import { useCut, type Cut } from './useCut.ts'
 import './video.css'
 
 const REMEMBERED = 'paper-puppet-episode'
+const NONE: Set<string> = new Set()
+/** Chỗ đang xem của từng video, để đổi màn rồi quay lại vẫn ở đó. */
+const places = new Map<string, number>()
 
 export function VideoTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
   const { value: episodes } = useLive(() => api.episodes(), 3000, [])
@@ -39,7 +46,11 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   const { value: assets } = useLive(() => api.assets(slug), 3000, [slug, cut.view !== null])
   const { value: detail } = useLive(() => api.episode(slug), 3000, [slug])
   const { value: sounds, put: putSounds } = useLive(() => api.sounds(), 5000, [])
-  const [shortId, setShortId] = useState<string | null>(null)
+  const [shortId, setShortId] = useKept<string | null>(`${slug}/cut`, () => null)
+  const [sound, setSound] = useState<File | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const [flash, setFlash] = useState<Set<string>>(NONE)
+  const { percent, splitter } = useSplit('paper-puppet-split')
   const [exporting, setExporting] = useState(false)
   const [selected, select] = useState<string | null>(null)
   /** Thao tác đang kéo dở, hoặc đang lưu. */
@@ -57,8 +68,27 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   const input = useMemo<PlayerInput | null>(() => (timeline && assets ? { timeline, assets, ...size } : null), [timeline, assets, size])
   const screen = usePlayer(input)
   const { player } = screen
-  // Giờ của video dài và của short không liên quan nhau.
-  useEffect(() => player?.seek(0), [player, shortId])
+  // Giờ của video dài và của short không liên quan nhau. Chưa nạp xong thì video dài 0 giây, không tua tới đâu được.
+  const ready = input !== null
+  useEffect(() => {
+    if (!player || !ready) return
+    const place = `${slug}/${shortId ?? 'long'}`
+    player.seek(places.get(place) ?? 0)
+    return () => void places.set(place, player.time)
+  }, [player, ready, shortId])
+
+  /** Hoàn tác hoặc làm lại, rồi chỉ ra những khối vừa đổi. */
+  const step = (work: Cut['undo']) => act(async () => {
+    const before = new Map(saved?.scenes.flatMap((s) => s.clips.map((c) => [c.id, JSON.stringify(c)])))
+    const { timeline: next } = await work()
+    setFlash(new Set(next.scenes.flatMap((s) => s.clips.filter((c) => before.get(c.id) !== JSON.stringify(c)).map((c) => c.id))))
+  })
+  useEffect(() => {
+    if (!flash.size) return
+    const timer = setTimeout(() => setFlash(NONE), 500)
+    return () => clearTimeout(timer)
+  }, [flash])
+  const drop = useDrop(isAudio, (file) => { select(null); setSound(file) })
 
   const preview = useCallback((make: Make | null) => setPending(make && { make }), [])
   /** Lưu một thao tác. Thao tác có thêm khối mới thì chọn luôn khối đó. */
@@ -85,6 +115,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   const found = selected && timeline ? findClip(timeline, selected) : null
   const chosen = found?.clip.id
   const editable = !short
+  const closeMenu = useCallback(() => setMenu(null), [])
   const split = () => {
     if (!found || !timeline || !player) return
     const at = player.time - layoutTimes(timeline)[timeline.scenes.indexOf(found.scene)]!.start
@@ -93,8 +124,8 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   useKeys((e) => {
     const key = e.key.toLowerCase()
     const command = e.ctrlKey || e.metaKey
-    if (command && key === 'z') void act(e.shiftKey ? cut.redo : cut.undo)
-    else if (command && key === 'y') void act(cut.redo)
+    if (command && key === 'z') void step(e.shiftKey ? cut.redo : cut.undo)
+    else if (command && key === 'y') void step(cut.redo)
     else if (!editable || !chosen) return
     else if (command && key === 'd') void save((t) => duplicateClip(t, chosen))
     else if (!command && key === 's') split()
@@ -134,22 +165,24 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
         </div>
       ) : (
         <>
-          {cut.view!.unplaced > 0 && <p className="notice">{cut.view!.unplaced} câu chưa nằm trong cảnh nào nên không có trong video. Chia cảnh cho chúng ở tab Kịch bản, bước 3.</p>}
+          {cut.view!.unplaced > 0 && <p className="notice">{cut.view!.unplaced} câu chưa nằm trong cảnh nào nên không có trong video. Chia cảnh cho chúng ở tab Kịch bản, bước Cảnh.</p>}
           {exporting && <RenderPanel slug={slug} rev={cut.view!.timeline.rev} shorts={detail?.shorts.shorts ?? []} shortId={shortId} act={act} go={go} jump={(sceneId) => {
             const i = timeline.scenes.findIndex((s) => s.id === sceneId)
             if (i >= 0) player?.seek(layoutTimes(timeline)[i]!.start)
           }} />}
-          <div className="desk">
+          <div className="desk" style={{ flexBasis: `${percent}%` }}>
             <SceneList timeline={timeline} detail={detail} player={player} />
             <Preview {...screen} tall={Boolean(short)}>
               {player && <Stage timeline={timeline} player={player} selected={chosen ?? null} select={select} preview={preview} save={save} {...size} />}
             </Preview>
             {player && assets && <Inspector timeline={timeline} selected={chosen ?? null} select={select} save={save} act={act} data={data} assets={assets} player={player} size={size}
-              sounds={sounds ?? []} onSounds={putSounds} overlaps={cut.view!.overlaps} />}
+              sounds={sounds ?? []} onSounds={putSounds} overlaps={cut.view!.overlaps} dropped={sound} onDropped={() => setSound(null)} />}
           </div>
+          {splitter}
+          <div className={drop.over ? 'lower over' : 'lower'} {...drop.target}>
           <div className="line tools">
-            <button disabled={!cut.view!.canUndo} onClick={() => act(cut.undo)} title="Ctrl+Z">Hoàn tác</button>
-            <button disabled={!cut.view!.canRedo} onClick={() => act(cut.redo)} title="Ctrl+Shift+Z">Làm lại</button>
+            <button disabled={!cut.view!.canUndo} onClick={() => step(cut.undo)} title="Ctrl+Z">Hoàn tác</button>
+            <button disabled={!cut.view!.canRedo} onClick={() => step(cut.redo)} title="Ctrl+Shift+Z">Làm lại</button>
             <button disabled={!editable || !chosen} onClick={split} title="S">Cắt đôi</button>
             <button disabled={!editable || !chosen} onClick={() => save((t) => duplicateClip(t, chosen!))} title="Ctrl+D">Nhân bản</button>
             <button disabled={!editable || !chosen} onClick={() => save((t) => removeClip(t, chosen!))} title="Delete">Xóa</button>
@@ -163,7 +196,17 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
             {!editable && <small className="dim">Đang xem short, cắt từ video dài. Muốn đổi giờ hay cắt khối thì chuyển sang Video dài.</small>}
           </div>
           <TimelineBoard timeline={timeline} player={player} selected={chosen ?? null} select={select} preview={preview} save={save} overlaps={cut.view!.overlaps}
-            readOnly={!editable} label={label} fileSeconds={fileSeconds} />
+            readOnly={!editable} label={label} fileSeconds={fileSeconds} flash={flash} onMenu={editable ? setMenu : undefined} />
+          </div>
+          {menu && chosen && <ClipMenu {...menu} close={closeMenu} items={[
+            { name: 'Cắt đôi ở đầu phát', hint: 'S', run: split },
+            { name: 'Nhân bản', hint: 'Ctrl+D', run: () => void save((t) => duplicateClip(t, chosen)) },
+            ...(found!.clip.track === 'actor' || found!.clip.track === 'prop' ? [
+              { name: 'Lên trên một lớp', run: () => void save((t) => setClip(t, chosen, { layer: (found!.clip.layer ?? 20) + 5 })) },
+              { name: 'Xuống dưới một lớp', run: () => void save((t) => setClip(t, chosen, { layer: (found!.clip.layer ?? 20) - 5 })) },
+            ] : []),
+            { name: 'Xóa', hint: 'Delete', run: () => void save((t) => removeClip(t, chosen)) },
+          ]} />}
         </>
       )}
     </main>

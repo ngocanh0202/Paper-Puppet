@@ -101,7 +101,10 @@ export function FactCard({ id, research }: { id: string; research: Research }) {
 export const minutes = (seconds: number) => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, '0')}`
 
 export function Status({ approved, stale, ready }: { approved: boolean; stale: boolean; ready: boolean }) {
+  // Chỉ đóng dấu khi vừa duyệt ngay trước mắt, không phải khi mở một mục đã duyệt sẵn.
+  const already = useRef(approved && !stale)
+  useEffect(() => { if (!approved || stale) already.current = false })
   if (stale) return <span className="tag old">Đã cũ: sự kiện hoặc lời vừa đổi</span>
-  if (approved) return <span className="tag done">Đã duyệt</span>
+  if (approved) return <span className={already.current ? 'tag done' : 'tag done stamped'}>Đã duyệt</span>
   return <span className="tag">{ready ? 'Chờ duyệt' : 'Chưa có'}</span>
 }

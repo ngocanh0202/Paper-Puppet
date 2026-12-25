@@ -5,7 +5,11 @@ import { CharacterTab } from './CharacterTab.tsx'
 import { LibraryTab } from './LibraryTab.tsx'
 import { ScriptTab } from './script/ScriptTab.tsx'
 import { VideoTab } from './video/VideoTab.tsx'
+import { SettingsTab } from './SettingsTab.tsx'
+import { inShell, onShell, tellShell, TABS, type Tab } from './shell.ts'
 import { StyleTab } from './StyleTab.tsx'
+import { followTheme } from './theme.ts'
+import { useLive } from './useLive.ts'
 
 export interface Data {
   meta: Meta
@@ -18,19 +22,23 @@ export interface Data {
 /** Chạy một thao tác, báo lỗi nếu có, rồi tải lại dữ liệu. Trả về true khi thành công. */
 export type Act = (work: () => Promise<unknown>) => Promise<boolean>
 
-type Tab = 'script' | 'style' | 'character' | 'library' | 'video'
 /** Chuyển tới một tab; `step` là bước trong tab Kịch bản. */
 export type Go = (tab: Tab, step?: number) => void
+
+const NAMES: Record<Tab, string> = { script: 'Kịch bản', style: 'Style', character: 'Nhân vật', library: 'Kho hình', video: 'Dựng video', settings: 'Cài đặt' }
+const LAST = 'paper-puppet-tab'
+const firstTab = (): Tab => TABS.find((t) => t === localStorage.getItem(LAST)) ?? 'script'
 
 const isActive = (j: Job) => j.state === 'queued' || j.state === 'waiting' || j.state === 'running'
 
 export function App() {
-  const [tab, setTab] = useState<Tab>('script')
+  const [tab, setTab] = useState<Tab>(firstTab)
   const [step, setStep] = useState<number>()
   const [data, setData] = useState<Data | null>(null)
   const [doctor, setDoctor] = useState<Doctor | string | null>(null)
   const [message, setMessage] = useState('')
   const [offline, setOffline] = useState('')
+  const { value: settings, put: putSettings } = useLive(() => api.settings(), 3000, [])
 
   const refresh = useCallback(async () => {
     try {
@@ -66,32 +74,61 @@ export function App() {
     }
   }, [refresh])
 
-  const go: Go = (to, at) => {
+  const go: Go = useCallback((to, at) => {
     setStep(at)
     setTab(to)
-  }
+  }, [])
+  useEffect(() => {
+    localStorage.setItem(LAST, tab)
+    tellShell({ type: 'tab', tab })
+  }, [tab])
+  useEffect(() => {
+    tellShell({ type: 'ready', tab })
+    return onShell((m) => { if (m.type === 'go') go(m.tab) })
+  }, [])
+  const theme = settings?.theme
+  useEffect(() => {
+    if (!theme) return
+    tellShell({ type: 'theme', theme })
+    return followTheme(theme)
+  }, [theme])
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.altKey || e.shiftKey) return
+      const to = e.key === ',' ? 'settings' : TABS[Number(e.key) - 1]
+      if (!to || (e.key !== ',' && Number(e.key) > 5)) return
+      e.preventDefault()
+      go(to)
+    }
+    // Thả file trượt ra ngoài chỗ nhận thì trình duyệt sẽ mở file đó thay cho trang.
+    const stray = (e: DragEvent) => e.preventDefault()
+    addEventListener('keydown', keys)
+    addEventListener('dragover', stray)
+    addEventListener('drop', stray)
+    return () => {
+      removeEventListener('keydown', keys)
+      removeEventListener('dragover', stray)
+      removeEventListener('drop', stray)
+    }
+  }, [go])
   const active = data?.jobs.filter(isActive) ?? []
   const failed = data?.jobs.filter((j) => j.state === 'failed') ?? []
-  const drawing = tab !== 'script' && tab !== 'video'
+  const drawing = tab === 'style' || tab === 'character' || tab === 'library'
   const connected = doctor !== null && typeof doctor !== 'string'
   return (
     <>
-      <header>
-        <b>Paper Puppet</b>
-        <nav>
-          <button aria-current={tab === 'script'} onClick={() => go('script')}>Kịch bản</button>
-          <button aria-current={tab === 'style'} onClick={() => setTab('style')}>Style</button>
-          <button aria-current={tab === 'character'} onClick={() => setTab('character')}>Nhân vật</button>
-          <button aria-current={tab === 'library'} onClick={() => setTab('library')}>Nền, đạo cụ</button>
-          <button aria-current={tab === 'video'} onClick={() => go('video')}>Dựng video</button>
-        </nav>
-        {active.length > 0 && <span className="busy">Đang vẽ, còn {active.length} hình <button onClick={() => act(api.cancelAll)}>Dừng hết</button></span>}
-        <span className={connected ? 'online' : 'offline'}>
-          {doctor === null ? 'Đang kiểm tra ComfyUI' : connected ? `Đã nối: ${doctor.device}` : `Mất kết nối ComfyUI, việc đang chờ: ${active.length}`}
-        </span>
-      </header>
+      {!inShell && (
+        <header>
+          <b>Paper Puppet</b>
+          <nav>{TABS.map((t) => <button key={t} aria-current={tab === t} onClick={() => go(t)}>{NAMES[t]}</button>)}</nav>
+          <span className={connected ? 'online' : 'offline'}>{doctor === null ? 'Đang kiểm tra ComfyUI' : connected ? `Đã nối: ${doctor.device}` : 'Chưa nối ComfyUI'}</span>
+        </header>
+      )}
+      {drawing && active.length > 0 && (
+        <p className="strip busy">{connected ? 'Đang vẽ, còn' : 'Đang chờ ComfyUI để vẽ'} {active.length} hình <button onClick={() => act(api.cancelAll)}>Dừng hết</button></p>
+      )}
       {drawing && typeof doctor === 'string' && !offline && (
-        <p className="notice">{doctor} Nếu ComfyUI dùng cổng khác, ghi địa chỉ vào file <code>config.local.json</code> theo README.</p>
+        <p className="notice">Chưa nối được ComfyUI ở {settings?.comfyUrl}. Hãy mở ComfyUI, hoặc <button onClick={() => go('settings')}>Sửa địa chỉ</button></p>
       )}
       {offline && <p className="notice" role="alert">{offline}</p>}
       {message && <p className="notice" role="alert">{message} <button onClick={() => setMessage('')}>Đóng</button></p>}
@@ -107,10 +144,12 @@ export function App() {
           <ul>{failed.map((j) => <li key={j.id}>{j.error} <button onClick={() => act(() => api.retry(j.id))}>Vẽ lại</button></li>)}</ul>
         </details>
       )}
-      {data && (tab === 'script' ? <ScriptTab data={data} act={act} at={step} /> : tab === 'video' ? <VideoTab data={data} act={act} go={go} /> : tab === 'style'
+      <div key={tab} className="screenful enter">
+      {tab === 'settings' ? settings && <SettingsTab settings={settings} put={putSettings} doctor={doctor} act={act} /> : data && (tab === 'script' ? <ScriptTab data={data} act={act} at={step} /> : tab === 'video' ? <VideoTab data={data} act={act} go={go} /> : tab === 'style'
         ? <StyleTab data={data} act={act} isDrawing={(id) => active.some((j) => j.target.kind === 'style' && j.target.candidateId === id)} />
         : tab === 'library' ? <LibraryTab data={data} act={act} active={active} />
           : <CharacterTab data={data} act={act} active={active} />)}
+      </div>
     </>
   )
 }

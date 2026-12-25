@@ -12,16 +12,20 @@ export async function saveAsset(store: Store, dir: string, job: Job, image: Buff
     prompt: job.params.prompt, workflow: job.workflow, createdAt: new Date().toISOString(), ...extra,
   }
   await saveOnce(store, asset.file, image)
-  if (!cut) return asset
+  if (cut) await cutInto(store, asset, `${dir}/${job.id}.cut.png`, image)
+  return asset
+}
+
+/** Tách nền vào `file`. Không tách được thì ghi lý do vào hình. */
+export async function cutInto(store: Store, asset: ImageAsset, file: string, image: Buffer): Promise<void> {
   try {
     const cutImage = await cutout(image)
-    asset.cutoutFile = `${dir}/${job.id}.cut.png`
-    await saveOnce(store, asset.cutoutFile, cutImage)
+    asset.cutoutFile = file
+    await saveOnce(store, file, cutImage)
   } catch (e) {
     if (!(e instanceof BadBackgroundError)) throw e
     asset.warning = e.message
   }
-  return asset
 }
 
 async function saveOnce(store: Store, rel: string, data: Buffer): Promise<void> {

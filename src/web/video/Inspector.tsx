@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { imageKey, placeOf } from '../../shared/draw.ts'
 import { EFFECTS, type EffectName } from '../../shared/motion.ts'
 import type { Sound } from '../../shared/sound.ts'
@@ -14,6 +14,8 @@ const TITLE: Record<Clip['track'], string> = { background: 'Cảnh nền', prop:
 export interface InspectorProps {
   timeline: Timeline; selected: string | null; save: (make: Make) => void; act: Act; data: Data; assets: VideoAssets
   player: Player; size: { width: number; height: number }; sounds: Sound[]; overlaps: Overlap[]; onSounds: (all: Sound[]) => void; select: (id: string) => void
+  /** File tiếng vừa kéo từ Explorer vào timeline. */
+  dropped: File | null; onDropped: () => void
 }
 
 export function Inspector(props: InspectorProps) {
@@ -101,7 +103,7 @@ function Effects({ clip, save }: { clip: Clip; save: (effects: Clip['effects']) 
   )
 }
 
-function Nothing({ timeline, overlaps, sounds, onSounds, act, save, player, select, size }: InspectorProps) {
+function Nothing({ timeline, overlaps, sounds, onSounds, act, save, player, select, size, dropped, onDropped }: InspectorProps) {
   const tall = size.height > size.width
   return (
     <>
@@ -125,20 +127,22 @@ function Nothing({ timeline, overlaps, sounds, onSounds, act, save, player, sele
           {!tall && <button onClick={() => save((t) => addClip(t, 'sound', player.time, { ref: s.id, duration: s.seconds, volume: s.seconds > 15 ? 0.2 : 1 }))}>Thêm vào đầu phát</button>}
         </div>
       ))}
-      <NewSound act={act} onSounds={onSounds} />
+      <NewSound key={dropped ? `${dropped.name}${dropped.lastModified}` : ''} act={act} onSounds={onSounds} dropped={dropped} onDone={onDropped} />
     </>
   )
 }
 
-function NewSound({ act, onSounds }: { act: Act; onSounds: (all: Sound[]) => void }) {
-  const [file, setFile] = useState<File | null>(null)
-  const [about, setAbout] = useState({ name: '', source: '', license: '' })
+function NewSound({ act, onSounds, dropped, onDone }: { act: Act; onSounds: (all: Sound[]) => void; dropped: File | null; onDone: () => void }) {
+  const [file, setFile] = useState<File | null>(dropped)
+  const [about, setAbout] = useState({ name: dropped?.name.replace(/\.\w+$/, '') ?? '', source: '', license: '' })
+  const form = useRef<HTMLDetailsElement>(null)
+  useEffect(() => { if (dropped) form.current?.scrollIntoView({ block: 'nearest' }) }, [dropped])
   const [busy, setBusy] = useState(false)
   const text = (key: keyof typeof about, label: string, placeholder: string) => (
     <label>{label}<input value={about[key]} placeholder={placeholder} onChange={(e) => setAbout({ ...about, [key]: e.target.value })} /></label>
   )
   return (
-    <details>
+    <details ref={form} open={dropped ? true : undefined}>
       <summary>Thêm nhạc hoặc tiếng động</summary>
       <form onSubmit={async (e) => {
         e.preventDefault()
@@ -146,6 +150,7 @@ function NewSound({ act, onSounds }: { act: Act; onSounds: (all: Sound[]) => voi
         if (await act(async () => onSounds(await api.addSound(file!, about)))) {
           setFile(null)
           setAbout({ name: '', source: '', license: '' })
+          onDone()
         }
         setBusy(false)
       }}>

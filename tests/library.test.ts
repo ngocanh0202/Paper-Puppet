@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { InvalidError, NotFoundError } from '../src/server/errors.ts'
 import { ConflictError } from '../src/server/store.ts'
@@ -56,4 +57,24 @@ test('chưa khóa style, thiếu mô tả, trùng tên → lỗi nói rõ', asyn
   await expect(create('Cọc', ' ')).rejects.toThrow(InvalidError)
   await create('Cọc')
   await expect(create('cọc ')).rejects.toThrow('đã có')
+})
+
+test('thêm hình có sẵn: chờ duyệt, hình cũ còn nguyên, đạo cụ có nền trong suốt dùng được ngay', async () => {
+  await kit.lockedStyle()
+  const before = await drawn('prop', 'Cọc gỗ')
+  const shape = (width: number, alpha: number) => sharp({ create: { width, height: 300, channels: 4, background: { r: 90, g: 60, b: 30, alpha } } })
+  const clear = await sharp({ create: { width: 300, height: 300, channels: 4, background: '#0000' } }).composite([{ input: await shape(100, 1).png().toBuffer() }]).webp().toBuffer()
+  let item = await kit.library.addImage('prop', before.slug, clear)
+  expect(item.options[0]).toEqual(before.options[0])
+  expect(item.options[1]).toMatchObject({ status: 'pending', prompt: 'Hình có sẵn' })
+  expect(item.options[1]!.cutoutFile).toBeTruthy()
+  expect((await sharp(kit.store.mediaPath(item.options[1]!.file)).metadata()).format).toBe('png')
+
+  item = await kit.library.addImage('prop', before.slug, await shape(5000, 1).jpeg().toBuffer())
+  expect(item.options[2]!.cutoutFile).toBeUndefined()
+  expect(item.options[2]!.warning).toBeTruthy()
+  expect((await sharp(kit.store.mediaPath(item.options[2]!.file)).metadata()).width).toBeLessThanOrEqual(4096)
+
+  await expect(kit.library.addImage('prop', before.slug, Buffer.from('không phải hình'))).rejects.toThrow(InvalidError)
+  await expect(kit.library.addImage('prop', 'khong-co', clear)).rejects.toThrow(NotFoundError)
 })

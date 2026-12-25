@@ -4,6 +4,7 @@ import type { Short } from '../../shared/episode.ts'
 import type { Act, Go } from '../App.tsx'
 import { api, media } from '../api.ts'
 import { minutes } from '../script/common.tsx'
+import { inShell, tellShell } from '../shell.ts'
 import { useLive } from '../useLive.ts'
 
 const STATE: Record<RenderView['state'], string> = { waiting: 'Đang chờ', running: 'Đang xuất', done: 'Xong', failed: 'Bị lỗi', cancelled: 'Đã hủy' }
@@ -49,7 +50,7 @@ export function RenderPanel({ slug, rev, shorts, shortId, act, go, jump }: {
           <small className="dim">{minutes(r.seconds)}, {r.width}x{r.height}, lúc {new Date(r.createdAt).toLocaleTimeString('vi', { hour: '2-digit', minute: '2-digit' })}</small>
           {r.state === 'running' && <progress value={r.progress} />}
           {(r.state === 'running' || r.state === 'waiting') && <button onClick={() => act(async () => { await api.cancelRender(slug, r.id); await reload() })}>Hủy</button>}
-          {r.state === 'done' && <><a href={media(r.file!)} target="_blank" rel="noreferrer">Mở xem</a><a href={media(r.file!)} download={`${slug}-${r.shortId ? r.title : 'video-dai'}${r.draft ? '-nhap' : ''}.mp4`}>Tải về</a></>}
+          {r.state === 'done' && <><a href={media(r.file!)} target="_blank" rel="noreferrer">Mở xem</a><a href={media(r.file!)} download={`${slug}-${r.shortId ? r.title : 'video-dai'}${r.draft ? '-nhap' : ''}.mp4`}>Tải về</a>{inShell && <button onClick={() => tellShell({ type: 'reveal', file: r.file! })}>Mở thư mục</button>}</>}
           {r.state === 'done' && r.outdated && <small className="warning">Đã cũ: timeline, hình hoặc giọng đã đổi từ lúc xuất</small>}
           {r.error && <small className="warning">{r.error}</small>}
         </div>

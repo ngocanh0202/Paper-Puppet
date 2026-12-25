@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import { isAbsolute } from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import sharp from 'sharp'
 import { z } from 'zod'
@@ -109,6 +111,12 @@ export function createMcpServer(baseUrl: string): McpServer {
   tool('create_library_item', 'Thêm một nền hoặc đạo cụ vào kho, theo style đã khóa. name phải đúng chữ trong storyboard (xem get_drawing_needs).', {
     kind: Kind, name: Id, description: Id.describe('Tả cảnh hoặc đồ vật bằng tiếng Anh, không tả người'),
   }, false, ({ kind, ...item }) => post(`/api/library/${kind}`, item))
+  tool('add_library_image', 'Thêm một hình có sẵn trên máy này làm phương án cho nền hoặc đạo cụ (PNG, JPEG, WebP, tối đa 30 MB). Đạo cụ cần nền trong suốt hoặc nền hồng #FF00FF. Chủ kênh vẫn phải duyệt.', {
+    kind: Kind, slug: Id, path: Id.describe('Đường dẫn tuyệt đối tới file'),
+  }, false, async ({ kind, slug, path }) => {
+    if (!isAbsolute(path)) throw new Error('Cần đường dẫn tuyệt đối tới file hình')
+    return post(`/api/library/${kind}/${encodeURIComponent(slug)}/image`, await readFile(path).catch(() => { throw new Error(`Không đọc được file ${path}`) }))
+  })
   tool('draw_library_item', 'Vẽ thêm phương án cho một nền hoặc đạo cụ.', { kind: Kind, slug: Id, note: Note, count: z.number().int().min(1).max(8).optional() }, false, ({ kind, slug, note, count }) =>
     drawAll([`/api/library/${kind}/${encodeURIComponent(slug)}/draw`], { note, count }))
 

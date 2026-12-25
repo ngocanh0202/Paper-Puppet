@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NARRATOR, type BeatView, type EpisodeDetail, type Line, type Staging } from '../../shared/episode.ts'
 import { api } from '../api.ts'
+import { Review } from './Review.tsx'
 import { DraftText, Facts, Status, minutes, runSettled, type Run } from './common.tsx'
 
 /** Dời theo id trên bản mới nhất, nên bấm nhanh nhiều lần vẫn đúng. */
@@ -12,13 +13,15 @@ function shift<T extends { id: string }>(list: T[], id: string, step: 1 | -1): T
 
 export function ScriptStep({ detail, run }: { detail: EpisodeDetail; run: Run }) {
   const { script, episode } = detail
-  if (!script) return <p className="dim">Hãy chọn góc kể ở bước 1 trước.</p>
+  if (!script) return <p className="dim">Hãy chọn góc kể ở bước Góc kể trước.</p>
   const waiting = script.beats.every((b) => !b.stagings.length && !b.lines.length)
   return (
     <>
       {waiting && <p className="dim">Các ý đã sẵn sàng. Nhắn agent: <code>viết cách diễn cho tập {episode.title}</code>. Bạn cũng có thể tự viết lời ngay bên dưới.</p>}
-      {script.beats.map((b, i) => <BeatCard key={b.id} beat={b} index={i} detail={detail} run={run} />)}
-      <button onClick={() => run((d) => api.setBeats(d, [...d.script!.beats, { idea: 'Ý mới', factIds: [] }]))}>+ Thêm ý</button>
+      <Review name={`${episode.slug}/script`} label="Các ý" items={script.beats.map((b) => ({ id: b.id, title: b.idea, note: minutes(b.seconds), approved: b.approved, stale: b.stale }))}
+        foot={<button onClick={() => run((d) => api.setBeats(d, [...d.script!.beats, { idea: 'Ý mới', factIds: [] }]))}>+ Thêm ý</button>}>
+        {(id) => <BeatCard beat={script.beats.find((b) => b.id === id)!} index={script.beats.findIndex((b) => b.id === id)} detail={detail} run={run} />}
+      </Review>
     </>
   )
 }
@@ -107,11 +110,11 @@ function BeatCard({ beat, index, detail, run }: { beat: BeatView; index: number;
           ))}
         </details>
       </div>
-      <div className="line">
+      <div className="line act">
         <DraftText group={beat.id} id={`${beat.id}-note`} label={`Nhận xét cho AI về ý ${index + 1}`} placeholder="Nhận xét cho AI, ví dụ: ngắn hơn, cho anh lính cãi lại sếp" saved={beat.note ?? ''} save={(note) => run((d) => api.noteBeat(d, beat.id, note))} />
         {beat.approved
           ? <button onClick={() => run((d) => api.approveBeat(d, beat.id, false))}>Bỏ duyệt</button>
-          : <button className="main" disabled={!ready} onClick={approve}>{beat.stale ? 'Duyệt lại' : 'Duyệt ý này'}</button>}
+          : <button className="main" data-approve title="Ctrl+Enter: duyệt rồi sang ý kế tiếp" disabled={!ready} onClick={approve}>{beat.stale ? 'Duyệt lại' : 'Duyệt ý này'}</button>}
       </div>
     </article>
   )

@@ -1,6 +1,8 @@
 import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView } from '../shared/episode.ts'
 import type { AssetStatus, Character, FaceBox, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import type { RenderCheck, RenderView } from '../shared/render.ts'
+import type { AgentName, AgentView } from '../shared/agents.ts'
+import type { SettingsView } from '../shared/settings.ts'
 import type { Sound } from '../shared/sound.ts'
 import type { ClipPatch, TimelineView } from '../shared/timeline.ts'
 import type { TtsStatus, VideoAssets, VoiceView } from '../shared/voice.ts'
@@ -40,6 +42,13 @@ const onScenes = (d: EpisodeDetail, id: string, action: string, body: object = {
   call<BoardView>(episode(d.episode.slug, `/board/${id}/${action}`), { ...body, rev: d.board.rev })
 
 export const api = {
+  settings: () => call<SettingsView>('/api/settings'),
+  saveSettings: (s: SettingsView, patch: Partial<Pick<SettingsView, 'theme' | 'comfyUrl' | 'voiceUrl' | 'resultsDir'>>) => call<SettingsView>('/api/settings', { ...patch, rev: s.rev }),
+  useDataDir: (s: SettingsView, dataDir: string) => call<SettingsView>('/api/settings/data-dir', { dataDir, rev: s.rev }),
+  backup: (folder?: string) => call<{ file: string; files: number; bytes: number }>('/api/backup', { folder }),
+  agents: () => call<AgentView[]>('/api/agents'),
+  setAgent: (id: AgentName, connected: boolean) => call<AgentView[]>(`/api/agents/${id}`, { connected }),
+
   meta: () => call<Meta>('/api/meta'),
   doctor: () => call<Doctor>('/api/doctor'),
   jobs: () => call<Job[]>('/api/jobs'),
@@ -62,6 +71,7 @@ export const api = {
   library: (kind: ItemKind) => call<LibraryItem[]>(`/api/library/${kind}`),
   createItem: (kind: ItemKind, name: string, description: string) => call<LibraryItem>(`/api/library/${kind}`, { name, description }),
   drawItem: (x: LibraryItem, note?: string) => call<Job[]>(`${item(x)}/draw`, { note }),
+  addItemImage: (x: LibraryItem, file: Blob) => call<LibraryItem>(`${item(x)}/image`, file),
   reviewItem: (x: LibraryItem, assetId: string, status: AssetStatus) => call<LibraryItem>(`${item(x)}/review`, { assetId, status, rev: x.rev }),
 
   addShort: (d: EpisodeDetail, title: string, lineIds: string[]) => call<ShortsView>(episode(d.episode.slug, '/shorts'), { title, lineIds }),

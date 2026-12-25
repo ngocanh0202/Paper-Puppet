@@ -2,13 +2,16 @@ import { useState } from 'react'
 import type { ImageAsset, ItemKind, LibraryItem } from '../shared/schema.ts'
 import type { Act, Data } from './App.tsx'
 import { api, media, type Job } from './api.ts'
+import { isPicture, useDrop } from './drop.ts'
+import { useArrivals } from './useArrivals.ts'
+import { useKept } from './useKept.ts'
 
 const TITLE: Record<ItemKind, string> = { background: 'Nền', prop: 'Đạo cụ' }
 const KINDS = Object.keys(TITLE) as ItemKind[]
 const approved = (item: LibraryItem) => item.options.find((o) => o.status === 'approved')
 
 export function LibraryTab({ data, act, active }: { data: Data; act: Act; active: Job[] }) {
-  const [picked, setPicked] = useState<{ kind: ItemKind; slug: string } | null>(null)
+  const [picked, setPicked] = useKept<{ kind: ItemKind; slug: string } | null>('library', () => null)
   const all = KINDS.flatMap((kind) => data.library[kind])
   const current = all.find((x) => x.kind === picked?.kind && x.slug === picked.slug) ?? all[0]
   if (!data.active) return <main className="empty"><p>Hãy chốt style trước. Nền và đạo cụ vẽ theo style đó để hợp với nhân vật.</p></main>
@@ -58,15 +61,18 @@ function NewItem({ kind, act, onCreated }: { kind: ItemKind; act: Act; onCreated
 
 function Detail({ item, act, drawing }: { item: LibraryItem; act: Act; drawing: number }) {
   const [note, setNote] = useState('')
+  const arrived = useArrivals(item.options.map((o) => o.id))
+  const add = (file: File) => void act(() => api.addItemImage(item, file))
+  const drop = useDrop(isPicture, add)
   const review = (o: ImageAsset, status: 'approved' | 'rejected') => act(() => api.reviewItem(item, o.id, status))
   return (
-    <div className="page">
+    <div className={drop.over ? 'page over' : 'page'} {...drop.target}>
       <section>
         <h2>{TITLE[item.kind]}: {item.name}</h2>
         <p className="dim">{item.description}</p>
         <div className={item.kind === 'background' ? 'row wide' : 'row'}>
           {item.options.toReversed().map((o) => (
-            <figure key={o.id} className={o.status === 'approved' ? 'chosen' : ''}>
+            <figure key={o.id} className={`${o.status === 'approved' ? 'chosen' : ''} ${arrived(o.id)}`}>
               <img src={media(o.cutoutFile ?? o.file)} alt={`Phương án của ${item.name}`} />
               {o.warning && <p className="warning">{o.warning}</p>}
               {o.status !== 'pending' && <figcaption>{o.status === 'approved' ? 'Đang dùng' : 'Đã loại'}</figcaption>}
@@ -80,6 +86,11 @@ function Detail({ item, act, drawing }: { item: LibraryItem; act: Act; drawing: 
         <div className="line">
           <input aria-label="Nhận xét để vẽ thêm" placeholder="Nhận xét, ví dụ: darker sky, fewer trees" value={note} onChange={(e) => setNote(e.target.value)} />
           <button disabled={drawing > 0} onClick={async () => (await act(() => api.drawItem(item, note))) && setNote('')}>{drawing ? `Đang vẽ ${drawing} hình` : 'Vẽ thêm 2 phương án'}</button>
+          <label className="file" title={item.kind === 'prop' ? 'Đạo cụ cần nền trong suốt, hoặc nền hồng dành riêng để tách' : ''}>Thêm hình có sẵn<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => {
+            const [file] = e.target.files ?? []
+            e.target.value = ''
+            if (file) add(file)
+          }} /></label>
         </div>
       </section>
     </div>

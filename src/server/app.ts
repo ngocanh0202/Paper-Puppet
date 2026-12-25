@@ -84,7 +84,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   app.setErrorHandler((error, _req, reply) => {
     const code = statusOf(error)
     if (code >= 500 && code !== 503) console.error(error)
-    const message = code === 413 ? 'File quá lớn. Mỗi bản thu tối đa 20 MB'
+    const message = code === 413 ? 'File quá lớn. Bản thu tối đa 20 MB, hình tối đa 30 MB'
       : error instanceof ZodError
       ? `Dữ liệu gửi lên không đúng: ${error.issues.map((i) => i.path.join('.') || 'nội dung').join(', ')}`
       : (error as Error).message
@@ -147,6 +147,10 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   app.get<Item>('/api/library/:kind', (req) => library.list(kindOf(req.params.kind)))
   app.post<Item>('/api/library/:kind', (req) => library.create(channel, kindOf(req.params.kind), Bodies.item.parse(req.body)))
   app.post<Item>('/api/library/:kind/:slug/draw', (req) => library.draw(kindOf(req.params.kind), req.params.slug, Bodies.options.parse(req.body ?? {})))
+  app.post<Item>('/api/library/:kind/:slug/image', { bodyLimit: 30_000_000 }, (req) => {
+    if (!Buffer.isBuffer(req.body)) throw new InvalidError('Hãy gửi nguyên file hình')
+    return library.addImage(kindOf(req.params.kind), req.params.slug, req.body)
+  })
   app.post<Item>('/api/library/:kind/:slug/review', OWNER_ONLY, (req) => {
     const { assetId, status, rev } = Bodies.reviewItem.parse(req.body)
     return library.review(kindOf(req.params.kind), req.params.slug, assetId, status, rev)

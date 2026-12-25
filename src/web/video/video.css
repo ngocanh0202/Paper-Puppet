@@ -1,9 +1,14 @@
 @font-face { font-family: 'Be Vietnam Pro'; font-weight: 600; src: url('../../../assets/fonts/BeVietnamPro-SemiBold.ttf'); }
 @font-face { font-family: 'Be Vietnam Pro'; font-weight: 700; src: url('../../../assets/fonts/BeVietnamPro-Bold.ttf'); }
-.video { padding: 12px 18px 18px; }
-.video select { font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 6px; max-width: 100%; }
+.video { display: flex; flex-direction: column; padding: 9px 14px 0; }
+.video > .bar, .video > .notice, .video > .render { flex: none; }
+.video > .bar { margin-bottom: 9px; }
+.video > .notice { margin: 0 0 9px; }
+.video > .render { max-height: 45%; overflow-y: auto; }
 .video nav { flex-wrap: wrap; }
-.desk { display: grid; grid-template-columns: 210px minmax(0, 1fr) 270px; gap: 14px; height: 50vh; min-height: 330px; }
+.desk { display: grid; grid-template-columns: 210px minmax(0, 1fr) 270px; gap: 14px; flex: 0 1 auto; min-height: 180px; }
+.desk > * { min-height: 0; }
+.lower { flex: 1 1 0; min-height: 120px; display: flex; flex-direction: column; }
 .scenelist { overflow-y: auto; padding-right: 4px; }
 .scenelist .item { font-size: 13px; padding: 5px 9px; }
 .preview { display: flex; flex-direction: column; min-width: 0; min-height: 0; align-items: center; }
@@ -33,12 +38,13 @@
 .sound small { overflow-wrap: anywhere; }
 .sound audio { width: 100%; height: 30px; }
 .inspector form { display: grid; gap: 8px; margin-top: 8px; }
-.tools { flex-wrap: wrap; margin: 10px 0 8px; }
+.tools { flex: none; flex-wrap: wrap; margin: 2px 0 8px; }
 .tools select { flex: none; }
-.board { display: grid; grid-template-columns: 118px minmax(0, 1fr); background: var(--panel); border-radius: 8px; overflow: hidden; }
-.names { position: relative; border-right: 1px solid var(--line); font-size: 12px; color: var(--dim); }
+.board { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); margin: 0 -14px; }
+.lanes { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: 118px max-content; grid-template-rows: max-content; }
+.names { position: sticky; left: 0; z-index: 3; background: var(--panel); border-right: 1px solid var(--line); font-size: 12px; color: var(--dim); }
 .names span { position: absolute; left: 10px; line-height: 20px; }
-.tracks { overflow-x: auto; user-select: none; touch-action: pan-x; }
+.tracks { user-select: none; touch-action: pan-x; }
 .film { position: relative; }
 .part { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--edge); }
 .part time { position: absolute; left: 4px; top: 3px; font-size: 11px; color: var(--dim); pointer-events: none; }
@@ -51,11 +57,13 @@
 .clip.sound { background: var(--clip-sound); }
 .clip.wrong { box-shadow: inset 0 -4px 0 var(--wrong); }
 .clip[aria-current='true'] { border-color: var(--pick); box-shadow: 0 0 0 1px var(--pick); z-index: 1; }
+
+.clip.flash::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--pick); border-radius: 3px; opacity: 0; animation: ring .4s ease-out; }
 .clip i { position: absolute; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
 .clip i:first-of-type { left: 0; }
 .clip i:last-of-type { right: 0; }
 .head { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--red); pointer-events: none; z-index: 2; }
-.zoomer { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 4px 12px; font-size: 12px; color: var(--dim); }
+.zoomer { flex: none; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 4px 12px; font-size: 12px; color: var(--dim); }
 .zoomer input { width: 160px; padding: 0; }
 @media (max-width: 1100px) { .desk { grid-template-columns: 160px minmax(0, 1fr) 230px; } }
 .render { background: var(--panel); border-radius: 8px; padding: 12px 14px; margin: 0 0 12px; }
@@ -65,3 +73,4 @@
 .made { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
 .made a { color: var(--warn); }
 .made progress { width: 180px; accent-color: var(--red); }
+@media (max-width: 900px) { .screenful > .video { overflow-y: auto; } .desk { grid-template-columns: minmax(0, 1fr); flex: none !important; } .desk > * { min-height: auto; } .scenelist { max-height: 120px; } .screen { flex: none; width: 100%; } .lower { flex: none; } .splitter { display: none; } }
