@@ -16,7 +16,7 @@ Làm thay chủ kênh. Bạn có đủ công cụ để làm mọi việc trên 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập')
 const Beat = Id.describe('id của ý')
-const Rev = z.number().int().describe('rev của bản bạn vừa đọc: get_episode đúng phần đang sửa, get_character, list_styles, get_voice, get_timeline, list_sounds, list_my_parts hoặc get_settings')
+const Rev = z.number().int().describe('rev của bản bạn vừa đọc: get_episode đúng phần đang sửa, get_character, list_styles, get_voice, get_timeline, list_sounds, list_my_parts, list_turns hoặc get_settings')
 export const OwnerSaid = z.string().trim().min(1).describe('Chép nguyên văn câu chủ kênh đã nói để giao đúng việc này')
 
 /** Công cụ cho đường dẫn OWNER_ONLY: `to` trả về đường dẫn và nội dung gửi đi. */
@@ -82,10 +82,18 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void 
   owner('review_my_part', 'Duyệt hoặc loại một món trong Món của tôi. Duyệt thì món vào danh sách của bộ khung giấy; loại thì không chọn được nữa, hình đã vẽ vẫn giữ nguyên.', {
     id: Id, status: AssetStatusSchema,
   }, ({ id: part, status }) => [`/api/parts/${id(part)}/review`, { status }])
-  owner('edit_my_part', 'Đổi tên hoặc từ khóa của một món trong Món của tôi. Muốn đổi hình thì add_my_part một món mới.', {
-    id: Id, name: z.string().optional(), words: z.array(z.string()).optional(),
-  }, ({ id: part, name, words }) => [`/api/parts/${id(part)}/edit`, { name, words }])
+  owner('edit_my_part', 'Đổi tên, từ khóa, hoặc thêm hình nhìn từ bên (side) cho một món trong Món của tôi. Muốn đổi hình nhìn thẳng thì add_my_part một món mới.', {
+    id: Id, name: z.string().optional(), words: z.array(z.string()).optional(), side: z.string().optional().describe('SVG của món khi người quay chếch sang phải, cùng hệ tọa độ với svg. Chuỗi rỗng là bỏ, app tự uốn lại từ svg. Xem trước bằng preview_my_part'),
+  }, ({ id: part, name, words, side }) => [`/api/parts/${id(part)}/edit`, { name, words, side }])
   owner('remove_my_part', 'Bỏ một món khỏi Món của tôi. Hình đã vẽ bằng món đó vẫn mở và sửa được.', { id: Id }, ({ id: part }) => [`/api/parts/${id(part)}/remove`, {}])
+
+  owner('review_turn', 'Duyệt hoặc loại một kiểu quay mặt tự tạo. Duyệt thì chọn được cho cảnh và timeline; cảnh đang dùng kiểu bị loại vẫn giữ nguyên hình.', {
+    id: Id, status: AssetStatusSchema,
+  }, ({ id: turn, status }) => [`/api/turns/${id(turn)}/review`, { status }])
+  owner('edit_turn', 'Sửa tên, góc hoặc chỗ dời của một kiểu quay tự tạo. Mọi cảnh đang dùng nó đổi theo. move gửi lên thay cả move cũ. Kiểu có sẵn thì không sửa được: add_turn một kiểu mới.', {
+    id: Id, name: z.string().optional(), angle: z.number().optional(), move: z.record(z.string(), z.array(z.number())).optional(),
+  }, ({ id: turn, name, angle, move }) => [`/api/turns/${id(turn)}/edit`, { name, angle, move }])
+  owner('remove_turn', 'Bỏ một kiểu quay tự tạo khỏi danh sách. Cảnh đang dùng nó vẫn giữ nguyên hình.', { id: Id }, ({ id: turn }) => [`/api/turns/${id(turn)}/remove`, {}])
 
   owner('pick_style_image', 'Chọn hình đại diện cho một nhân vật mẫu của style, trước khi khóa style.', {
     id: Id.describe('id của style'), sample: Id, assetId: Id,

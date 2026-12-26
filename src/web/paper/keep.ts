@@ -1,20 +1,35 @@
 import type { OwnPart, OwnPartsView } from '../../shared/paper/own.ts'
+import type { OwnTurn, OwnTurnsView } from '../../shared/paper/turn.ts'
 
 interface PartApi<Input> {
   addPart: (part: Input) => Promise<{ part: OwnPart }>
   parts: () => Promise<OwnPartsView>
   reviewPart: (id: string, status: 'approved', rev: number) => Promise<OwnPartsView>
 }
+interface TurnApi<Input> {
+  addTurn: (turn: Input) => Promise<{ turn: OwnTurn }>
+  turns: () => Promise<OwnTurnsView>
+  reviewTurn: (id: string, status: 'approved', rev: number) => Promise<OwnTurnsView>
+}
 const TRIES = 4
 
-/** Chủ kênh tự bấm cất thì coi như đã duyệt. Món đã lưu ở bước đầu, nên bước duyệt vấp thì thử lại chứ không bắt cất lần nữa. */
-export async function keepPart<Input>(part: Input, api: PartApi<Input>): Promise<OwnPartsView> {
-  const { part: made } = await api.addPart(part)
+/** Thứ vừa cất đã lưu ở bước đầu, nên bước duyệt vấp thì thử lại chứ không bắt cất lần nữa. */
+async function approveNew<View extends { rev: number }>(id: string, view: () => Promise<View>, review: (id: string, status: 'approved', rev: number) => Promise<View>, failed: string): Promise<View> {
   for (let left = TRIES; ; left--) {
     try {
-      return await api.reviewPart(made.id, 'approved', (await api.parts()).rev)
+      return await review(id, 'approved', (await view()).rev)
     } catch (error) {
-      if (left <= 1) throw new Error(`Món "${made.name}" đã cất nhưng chưa duyệt xong. Đừng cất lại, vào tab Kho, phần Món của tôi, bấm Duyệt ở thẻ của món`, { cause: error })
+      if (left <= 1) throw new Error(failed, { cause: error })
     }
   }
+}
+
+/** Chủ kênh tự bấm cất thì coi như đã duyệt. */
+export async function keepPart<Input>(part: Input, api: PartApi<Input>): Promise<OwnPartsView> {
+  const { part: made } = await api.addPart(part)
+  return approveNew(made.id, api.parts, api.reviewPart, `Món "${made.name}" đã cất nhưng chưa duyệt xong. Đừng cất lại, vào tab Kho, phần Món của tôi, bấm Duyệt ở thẻ của món`)
+}
+export async function keepTurn<Input>(turn: Input, api: TurnApi<Input>): Promise<OwnTurnsView> {
+  const { turn: made } = await api.addTurn(turn)
+  return approveNew(made.id, api.turns, api.reviewTurn, `Kiểu quay "${made.name}" đã lưu nhưng chưa duyệt xong. Đừng lưu lại, vào tab Kho, phần Kiểu quay, bấm Duyệt ở thẻ của nó`)
 }

@@ -1,5 +1,5 @@
 import { ArtError, MAX_SHEETS, cleanArt, countSheets } from './art.ts'
-import { BACKS, BUILDS, LOWERS, OUTFITS, OVERS, POSES, SHOES, drawArm, neck, torso } from './body.ts'
+import { BACKS, BUILDS, LOWERS, OUTFITS, OVERS, POSES, SHOES, drawArm, neck, torso, type Build } from './body.ts'
 import { FACE_AREA, MOODS, drawBrows, drawFace } from './face.ts'
 import { BEARDS, BROWS, CX, EARS, EYES, HAIR, HATS, HEADS, MARKS, NOSES, fitW, sideburns } from './head.ts'
 import { HELD } from './held.ts'
@@ -9,7 +9,7 @@ import { COLORS, L, fold, hash, isKeyColor, n, p, randomFrom, svg, toHex, type P
 import { fitBody, warpArt } from './warp.ts'
 
 /** Khung nhìn của mọi nhân vật; chân đứng ở y=1160, giữa hình là x=420. */
-const VIEW: View = { x: -80, y: -140, w: 1000, h: 1461.5 }
+export const VIEW: View = { x: -80, y: -140, w: 1000, h: 1461.5 }
 const NONE: Part = { name: 'Tay không', words: '' }
 
 /** Mỗi trường là tên một món trong nhóm đó. */
@@ -106,28 +106,44 @@ export function mendPerson(q: PersonRecipe): PersonRecipe {
   return out
 }
 
+/** Mọi món đang mặc, đã tô màu, chưa đặt vào chỗ. `side`: món tự vẽ có hình nhìn từ bên thì lấy hình đó, và có tên trong `sided`. */
+export function dress(q: PersonRecipe, side = false) {
+  const sided = new Set<PersonPart>()
+  const own = (part: PersonPart) => {
+    const art = ownOf(q.own, q[part])
+    if (!side || !art?.side) return art
+    sided.add(part)
+    return { ...art, svg: art.side }
+  }
+  // Món của tôi thay cho món có sẵn ở đúng trường đó, và vẽ ở cùng chỗ. Tóc, đồ mặc ngoài và sau lưng không có ô màu phụ riêng nên giữ màu phụ của món.
+  const mine = (part: PersonPart, main?: string, trim?: string) => { const art = own(part); return art && { covers: art.covers, art: ownArt(art, main ?? art.colors[0], trim ?? art.colors[1]) } }
+  const [ownHat, ownMark, ownOver, backItem] = [mine('hat', q.hatColor, q.hatTrim), mine('mark'), mine('over', q.overColor), mine('back', q.backColor)]
+  const head = HEADS[q.head]!
+  const hat = ownHat ? { ...HATS.khong!, covers: ownHat.covers, draw: () => ownHat.art } : HATS[q.hat]!
+  const hairArt = own('hair')
+  const layer = (art: string) => (art ? fitW(head.w, art) : '')
+  const hair = hairArt ? { back: undefined, up: undefined, front: undefined, side: hat.covers ? sideburns : undefined } : HAIR[q.hair]!
+  const [hairFront, hairBack] = hairArt ? [layer(ownArt(hairArt, q.hairColor, hairArt.colors[1])), layer(ownBack(hairArt, q.hairColor, hairArt.colors[1]))] : ['', '']
+  const outfitArt = own('outfit')
+  const outfit = outfitArt && {
+    sleeve: outfitArt.sleeve ?? 'gon' as const,
+    // Lót vải theo dáng người trước, nên bản vẽ hở chỗ nào cũng không lộ khoảng trống.
+    lining: (m: Build, main: string) => L(p(torso(m), outfitArt.sleeve === 'tran' ? q.skin : main)),
+    art: (m: Build, main: string, trim: string) => warpArt(ownArt(outfitArt, main, trim), fitBody(m)),
+  }
+  return {
+    head, hat, hair, hairFront, hairBack, ownMark, ownOver, backItem, sided,
+    beard: BEARDS[q.beard]!, mark: MARKS[ownMark ? 'khong' : q.mark]!,
+    outfit: outfit ? { ...outfit, draw: (m: Build, main: string, trim: string) => outfit.lining(m, main) + outfit.art(m, main, trim) } : { ...OUTFITS[q.outfit]!, lining: undefined, art: undefined },
+  }
+}
+
 export interface PersonLayers { view: View; under: string; over: string; face: (mood: string, mouth: 'closed' | 'open') => string; brows: (mood: string) => string; faceArea: { x: number; y: number; w: number; h: number } }
 /** Bốn lớp từ dưới lên: thân và đầu, mắt miệng, tóc mũ kính, lông mày. Chỉ lớp mặt và lông mày đổi theo biểu cảm. */
 export function personLayers(recipe: PersonRecipe): PersonLayers {
   const q = mendPerson(recipe)
   const m = BUILDS[q.build]!
-  const head = HEADS[q.head]!
-  // Món của tôi thay cho món có sẵn ở đúng trường đó, và vẽ ở cùng chỗ. Tóc, đồ mặc ngoài và sau lưng không có ô màu phụ riêng nên giữ màu phụ của món.
-  const mine = (part: PersonPart, main?: string, trim?: string) => { const art = ownOf(q.own, q[part]); return art && { covers: art.covers, art: ownArt(art, main ?? art.colors[0], trim ?? art.colors[1]) } }
-  const [ownHat, ownMark, ownOver, backItem] = [mine('hat', q.hatColor, q.hatTrim), mine('mark'), mine('over', q.overColor), mine('back', q.backColor)]
-  const hat = ownHat ? { ...HATS.khong!, covers: ownHat.covers, draw: () => ownHat.art } : HATS[q.hat]!
-  const hairArt = ownOf(q.own, q.hair)
-  const layer = (art: string) => (art ? fitW(head.w, art) : '')
-  const hair = hairArt ? { back: undefined, up: undefined, front: undefined, side: hat.covers ? sideburns : undefined } : HAIR[q.hair]!
-  const [hairFront, hairBack] = hairArt ? [layer(ownArt(hairArt, q.hairColor, hairArt.colors[1])), layer(ownBack(hairArt, q.hairColor, hairArt.colors[1]))] : ['', '']
-  const outfitArt = ownOf(q.own, q.outfit)
-  const outfit = outfitArt ? {
-    sleeve: outfitArt.sleeve ?? 'gon' as const,
-    // Lót vải theo dáng người trước, nên bản vẽ hở chỗ nào cũng không lộ khoảng trống.
-    draw: (_: typeof m, main: string, trim: string) => L(p(torso(m), outfitArt.sleeve === 'tran' ? q.skin : main)) + warpArt(ownArt(outfitArt, main, trim), fitBody(m)),
-  } : OUTFITS[q.outfit]!
-  const beard = BEARDS[q.beard]!
-  const mark = MARKS[ownMark ? 'khong' : q.mark]!
+  const { head, hat, hair, hairFront, hairBack, ownMark, ownOver, backItem, beard, mark, outfit } = dress(q)
   const w = head.w
   const x = CX + (m.lean ?? 0) - CX * m.head
   const y = m.top - 590 * m.head
@@ -162,7 +178,7 @@ export function personLayers(recipe: PersonRecipe): PersonLayers {
   }
 }
 /** Tà dài liền áo thì màu thứ hai là gấu; các kiểu khác là quần. */
-const HEMMED = new Set(['vay-dai', 'vay-xoe'])
+export const HEMMED = new Set(['vay-dai', 'vay-xoe'])
 
 export function personSvg(recipe: PersonRecipe, width: number, height: number, mood = 'tinh-bo', mouth: 'closed' | 'open' = 'closed', grain?: number): string {
   const v = personLayers(recipe)

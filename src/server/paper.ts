@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { z } from 'zod'
-import { hasMood, personLayers, likeness, readPerson, suggestPerson, tooAlike, type PersonInput, type PersonLayers, type PersonRecipe } from '../shared/paper/person.ts'
+import { hasMood, likeness, readPerson, suggestPerson, tooAlike, type PersonInput, type PersonLayers, type PersonRecipe } from '../shared/paper/person.ts'
 import { MOODS } from '../shared/paper/face.ts'
 import { PROP_VIEW, propSvg, readProp, suggestProp, type PropRecipe } from '../shared/paper/prop.ts'
 import { SCENE_VIEW, readScene, sceneSvg, suggestScene, type SceneInput, type SceneRecipe } from '../shared/paper/scene.ts'
 import { OwnsSchema, type Owns } from '../shared/paper/own.ts'
 import { GRAIN, hash, svg } from '../shared/paper/paint.ts'
+import type { Turn } from '../shared/paper/turn.ts'
+import { layersFor } from '../shared/paper/turned.ts'
 import type { FaceBox, ImageAsset, ItemKind } from '../shared/schema.ts'
 import { InvalidError } from './errors.ts'
 import { paperGrain } from './grain.ts'
@@ -86,11 +88,11 @@ async function cut(raw: Buffer, { width, height }: Size): Promise<{ picture: Req
 interface Body { layers: PersonLayers; under: Buffer; over: Buffer }
 const bodies = new Map<string, Promise<Body>>()
 /** Thân và mũ vẽ một lần cho mỗi công thức, mọi biểu cảm dùng lại, nên thân giống nhau từng pixel. */
-function bodyOf(recipe: PersonRecipe): Promise<Body> {
-  const key = JSON.stringify(Object.entries(recipe).sort(([a], [b]) => (a < b ? -1 : 1)))
+function bodyOf(recipe: PersonRecipe, turn?: Turn): Promise<Body> {
+  const key = JSON.stringify([Object.entries(recipe).sort(([a], [b]) => (a < b ? -1 : 1)), turn])
   const known = bodies.get(key)
   if (known) return known
-  const layers = personLayers(recipe)
+  const layers = layersFor(recipe, turn)
   const made = Promise.all([layers.under, layers.over].map((body) => render(svg(layers.view, SIZE.width, SIZE.height, body, null))))
     .then(([under, over]) => ({ layers, under: under!, over: over! }))
   bodies.set(key, made)
@@ -99,8 +101,8 @@ function bodyOf(recipe: PersonRecipe): Promise<Body> {
   return made
 }
 
-export async function drawPerson(recipe: PersonRecipe, mood = 'tinh-bo', mouth: 'closed' | 'open' = 'closed') {
-  const { layers, under, over } = await bodyOf(recipe)
+export async function drawPerson(recipe: PersonRecipe, mood = 'tinh-bo', mouth: 'closed' | 'open' = 'closed', turn?: Turn) {
+  const { layers, under, over } = await bodyOf(recipe, turn)
   const { view, faceArea: a } = layers
   const scale = SIZE.width / view.w
   const x = Math.floor((a.x - FACE_MARGIN - view.x) * scale)
@@ -115,8 +117,8 @@ export async function drawPerson(recipe: PersonRecipe, mood = 'tinh-bo', mouth: 
   return { ...(await cut(await paperGrain(flat, view, SIZE.width, SIZE.height, GRAIN.person), SIZE)), faceBox }
 }
 
-export async function drawPair(recipe: PersonRecipe, mood: string) {
-  const [closed, open] = await Promise.all((['closed', 'open'] as const).map((mouth) => drawPerson(recipe, mood, mouth)))
+export async function drawPair(recipe: PersonRecipe, mood: string, turn?: Turn) {
+  const [closed, open] = await Promise.all((['closed', 'open'] as const).map((mouth) => drawPerson(recipe, mood, mouth, turn)))
   return { closed: closed!.picture, open: open!.picture }
 }
 

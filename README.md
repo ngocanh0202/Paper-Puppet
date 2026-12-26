@@ -75,6 +75,18 @@ Món đã duyệt nằm đầu danh sách ở mỗi ô chọn. App cũng tự l�
 - **Áo:** chỉ cần vẽ cổ áo, hoa văn, đai, tà. App lót vải, vẽ tay áo theo kiểu bạn chọn (gọn, rộng, ngắn, không tay) và nới áo cho từng dáng người. Hình xem thử mặc lên ba dáng để bạn thấy trước.
 - **Tóc:** vẽ trên đầu trọc, có *lớp trước mặt* và *lớp sau đầu* cho tóc xõa hay đuôi tóc. Đội mũ kín thì lớp trước tự ẩn.
 
+### Quay mặt sang bên
+
+Nhân vật lắp từ bộ khung giấy quay mặt được mà không phải vẽ thêm. Trong cảnh có từ hai người, họ tự nhìn vào nhau; người dẫn chuyện và người đứng một mình thì nhìn thẳng ra khán giả.
+
+- **Đổi hướng:** ở bước *Cảnh* (*Sửa cảnh*) hoặc bấm vào nhân vật ở tab **Dựng video**, chọn hướng mặt trái, thẳng hay phải, và kiểu quay.
+- **Quay sang người khác giữa cảnh:** thêm hiệu ứng *Quay phắt* cho nhân vật. Hình lật như một tờ giấy rồi giữ phía mới.
+- **Nghiêng người:** thêm hiệu ứng *Nghiêng người sang trái* hoặc *sang phải*. Nhân vật ngả người, giữ dáng, rồi đứng thẳng lại. Đặt độ dài 0 thì giữ tới hết khối.
+- **Tạo kiểu quay của bạn:** tab **Kho** → *Kiểu quay*. Kéo góc quay, dời riêng mắt, mũi, miệng, tai, tóc, mũ, áo, tay, xem ngay trên nhân vật của bạn, rồi đặt tên và lưu. Một kiểu dùng được cho mọi nhân vật ở mọi tập. Agent cũng tạo được, bạn duyệt rồi mới dùng.
+- **Món của tôi:** app tự uốn món theo hướng quay. Muốn đẹp hơn thì vẽ thêm hình *Nhìn từ bên* cho món đó.
+
+Nhân vật vẽ bằng ComfyUI vốn đã hơi quay sang phải nên chỉ lật trái phải. Tập đã dựng từ trước thì bấm cập nhật timeline để mọi người nhìn vào nhau; chỗ bạn đã chỉnh vẫn giữ.
+
 ### Làm nháp rồi đổi sang ComfyUI
 
 Dựng cả tập bằng bộ khung giấy cho nhanh, ưng nội dung rồi mới vẽ bản đẹp:

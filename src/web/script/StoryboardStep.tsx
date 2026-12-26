@@ -8,11 +8,13 @@ import { useLive } from '../useLive.ts'
 import type { DrawSource, Filled } from '../../server/fill.ts'
 import { api, media } from '../api.ts'
 import { approvedInUse, currentTake } from '../../shared/takes.ts'
+import { TurnOptions } from '../paper/Turns.tsx'
 import { DraftText, Status, runSettled, type Run } from './common.tsx'
 import { Review } from './Review.tsx'
 import { dropScene, fitLines, hasKept, moveLine, newScene, settle } from './drafts.ts'
 
 const POSITIONS = { left: 'Trái', center: 'Giữa', right: 'Phải' }
+const LOOKS = { trai: 'Nhìn trái', thang: 'Nhìn thẳng', phai: 'Nhìn phải' }
 const NEEDS = 'can-ve'
 type Entry = BoardView['beats'][number]
 
@@ -235,6 +237,8 @@ function SceneEditor({ group, scene, index, count, beat, sounds, script, data, s
           <select aria-label="Nhân vật" value={a.character} onChange={(e) => actor(i, { character: e.target.value })}>{script.cast.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
           <select aria-label="Biểu cảm" value={a.expression} onChange={(e) => actor(i, { expression: e.target.value })}>{Object.entries(data.meta.expressions).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}</select>
           <select aria-label="Vị trí" value={a.position} onChange={(e) => actor(i, { position: e.target.value as SceneActor['position'] })}>{Object.entries(POSITIONS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+          <select aria-label="Hướng mặt" value={a.look ?? ''} onChange={(e) => actor(i, { look: (e.target.value || undefined) as SceneActor['look'] })}><option value="">Nhìn nhau</option>{Object.entries(LOOKS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+          {a.look !== 'thang' && <select aria-label="Kiểu quay" value={a.turn ?? ''} onChange={(e) => actor(i, { turn: e.target.value || undefined })}><option value="">Kiểu thường</option><TurnOptions inUse={a.turn} /></select>}
           <button aria-label="Bỏ nhân vật này" onClick={() => patch((s) => ({ actors: s.actors.filter((x, k) => k !== i || x.character !== a.character) }))}>✕</button>
         </div>
       ))}

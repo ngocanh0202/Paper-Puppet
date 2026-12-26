@@ -275,6 +275,14 @@ export class CharacterService {
     return Object.fromEntries(Object.entries(approvedInUse(await this.get(slug))).map(([name, { closed, open }]) => [name, { closed: closed!.cutoutFile!, open: open!.cutoutFile! }]))
   }
 
+  /** Công thức của hình gốc video đang dùng. Có `expression` thì chỉ khi biểu cảm đó đã duyệt và cũng lắp từ bộ khung. */
+  async paperRecipe(slug: string, expression?: string): Promise<PersonRecipe | undefined> {
+    const c = await this.get(slug)
+    if (expression !== undefined && approvedInUse(c)[expression]?.closed?.workflow !== 'paper') return undefined
+    const baseId = c.previous?.baseId ?? c.baseId
+    return c.options.find((o) => o.id === baseId)?.recipe as unknown as PersonRecipe | undefined
+  }
+
   private async change(slug: string, rev: number, edit: (c: Character) => void | Promise<void>): Promise<Character> {
     const character = await this.get(slug)
     if (character.rev !== rev) throw new ConflictError()

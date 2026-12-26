@@ -2,7 +2,7 @@ import sharp from 'sharp'
 import { sameName } from '../shared/names.ts'
 import { ArtError } from '../shared/paper/art.ts'
 import { partLook } from '../shared/paper/look.ts'
-import { OWN_COLORS, OWN_KINDS, OWN_PREFIX, OwnPartsSchema, bareArt, checkOwn, ownArt, ownBack, type Box, type OwnArt, type OwnPart, type OwnPartsView, type Owns } from '../shared/paper/own.ts'
+import { OWN_COLORS, OWN_KINDS, OWN_PREFIX, OwnPartsSchema, bareArt, checkOwn, checkSideArt, ownArt, ownBack, type Box, type OwnArt, type OwnPart, type OwnPartsView, type Owns } from '../shared/paper/own.ts'
 import { svg, toHex } from '../shared/paper/paint.ts'
 import type { AssetStatus } from '../shared/schema.ts'
 import { mutate } from './assets.ts'
@@ -19,7 +19,7 @@ const LOOK = 480
 const WIDE_LOOK = 760
 const MAX_WORDS = 20
 
-export type PartDraft = Pick<OwnArt, 'kind' | 'svg' | 'covers' | 'back' | 'sleeve' | 'lower'> & { colors?: [string, string] }
+export type PartDraft = Pick<OwnArt, 'kind' | 'svg' | 'covers' | 'back' | 'sleeve' | 'lower' | 'side'> & { colors?: [string, string] }
 export type PartInput = PartDraft & { name: string; words?: string[] }
 
 /** Món của tôi: món tự vẽ, duyệt rồi thì dùng được cho mọi nhân vật, nền và đạo cụ. */
@@ -34,6 +34,11 @@ export class PartService {
   /** Những món được dùng để vẽ. */
   async approved(): Promise<Owns> {
     return Object.fromEntries((await this.view()).parts.filter((p) => p.status === 'approved').map((p) => [p.id, { ...bareArt(p), words: p.words }]))
+  }
+
+  /** Hình nhìn từ bên của từng món đã duyệt, kể cả món đã bỏ. */
+  async sides(): Promise<Map<string, string | undefined>> {
+    return new Map((await this.read()).parts.filter((p) => p.status === 'approved').map((p) => [p.id, p.side]))
   }
 
   async add(input: PartInput): Promise<{ part: OwnPart; image: string }> {
@@ -59,8 +64,16 @@ export class PartService {
     return this.change(id, rev, (part) => { part.status = status })
   }
 
-  edit(id: string, { name, words }: { name?: string; words?: string[] }, rev: number): Promise<OwnPartsView> {
-    return this.change(id, rev, (part, parts) => {
+  /** `side` rỗng là bỏ hình nhìn từ bên. */
+  edit(id: string, { name, words, side }: { name?: string; words?: string[]; side?: string }, rev: number): Promise<OwnPartsView> {
+    return this.change(id, rev, async (part, parts) => {
+      if (side !== undefined) {
+        delete part.side
+        if (side.trim()) {
+          await checkSide(part, side)
+          part.side = side
+        }
+      }
       if (name !== undefined) {
         part.name = nameOf(name)
         unique(parts.filter((p) => p !== part), part.name)
@@ -74,10 +87,10 @@ export class PartService {
     return this.change(id, rev, (part) => { part.removed = true })
   }
 
-  private async change(id: string, rev: number, edit: (part: OwnPart, parts: OwnPart[]) => void): Promise<OwnPartsView> {
+  private async change(id: string, rev: number, edit: (part: OwnPart, parts: OwnPart[]) => void | Promise<void>): Promise<OwnPartsView> {
     const doc = await this.read()
     if (doc.rev !== rev) throw new ConflictError()
-    edit(find(doc.parts, id), doc.parts)
+    await edit(find(doc.parts, id), doc.parts)
     await this.store.write(PATH, doc, rev)
     return this.view()
   }
@@ -100,13 +113,27 @@ function unique(parts: OwnPart[], name: string): void {
 /** Các dấu này có nghĩa riêng khi tìm món theo mô tả, xem match.ts. */
 const wordsOf = (words: string[]) => [...new Set(words.map((w) => w.replace(/[|=!]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean))].slice(0, MAX_WORDS)
 
-const look = async (art: OwnArt) => (await sharp(Buffer.from(partLook(art, art.kind === 'outfit' ? WIDE_LOOK : LOOK))).flatten({ background: '#cfc4a8' }).png().toBuffer()).toString('base64')
+const look = async (art: OwnArt) => (await sharp(Buffer.from(partLook(art, art.kind === 'outfit' || art.side ? WIDE_LOOK : LOOK))).flatten({ background: '#cfc4a8' }).png().toBuffer()).toString('base64')
 
 /** Lọc bản vẽ, vẽ thử rồi đo phần nhìn thấy: đồ vật nhờ đó đứng đúng trên đất, và món đặt sai chỗ bị báo ngay. */
-async function measured({ kind, svg: source, covers, back, sleeve = 'gon', lower = 'ta-ngan', colors = OWN_COLORS }: PartDraft, name: string): Promise<OwnArt> {
+async function measured({ kind, svg: source, covers, back, side, sleeve = 'gon', lower = 'ta-ngan', colors = OWN_COLORS }: PartDraft, name: string): Promise<OwnArt> {
   const art = { kind, name, svg: source, colors, ...(kind === 'hat' && covers && { covers }), ...(kind === 'hair' && back?.trim() && { back }), ...(kind === 'outfit' && { sleeve, lower }) }
   checkOwn(art)
-  const [main, trim] = art.colors = colors.map((c) => toHex(c)!) as [string, string]
+  art.colors = colors.map((c) => toHex(c)!) as [string, string]
+  const box = await boxOf(art)
+  if (!side?.trim()) return { ...art, box }
+  await checkSide(art, side)
+  return { ...art, box, side }
+}
+
+/** Hình nhìn từ bên theo cùng hệ tọa độ và cùng luật với hình nhìn thẳng. */
+async function checkSide({ kind, colors }: Pick<OwnArt, 'kind' | 'colors'>, side: string): Promise<void> {
+  checkSideArt({ kind, colors, side })
+  try { await boxOf({ kind, colors, svg: side }) } catch (e) { throw e instanceof ArtError ? new ArtError(`Hình nhìn từ bên: ${e.message}`) : e }
+}
+
+async function boxOf(art: Pick<OwnArt, 'kind' | 'svg' | 'colors' | 'back'>): Promise<Box> {
+  const { kind, colors: [main, trim] } = art
   const { paper, near, guide } = OWN_KINDS[kind]
   const view = { x: paper.x - EDGE, y: paper.y - EDGE, w: paper.w + EDGE * 2, h: paper.h + EDGE * 2 }
   const scale = MEASURE / view.w
@@ -123,5 +150,5 @@ async function measured({ kind, svg: source, covers, back, sleeve = 'gon', lower
   const box: Box = [left / scale + view.x, top / scale + view.y, (right + 1 - left) / scale, (bottom + 1 - top) / scale].map((v) => Math.round(v * 10) / 10) as Box
   const [x, y, w, h] = box
   if (x > near.x + near.w || x + w < near.x || y > near.y + near.h || y + h < near.y) throw new ArtError(`Món không nằm ở chỗ của ${OWN_KINDS[kind].name.toLowerCase()}. Vẽ lại theo hệ tọa độ: ${guide}`)
-  return { ...art, box }
+  return box
 }

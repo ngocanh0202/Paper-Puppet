@@ -102,7 +102,7 @@ export class RenderService {
     const stop = draft ? blockers.filter((b) => b.go === 'timeline') : blockers
     if (stop.length) throw new InvalidError(`Chưa xuất được. ${stop.map((b) => b.message).join('. ')}`)
     const timeline = await this.frames.timeline(slug, shortId)
-    const assets = await this.frames.assets(slug, timeline)
+    const assets = await this.frames.assets(slug, timeline, true)
     const width = Math.round((wanted ?? (shortId ? 1080 : 1920)) / 2) * 2
     const height = Math.round((shortId ? (width * 16) / 9 : (width * 9) / 16) / 2) * 2
     const title = shortId ? (await this.shorts.get(slug)).shorts.find((s) => s.id === shortId)!.title : 'Video dài'

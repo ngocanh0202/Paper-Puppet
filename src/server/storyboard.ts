@@ -12,6 +12,7 @@ import { EXPRESSIONS } from './prompts.ts'
 import { clearAnswered, hash, newId, putNote, type ScriptService } from './script.ts'
 import type { SoundService } from './sounds.ts'
 import { ConflictError, type Store } from './store.ts'
+import { checkTurn, type NamedTurns, type TurnService } from './turns.ts'
 
 const MAX_SCENES = 12
 const MAX_ACTORS = 4
@@ -19,10 +20,11 @@ const MAX_SOUNDS = 6
 const MAX_FX = 4
 const linesBasis = (beat: BeatView) => hash(beat.lines)
 const approvalBasis = ({ basis, current }: BoardBeat) => hash([basis, current?.scenes])
+const turnsOf = (scenes: Scene[]) => new Set(scenes.flatMap((s) => s.actors.map((a) => a.turn)))
 const empty = (): Storyboard => ({ rev: 0, beats: {} })
 
 /** `free`: chủ kênh tự sửa thì không giới hạn số tiếng và hiệu ứng, vì dồn câu hay bỏ cảnh có thể làm chúng nhiều lên. */
-function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: ScriptView, sounds: { id: string }[], free = false): void {
+function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: ScriptView, sounds: { id: string }[], turns: NamedTurns, inUse: Set<string | undefined> = new Set(), free = false): void {
   if (!scenes.length || scenes.length > MAX_SCENES) throw new InvalidError(`Mỗi ý cần từ 1 đến ${MAX_SCENES} cảnh`)
   for (const { background, actors, lineIds, sounds: cues = [], fx = [] } of scenes) {
     if (!background.trim()) throw new InvalidError('Mỗi cảnh cần mô tả nền')
@@ -40,7 +42,8 @@ function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: Script
       if (lineId !== undefined && !lineIds.includes(lineId)) throw new InvalidError(`Hiệu ứng gắn vào câu "${lineId}" không thuộc cảnh đó`)
       if (who !== undefined && !actors.some((a) => a.character === who)) throw new InvalidError(`Hiệu ứng nhắm vào "${who}" nhưng người này không có trong cảnh`)
     }
-    for (const { character, expression } of actors) {
+    for (const { character, expression, turn } of actors) {
+      checkTurn(turn, turns, inUse)
       if (!cast.some((c) => c.slug === character)) throw new InvalidError(`"${character}" chưa có trong danh sách nhân vật (cast) của tập`)
       if (!Object.hasOwn(EXPRESSIONS, expression)) throw new InvalidError(`Không có biểu cảm "${expression}". Chọn một trong: ${Object.keys(EXPRESSIONS).join(', ')}`)
     }
@@ -55,7 +58,7 @@ function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: Script
 }
 
 export class StoryboardService {
-  constructor(private readonly store: Store, private readonly script: ScriptService, private readonly characters: CharacterService, private readonly library: LibraryService, private readonly sounds: SoundService) {}
+  constructor(private readonly store: Store, private readonly script: ScriptService, private readonly characters: CharacterService, private readonly library: LibraryService, private readonly sounds: SoundService, private readonly turns: TurnService) {}
 
   /** Chỉ hiện các ý đang có trong kịch bản; cảnh của ý đã bỏ vẫn nằm trong file. */
   async get(slug: string): Promise<BoardView> {
@@ -75,7 +78,7 @@ export class StoryboardService {
   async propose(slug: string, beatId: string, scenes: SceneInput[], answeredNote?: string): Promise<BoardView> {
     const { script, beat } = await this.find(slug, beatId)
     if (!beat.approved) throw new InvalidError(`Lời của ý "${beat.idea}" chưa được duyệt, hoặc đã đổi sau khi duyệt`)
-    checkScenes(scenes, beat, script, await this.sounds.list())
+    checkScenes(scenes, beat, script, await this.sounds.list(), await this.turns.usable())
     await mutate(this.store, this.path(slug), StoryboardSchema, (board) => {
       const entry = (board.beats[beatId] ??= { edited: false })
       if (entry.note && !answeredNote?.trim()) throw new InvalidError(`Chủ kênh có nhận xét: "${entry.note}". Hãy sửa theo và gửi kèm answeredNote`)
@@ -89,11 +92,11 @@ export class StoryboardService {
 
   /** `seen`: id của đề xuất chủ kênh đang xem, vì agent có thể vừa thay nó. */
   acceptProposal(slug: string, beatId: string, rev: number, seen?: string): Promise<BoardView> {
-    return this.change(slug, beatId, rev, (entry, beat, script, sounds) => {
+    return this.change(slug, beatId, rev, (entry, beat, script, sounds, turns) => {
       const { proposal } = entry
       if (!proposal) throw new InvalidError('Ý này không có đề xuất đang chờ')
       if (seen && proposal.id !== seen) throw new ConflictError()
-      checkScenes(proposal.scenes, beat, script, sounds)
+      checkScenes(proposal.scenes, beat, script, sounds, turns, turnsOf(proposal.scenes))
       Object.assign(entry, { current: proposal, basis: linesBasis(beat), edited: false })
       delete entry.proposal
     })
@@ -108,9 +111,9 @@ export class StoryboardService {
   }
 
   editScenes(slug: string, beatId: string, scenes: Scene[], rev: number): Promise<BoardView> {
-    return this.change(slug, beatId, rev, (entry, beat, script, sounds) => {
+    return this.change(slug, beatId, rev, (entry, beat, script, sounds, turns) => {
       if (new Set(scenes.map((s) => s.id)).size !== scenes.length) throw new InvalidError('Có hai cảnh trùng id')
-      checkScenes(scenes, beat, script, sounds, true)
+      checkScenes(scenes, beat, script, sounds, turns, turnsOf(entry.current?.scenes ?? []), true)
       entry.edited ||= hash(scenes) !== hash(entry.current?.scenes)
       entry.current = { id: entry.current?.id ?? newId(), scenes }
       entry.basis = linesBasis(beat)
@@ -184,12 +187,12 @@ export class StoryboardService {
     return { script, beat }
   }
 
-  private async change(slug: string, beatId: string, rev: number, edit: (entry: BoardBeat, beat: BeatView, script: ScriptView, sounds: Sound[]) => void): Promise<BoardView> {
+  private async change(slug: string, beatId: string, rev: number, edit: (entry: BoardBeat, beat: BeatView, script: ScriptView, sounds: Sound[], turns: NamedTurns) => void): Promise<BoardView> {
     const { script, beat } = await this.find(slug, beatId)
     // Kể cả tiếng đã bỏ khỏi kho: cảnh đang dùng nó vẫn phải sửa được.
-    const [board, sounds] = await Promise.all([this.read(slug), this.sounds.all()])
+    const [board, sounds, turns] = await Promise.all([this.read(slug), this.sounds.all(), this.turns.usable()])
     if (board.rev !== rev) throw new ConflictError()
-    edit((board.beats[beatId] ??= { edited: false }), beat, script, sounds)
+    edit((board.beats[beatId] ??= { edited: false }), beat, script, sounds, turns)
     await this.store.write(this.path(slug), board, rev)
     return this.get(slug)
   }

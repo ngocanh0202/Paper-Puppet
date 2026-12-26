@@ -18,9 +18,12 @@ export const PlaceSchema = z.object({
   x: z.number().min(-1).max(2), y: z.number().min(-1).max(2), scale: z.number().min(0.02).max(4), rotate: z.number().min(-360).max(360), flip: z.boolean(),
 })
 export type Place = z.infer<typeof PlaceSchema>
-/** `start` tính từ đầu khối. `duration` 0 nghĩa là tới hết khối. */
-export const EffectSchema = z.object({ name: z.enum(EFFECT_NAMES), start: z.number().min(0), duration: z.number().min(0) })
+/** `start` tính từ đầu khối; số âm là hiệu ứng đã chạy từ trước, ở nửa sau của khối bị cắt đôi. `duration` 0 nghĩa là tới hết khối. */
+export const EffectSchema = z.object({ name: z.enum(EFFECT_NAMES), start: z.number().min(-3600), duration: z.number().min(0) })
 export type Effect = z.infer<typeof EffectSchema>
+
+/** `turn` của người nhìn thẳng ra khán giả. */
+export const FRONT = 'thang'
 
 export const TRACKS = ['background', 'prop', 'actor', 'fx', 'caption', 'voice', 'sound'] as const
 export type Track = (typeof TRACKS)[number]
@@ -35,6 +38,10 @@ export const ClipFieldsSchema = z.strictObject({
   /** Nhân vật được hiệu ứng nhấn vào. */
   who: z.string().optional(),
   expression: z.string().optional(),
+  /** Kiểu quay mặt. Không có, hoặc `thang`, là nhìn thẳng. */
+  turn: z.string().optional(),
+  /** Đang quay mặt thì nhìn sang đâu, tính theo người xem; bỏ trống là phải. Khi đó `place.flip` không có tác dụng. */
+  face: z.enum(['trai', 'phai']).optional(),
   text: z.string().optional(),
   place: PlaceSchema.optional(),
   /** Đè lên `place` khi xem ở khung dọc. */
@@ -225,7 +232,8 @@ function shortScene(scene: TimelineScene, wanted: Set<string>): TimelineScene | 
     return all
   }, [])
   const at = (t: number) => t - merged.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(t, b) - a), 0)
-  const end = Math.max(...chosen.map((v) => at(clipEnd(v)))) + scene.tail
+  const spokenUntil = Math.max(...chosen.map(clipEnd))
+  const end = at(spokenUntil) + scene.tail
   const clips = scene.clips.flatMap((clip): Clip[] => {
     if ((clip.track === 'voice' || clip.track === 'caption') && clip.ref && !isWanted(clip)) return []
     // Tiếng của câu bị bỏ thì bỏ theo, trừ khi đã có người tự đặt lại chỗ của nó.
@@ -242,6 +250,9 @@ function shortScene(scene: TimelineScene, wanted: Set<string>): TimelineScene | 
       const from = at(clip.start + e.start) - start
       if (!e.duration) return [{ ...e, start: from }]
       const duration = at(clip.start + e.start + e.duration) - start - from
+      // Lúc quay nằm trong phần bị cắt thì vẫn phải nhìn sang phía mới.
+      if (e.name === 'spin' && duration <= 0 && clip.start + e.start >= spokenUntil) return []
+      if (e.name === 'spin' && duration <= 0) return [{ ...e, start: from - FRAME, duration: FRAME }]
       return duration > 0 ? [{ ...e, start: from, duration }] : []
     })
     return [{ ...clip, start, duration: stop - start, effects }]

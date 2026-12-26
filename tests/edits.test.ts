@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { duplicateClip, latestView, moveClip, placeClip, previewEdit, removeClip, saveEdit, snap, splitClip, trimClip } from '../src/web/video/edits.ts'
+import { effectAt } from '../src/shared/draw.ts'
 import { soundKey } from '../src/shared/mix.ts'
-import { FRAME, clipEnd, type Clip, type ClipPatch, type Timeline, type Track } from '../src/shared/timeline.ts'
+import { ClipPatchSchema, FRAME, clipEnd, type Clip, type ClipPatch, type Timeline, type Track } from '../src/shared/timeline.ts'
 
 const clip = (id: string, track: Track, start: number, duration: number, extra: Partial<Clip> = {}): Clip =>
   ({ id, track, start, duration, effects: [], auto: true, locked: [], kept: [], ...extra })
@@ -130,4 +131,18 @@ test('câu trả lời cũ về muộn không đè bản mới; không có gì m
   expect(latestView(now, view(5, true)).stale).toBe(true)
   expect(latestView(now, view(6)).timeline.rev).toBe(6)
   expect(latestView(null, now)).toBe(now)
+})
+
+test('cắt đôi lúc đang nghiêng người: hai nửa nối liền, không bật thẳng dậy ở chỗ cắt', () => {
+  for (const duration of [2, 0]) {
+    const lean = [{ name: 'lean-right' as const, start: 1, duration }]
+    const t: Timeline = { rev: 1, basis: '', pause: 0.4, scenes: [{ id: 's', beatId: 'b', tail: 0.3, removed: [], locked: [], kept: [], clips: [
+      { id: 'a', track: 'actor', ref: 'vua', start: 0, duration: 5, effects: lean, auto: true, locked: [], kept: [] },
+      { id: 'v', track: 'voice', ref: 'x', start: 0, duration: 4.7, effects: [], auto: true, locked: [], kept: [] },
+    ] }] }
+    const [first, second] = splitClip(t, 'a', 1.8)
+    expect(effectAt(first!.set!.effects!, 1.79, 1.8).rotate).toBeCloseTo(effectAt(lean, 1.79, 5).rotate)
+    for (const at of [0.01, 0.9, 1.1, 2]) expect(effectAt(second!.set!.effects!, at, 3.2).rotate).toBeCloseTo(effectAt(lean, 1.8 + at, 5).rotate)
+    expect(ClipPatchSchema.safeParse(second).success).toBe(true)
+  }
 })

@@ -80,11 +80,16 @@ export type Script = z.infer<typeof ScriptSchema>
 export interface BeatView extends Beat { stale: boolean; approved: boolean; seconds: number; lineSeconds: Record<string, number> }
 export interface ScriptView extends Omit<Script, 'beats'> { beats: BeatView[]; seconds: number; pauseSeconds: number; tooShort: boolean }
 
+export const LOOKS = ['trai', 'thang', 'phai'] as const
 export const SceneActorSchema = z.object({
   character: z.string(),
   expression: z.string(),
   position: z.enum(['left', 'center', 'right']),
   action: z.string().optional(),
+  /** Nhìn sang đâu, tính theo người xem. Không có thì người trong cảnh nhìn vào nhau, đứng một mình thì nhìn thẳng. */
+  look: z.enum(LOOKS).optional(),
+  /** Kiểu quay mặt khi nhìn sang bên. */
+  turn: z.string().optional(),
 })
 export type SceneActor = z.infer<typeof SceneActorSchema>
 /** Tiếng động của cảnh. Không có `lineId` là đầu cảnh; `at: 'end'` là ngay khi đọc xong câu. */

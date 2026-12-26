@@ -2,14 +2,15 @@ import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import { modelFor } from '../../shared/paper/look.ts'
 import { MAX_OWN_SHEETS, OWN_KINDS, type OwnKind } from '../../shared/paper/own.ts'
 import { COLORS } from '../../shared/paper/paint.ts'
-import { personSvg } from '../../shared/paper/person.ts'
+import { DEFAULT_TURN, TURNS } from '../../shared/paper/turn.ts'
+import { turnedSvg } from '../../shared/paper/turned.ts'
 import { addPiece, roomFor, type Piece, type Point } from './pieces.ts'
 import { picture } from './picture.ts'
 
 const MIDDLE: Record<OwnKind, number> = { hair: 420, outfit: 420, hat: 420, mark: 420, over: 420, back: 420, hold: 0, thing: 400 }
 
-/** Bảng cắt giấy: rê chuột một vòng là được một mảnh giấy. Tóc có hai lớp: `layer` là lớp đang vẽ, `other` là hình của lớp kia, chỉ để nhìn. */
-export function Pad({ kind, colors, pieces, layer = 'front', other = [], onPieces }: { kind: OwnKind; colors: [string, string]; pieces: Piece[]; layer?: 'front' | 'back'; other?: Piece[]; onPieces: (all: Piece[]) => void }) {
+/** Bảng cắt giấy: rê chuột một vòng là được một mảnh giấy. Tóc có hai lớp: `layer` là lớp đang vẽ, `other` là hình của lớp kia, chỉ để nhìn. Lớp `side` là món nhìn từ bên, vẽ trên người mẫu đã quay mặt. */
+export function Pad({ kind, colors, pieces, layer = 'front', other = [], onPieces }: { kind: OwnKind; colors: [string, string]; pieces: Piece[]; layer?: 'front' | 'back' | 'side'; other?: Piece[]; onPieces: (all: Piece[]) => void }) {
   const [tool, setTool] = useState<Piece['tool']>('cut')
   const [ink, setInk] = useState('main')
   const [mirror, setMirror] = useState(false)
@@ -21,7 +22,7 @@ export function Pad({ kind, colors, pieces, layer = 'front', other = [], onPiece
   const { paper, look } = OWN_KINDS[kind]
   const worn = kind !== 'hold' && kind !== 'thing'
   const view = worn ? look : paper
-  const model = useMemo(() => picture(personSvg(modelFor(kind), 500, 731, 'tinh-bo', 'closed', 0.2)), [kind])
+  const model = useMemo(() => picture(turnedSvg(modelFor(kind), layer === 'side' ? TURNS[DEFAULT_TURN]!.turn : undefined, 500, 731, 'tinh-bo', 'closed', 0.2)), [kind, layer])
   const real = (c: string) => (c === 'main' ? colors[0] : c === 'trim' ? colors[1] : c)
   const at = (e: PointerEvent): Point => {
     const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(board.current!.getScreenCTM()!.inverse())

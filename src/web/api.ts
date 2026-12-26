@@ -1,5 +1,6 @@
 import type { Look, BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView, StoryPoint, StoryReviewsView } from '../shared/episode.ts'
 import type { AssetStatus, Character, FaceBox, ImageAsset, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
+import type { OwnTurn, OwnTurnsView } from '../shared/paper/turn.ts'
 import type { OwnPart, OwnPartsView } from '../shared/paper/own.ts'
 import type { RenderCheck, RenderView } from '../shared/render.ts'
 import type { AgentName, AgentView } from '../shared/agents.ts'
@@ -112,10 +113,15 @@ export const api = {
   startRender: (slug: string, what: { shortId?: string; draft: boolean }) => call<RenderView>(episode(slug, '/renders'), what),
   cancelRender: (slug: string, id: string) => call<{ cancelled: boolean }>(episode(slug, `/renders/${encodeURIComponent(id)}/cancel`), {}),
   parts: () => call<OwnPartsView>('/api/parts'),
-  addPart: (part: Pick<OwnPart, 'kind' | 'name' | 'svg'> & Partial<Pick<OwnPart, 'words' | 'colors' | 'covers' | 'back' | 'sleeve' | 'lower'>>) => call<{ part: OwnPart }>('/api/parts', part),
+  addPart: (part: Pick<OwnPart, 'kind' | 'name' | 'svg'> & Partial<Pick<OwnPart, 'words' | 'colors' | 'covers' | 'back' | 'sleeve' | 'lower' | 'side'>>) => call<{ part: OwnPart }>('/api/parts', part),
   reviewPart: (id: string, status: AssetStatus, rev: number) => call<OwnPartsView>(`/api/parts/${encodeURIComponent(id)}/review`, { status, rev }),
-  editPart: (id: string, change: Pick<OwnPart, 'name' | 'words'>, rev: number) => call<OwnPartsView>(`/api/parts/${encodeURIComponent(id)}/edit`, { ...change, rev }),
+  editPart: (id: string, change: Partial<Pick<OwnPart, 'name' | 'words' | 'side'>>, rev: number) => call<OwnPartsView>(`/api/parts/${encodeURIComponent(id)}/edit`, { ...change, rev }),
   removePart: (id: string, rev: number) => call<OwnPartsView>(`/api/parts/${encodeURIComponent(id)}/remove`, { rev }),
+  turns: () => call<OwnTurnsView>('/api/turns'),
+  addTurn: (turn: Pick<OwnTurn, 'name' | 'angle' | 'move'>) => call<{ turn: OwnTurn }>('/api/turns', turn),
+  reviewTurn: (id: string, status: AssetStatus, rev: number) => call<OwnTurnsView>(`/api/turns/${encodeURIComponent(id)}/review`, { status, rev }),
+  editTurn: (id: string, change: Partial<Pick<OwnTurn, 'name' | 'angle' | 'move'>>, rev: number) => call<OwnTurnsView>(`/api/turns/${encodeURIComponent(id)}/edit`, { ...change, rev }),
+  removeTurn: (id: string, rev: number) => call<OwnTurnsView>(`/api/turns/${encodeURIComponent(id)}/remove`, { rev }),
   sounds: () => call<SoundsView>('/api/sounds'),
   addSound: (file: Blob, about: Required<SoundAbout>) => call<SoundsView>(`/api/sounds?${new URLSearchParams(about)}`, file),
   editSound: (id: string, change: Partial<SoundAbout>, rev: number) => call<SoundsView>(`/api/sounds/${encodeURIComponent(id)}/edit`, { ...change, rev }),

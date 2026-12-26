@@ -91,7 +91,7 @@
 .frame figcaption p { margin: 0 0 3px; }
 .editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px; }
 .editor .speech { flex-wrap: wrap; }
-.editor .speech > select { min-width: 0; flex: 1 1 0; }
+.editor .speech > select { min-width: 0; flex: 1 1 36%; }
 .editor .speech > select:first-child { flex-basis: 100%; }
 .editor .line { margin: 0; flex-wrap: wrap; }
 .needs ul { padding-left: 18px; }

@@ -79,10 +79,8 @@ function eye(side: 0 | 1, look: Look, { skin, eyes }: FaceStyle): string {
 const n1 = (v: number) => Math.round(v * 10) / 10
 
 /** Mắt và miệng, nằm dưới mũ và kính. */
-export function drawFace(style: FaceStyle, mood: string, mouth: 'closed' | 'open'): string {
-  const m = MOODS[mood]!
-  return eye(0, m.eyes[0], style) + eye(1, m.eyes[1], style) + m[mouth]
-}
+export const drawFace = (style: FaceStyle, mood: string, mouth: 'closed' | 'open') => drawEyes(style, mood) + MOODS[mood]![mouth]
+export const drawEyes = (style: FaceStyle, mood: string) => MOODS[mood]!.eyes.map((look, side) => eye(side as 0 | 1, look, style)).join('')
 
 /** Lông mày và giọt mồ hôi nằm trên cả mũ, kiểu hoạt hình, để không mất biểu cảm. */
 export function drawBrows({ hair, eyes, brows }: FaceStyle, mood: string): string {

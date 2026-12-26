@@ -225,3 +225,13 @@ test('tự cất một món trong lúc kho đang bị thay đổi vẫn duyệt 
   expect(all.parts.find((p) => p.name === 'Mũ sói')!.status).toBe('approved')
   expect(all.parts.find((p) => p.name === 'Trống đồng')!.status).toBe('pending')
 })
+
+test('xem món có hình nhìn từ bên: mỗi người trong hình có khung cắt mí mắt riêng', () => {
+  const svg = '<path d="M250 300 L420 90 L590 300 Z" fill="main"/>'
+  const look = partLook({ kind: 'hat', name: 'Mũ', svg, side: svg, colors: ['#7d1f26', '#e0ab3f'], box: [250, 90, 340, 210] }, 400)
+  const ids = [...look.matchAll(/<clipPath id="([^"]+)"/g)].map((m) => m[1])
+  const eyes = ids.filter((id) => id!.startsWith('eye'))
+  expect(eyes).toHaveLength(4)
+  expect(new Set(eyes).size).toBe(4)
+  for (const [, id] of look.matchAll(/clip-path="url\(#([^)]+)\)"/g)) expect(ids).toContain(id)
+})

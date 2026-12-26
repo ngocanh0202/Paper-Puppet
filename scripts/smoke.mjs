@@ -41,7 +41,7 @@ try {
   // Agent chạy ở thư mục bất kỳ.
   await client.connect(new StdioClientTransport({ command: node, args: [join(server, 'scripts', 'mcp.mjs')], env, cwd: tmpdir() }))
   const { tools } = await client.listTools()
-  if (tools.length < 99) throw new Error(`MCP chỉ có ${tools.length} công cụ`)
+  if (tools.length < 105) throw new Error(`MCP chỉ có ${tools.length} công cụ`)
   ok(`MCP có ${tools.length} công cụ`)
   const call = async (name, args = {}) => {
     const { isError, content } = await client.callTool({ name, arguments: args })

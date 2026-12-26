@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { imageKey, placeOf } from '../../shared/draw.ts'
+import { imageKey, isTurned, placeOf } from '../../shared/draw.ts'
 import { FX, FX_GROUPS, FX_NAMES, FX_TEXT, isFx, isPlaced, isTransition, type FxGroup, type FxName } from '../../shared/fx.ts'
 import { EFFECTS, type EffectName } from '../../shared/motion.ts'
 import type { Sound, SoundsView } from '../../shared/sound.ts'
@@ -8,10 +8,14 @@ import type { VideoAssets } from '../../shared/voice.ts'
 import type { Act, Data } from '../App.tsx'
 import { api, media } from '../api.ts'
 import { NewSound, SoundCard, useSoundSearch } from '../sounds.tsx'
-import { addClip, findClip, fxFields, isSounding, placeClip, setClip, unlockClip, type Make } from './edits.ts'
+import { TurnOptions, recipeOf } from '../paper/Turns.tsx'
+import { DEFAULT_TURN } from '../../shared/paper/turn.ts'
+import { addClip, findClip, fxFields, isSounding, lookOf, opposite, placeClip, turnPatches, type LookTo, setClip, unlockClip, type Make } from './edits.ts'
 import type { Player } from './player.ts'
 
 const TITLE: Record<Clip['track'], string> = { background: 'Cảnh nền', prop: 'Đạo cụ', actor: 'Nhân vật', fx: 'Hiệu ứng', caption: 'Chữ thoại', voice: 'Giọng kể', sound: 'Âm thanh' }
+
+const LOOK_TO: Record<LookTo, string> = { trai: 'Trái', thang: 'Thẳng', phai: 'Phải' }
 
 export interface InspectorProps {
   timeline: Timeline; selected: string | null; save: (make: Make) => void; act: Act; data: Data; assets: VideoAssets
@@ -45,7 +49,10 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
   const move = (change: Partial<Place>) => save((t) => placeClip(t, clip.id, change, tall, place))
   const placed = looks || (clip.track === 'fx' && isPlaced(clip.ref))
   const people = [...new Set(scene.clips.filter((c) => c.track === 'actor').map((c) => c.ref!))]
-  const undrawn = clip.track === 'actor' && !assets.images[imageKey(clip)!]
+  const known = clip.track === 'actor' && data.characters.find((c) => c.slug === clip.ref)
+  // Chưa có hình thì cứ cho chọn kiểu, vì có thể sẽ lắp từ bộ khung.
+  const kit = !known || !known.baseId || Boolean(recipeOf(known))
+  const undrawn = clip.track === 'actor' && !assets.images[imageKey({ ...clip, turn: undefined })!]
   const names = clip.track === 'background' || clip.track === 'prop' ? [...new Set([clip.ref!, ...data.library[clip.track].map((x) => x.name)])] : []
   return (
     <>
@@ -67,10 +74,18 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
       {clip.track === 'actor' && field('expression', 'Biểu cảm', <>
         <select value={clip.expression} onChange={(e) => set({ expression: e.target.value })}>
           {Object.entries(data.meta.expressions).map(([key, { name }]) => (
-            <option key={key} value={key}>{name}{assets.images[imageKey({ ...clip, expression: key })!] ? '' : ' (chưa vẽ)'}</option>
+            <option key={key} value={key}>{name}{assets.images[imageKey({ ...clip, expression: key, turn: undefined })!] ? '' : ' (chưa vẽ)'}</option>
           ))}
         </select>
         {undrawn && <button onClick={() => act(() => api.express(clip.ref!, clip.expression!))}>Vẽ biểu cảm này</button>}
+      </>)}
+      {clip.track === 'actor' && field('turn', 'Hướng mặt', <>
+        <div className="line" role="group" aria-label="Hướng mặt">
+          {(Object.keys(LOOK_TO) as LookTo[]).map((to) => <button key={to} aria-pressed={lookOf(clip) === to} onClick={() => save((t) => turnPatches(t, clip.id, to))}>{LOOK_TO[to]}</button>)}
+        </div>
+        {lookOf(clip) !== 'thang' && (kit
+          ? <select aria-label="Kiểu quay" value={clip.turn ?? DEFAULT_TURN} onChange={(e) => { const style = e.target.value; save((t) => turnPatches(t, clip.id, lookOf(clip), style)) }}><TurnOptions inUse={clip.turn} /></select>
+          : <p className="dim">Hình ComfyUI vốn vẽ hơi quay sang phải, nên chỉ lật trái phải.</p>)}
       </>)}
       {clip.track === 'caption' && field('text', 'Lời hiện trên màn hình', <TextInput value={clip.text ?? ''} save={(text) => set({ text })} />)}
       {clip.track === 'caption' && field('size', 'Cỡ chữ', <Slider value={clip.size ?? 1} min={0.3} max={3} save={(v) => set({ size: v })} />)}
@@ -81,7 +96,7 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
         {number('Dọc %', place.y * 100, (v) => move({ y: v / 100 }), { step: 1, min: -100, max: 200 })}
         {placed && number('Cao %', place.scale * 100, (v) => move({ scale: v / 100 }), { step: 1, min: 2, max: 400 })}
         {placed && number('Xoay °', place.rotate, (v) => move({ rotate: v }), { step: 1, min: -360, max: 360 })}
-        {looks && <button onClick={() => move({ flip: !place.flip })}>Lật ngang</button>}
+        {looks && <button onClick={() => (isTurned(clip) ? save((t) => turnPatches(t, clip.id, opposite(clip.face))) : move({ flip: !place.flip }))}>Lật ngang</button>}
       </div>)}
       {looks && field('layer', 'Lớp', <div className="line"><button onClick={() => set({ layer: (clip.layer ?? 20) + 5 })}>Lên trên</button><button onClick={() => set({ layer: (clip.layer ?? 20) - 5 })}>Xuống dưới</button></div>)}
       {tall ? <p className="dim">Đang xem short nên chỉ chỉnh được khung dọc và nội dung. Giờ, độ dài và hiệu ứng thì chỉnh ở Video dài.</p> : <>
@@ -115,8 +130,8 @@ function Effects({ clip, save }: { clip: Clip; save: (effects: Clip['effects']) 
       ))}
       <select value="" onChange={(e) => {
         const name = e.target.value as EffectName
-        const length = Math.min(0.4, clip.duration)
-        save([...clip.effects, name === 'fade-out' ? { name, start: clip.duration - length, duration: length } : { name, start: 0, duration: /slide|fade/.test(name) ? length : 0 }])
+        const length = Math.min(name === 'spin' ? 0.3 : 0.4, clip.duration)
+        save([...clip.effects, name === 'fade-out' ? { name, start: clip.duration - length, duration: length } : name === 'spin' ? { name, start: Math.max(0, (clip.duration - length) / 2), duration: length } : { name, start: 0, duration: /slide|fade/.test(name) ? length : name.startsWith('lean') ? Math.min(1.5, clip.duration) : 0 }])
       }}>
         <option value="" disabled>Thêm hiệu ứng</option>
         {allowed.map((n) => <option key={n} value={n}>{EFFECTS[n]}</option>)}

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { NARRATOR, type BoardView, type Scene, type ScriptView } from '../shared/episode.ts'
+import { NARRATOR, type BoardView, type Scene, type SceneActor, type ScriptView } from '../shared/episode.ts'
 import {
   BED_SECONDS, FRAME, TimelineSceneSchema, TimelineSchema, arrange, findOverlaps, totalSeconds, withFill,
   type Clip, type ClipFields, type ClipPatch, type Effect, type Overlap, type Place, type Timeline, type TimelineScene, type TimelineView, type Track,
@@ -10,6 +10,8 @@ import type { VoiceView } from '../shared/voice.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { hash, newId, type ScriptService } from './script.ts'
 import { ConflictError, type Store } from './store.ts'
+import { DEFAULT_TURN } from '../shared/paper/turn.ts'
+import { checkTurn, type TurnService } from './turns.ts'
 import type { SoundService } from './sounds.ts'
 import type { StoryboardService } from './storyboard.ts'
 import type { VoiceService } from './voice.ts'
@@ -37,7 +39,7 @@ interface Draft { scenes: TimelineScene[]; basis: string; pause: number; unplace
 export class TimelineService {
   constructor(
     private readonly store: Store, private readonly script: ScriptService,
-    private readonly board: StoryboardService, private readonly voice: VoiceService, private readonly sounds: SoundService,
+    private readonly board: StoryboardService, private readonly voice: VoiceService, private readonly sounds: SoundService, private readonly turns: TurnService,
   ) {}
 
   async get(slug: string): Promise<TimelineView | null> {
@@ -62,11 +64,14 @@ export class TimelineService {
   }
 
   async edit(slug: string, patches: ClipPatch[], rev: number, by: EditedBy): Promise<TimelineView> {
+    const usable = await this.turns.usable()
     return this.change(slug, rev, (doc, draft) => {
       if (!patches.length) throw new InvalidError('Chưa có gì để sửa')
       const ids = new Set(patches.map((p) => p.sceneId))
       const pick = () => structuredClone(doc.scenes.filter((s) => ids.has(s.id)))
       const before = pick()
+      const inUse = new Set(doc.scenes.flatMap((s) => s.clips.map((c) => c.turn)))
+      for (const patch of patches) checkTurn(patch.set?.turn, usable, inUse, true)
       for (const patch of patches) apply(doc, patch, by, draft.takes)
       const next = patches.some((p) => p.unlock?.length) ? merge(doc, draft) : { ...doc, scenes: doc.scenes.map((s) => (ids.has(s.id) ? arrange(s, doc.pause) : s)) }
       const after = structuredClone(next.scenes.filter((s) => ids.has(s.id)))
@@ -169,6 +174,14 @@ function freeSpots(people: number[], count: number): number[] {
   return best.spots.sort((a, b) => a - b)
 }
 
+/** Quay sang phải hoặc trái, hay nhìn thẳng. Người dẫn chuyện nói với khán giả nên không tự quay. */
+function facing({ character, look }: SceneActor, x: number, others: number[]): 'trai' | 'thang' | 'phai' {
+  if (look) return look
+  if (character === NARRATOR || !others.length) return 'thang'
+  const aim = others.reduce((sum, o) => sum + o, 0) / others.length - x
+  return Math.abs(aim) < 0.01 ? 'thang' : aim > 0 ? 'phai' : 'trai'
+}
+
 function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Sound[], before: string[], tail: number): TimelineScene {
   const clips: Clip[] = []
   const used = new Set<string>()
@@ -182,12 +195,17 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
   add('background', scene.background.trim(), { effects: [{ name: 'zoom-in', start: 0, duration: 0 }] })
   const spots = freeSpots(scene.actors.map((a) => X[a.position]), scene.props.length)
   scene.props.forEach((prop, i) => add('prop', prop.trim(), { place: place(spots[i]!, 0.95, 0.32), layer: 10 }))
-  for (const [i, { character, expression, position }] of scene.actors.entries()) {
+  const stands = scene.actors.map(({ position }, i) => {
     const group = scene.actors.filter((a) => a.position === position)
     const order = scene.actors.slice(0, i).filter((a) => a.position === position).length
-    const x = X[position] + (order - (group.length - 1) / 2) * CROWD
+    return X[position] + (order - (group.length - 1) / 2) * CROWD
+  })
+  for (const [i, actor] of scene.actors.entries()) {
+    const { character, expression, position } = actor
+    const x = stands[i]!
+    const look = facing(actor, x, stands.filter((_, k) => k !== i))
     const effects: Effect[] = before.includes(character) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
-    add('actor', character, { expression, place: place(x, 0.95, 0.72, position === 'right'), layer: 20 + i, effects })
+    add('actor', character, { expression, ...(look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), place: place(x, 0.95, 0.72, position === 'right'), layer: 20 + i, effects })
   }
   // Câu đã bị bỏ khỏi kịch bản thì bỏ qua.
   const lines = scene.lineIds.flatMap((id) => voice.lines.find((l) => l.lineId === id) ?? []).filter((l) => l.seconds > 0)
@@ -292,6 +310,7 @@ function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy, takes: Draft['ta
     // `fill` đi cùng độ dài và không có nút riêng; độ dài của hiệu ứng thì đi cùng kiểu của nó.
     const back = [...patch.unlock]
     if (clip.track === 'fx' && back.includes('ref')) back.push('duration')
+    if (back.includes('turn')) back.push('face')
     if (back.includes('duration')) back.push('fill')
     clip.locked = without(clip.locked, back)
     clip.kept = without(clip.kept, back)

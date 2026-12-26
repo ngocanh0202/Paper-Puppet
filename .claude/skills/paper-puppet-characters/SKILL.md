@@ -37,6 +37,8 @@ Muốn làm nhanh cả tập: `pup ep fill <tập> --source paper` (hoặc `comf
 7. Nền và đạo cụ: `pup paper item <background|prop> <slug> --file recipe.json`. Nền thì chừa khoảng giữa cho nhân vật, đặt đồ hai bên, món gần có `y` lớn hơn.
 8. Món sẽ dùng lại (mũ của một đạo quân, trống đồng, cờ hiệu) thì cất vào **Món của tôi** thay vì vẽ lại bằng `extras`: xem hệ tọa độ từng loại ở `own.kinds` của `pup paper parts`, viết `{"kind":"hat","name":"Mũ da sói","words":["wolf hat"],"svg":"..."}`, rồi `pup paper add --file mon.json` (MCP: `preview_my_part` xem trước, `add_my_part`). Ghi `fill="main"`, `fill="trim"` ở chỗ muốn đổi màu được. Chủ kênh duyệt ở tab Kho xong thì ghi id (`my-...`) vào recipe như món có sẵn. `pup paper mine` xem những món đang có.
 
+9. Quay mặt sang bên: không phải vẽ thêm, app uốn từ hình gốc. Kiểu có sẵn là `hoi-quay`, `chech`, `quay-han` (MCP `list_turns`). Chủ kênh muốn kiểu khác thì thử `preview_turn` trên vài nhân vật có mũ, râu, dáng khác nhau, chỉnh `angle` trước rồi mới tới `move`, ưng rồi `add_turn` và mời chủ kênh duyệt ở tab Kho, phần Kiểu quay. Món trong Món của tôi trông gãy khi quay thì vẽ thêm `side`: cùng hệ tọa độ, người quay chếch sang phải.
+
 ### Tự vẽ món còn thiếu
 Đạo cụ dùng `{"svg":"<svg viewBox=\"0 0 800 800\">...</svg>"}`. Món gắn lên người dùng `extras` với `at` là chỗ gắn, tọa độ ghi ở `extras.spots`.
 - Nghĩ như cắt giấy: 3-8 mảng to, màu phẳng, mỗi mảng một `<g>` hoặc một hình. Mảng sau nằm trên mảng trước.

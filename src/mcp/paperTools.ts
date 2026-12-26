@@ -3,6 +3,7 @@ import sharp from 'sharp'
 import { z } from 'zod'
 import { LOWERS } from '../shared/paper/body.ts'
 import { OWN_KINDS, SLEEVES, type OwnKind, type OwnPartsView } from '../shared/paper/own.ts'
+import { ANGLE, DEFAULT_TURN, MAX_MOVE, TURNS, TURN_PARTS, type OwnTurnsView } from '../shared/paper/turn.ts'
 import { ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, Tool } from './episodeTools.ts'
 
@@ -50,7 +51,7 @@ export function addPaperTools(server: McpServer, tool: Tool, { get, post }: Pick
     withArt: z.boolean().optional().describe('true để kèm mã SVG'),
   }, true, async ({ withArt }) => {
     const { rev, parts }: OwnPartsView = await get('/api/parts')
-    return { rev, parts: parts.map(({ box, createdAt, svg, back, ...p }) => ({ ...p, ...(withArt && { svg, back }) })) }
+    return { rev, parts: parts.map(({ box, createdAt, svg, back, side, ...p }) => ({ ...p, hasSide: Boolean(side), ...(withArt && { svg, back, side }) })) }
   })
   const Art = {
     kind: z.enum(Object.keys(OWN_KINDS) as [OwnKind, ...OwnKind[]]).describe(Object.entries(OWN_KINDS).map(([id, { name, guide }]) => `${id}: ${name}, ${guide}`).join('. ')),
@@ -60,14 +61,33 @@ export function addPaperTools(server: McpServer, tool: Tool, { get, post }: Pick
     sleeve: z.enum(Object.keys(SLEEVES) as [keyof typeof SLEEVES, ...(keyof typeof SLEEVES)[]]).optional().describe(`Chỉ cho outfit, kiểu tay áo: ${Object.entries(SLEEVES).map(([id, name]) => `${id} ${name.toLowerCase()}`).join(', ')}. Bỏ trống là gon`),
     lower: z.enum(Object.keys(LOWERS) as [string, ...string[]]).optional().describe('Chỉ cho outfit, phần dưới đi kèm. Bỏ trống là ta-ngan'),
   }
+  const Side = z.string().optional().describe('Không bắt buộc, không dùng cho hold và thing: SVG của món khi người quay chếch sang phải, cùng hệ tọa độ. Bỏ trống thì app tự uốn từ svg')
   look('preview_my_part', 'Xem hình một món trong Món của tôi (chỉ ghi id), hoặc vẽ thử món mới (kind và svg) mà không lưu. Món mặc được thì hiện trên người mẫu; áo hiện trên ba dáng người.', {
-    id: z.string().optional(), kind: Art.kind.optional(), svg: Art.svg.optional(), colors: Art.colors, covers: Art.covers, back: Art.back, sleeve: Art.sleeve, lower: Art.lower,
+    id: z.string().optional(), kind: Art.kind.optional(), svg: Art.svg.optional(), colors: Art.colors, covers: Art.covers, back: Art.back, sleeve: Art.sleeve, lower: Art.lower, side: Side,
   }, true, async (args) => ({ about: { saved: false }, picture: Buffer.from((await post('/api/parts/preview', args)).image, 'base64') }))
   look('add_my_part', 'Cất một món tự vẽ vào Món của tôi để dùng lại ở mọi nhân vật, nền, đạo cụ. Vẽ thử bằng preview_my_part tới khi vừa ý rồi mới cất. Chủ kênh duyệt xong thì mới dùng được.', {
-    name: z.string().describe('Tên tiếng Việt, ngắn'), words: z.array(z.string()).optional().describe('Từ khóa Việt và Anh, để app tự chọn món khi mô tả nói tới'), ...Art,
+    name: z.string().describe('Tên tiếng Việt, ngắn'), words: z.array(z.string()).optional().describe('Từ khóa Việt và Anh, để app tự chọn món khi mô tả nói tới'), ...Art, side: Side,
   }, false, async (args) => {
     const { part, image: data } = await post('/api/parts', args)
     return { about: { id: part.id, status: part.status, next: 'Mời chủ kênh duyệt ở tab Kho, phần Món của tôi. Duyệt rồi thì ghi id này vào recipe.' }, picture: Buffer.from(data, 'base64') }
+  })
+  const Turn = {
+    angle: z.number().describe(`Góc quay, ${ANGLE.min} đến ${ANGLE.max} độ`),
+    move: z.record(z.string(), z.array(z.number())).optional().describe(`Dời riêng từng phần: {"mui":[6,0]} là [sang phải, xuống dưới], mỗi số từ -${MAX_MOVE} đến ${MAX_MOVE}. Các phần: ${Object.entries(TURN_PARTS).map(([id, name]) => `${id} (${name.toLowerCase()})`).join(', ')}`),
+  }
+  tool('list_turns', 'Các kiểu quay mặt sang bên: có sẵn (builtin) và tự tạo (turns). Đặt id vào turn của nhân vật trong cảnh hoặc của khối actor trên timeline. Chỉ dùng được kiểu có sẵn và kiểu đã duyệt.', {}, true, async () => {
+    const { rev, turns }: OwnTurnsView = await get('/api/turns')
+    return { rev, default: DEFAULT_TURN, builtin: Object.entries(TURNS).map(([id, { name, turn }]) => ({ id, name, ...turn })), turns: turns.map(({ createdAt, ...t }) => t) }
+  })
+  look('preview_turn', 'Xem một kiểu quay mặt (id), hoặc thử kiểu mới (angle và move) mà không lưu. Hình luôn quay sang phải; quay sang trái là lật ngược lại.', {
+    id: z.string().optional(), angle: Turn.angle.optional(), move: Turn.move,
+    character: z.string().optional().describe('slug nhân vật lắp từ bộ khung giấy, đã có hình gốc. Bỏ trống là người mẫu'), mood: z.string().optional().describe('Biểu cảm, bỏ trống là tinh-bo'),
+  }, true, async (args) => ({ about: { saved: false }, picture: Buffer.from((await post('/api/turns/preview', args)).image, 'base64') }))
+  look('add_turn', 'Lưu một kiểu quay mặt mới, dùng được cho mọi nhân vật lắp từ bộ khung giấy ở mọi tập. Thử bằng preview_turn trên vài nhân vật khác nhau trước. Chủ kênh duyệt xong thì mới dùng được.', {
+    name: z.string().describe('Tên tiếng Việt, ngắn'), ...Turn,
+  }, false, async (args) => {
+    const { turn, image: data } = await post('/api/turns', args)
+    return { about: { id: turn.id, status: turn.status, next: 'Mời chủ kênh duyệt ở tab Kho, phần Kiểu quay.' }, picture: Buffer.from(data, 'base64') }
   })
   look('draw_paper_character', 'Lắp một phương án cho nhân vật từ bộ khung giấy, có hình ngay, không cần ComfyUI. Chủ kênh vẫn chọn hình gốc. Sau khi có hình gốc thì vẽ biểu cảm bằng draw_expressions, không cần đặt khung mặt.', {
     slug: Id, recipe: Recipe.describe(PERSON), seed: Seed, from: From,

@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { partLook, roughBox } from '../../shared/paper/look.ts'
 import { LOWERS } from '../../shared/paper/body.ts'
-import { OWN_COLORS, OWN_KINDS, SLEEVES, whyNotKeep, type OwnArt, type OwnKind, type OwnPart, type OwnPartsView } from '../../shared/paper/own.ts'
+import { OWN_COLORS, OWN_KINDS, SLEEVES, hasSide, whyNotKeep, type OwnArt, type OwnKind, type OwnPart, type OwnPartsView } from '../../shared/paper/own.ts'
 import { toHex } from '../../shared/paper/paint.ts'
 import type { Act } from '../App.tsx'
 import { api } from '../api.ts'
@@ -18,10 +18,10 @@ const ORDER = { pending: 0, approved: 1, rejected: 2 }
 const split = (text: string) => text.split(',').map((w) => w.trim()).filter(Boolean)
 
 function Look({ art }: { art: Omit<OwnArt, 'box'> & { box?: OwnArt['box'] } }) {
-  const { kind, svg, colors, box, covers, back, sleeve, lower } = art
+  const { kind, svg, colors, box, covers, back, sleeve, lower, side } = art
   const image = useMemo(() => {
-    try { return picture(partLook({ kind, name: '', svg, colors, box: box ?? roughBox({ kind, svg }), covers, back, sleeve, lower }, kind === 'outfit' ? 460 : 300, SOFT)) } catch { return '' }
-  }, [kind, svg, String(colors), String(box), covers, back, sleeve, lower])
+    try { return picture(partLook({ kind, name: '', svg, colors, box: box ?? roughBox({ kind, svg }), covers, back, sleeve, lower, side }, kind === 'outfit' || side ? 460 : 300, SOFT)) } catch { return '' }
+  }, [kind, svg, String(colors), String(box), covers, back, sleeve, lower, side])
   return image ? <img src={image} alt={`Hình của ${art.name || 'món đang vẽ'}`} loading="lazy" /> : <p className="warning">Bản vẽ chưa đọc được</p>
 }
 
@@ -33,17 +33,20 @@ function NewPart({ act, onParts }: { act: Act; onParts: (all: OwnPartsView) => v
   const [covers, setCovers] = useState(false)
   const [pieces, setPieces] = useState<Piece[]>([])
   const [backPieces, setBackPieces] = useState<Piece[]>([])
-  const [layer, setLayer] = useState<'front' | 'back'>('front')
+  const [layer, setLayer] = useState<'front' | 'back' | 'side'>('front')
+  const [sidePieces, setSidePieces] = useState<Piece[]>([])
   const [sleeve, setSleeve] = useState<keyof typeof SLEEVES>('gon')
   const [lower, setLower] = useState('ta-ngan')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const svg = code.trim() || artOf(pieces)
   const back = kind === 'hair' && !code.trim() ? artOf(backPieces) : ''
-  const extras = { ...(kind === 'hat' && covers && { covers }), ...(kind === 'hair' && back && { back }), ...(kind === 'outfit' && { sleeve, lower }) }
+  const side = hasSide(kind) && !code.trim() ? artOf(sidePieces) : ''
+  const extras = { ...(kind === 'hat' && covers && { covers }), ...(kind === 'hair' && back && { back }), ...(kind === 'outfit' && { sleeve, lower }), ...(side && { side }) }
   const shown = useDeferredValue(svg)
   const shownBack = useDeferredValue(back)
-  const clear = () => { setPieces([]); setBackPieces([]); setLayer('front') }
+  const shownSide = useDeferredValue(side)
+  const clear = () => { setPieces([]); setBackPieces([]); setSidePieces([]); setLayer('front') }
   const tint = (i: 0 | 1, c: string) => setColors(i ? [colors[0], toHex(c)!] : [toHex(c)!, colors[1]])
   return (
     <details className="partform">
@@ -68,15 +71,16 @@ function NewPart({ act, onParts }: { act: Act; onParts: (all: OwnPartsView) => v
           <label>Tay áo<select value={sleeve} onChange={(e) => setSleeve(e.target.value as keyof typeof SLEEVES)}>{Object.entries(SLEEVES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
           <label>Phần dưới đi kèm<select value={lower} onChange={(e) => setLower(e.target.value)}>{Object.entries(LOWERS).map(([id, l]) => <option key={id} value={id}>{l.name}</option>)}</select></label>
         </div>}
-        {kind === 'hair' && !code.trim() && <div className="line" role="group" aria-label="Lớp tóc đang vẽ">
-          <button type="button" aria-pressed={layer === 'front'} onClick={() => setLayer('front')}>Lớp trước mặt</button>
-          <button type="button" aria-pressed={layer === 'back'} title="Tóc xõa, đuôi tóc: nằm dưới đầu và thân" onClick={() => setLayer('back')}>Lớp sau đầu</button>
+        {hasSide(kind) && !code.trim() && <div className="line" role="group" aria-label="Hình đang vẽ">
+          <button type="button" aria-pressed={layer === 'front'} onClick={() => setLayer('front')}>{kind === 'hair' ? 'Lớp trước mặt' : 'Nhìn thẳng'}</button>
+          {kind === 'hair' && <button type="button" aria-pressed={layer === 'back'} title="Tóc xõa, đuôi tóc: nằm dưới đầu và thân" onClick={() => setLayer('back')}>Lớp sau đầu</button>}
+          <button type="button" aria-pressed={layer === 'side'} title="Không bắt buộc. Bỏ trống thì app tự uốn từ hình nhìn thẳng" onClick={() => setLayer('side')}>Nhìn từ bên</button>
         </div>}
         <div className="partdraw">
-          {!code.trim() && (layer === 'back'
+          {!code.trim() && (layer === 'side' ? <Pad key="side" kind={kind} colors={colors} layer="side" pieces={sidePieces} onPieces={setSidePieces} /> : layer === 'back'
             ? <Pad key="back" kind={kind} colors={colors} layer="back" pieces={backPieces} other={pieces} onPieces={setBackPieces} />
             : <Pad key="front" kind={kind} colors={colors} pieces={pieces} other={backPieces} onPieces={setPieces} />)}
-          {(shown || shownBack || kind === 'outfit') && <figure className={kind === 'outfit' ? 'partlook wide' : 'partlook'}><Look art={{ ...extras, kind, name, svg: shown, colors, back: shownBack }} /><figcaption>Lên giấy sẽ như này</figcaption></figure>}
+          {(shown || shownBack || kind === 'outfit') && <figure className={kind === 'outfit' || shownSide ? 'partlook wide' : 'partlook'}><Look art={{ ...extras, kind, name, svg: shown, colors, back: shownBack, side: shownSide || undefined }} /><figcaption>Lên giấy sẽ như này</figcaption></figure>}
         </div>
         <details><summary>Đã có mã SVG</summary><textarea aria-label="Mã SVG" rows={4} value={code} placeholder={'<path d="M250 300 L420 90 L590 300 Z" fill="main"/>'} onChange={(e) => setCode(e.target.value)} /></details>
         <button className="main" disabled={busy || !name.trim() || !(svg || back)}>{busy ? 'Đang cất' : 'Cất vào Món của tôi'}</button>
@@ -90,12 +94,24 @@ function Card({ part, rev, act, onParts }: { part: OwnPart; rev: number; act: Ac
   const [asking, setAsking] = useState(false)
   const [name, setName] = useState(part.name)
   const [words, setWords] = useState(part.words.join(', '))
+  const [siding, setSiding] = useState<Piece[] | null>(null)
+  const side = siding ? artOf(siding) : ''
+  const shownSide = useDeferredValue(side)
   const run = (work: () => Promise<OwnPartsView>) => act(async () => onParts(await work()))
   return (
-    <figure className={`partcard${part.status === 'approved' ? ' chosen' : ''}${part.kind === 'outfit' ? ' wide' : ''}`}>
-      <Look art={part} />
+    <figure className={`partcard${part.status === 'approved' ? ' chosen' : ''}${part.kind === 'outfit' ? ' wide' : part.side ? ' sided' : ''}${siding ? ' drawing' : ''}`}>
+      <Look art={siding ? { ...part, side: shownSide || undefined } : part} />
       <figcaption><b>{part.name}</b><small className="dim">{OWN_KINDS[part.kind].name}, {STATUS[part.status].toLowerCase()}</small></figcaption>
-      {editing ? (
+      {siding ? (
+        <>
+          <p className="dim">Vẽ món này lúc người quay sang phải. Hình nhìn thẳng giữ nguyên.</p>
+          <Pad kind={part.kind} colors={part.colors} layer="side" pieces={siding} onPieces={setSiding} />
+          <div className="line">
+            <button className="main" disabled={!side} onClick={async () => { if (await run(() => api.editPart(part.id, { side }, rev))) setSiding(null) }}>Lưu hình nhìn từ bên</button>
+            <button onClick={() => setSiding(null)}>Thôi</button>
+          </div>
+        </>
+      ) : editing ? (
         <form onSubmit={async (e) => { e.preventDefault(); if (await run(() => api.editPart(part.id, { name, words: split(words) }, rev))) setEditing(false) }}>
           <label>Tên<input required value={name} onChange={(e) => setName(e.target.value)} /></label>
           <label>Từ khóa<input value={words} onChange={(e) => setWords(e.target.value)} /></label>
@@ -112,6 +128,8 @@ function Card({ part, rev, act, onParts }: { part: OwnPart; rev: number; act: Ac
             {part.status !== 'approved' && <button className="main" onClick={() => run(() => api.reviewPart(part.id, 'approved', rev))}>Duyệt</button>}
             {part.status !== 'rejected' && <button onClick={() => run(() => api.reviewPart(part.id, 'rejected', rev))}>Loại</button>}
             <button onClick={() => { setName(part.name); setWords(part.words.join(', ')); setAsking(false); setEditing(true) }}>Sửa</button>
+            {hasSide(part.kind) && <button title="Dùng khi nhân vật quay mặt sang bên. Chưa có thì app tự uốn từ hình nhìn thẳng" onClick={() => setSiding([])}>{part.side ? 'Vẽ lại hình nhìn từ bên' : 'Vẽ hình nhìn từ bên'}</button>}
+            {part.side && <button title="App sẽ tự uốn từ hình nhìn thẳng" onClick={() => run(() => api.editPart(part.id, { side: '' }, rev))}>Bỏ hình nhìn từ bên</button>}
           </div>
         </>
       )}

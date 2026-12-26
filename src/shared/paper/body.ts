@@ -2,7 +2,7 @@ import { GOLD, INK, L, RIM, e, limb, line, n, p, r, shade, type Part } from './p
 
 const C = 420
 /** Số đo thân: nửa vai, nửa eo, nửa gấu; `top` là vai, `belt` là thắt lưng; chân luôn đứng ở y=1150. */
-export interface Build extends Part { sh: number; w: number; hem: number; top: number; belt: number; head: number; belly?: number; lean?: number; arm?: number }
+export interface Build extends Part { sh: number; w: number; hem: number; top: number; belt: number; head: number; belly?: number; lean?: number; arm?: number; /** Đang quay sang phải: hai mũi chân cùng hướng. */ turned?: boolean }
 export const BUILDS: Record<string, Build> = {
   thuong: { name: 'Bình thường', words: '', sh: 142, w: 146, hem: 190, top: 590, belt: 800, head: 1 },
   gay: { name: 'Gầy nhom', words: 'gầy|gầy gò|gầy nhom|scrawny|skinny|=thin|slim|ốm', sh: 104, w: 92, hem: 128, top: 580, belt: 800, head: 0.96, arm: 0.86 },
@@ -28,7 +28,7 @@ const belt = (m: Build, c: string, h = 52) => { const y = m.belt - (m.belly ?? 0
 const buckle = (m: Build) => m.belt - (m.belly ?? 0) + 18
 /** Vị trí hai chân. */
 const feet = (m: Build): [number, number] => { const d = Math.max(36, Math.min(74, m.w * 0.42)); return [C - d, C + d] }
-const both = (m: Build, f: (x: number, side: -1 | 1) => string) => { const [a, b] = feet(m); return f(a, -1) + f(b, 1) }
+const both = (m: Build, f: (x: number, side: -1 | 1) => string) => { const [a, b] = feet(m); return f(a, m.turned ? 1 : -1) + f(b, 1) }
 
 /** Phần mặc dưới. `legs`: có lộ chân trần hay không. */
 export const LOWERS: Record<string, Part & { draw: (m: Build, c: string, d: string, skin: string) => string }> = {

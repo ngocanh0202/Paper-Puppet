@@ -1,4 +1,4 @@
-import { FONT, drawFrame, imageKeys } from '../../shared/draw.ts'
+import { FONT, drawFrame, frontKey, imageKeys } from '../../shared/draw.ts'
 import { soundKey, soundParts, type SoundPart } from '../../shared/mix.ts'
 import { cutoutSprite, flatSprite, layersOf, type CanvasLike, type Context2D, type Sprite } from '../../shared/sprite.ts'
 import { layoutTimes, totalSeconds, type Timeline } from '../../shared/timeline.ts'
@@ -12,6 +12,8 @@ const AHEAD = 30
 /** Chừa một chút để âm thanh kịp vào hàng trước khi phát. */
 const LEAD = 0.06
 
+/** Vừa đổi hướng mặt thì hình quay chưa có ngay: hiện tạm hình nhìn thẳng. */
+const fileOf = (assets: VideoAssets | undefined, key: string) => assets?.images[key] ?? assets?.images[frontKey(key)]
 export interface PlayerInput { timeline: Timeline; assets: VideoAssets; width: number; height: number }
 
 async function loadSprite(url: string, cut: boolean): Promise<Sprite> {
@@ -51,7 +53,7 @@ export class Player {
   }
 
   /** Hình đã nạp, tra theo `imageKey`. */
-  readonly images = { get: (key: string) => this.sprites.get(this.input?.assets.images[key] ?? '') }
+  readonly images = { get: (key: string) => this.sprites.get(fileOf(this.input?.assets, key) ?? '') }
 
   onTick(cb: (t: number, playing: boolean) => void): () => void {
     this.ticks.add(cb)
@@ -182,7 +184,7 @@ export class Player {
     const times = layoutTimes(timeline)
     const scenes = timeline.scenes.filter((_, i) => times[i]!.start + times[i]!.seconds >= t && times[i]!.start < t + 20)
     for (const key of imageKeys({ scenes })) {
-      const file = assets.images[key]
+      const file = fileOf(assets, key)
       if (!file || this.sprites.has(file) || this.loading.has(file)) continue
       this.loading.add(file)
       loadSprite(media(file), !key.startsWith('bg:')).then((sprite) => {

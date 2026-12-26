@@ -6,6 +6,7 @@ import { isPicture, useDrop } from './drop.ts'
 import { SoundLibrary } from './sounds.tsx'
 import { ItemKit } from './paper/Kit.tsx'
 import { OwnPartsLibrary } from './paper/Parts.tsx'
+import { TurnLibrary } from './paper/Turns.tsx'
 import { useArrivals } from './useArrivals.ts'
 import { useKept } from './useKept.ts'
 
@@ -14,15 +15,16 @@ const KINDS = Object.keys(TITLE) as ItemKind[]
 const approved = (item: LibraryItem) => item.options.find((o) => o.status === 'approved')
 
 export function LibraryTab(props: { data: Data; act: Act; active: Job[] }) {
-  const [part, setPart] = useKept<'pictures' | 'parts' | 'sounds'>('library-part', () => 'pictures')
+  const [part, setPart] = useKept<'pictures' | 'parts' | 'turns' | 'sounds'>('library-part', () => 'pictures')
   return (
     <>
       <nav className="subnav" aria-label="Phần của kho">
         <button aria-current={part === 'pictures'} onClick={() => setPart('pictures')}>Hình</button>
         <button aria-current={part === 'parts'} onClick={() => setPart('parts')}>Món của tôi</button>
+        <button aria-current={part === 'turns'} onClick={() => setPart('turns')}>Kiểu quay</button>
         <button aria-current={part === 'sounds'} onClick={() => setPart('sounds')}>Âm thanh</button>
       </nav>
-      {part === 'sounds' ? <main className="split"><SoundLibrary act={props.act} /></main> : part === 'parts' ? <main className="split"><OwnPartsLibrary act={props.act} /></main> : <Pictures {...props} />}
+      {part === 'turns' ? <main className="split"><TurnLibrary act={props.act} characters={props.data.characters} moods={props.data.meta.expressions} /></main> : part === 'sounds' ? <main className="split"><SoundLibrary act={props.act} /></main> : part === 'parts' ? <main className="split"><OwnPartsLibrary act={props.act} /></main> : <Pictures {...props} />}
     </>
   )
 }

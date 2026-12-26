@@ -211,6 +211,21 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('edit_my_part', { id: mine.id, name: 'Mũ sừng đỏ', rev: await partRev(), ownerSaid })
   expect((await json('list_paper_parts', { kind: 'person' })).person.parts.hat.options[mine.id]).toBe('Mũ sừng đỏ')
   expect((await seen('preview_paper', { kind: 'person', recipe: { hat: mine.id } })).recipe).toMatchObject({ hat: mine.id, hatColor: '#7d1f26' })
+  const side = '<path d="M300 300 L470 90 L600 300 Z" fill="main"/>'
+  await seen('preview_my_part', { ...horn, side })
+  await json('edit_my_part', { id: mine.id, side, rev: await partRev(), ownerSaid })
+  expect((await json('list_my_parts')).parts[0]).toMatchObject({ hasSide: true })
+  // Kiểu quay mặt: agent thử rồi lưu, chủ kênh duyệt, sửa, bỏ.
+  expect((await json('list_turns')).builtin.map((t: { id: string }) => t.id)).toContain('chech')
+  await seen('preview_turn', { angle: 25, move: { mui: [6, 0] }, mood: 'vui' })
+  expect((await call('add_turn', { name: 'Quá tay', angle: 80 })).text).toContain('10 đến 45')
+  const glance = await seen('add_turn', { name: 'Liếc', angle: 25, move: { mui: [6, 0] } })
+  const turnRev = async () => (await json('list_turns')).rev
+  await json('review_turn', { id: glance.id, status: 'approved', rev: await turnRev(), ownerSaid })
+  await json('edit_turn', { id: glance.id, angle: 28, rev: await turnRev(), ownerSaid })
+  expect((await json('list_turns')).turns).toMatchObject([{ id: glance.id, status: 'approved', angle: 28, move: { mui: [6, 0] } }])
+  await seen('preview_turn', { id: glance.id })
+  await json('remove_turn', { id: glance.id, rev: await turnRev(), ownerSaid })
   await json('remove_my_part', { id: mine.id, rev: await partRev(), ownerSaid })
   expect((await json('list_my_parts')).parts).toEqual([])
   const trial = await seen('preview_paper', { kind: 'person', about: 'a fat cook', mood: 'vui', recipe: { hat: 'mu-bep' } })

@@ -23,6 +23,8 @@ export const OWN_KINDS = {
   thing: { name: 'Đồ vật, cây, nhà', paper: { x: 0, y: 0, w: 800, h: 800 }, look: { x: 0, y: 0, w: 800, h: 800 }, near: { x: 0, y: 0, w: 800, h: 800 }, guide: 'đạo cụ và đồ bày trong nền: khung 800x800, đáy của hình là chỗ chạm đất' },
 } as const
 export type OwnKind = keyof typeof OWN_KINDS
+/** Đồ cầm tay và đồ vật thì nhìn từ đâu cũng vẽ như nhau. */
+export const hasSide = (kind: OwnKind) => kind !== 'hold' && kind !== 'thing'
 /** Đầu của mọi id, để không trùng với món có sẵn. */
 export const OWN_PREFIX = 'my-'
 export const MAX_OWN_SHEETS = 12
@@ -43,6 +45,8 @@ const ArtShape = z.object({
   covers: z.boolean().optional(),
   /** Chỉ của tóc: lớp nằm sau đầu. */
   back: z.string().optional(),
+  /** Hình nhìn từ bên, dùng khi nhân vật quay sang phải. Không có thì app uốn từ `svg`. */
+  side: z.string().optional(),
   /** Chỉ của áo: kiểu tay áo, và phần dưới đi kèm khi vừa chọn áo. */
   sleeve: z.enum(Object.keys(SLEEVES) as [Sleeve, ...Sleeve[]]).optional(),
   lower: z.string().optional(),
@@ -76,6 +80,12 @@ export function ownArt({ kind, svg }: Pick<OwnArt, 'kind' | 'svg'>, main: string
 }
 /** Lớp sau đầu của tóc. */
 export const ownBack = ({ kind, back = '' }: Pick<OwnArt, 'kind' | 'back'>, main: string, trim: string) => (kind === 'hair' ? ownArt({ kind, svg: back }, main, trim) : '')
+/** Hình nhìn từ bên theo cùng luật với hình nhìn thẳng. */
+export function checkSideArt({ kind, colors, side }: Pick<OwnArt, 'kind' | 'colors' | 'side'>): void {
+  if (!side?.trim()) return
+  if (!hasSide(kind)) throw new ArtError(`${OWN_KINDS[kind].name} không cần hình nhìn từ bên`)
+  try { checkOwn({ kind, colors, svg: side }) } catch (e) { throw new ArtError(`Hình nhìn từ bên: ${(e as Error).message}`) }
+}
 export function checkOwn(art: Pick<OwnArt, 'kind' | 'svg' | 'colors' | 'back' | 'lower'>): void {
   if (art.lower !== undefined && !Object.hasOwn(LOWERS, art.lower)) throw new ArtError(`lower: không có "${art.lower}". Chọn một trong: ${Object.keys(LOWERS).join(', ')}`)
   for (const c of art.colors) {
@@ -103,7 +113,10 @@ export function ownParts(owns: Owns, ...kinds: OwnKind[]): Record<string, Part> 
 /** Gộp bản vẽ nằm sẵn trong công thức với kho đã duyệt; bản trong kho được ưu tiên. */
 export function gatherOwns(given: Owns | undefined, base: Owns | undefined, mine: Owns): Owns {
   const extra = Object.fromEntries(Object.entries(given ?? {}).filter(([id]) => id.startsWith(OWN_PREFIX)))
-  for (const art of Object.values(extra)) checkOwn(art)
+  for (const art of Object.values(extra)) {
+    checkOwn(art)
+    checkSideArt(art)
+  }
   return { ...base, ...extra, ...mine }
 }
 /** Phần `own` của công thức: chỉ bản vẽ của những món đang dùng. */

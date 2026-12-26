@@ -7,6 +7,9 @@ export const EFFECTS = {
   bob: 'Nhún theo lời nói',
   shake: 'Rung',
   tilt: 'Nghiêng qua lại',
+  'lean-left': 'Nghiêng người sang trái',
+  'lean-right': 'Nghiêng người sang phải',
+  spin: 'Quay phắt',
   'zoom-in': 'Phóng to chậm',
   'zoom-out': 'Thu nhỏ chậm',
 } as const

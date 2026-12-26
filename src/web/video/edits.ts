@@ -1,6 +1,8 @@
+import { DEFAULT_TURN } from '../../shared/paper/turn.ts'
+import { isTurned } from '../../shared/draw.ts'
 import { FX, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
 import type { Sound } from '../../shared/sound.ts'
-import { BED_SECONDS, FRAME, arrange, clipEnd, fillsScene, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
+import { BED_SECONDS, FRAME, FRONT, arrange, clipEnd, fillsScene, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
 
 const SNAP_PX = 8
 /** Dời khối hình sát cuối cảnh thì vẫn chừa lại bấy nhiêu giây để còn nhìn thấy. */
@@ -66,7 +68,9 @@ function effectsIn(effects: Effect[], from: number, to: number, end: number): Ef
   return effects.flatMap((e): Effect[] => {
     const stop = e.duration ? e.start + e.duration : end
     if (e.start >= to || stop <= from) return []
-    if (ENTERING.includes(e.name) && e.start < from) return []
+    // Đang nghiêng dở thì giữ nguyên nhịp ở cả hai nửa, để không bật thẳng dậy ở chỗ cắt.
+    if (e.name.startsWith('lean')) return [{ ...e, start: e.start - from }]
+    if ((ENTERING.includes(e.name) || e.name === 'spin') && e.start < from) return []
     if (e.name === 'fade-out' && to < stop) return []
     const start = Math.max(e.start, from)
     return [{ ...e, start: start - from, duration: e.duration && Math.min(stop, to) - start }]
@@ -81,6 +85,14 @@ export function splitClip(t: Timeline, id: string, at: number): ClipPatch[] {
   if (cut < FRAME || cut > clip.duration - FRAME) throw new Error('Đưa đầu phát vào giữa khối rồi mới cắt được')
   const fields = fieldsOf(clip)
   const half = (from: number, to: number) => effectsIn(clip.effects, from, to, clip.duration)
+  // Đã quay phắt ở nửa đầu thì nửa sau bắt đầu từ phía mới.
+  if (clip.effects.filter((e) => e.name === 'spin' && e.start < cut).length % 2) {
+    if (isTurned(clip)) fields.face = opposite(clip.face)
+    else {
+      fields.place = { ...(clip.place ?? NEW_PLACE), flip: !clip.place?.flip }
+      if (clip.tall?.flip !== undefined) fields.tall = { ...clip.tall, flip: !clip.tall.flip }
+    }
+  }
   return [
     { sceneId: scene.id, id, set: { duration: cut, ...(clip.effects.length > 0 && { effects: half(0, cut) }) } },
     { sceneId: scene.id, track: clip.track, after: id, set: {
@@ -111,6 +123,17 @@ export const unlockClip = (t: Timeline, id: string, field: string): ClipPatch[] 
 export function placeClip(t: Timeline, id: string, change: Partial<Place>, tall: boolean, base: Place = NEW_PLACE): ClipPatch[] {
   const { clip } = need(t, id)
   return setClip(t, id, tall ? { tall: { ...clip.tall, ...change } } : { place: { ...(clip.place ?? base), ...change } })
+}
+
+export type LookTo = 'trai' | 'thang' | 'phai'
+export const lookOf = (clip: Pick<Clip, 'track' | 'turn' | 'face'>): LookTo => (isTurned(clip) ? clip.face ?? 'phai' : 'thang')
+export const opposite = (face: Clip['face']) => (face === 'trai' ? 'phai' as const : 'trai' as const)
+/** Nhìn sang trái, thẳng hay phải. Bỏ `style` thì giữ kiểu quay đang dùng. */
+export function turnPatches(t: Timeline, id: string, look: LookTo, style?: string): ClipPatch[] {
+  const { clip } = need(t, id)
+  if (look === 'thang') return setClip(t, id, { turn: FRONT })
+  const now = clip.turn === FRONT ? undefined : clip.turn
+  return setClip(t, id, { turn: style ?? now ?? DEFAULT_TURN, face: look })
 }
 
 /** Khối mới từ kho, đặt vào giây `at` của cả video. */

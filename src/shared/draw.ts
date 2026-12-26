@@ -4,7 +4,7 @@ import { NARRATOR } from './episode.ts'
 import { FX, SIGN_TEXT, isFx, isPast, isPlaced, isTransition, type FxName } from './fx.ts'
 import { nameKey } from './names.ts'
 import type { Context2D, Layers, Sprite } from './sprite.ts'
-import { clipEnd, layoutTimes, type Clip, type Effect, type Place, type Timeline, type TimelineScene } from './timeline.ts'
+import { FRONT, clipEnd, layoutTimes, type Clip, type Effect, type Place, type Timeline, type TimelineScene } from './timeline.ts'
 import { MOUTH_FPS } from './voice.ts'
 
 export const FONT = 'Be Vietnam Pro'
@@ -27,20 +27,36 @@ export interface FrameInput {
   layer: Layers
 }
 
-export function imageKey(clip: Pick<Clip, 'track' | 'ref' | 'expression'>, mouth: 'open' | 'closed' = 'closed'): string | null {
+export const isTurned = ({ track, turn }: Pick<Clip, 'track' | 'turn'>) => track === 'actor' && turn !== undefined && turn !== FRONT
+export function imageKey(clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn'>, mouth: 'open' | 'closed' = 'closed'): string | null {
   if (clip.track === 'background') return `bg:${nameKey(clip.ref ?? '')}`
   if (clip.track === 'prop') return `prop:${nameKey(clip.ref ?? '')}`
-  return clip.track === 'actor' ? `actor:${clip.ref}:${clip.expression}:${mouth}` : null
+  return clip.track === 'actor' ? `actor:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}:${mouth}` : null
 }
+/** Hình có bị lật ngang không. Người đang quay mặt thì theo hướng nhìn, còn lại theo nút lật. */
+export const isFlipped = (clip: Pick<Clip, 'track' | 'turn' | 'face'>, { flip }: Pick<Place, 'flip'>) => (isTurned(clip) ? clip.face === 'trai' : flip)
+/** Hình nhìn thẳng của cùng biểu cảm, dùng tạm khi hình quay chưa có. */
+export const frontKey = (key: string) => (key.startsWith('actor:') ? key.replace(/@[^:]*/, '') : key)
 export const imageKeys = ({ scenes }: Pick<Timeline, 'scenes'>): string[] => [...new Set(scenes.flatMap((s) =>
   s.clips.flatMap((c) => (c.track === 'actor' ? [imageKey(c)!, imageKey(c, 'open')!] : imageKey(c) ?? []))))]
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const easeOut = (p: number) => 1 - (1 - p) ** 3
 
-/** Dời (theo bề rộng và chiều cao khung), phóng, xoay (độ) và độ rõ của một khối ở giây `t` tính từ đầu khối. */
-export function effectAt(effects: Effect[], t: number, clipSeconds: number): { dx: number; dy: number; scale: number; rotate: number; alpha: number } {
-  const out = { dx: 0, dy: 0, scale: 1, rotate: 0, alpha: 1 }
+/** Ngả người bao nhiêu độ, và mất mấy giây để ngả ra hoặc đứng lại. */
+const LEAN = { degrees: 12, seconds: 0.35 }
+/** Ngả quá tay một chút rồi mới dừng, như tờ giấy bật. */
+const overshoot = (p: number) => 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2
+/** Ngả ra, giữ dáng, rồi đứng thẳng lại. Không đặt độ dài thì giữ tới hết khối. */
+function leanAt(x: number, duration: number): number {
+  const ramp = duration ? Math.min(LEAN.seconds, duration / 2) : LEAN.seconds
+  const back = duration ? clamp((duration - x) / ramp) : 1
+  return LEAN.degrees * overshoot(clamp(x / ramp)) * easeOut(back)
+}
+
+/** Dời (theo bề rộng và chiều cao khung), phóng, xoay (độ), độ rõ và bề ngang khi quay phắt (1 tới -1) của một khối ở giây `t` tính từ đầu khối. */
+export function effectAt(effects: Effect[], t: number, clipSeconds: number): { dx: number; dy: number; scale: number; rotate: number; alpha: number; spin: number } {
+  const out = { dx: 0, dy: 0, scale: 1, rotate: 0, alpha: 1, spin: 1 }
   for (const { name, start, duration } of effects) {
     const length = duration || Math.max(0.001, clipSeconds - start)
     const x = t - start
@@ -52,6 +68,10 @@ export function effectAt(effects: Effect[], t: number, clipSeconds: number): { d
     else if (name === 'slide-up') out.dy += 1 - easeOut(p)
     else if (name === 'fade-in') out.alpha *= p
     else if (name === 'fade-out') out.alpha *= 1 - p
+    else if (name === 'lean-left') out.rotate -= leanAt(x, duration)
+    else if (name === 'lean-right') out.rotate += leanAt(x, duration)
+    // Như lật một tờ giấy; xong rồi thì giữ phía ngược lại.
+    else if (name === 'spin') out.spin *= Math.cos(Math.PI * p)
     else if (name === 'zoom-in') out.scale *= 1 + 0.08 * p
     else if (name === 'zoom-out') out.scale *= 1.08 - 0.08 * p
     else if (name === 'bob') {
@@ -65,6 +85,7 @@ export function effectAt(effects: Effect[], t: number, clipSeconds: number): { d
   // Cộng trừ số thực để lại sai số cực nhỏ, và -0.
   out.dx ||= 0
   out.dy ||= 0
+  out.rotate ||= 0
   return out
 }
 
@@ -311,7 +332,7 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
 
 function drawPuppet(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number): void {
   const { width, height, images, draft, names } = input
-  const { dx, dy, scale, rotate, alpha } = effectAt(clip.effects, t, clip.duration)
+  const { dx, dy, scale, rotate, alpha, spin } = effectAt(clip.effects, t, clip.duration)
   if (alpha <= 0) return
   const open = clip.track === 'actor' && isSpeaking(clip, scene, input.mouths, sceneT)
   const sprite = images.get(imageKey(clip, open ? 'open' : 'closed')!)
@@ -325,9 +346,10 @@ function drawPuppet(ctx: Context2D, clip: Clip, scene: TimelineScene, input: Fra
   if (sprite) {
     const { box } = sprite
     const k = h / box.h
-    ctx.scale(place.flip ? -k : k, k)
+    ctx.scale((isFlipped(clip, place) ? -k : k) * spin, k)
     ctx.drawImage(sprite.source, -(box.x + box.w / 2), -(box.y + box.h))
   } else {
+    ctx.scale(Math.abs(spin), 1)
     placeholder(ctx, clip, names[clip.ref ?? ''] ?? clip.ref ?? '', h * PLACEHOLDER[clip.track as 'actor'], h, open)
   }
   ctx.restore()

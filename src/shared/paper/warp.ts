@@ -135,6 +135,7 @@ function outline(name: string, get: (key: string) => string | undefined): string
   return [[rx, 0], [0, ry], [-rx, 0], [0, -ry], [rx, 0]].map(([x, y], i) => (i ? `A${rx} ${ry} 0 0 1 ${cx + x!} ${cy + y!}` : `M${cx + x!} ${cy + y!}`)).join('') + 'Z'
 }
 
+const PAINT = ['stroke-linecap', 'stroke-linejoin', 'paint-order', 'fill', 'stroke', 'opacity']
 /** Uốn hình đã qua `cleanArt`: từng điểm được dời riêng, nên bóng, viền giấy và bề dày nét không bị kéo méo. */
 export function warpArt(clean: string, move: (x: number, y: number) => Point): string {
   // Bề dày nét được ghi thẳng vào từng hình, vì mỗi hình có thể phóng khác thẻ ngoài.
@@ -143,17 +144,19 @@ export function warpArt(clean: string, move: (x: number, y: number) => Point): s
     if (closing) { nested.pop(); return `</${name}>` }
     const outer = nested.at(-1)!
     const all = new Map([...attributes.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1]!, m[2]!]))
+    // Khuôn cắt của mắt: thẻ ngoài giữ nguyên, hình bên trong vẫn được dời.
+    if (name === 'clipPath') { nested.push(outer); return _ }
     const m = times(outer.m, transformOf(all.get('transform') ?? ''))
     const width = Number(all.get('stroke-width') ?? outer.width)
     const inked = outer.inked || all.has('stroke')
     const keep = (keys: string[]) => keys.map((key) => (all.has(key) ? ` ${key}="${all.get(key)}"` : '')).join('')
     if (name === 'g') {
       nested.push({ m, width, inked })
-      return `<g${keep(['filter', 'stroke-linecap', 'stroke-linejoin', 'fill', 'stroke', 'opacity'])}>`
+      return `<g${keep(['clip-path', 'filter', ...PAINT])}>`
     }
     const d = trace(outline(name, (key) => all.get(key)), (p) => apply(m, p)).map(({ points, closed }) =>
       points.map((p, i) => { const [x, y] = move(...apply(m, p)); return `${i ? 'L' : 'M'}${n(x)} ${n(y)}` }).join('') + (closed ? 'Z' : '')).join('')
-    return d ? `<path d="${d}"${keep(['fill', 'stroke', 'opacity'])}${inked ? ` stroke-width="${n(width * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])))}"` : ''}/>` : ''
+    return d ? `<path d="${d}"${keep(PAINT)}${inked ? ` stroke-width="${n(width * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])))}"` : ''}/>` : ''
   })
 }
 

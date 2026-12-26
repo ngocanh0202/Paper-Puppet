@@ -150,7 +150,7 @@ test('hiệu ứng: trượt vào bắt đầu ngoài khung và dừng đúng ch
   const at = (name: Clip['effects'][0]['name'], t: number, duration = 0.4) => effectAt([{ name, start: 0, duration }], t, 2)
   expect(at('slide-left', 0).dx).toBeLessThan(-0.5)
   expect(at('slide-right', 0).dx).toBeGreaterThan(0.5)
-  expect(at('slide-left', 0.4)).toEqual({ dx: 0, dy: 0, scale: 1, rotate: 0, alpha: 1 })
+  expect(at('slide-left', 0.4)).toEqual({ dx: 0, dy: 0, scale: 1, rotate: 0, alpha: 1, spin: 1 })
   expect(at('fade-out', 1).alpha).toBe(0)
   expect(at('fade-in', 0).alpha).toBe(0)
   expect(at('bob', 0.2).dy).toBeLessThan(0)
@@ -192,4 +192,16 @@ describe('chụp khung từ dữ liệu thật', () => {
     expect((await kit.frames.assets(kit.slug)).missing).toHaveLength(2)
     await expect(kit.frames.snapshot(kit.slug, { at: 0, shortId: 'ma' })).rejects.toThrow('short')
   })
+})
+
+test('nghiêng người: ngả sang một bên, giữ nguyên dáng, rồi đứng thẳng lại; để 0 thì giữ tới hết khối', () => {
+  const at = (name: 'lean-left' | 'lean-right', t: number, duration: number) => effectAt([{ name, start: 1, duration }], t, 5).rotate
+  expect(at('lean-right', 1, 2)).toBeCloseTo(0)
+  expect(at('lean-right', 2, 2)).toBeGreaterThan(8)
+  expect(at('lean-right', 2.2, 2)).toBeCloseTo(at('lean-right', 1.8, 2))
+  expect(at('lean-right', 3, 2)).toBeCloseTo(0)
+  expect(at('lean-left', 2, 2)).toBeCloseTo(-at('lean-right', 2, 2))
+  expect(at('lean-left', 4.99, 0)).toBeCloseTo(at('lean-left', 3, 0))
+  // Rất ngắn vẫn ngả ra rồi về, không giật.
+  expect(at('lean-right', 1.4, 0.4)).toBeCloseTo(0)
 })

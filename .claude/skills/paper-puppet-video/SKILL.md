@@ -28,7 +28,9 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 |---|---|
 | trượt vào từ trái, phải, trồi lên | `slide-left`, `slide-right`, `slide-up`, `duration` 0.3-0.5, `start` đúng lúc cần vào |
 | rung, run, giật mình | `shake`, 0.4-1 giây, ngay tại chữ gây giật mình; đừng rung cả cảnh |
-| nghiêng, lắc | `tilt` |
+| lắc lư, say, đu đưa | `tilt` |
+| nghiêng người, ghé tai, ngó sang, né | `lean-left`, `lean-right` (theo người xem), `duration` 1-2 là ngả ra rồi đứng lại, 0 là giữ tới hết khối |
+| quay sang, ngoảnh lại, quay phắt | `spin`, `duration` 0.2-0.4, `start` đúng chữ gây giật mình; từ đó người ấy nhìn phía ngược lại tới hết khối. Chỉ đổi hướng cả khối thì đặt `turn` (id ở `list_turns`, `thang` là nhìn thẳng) và `face` (`trai`, `phai`) |
 | zoom vào, zoom chậm | nền `zoom-in`, `duration` 0 |
 | lùi ra, thu nhỏ | nền `zoom-out`, `duration` 0 |
 | hiện dần, biến mất | `fade-in`, `fade-out` |
