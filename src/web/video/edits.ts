@@ -1,8 +1,9 @@
 import { DEFAULT_TURN } from '../../shared/paper/turn.ts'
+import type { Gesture } from '../../shared/paper/gesture.ts'
 import { isTurned } from '../../shared/draw.ts'
 import { FX, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
 import type { Sound } from '../../shared/sound.ts'
-import { BED_SECONDS, FRAME, FRONT, arrange, clipEnd, fillsScene, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
+import { BED_SECONDS, FRAME, FRONT, arrange, clipEnd, fillsScene, isFree, isLoop, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
 
 const SNAP_PX = 8
 /** Dời khối hình sát cuối cảnh thì vẫn chừa lại bấy nhiêu giây để còn nhìn thấy. */
@@ -27,7 +28,7 @@ function need(t: Timeline, id: string) {
   if (!found) throw new Error('Khối này không còn trong timeline. Có thể nó vừa bị xóa hoặc cảnh vừa đổi')
   return found
 }
-const fieldsOf = ({ id, track, auto, locked, kept, take, anchor, ...fields }: Clip): ClipFields => structuredClone(fields)
+const fieldsOf = ({ id, track, auto, locked, kept, take, anchor, acting, ...fields }: Clip): ClipFields => structuredClone(fields)
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v))
 
 /** Dời khối tới giây `start` của cảnh chứa nó. Khối tự thêm kéo quá mép cảnh thì sang cảnh bên cạnh. */
@@ -60,7 +61,9 @@ export function trimClip(t: Timeline, id: string, edge: 'start' | 'end', to: num
   }
   const end = clipEnd(clip)
   const start = clamp(to, isSounding(clip) ? Math.max(0, clip.start - offset) : 0, Math.max(0, end - FRAME))
-  return [{ sceneId: scene.id, id, set: { start, duration: end - start, ...(clip.fill && { fill: true }), ...(isSounding(clip) && { offset: Math.max(0, offset + start - clip.start) }) } }]
+  // Cử chỉ đã đặt giờ thì đứng yên một chỗ so với lời; cử chỉ tự động thì tự xếp lại.
+  const gestures = clip.gestures && !isFree(clip, 'gestures') && clip.gestures.map((g) => ({ ...g, start: g.start - (start - clip.start) }))
+  return [{ sceneId: scene.id, id, set: { start, duration: end - start, ...(gestures && { gestures }), ...(clip.fill && { fill: true }), ...(isSounding(clip) && { offset: Math.max(0, offset + start - clip.start) }) } }]
 }
 
 /** Phần hiệu ứng nằm trong đoạn [from, to] của khối, tính lại giờ theo đầu đoạn. */
@@ -77,8 +80,12 @@ function effectsIn(effects: Effect[], from: number, to: number, end: number): Ef
   })
 }
 
-/** Cắt đôi ở giây `at` của cảnh. */
-export function splitClip(t: Timeline, id: string, at: number): ClipPatch[] {
+/** Cử chỉ còn dính tới đoạn [from, to]. Giữ nguyên độ dài, nên đang làm dở thì nửa sau làm tiếp đúng nhịp; cử chỉ lặp tới hết khối thì ghi rõ hết ở đâu, để không khựng ở chỗ cắt. */
+const gesturesIn = (clip: Clip, from: number, to: number, own?: Record<string, Gesture>) =>
+  clip.gestures!.map((g) => (!g.duration && isLoop(clip, g.id, own) ? { ...g, duration: Math.max(FRAME, clip.duration - g.start) } : g)).filter((g) => g.start < to && (!g.duration || g.start + g.duration > from)).map((g) => ({ ...g, start: g.start - from }))
+
+/** Cắt đôi ở giây `at` của cảnh. `own` là cử chỉ tự tạo đang dùng trong tập. */
+export function splitClip(t: Timeline, id: string, at: number, own?: Record<string, Gesture>): ClipPatch[] {
   const { scene, clip } = need(t, id)
   if (clip.track === 'fx' && !lastsScene(clip.ref)) throw new Error('Hiệu ứng này không cắt đôi được. Kéo mép khối để đổi độ dài')
   const cut = at - clip.start
@@ -94,9 +101,9 @@ export function splitClip(t: Timeline, id: string, at: number): ClipPatch[] {
     }
   }
   return [
-    { sceneId: scene.id, id, set: { duration: cut, ...(clip.effects.length > 0 && { effects: half(0, cut) }) } },
+    { sceneId: scene.id, id, set: { duration: cut, ...(clip.effects.length > 0 && { effects: half(0, cut) }), ...(clip.gestures && { gestures: gesturesIn(clip, 0, cut, own) }) } },
     { sceneId: scene.id, track: clip.track, after: id, set: {
-      ...fields, start: at, duration: clip.duration - cut, effects: half(cut, clip.duration), ...(fillsScene(clip) && { fill: true }), ...(isSounding(clip) && { offset: (clip.offset ?? 0) + cut }) } },
+      ...fields, start: at, duration: clip.duration - cut, effects: half(cut, clip.duration), ...(clip.gestures && { gestures: gesturesIn(clip, cut, clip.duration, own) }), ...(fillsScene(clip) && { fill: true }), ...(isSounding(clip) && { offset: (clip.offset ?? 0) + cut }) } },
   ]
 }
 

@@ -1,5 +1,6 @@
 import { ArtError, MAX_SHEETS, cleanArt, countSheets } from './art.ts'
-import { BACKS, BUILDS, LOWERS, OUTFITS, OVERS, POSES, SHOES, drawArm, neck, torso, type Build } from './body.ts'
+import { BACKS, BUILDS, LOWERS, OUTFITS, OVERS, POSES, SHOES, armPieces, armRig, drawArm, neck, torso, type Build } from './body.ts'
+import type { RigBody } from './gesture.ts'
 import { FACE_AREA, MOODS, drawBrows, drawFace } from './face.ts'
 import { BEARDS, BROWS, CX, EARS, EYES, HAIR, HATS, HEADS, MARKS, NOSES, fitW, sideburns } from './head.ts'
 import { HELD } from './held.ts'
@@ -138,7 +139,9 @@ export function dress(q: PersonRecipe, side = false) {
   }
 }
 
-export interface PersonLayers { view: View; under: string; over: string; face: (mood: string, mouth: 'closed' | 'open') => string; brows: (mood: string) => string; faceArea: { x: number; y: number; w: number; h: number } }
+export interface PersonLayers { view: View; under: string; over: string; face: (mood: string, mouth: 'closed' | 'open') => string; brows: (mood: string) => string; faceArea: { x: number; y: number; w: number; h: number }; rig: () => PuppetLayers }
+/** Con rối: thân thiếu hai tay, chia làm ba lớp ở đúng chỗ tay chen vào, và các mảnh tay rời. `front` còn thiếu mắt miệng và tóc mũ. */
+export interface PuppetLayers { body: RigBody; back: string; middle: string; front: string; pieces: Record<string, string> }
 /** Bốn lớp từ dưới lên: thân và đầu, mắt miệng, tóc mũ kính, lông mày. Chỉ lớp mặt và lông mày đổi theo biểu cảm. */
 export function personLayers(recipe: PersonRecipe): PersonLayers {
   const q = mendPerson(recipe)
@@ -157,17 +160,25 @@ export function personLayers(recipe: PersonRecipe): PersonLayers {
   const bare = q.outfit === 'coi-tran'
   const cloth = bare ? q.skin : q.outfitColor
   const hold = (id: string, spot: Spot) => { const art = ownOf(q.own, id); return (art ? ownArt(art, ...art.colors) : id === 'khong' ? '' : HELD[id]!.draw(...HELD[id]!.colors)) + extra(spot) }
-  const arms = ([-1, 1] as const).map((s) => drawArm(m, s, POSES[s < 0 ? q.armLeft : q.armRight]!, outfit.sleeve, cloth, q.skin, hold(s < 0 ? q.holdLeft : q.holdRight, s < 0 ? 'tay-trai' : 'tay-phai')))
+  const held = [hold(q.holdLeft, 'tay-trai'), hold(q.holdRight, 'tay-phai')] as const
+  const poses = [POSES[q.armLeft]!, POSES[q.armRight]!] as const
+  const arms = ([-1, 1] as const).map((s, i) => drawArm(m, s, poses[i]!, outfit.sleeve, cloth, q.skin, held[i]!))
   const over = ownOver ? onBody(ownOver.art) : OVERS[q.over]!.draw(m, q.overColor, q.outfitTrim)
   const onTop = q.over === 'giap-vai' || q.over === 'khan-quang'
   const trailing = hairBack ? onHead(hairBack) : q.hair === 'xoa-dai' ? onHead(sheet(hair.back?.(q.hairColor, q.hatTrim, w))) : ''
-  const under = [
-    backItem ? onBody(backItem.art) : BACKS[q.back]!.draw(m, q.backColor, q.outfitTrim), onBody(extra('lung')), trailing, onHead(sheet(hat.back?.(q.hatColor, q.hatTrim, w))), arms.map((a) => a.behind).join(''),
+  const back = [
+    backItem ? onBody(backItem.art) : BACKS[q.back]!.draw(m, q.backColor, q.outfitTrim), onBody(extra('lung')), trailing, onHead(sheet(hat.back?.(q.hatColor, q.hatTrim, w))),
+  ].join('')
+  const middle = [
     SHOES[q.shoes]!.draw(m, q.shoesColor, q.skin), LOWERS[q.lower]!.draw(m, bare ? q.lowerColor : q.outfitColor, bare || HEMMED.has(q.lower) ? q.outfitTrim : q.lowerColor, q.skin),
-    neck(m, q.skin), outfit.draw(m, cloth, q.outfitTrim), onTop ? '' : over, onBody(extra('than')), arms.map((a) => a.front).join(''), onTop ? over : '',
+    neck(m, q.skin), outfit.draw(m, cloth, q.outfitTrim), onTop ? '' : over, onBody(extra('than')),
+  ].join('')
+  const front = [
+    onTop ? over : '',
     trailing || (hair.up && hat.covers) ? '' : onHead(sheet(hair.back?.(q.hairColor, q.hatTrim, w))),
     onHead(L(EARS[q.ears]!.draw(q.skin, w)) + L(head.draw(q.skin)) + sheet(mark.under?.(q.skin)) + sheet(beard.under?.(q.hairColor)) + L(NOSES[q.nose]!.draw(q.skin))),
   ].join('')
+  const under = back + arms.map((a) => a.behind).join('') + middle + arms.map((a) => a.front).join('') + front
   const top = onHead(sheet(beard.over?.(q.hairColor)) + sheet(mark.over?.(q.skin)) + (ownMark?.art ?? '') + extra('mat')
     + sheet(hair.side?.(q.hairColor, q.hatTrim, w)) + (hat.covers ? '' : sheet(hair.front?.(q.hairColor, q.hatTrim, w)) + hairFront) + hat.draw(q.hatColor, q.hatTrim, w) + extra('mu'))
   const style = { skin: q.skin, hair: q.hairColor, eyes: q.eyes, brows: q.brows }
@@ -175,8 +186,13 @@ export function personLayers(recipe: PersonRecipe): PersonLayers {
     view: VIEW, under, over: top,
     face: (mood, mouth) => onHead(drawFace(style, mood, mouth)), brows: (mood) => onHead(drawBrows(style, mood)),
     faceArea: { x: x + FACE_AREA.x * m.head, y: y + FACE_AREA.y * m.head, w: FACE_AREA.w * m.head, h: FACE_AREA.h * m.head },
+    rig: () => ({
+      back, middle, front, pieces: { ...armPieces(m, outfit.sleeve, cloth, q.skin), ...heldPieces(held) },
+      body: { cx: CX + (m.lean ?? 0) * 0.6, chin: m.top - 60, head: m.head, turned: false, arms: [armRig(m, -1, poses[0], Boolean(held[0])), armRig(m, 1, poses[1], Boolean(held[1]))] },
+    }),
   }
 }
+export const heldPieces = ([left, right]: readonly [string, string]) => ({ ...(left && { left }), ...(right && { right }) })
 /** Tà dài liền áo thì màu thứ hai là gấu; các kiểu khác là quần. */
 export const HEMMED = new Set(['vay-dai', 'vay-xoe'])
 

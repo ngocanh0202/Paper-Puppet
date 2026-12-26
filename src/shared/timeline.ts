@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { FX, isFx, isTransition, lastsScene } from './fx.ts'
 import { EFFECT_NAMES } from './motion.ts'
+import { GESTURES, STILL, TALK, type Gesture, type GestureUse } from './paper/gesture.ts'
 
 export const FPS = 30
 export const FRAME = 1 / FPS
@@ -21,6 +22,9 @@ export type Place = z.infer<typeof PlaceSchema>
 /** `start` tính từ đầu khối; số âm là hiệu ứng đã chạy từ trước, ở nửa sau của khối bị cắt đôi. `duration` 0 nghĩa là tới hết khối. */
 export const EffectSchema = z.object({ name: z.enum(EFFECT_NAMES), start: z.number().min(-3600), duration: z.number().min(0) })
 export type Effect = z.infer<typeof EffectSchema>
+
+/** Cử chỉ của tay: `id` ở danh sách cử chỉ. `duration` 0 là theo độ dài vốn có, hoặc tới hết khối nếu là cử chỉ lặp. */
+export const GestureUseSchema = z.object({ id: z.string(), start: z.number().min(-3600), duration: z.number().min(0) })
 
 /** `turn` của người nhìn thẳng ra khán giả. */
 export const FRONT = 'thang'
@@ -53,6 +57,7 @@ export const ClipFieldsSchema = z.strictObject({
   /** Bỏ qua bấy nhiêu giây đầu của file tiếng. */
   offset: z.number().min(0).optional(),
   effects: z.array(EffectSchema),
+  gestures: z.array(GestureUseSchema).optional(),
   /** Khối tự thêm nhưng luôn kéo tới hết cảnh, ví dụ nửa sau của người bị cắt đôi. Đổi `duration` thì tự tắt. */
   fill: z.boolean().optional(),
 })
@@ -69,6 +74,8 @@ export const ClipSchema = z.object({
   kept: z.array(z.string()),
   /** Bản thu lúc khối giọng được dựng hoặc cắt. Khác bản đang dùng nghĩa là chỗ cắt có thể không còn đúng. */
   take: z.string().optional(),
+  /** Cử chỉ mà cảnh chọn cho người này; `khong` là đứng yên tay. */
+  acting: z.object({ id: z.string(), loop: z.boolean() }).optional(),
   /** Khối tiếng hoặc hiệu ứng do cảnh đặt: đi theo câu nào (không có là đầu cảnh), và tự nó dài bao nhiêu giây. */
   anchor: z.object({ lineId: z.string().optional(), at: z.enum(['start', 'end']), seconds: z.number() }).optional(),
 })
@@ -93,7 +100,8 @@ export const ClipPatchSchema = z.strictObject({
   sceneId: z.string(),
   id: z.string().optional(),
   track: z.enum(TRACKS).optional(),
-  set: ClipFieldsSchema.partial().optional(),
+  // Chặn ở đây chứ không ở bản lưu: người nói nhiều câu tự có nhiều lần khua tay.
+  set: ClipFieldsSchema.extend({ gestures: z.array(GestureUseSchema).max(500) }).partial().optional(),
   /** Đặt khối mới ngay sau khối này. */
   after: z.string().optional(),
   remove: z.boolean().optional(),
@@ -134,12 +142,24 @@ export function layoutTimes({ scenes }: Timeline): { sceneId: string; start: num
 }
 export const totalSeconds = (t: Timeline) => t.scenes.reduce((sum, s) => sum + sceneSeconds(s), 0)
 
-const isFree = (clip: Clip, field: string) => clip.auto && !clip.locked.includes(field) && !clip.kept.includes(field)
+/** Cử chỉ này có lặp tới hết khối không. Cử chỉ tự tạo thì cần `own`; không có thì coi như làm một lần. */
+export const isLoop = (clip: Clip, id: string, own?: Record<string, Gesture>) =>
+  Boolean((Object.hasOwn(GESTURES, id) ? GESTURES[id]!.gesture : own?.[id])?.loop ?? (clip.acting?.id === id && clip.acting.loop))
+export const isFree = (clip: Clip, field: string) => clip.auto && !clip.locked.includes(field) && !clip.kept.includes(field)
 
 /** Hình tự kéo dài tới hết cảnh, chưa bị ai đặt độ dài. */
 export const fillsScene = (clip: Clip) => !['voice', 'sound', 'caption'].includes(clip.track) && (Boolean(clip.fill) || (isFree(clip, 'duration') && (clip.track !== 'fx' || lastsScene(clip.ref))))
 /** Những gì thay đổi khi đặt `set` lên một khối đã có. */
 export const withFill = (set: Partial<ClipFields>): Partial<ClipFields> => (set.duration !== undefined && set.fill === undefined ? { ...set, fill: undefined } : set)
+
+/** Người vừa trượt vào thì đứng yên một chút rồi mới làm cử chỉ. */
+const SETTLE = 0.4
+/** Người nói thì khua tay; cử chỉ cảnh đã chọn bắt đầu cùng câu đầu của họ. */
+function gesturesFor({ acting, start }: Clip, spoken: Clip[]): GestureUse[] {
+  if (acting?.id === STILL) return []
+  const talk = spoken.map((v): GestureUse => ({ id: TALK, start: Math.max(0, v.start - start), duration: v.duration }))
+  return acting ? [...talk, { id: acting.id, start: talk[0]?.start || SETTLE, duration: acting.loop ? talk[0]?.duration ?? 0 : 0 }] : talk
+}
 
 /** Xếp lại những gì đi theo nhau: câu nối câu, chữ theo giọng, người đang nói thì nhún, hình phủ hết cảnh. Trường đã chỉnh tay giữ nguyên. */
 export function arrange(scene: TimelineScene, pause: number): TimelineScene {
@@ -185,6 +205,11 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
           ...clip.effects.filter((e) => e.name !== 'bob'),
           ...voices.filter((v) => v.speaker === clip.ref).map((v): Effect => ({ name: 'bob', start: Math.max(0, v.start - clip.start), duration: v.duration })),
         ]
+      }
+      if (clip.track === 'actor' && isFree(clip, 'gestures')) {
+        const gestures = gesturesFor(clip, voices.filter((v) => v.speaker === clip.ref))
+        if (gestures.length) clip.gestures = gestures
+        else delete clip.gestures
       }
     }
   }
@@ -255,7 +280,19 @@ function shortScene(scene: TimelineScene, wanted: Set<string>): TimelineScene | 
       if (e.name === 'spin' && duration <= 0) return [{ ...e, start: from - FRAME, duration: FRAME }]
       return duration > 0 ? [{ ...e, start: from, duration }] : []
     })
-    return [{ ...clip, start, duration: stop - start, effects }]
+    const gestures = clip.gestures?.flatMap((g): GestureUse[] => {
+      const from = at(clip.start + g.start) - start
+      if (!isLoop(clip, g.id)) {
+        // Làm một lần thì giữ nguyên nhịp, kể cả khi đã làm dở từ trước khối này. Bắt đầu trong phần bị cắt thì mất theo.
+        const begins = clip.start + Math.max(0, g.start)
+        if (merged.some(([a, b]) => begins >= a - EPSILON && begins < b - EPSILON)) return []
+        return [{ ...g, start: at(begins) - start + Math.min(0, g.start) }]
+      }
+      if (!g.duration) return [{ ...g, start: from }]
+      const duration = at(clip.start + g.start + g.duration) - start - from
+      return duration > 0 ? [{ ...g, start: from, duration }] : []
+    })
+    return [{ ...clip, start, duration: stop - start, effects, ...(gestures && { gestures }) }]
   })
   return { ...scene, clips }
 }

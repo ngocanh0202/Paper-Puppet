@@ -38,6 +38,8 @@ const Recipe = z.record(z.string(), z.unknown()).optional()
 const Seed = z.number().int().min(0).max(1e9).optional()
 const PartDraft = OwnPartSchema.pick({ kind: true, svg: true, covers: true, back: true, sleeve: true, lower: true, side: true }).extend({ colors: OwnPartSchema.shape.colors.optional() })
 const Move = z.record(z.string(), z.array(z.number())).optional()
+/** Các mốc do `readGesture` kiểm tra, để báo lỗi rõ hơn. */
+const GestureBody = { frames: z.unknown().optional(), loop: z.boolean().optional(), item: z.boolean().optional(), empty: z.boolean().optional() }
 const Bodies = {
   paper: z.object({ recipe: Recipe, seed: Seed, from: z.string().optional() }),
   preview: z.object({ kind: z.enum(['person', 'scene', 'prop']), about: z.string().optional(), recipe: Recipe, seed: Seed, mood: z.string().optional(), mouth: z.enum(['closed', 'open']).optional() }),
@@ -48,6 +50,9 @@ const Bodies = {
   turn: z.object({ name: z.string(), angle: z.number(), move: Move }),
   turnPreview: z.object({ id: z.string().optional(), angle: z.number().optional(), move: Move, character: z.string().optional(), mood: z.string().optional() }),
   editTurn: z.object({ name: z.string().optional(), angle: z.number().optional(), move: Move, rev: Rev }),
+  gesture: z.object({ name: z.string(), ...GestureBody }),
+  gesturePreview: z.object({ id: z.string().optional(), ...GestureBody, character: z.string().optional() }),
+  editGesture: z.object({ name: z.string().optional(), ...GestureBody, rev: Rev }),
   addStyle: z.object({ name: z.string(), prompt: z.string(), refs: z.array(z.string()).default([]) }),
   lock: z.object({ palette: z.array(z.string()).min(1).optional(), lineWeight: z.string().min(1).optional(), headBodyRatio: z.string().min(1).optional() }),
   generate: z.object({ sample: z.string().optional() }),
@@ -74,7 +79,7 @@ function statusOf(error: unknown): number {
 }
 
 export function createApp(services: Omit<Services, 'start'>, resultsDir?: string): FastifyInstance {
-  const { client, queue, styles, characters, library, parts, turns, store, ownerActions } = services
+  const { client, queue, styles, characters, library, parts, turns, gestures, store, ownerActions } = services
   const app = Fastify()
   app.decorate('apiRoutes', [])
   app.addHook('onRoute', ({ method, url }) => {
@@ -168,6 +173,19 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
     return turns.edit(req.params.id, change, rev)
   })
   app.post<Id>('/api/turns/:id/remove', OWNER_ONLY, (req) => turns.remove(req.params.id, z.object({ rev: Rev }).parse(req.body).rev))
+
+  app.get('/api/gestures', () => gestures.view())
+  app.post('/api/gestures', (req) => { const { frames, ...rest } = Bodies.gesture.parse(req.body); return gestures.add({ ...rest, frames }) })
+  app.post('/api/gestures/preview', (req) => gestures.preview(Bodies.gesturePreview.parse(req.body)))
+  app.post<Id>('/api/gestures/:id/review', OWNER_ONLY, (req) => {
+    const { status, rev } = Bodies.reviewPart.parse(req.body)
+    return gestures.review(req.params.id, status, rev)
+  })
+  app.post<Id>('/api/gestures/:id/edit', OWNER_ONLY, (req) => {
+    const { rev, ...change } = Bodies.editGesture.parse(req.body)
+    return gestures.edit(req.params.id, change, rev)
+  })
+  app.post<Id>('/api/gestures/:id/remove', OWNER_ONLY, (req) => gestures.remove(req.params.id, z.object({ rev: Rev }).parse(req.body).rev))
 
   app.get('/api/characters', () => characters.list())
   app.post('/api/characters', (req) => characters.create(channel, Bodies.character.parse(req.body)))

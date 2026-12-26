@@ -226,6 +226,16 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect((await json('list_turns')).turns).toMatchObject([{ id: glance.id, status: 'approved', angle: 28, move: { mui: [6, 0] } }])
   await seen('preview_turn', { id: glance.id })
   await json('remove_turn', { id: glance.id, rev: await turnRev(), ownerSaid })
+  expect((await json('list_gestures')).builtin.map((g: { id: string }) => g.id)).toContain('vay')
+  const frames = [{ at: 0 }, { at: 0.4, right: { shoulder: 150, elbow: 0, hand: 'xoe' } }, { at: 0.8 }]
+  expect((await seen('preview_gesture', { frames })).seconds).toBe(0.8)
+  expect((await call('add_gesture', { name: 'Quá tay', frames: [{ at: 0 }, { at: 1, left: { shoulder: 500, elbow: 0 } }] })).text).toContain('-180 đến 270')
+  const raise = await seen('add_gesture', { name: 'Giơ tay', frames })
+  const gestureRev = async () => (await json('list_gestures')).rev
+  await json('review_gesture', { id: raise.id, status: 'approved', rev: await gestureRev(), ownerSaid })
+  await json('edit_gesture', { id: raise.id, loop: true, rev: await gestureRev(), ownerSaid })
+  expect((await json('list_gestures')).gestures).toMatchObject([{ id: raise.id, status: 'approved', loop: true, frames }])
+  await json('remove_gesture', { id: raise.id, rev: await gestureRev(), ownerSaid })
   await json('remove_my_part', { id: mine.id, rev: await partRev(), ownerSaid })
   expect((await json('list_my_parts')).parts).toEqual([])
   const trial = await seen('preview_paper', { kind: 'person', about: 'a fat cook', mood: 'vui', recipe: { hat: 'mu-bep' } })
@@ -276,7 +286,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   const missing = app.apiRoutes.filter((r) => !used.has(r))
   expect(missing, 'Đường dẫn API chưa có công cụ MCP. Thêm công cụ rồi gọi nó trong test này').toEqual([])
   expect(app.apiRoutes.length).toBeGreaterThan(40)
-}, 90_000)
+}, 180_000)
 
 test('việc của chủ kênh phải kèm lời chủ kênh đã nói; thiếu hoặc để trống thì bị từ chối', async () => {
   const { slug } = await kit.episodes.create(CHANNEL, { title: 'A', topic: 'b' })

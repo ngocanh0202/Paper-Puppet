@@ -3,6 +3,7 @@ import sharp from 'sharp'
 import { z } from 'zod'
 import { LOWERS } from '../shared/paper/body.ts'
 import { OWN_KINDS, SLEEVES, type OwnKind, type OwnPartsView } from '../shared/paper/own.ts'
+import { GESTURES, HANDS, MAX_FRAMES, type OwnGesturesView } from '../shared/paper/gesture.ts'
 import { ANGLE, DEFAULT_TURN, MAX_MOVE, TURNS, TURN_PARTS, type OwnTurnsView } from '../shared/paper/turn.ts'
 import { ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, Tool } from './episodeTools.ts'
@@ -88,6 +89,26 @@ export function addPaperTools(server: McpServer, tool: Tool, { get, post }: Pick
   }, false, async (args) => {
     const { turn, image: data } = await post('/api/turns', args)
     return { about: { id: turn.id, status: turn.status, next: 'Mời chủ kênh duyệt ở tab Kho, phần Kiểu quay.' }, picture: Buffer.from(data, 'base64') }
+  })
+  const Moves = {
+    frames: z.array(z.record(z.string(), z.unknown())).describe(`Từ 2 đến ${MAX_FRAMES} mốc, mốc đầu có at 0. Mỗi mốc: {"at": giây, "left": tay, "right": tay}, left và right là bên trái và bên phải hình; tay không ghi thì về dáng gốc. Tay ghi {"shoulder","elbow"}: vai 0 là buông, 90 là dang ngang, 180 là giơ thẳng; khuỷu 0 là duỗi, dương là gập lên phía ngoài, âm là gập vào trong. Hoặc ghi {"to":[x,y],"bend":"up"|"down"}: đưa bàn tay tới chỗ đó, gốc là cằm, x dương ra phía tay đó, y dương xuống dưới; miệng khoảng y -40, trán -160, đỉnh đầu -260, ngực 110, bụng 220. Thêm được "hand" (${Object.entries(HANDS).map(([id, name]) => `${id} ${name.toLowerCase()}`).join(', ')}) và "wrist" (xoay cổ tay và đồ cầm, độ). Cử chỉ một tay thì ghi vào right; app tự đổi tay khi tay đó đang cầm đồ. Nên bắt đầu và kết thúc bằng mốc trống, trừ khi lặp`),
+    loop: z.boolean().optional().describe('Lặp lại tới hết khối'), item: z.boolean().optional().describe('Làm bằng tay đang cầm đồ'), empty: z.boolean().optional().describe('Cất đồ cầm tay trong lúc làm'),
+  }
+  tool('list_gestures', 'Các cử chỉ của tay: có sẵn (builtin) và tự tạo (gestures). Đặt id vào gesture của nhân vật trong cảnh, hoặc vào gestures của khối actor trên timeline. Chỉ dùng được cử chỉ có sẵn và cử chỉ đã duyệt. Nhân vật ComfyUI không cử động tay được.', {}, true, async () => {
+    const { rev, gestures }: OwnGesturesView = await get('/api/gestures')
+    return { rev, builtin: Object.entries(GESTURES).map(([id, { name, when, gesture: { frames, loop } }]) => ({ id, name, when, seconds: frames.at(-1)!.at, loop: Boolean(loop) })), gestures: gestures.map(({ createdAt, ...g }) => g) }
+  })
+  look('preview_gesture', 'Xem một cử chỉ (id), hoặc thử cử chỉ mới (frames) mà không lưu. Hình trả về là sáu lúc liên tiếp, từ trái sang phải.', {
+    id: z.string().optional(), ...Moves, frames: Moves.frames.optional(), character: z.string().optional().describe('slug nhân vật lắp từ bộ khung giấy, đã có hình gốc. Bỏ trống là người mẫu'),
+  }, true, async (args) => {
+    const { image: data, seconds } = await post('/api/gestures/preview', args)
+    return { about: { saved: false, seconds }, picture: Buffer.from(data, 'base64') }
+  })
+  look('add_gesture', 'Lưu một cử chỉ mới, dùng được cho mọi nhân vật lắp từ bộ khung giấy ở mọi tập. Thử bằng preview_gesture trên vài nhân vật khác nhau trước. Chủ kênh duyệt xong thì mới dùng được.', {
+    name: z.string().describe('Tên tiếng Việt, ngắn'), ...Moves,
+  }, false, async (args) => {
+    const { gesture, image: data } = await post('/api/gestures', args)
+    return { about: { id: gesture.id, status: gesture.status, next: 'Mời chủ kênh duyệt ở tab Kho, phần Cử chỉ.' }, picture: Buffer.from(data, 'base64') }
   })
   look('draw_paper_character', 'Lắp một phương án cho nhân vật từ bộ khung giấy, có hình ngay, không cần ComfyUI. Chủ kênh vẫn chọn hình gốc. Sau khi có hình gốc thì vẽ biểu cảm bằng draw_expressions, không cần đặt khung mặt.', {
     slug: Id, recipe: Recipe.describe(PERSON), seed: Seed, from: From,

@@ -1,11 +1,11 @@
 import { cleanArt } from './art.ts'
-import { BACKS, BUILDS, LOWERS, OVERS, POSES, SHOES, drawArm, neck } from './body.ts'
+import { BACKS, BUILDS, LOWERS, OVERS, POSES, SHOES, armPieces, armRig, drawArm, neck } from './body.ts'
 import { FACE_AREA, MOODS, drawBrows, drawEyes } from './face.ts'
 import { CX, EARS, NOSES } from './head.ts'
 import { HELD } from './held.ts'
 import { ownArt, ownOf } from './own.ts'
 import { L, n, svg, type View } from './paint.ts'
-import { HEMMED, VIEW, dress, mendPerson, personLayers, type PersonLayers, type PersonRecipe, type Spot } from './person.ts'
+import { HEMMED, VIEW, dress, heldPieces, mendPerson, personLayers, type PersonLayers, type PersonRecipe, type Spot } from './person.ts'
 import { slideOf, type Turn, type TurnPart } from './turn.ts'
 import { warpArt } from './warp.ts'
 
@@ -48,10 +48,19 @@ export function turnedLayers(recipe: PersonRecipe, { angle, move = {} }: Turn): 
   const bare = q.outfit === 'coi-tran'
   const cloth = bare ? q.skin : q.outfitColor
   const hold = (id: string, spot: Spot) => { const art = ownOf(q.own, id); return (art ? ownArt(art, ...art.colors) : id === 'khong' ? '' : HELD[id]!.draw(...HELD[id]!.colors)) + extra(spot) }
+  const held = [hold(q.holdLeft, 'tay-trai'), hold(q.holdRight, 'tay-phai')] as const
+  const armOf = (side: -1 | 1) => (side < 0
+    ? { m: { ...m, sh: b.sh * (1 - 0.3 * k) }, pose: POSES[q.armLeft]!, held: held[0], part: 'tayGan' as const, dx: 18 * k }
+    : { m: { ...m, sh: b.sh * (1 - 0.28 * k) }, pose: POSES[q.armRight]!, held: held[1], part: 'taySau' as const, dx: 16 * k })
   const arm = (side: -1 | 1) => {
-    const left = side < 0
-    const { behind, front } = drawArm({ ...m, sh: b.sh * (1 - (left ? 0.3 : 0.28) * k) }, side, POSES[left ? q.armLeft : q.armRight]!, outfit.sleeve, cloth, q.skin, hold(left ? q.holdLeft : q.holdRight, left ? 'tay-trai' : 'tay-phai'))
-    return to(left ? 'tayGan' : 'taySau', shift(behind + front, (left ? 18 : 16) * k))
+    const a = armOf(side)
+    const { behind, front } = drawArm(a.m, side, a.pose, outfit.sleeve, cloth, q.skin, a.held)
+    return to(a.part, shift(behind + front, a.dx))
+  }
+  const rigOf = (side: -1 | 1) => {
+    const a = armOf(side)
+    const [x, y] = move[a.part] ?? [0, 0]
+    return armRig(a.m, side, a.pose, Boolean(a.held), a.dx + x, y)
   }
   const shirt = outfit.lining && sided.has('outfit') ? body(outfit.lining(m, cloth)) + outfit.art(m, cloth, q.outfitTrim) : body(outfit.draw(m, cloth, q.outfitTrim))
   const over = to('than', ownOver ? (sided.has('over') ? onBody(ownOver.art) : body(onBody(ownOver.art))) : body(OVERS[q.over]!.draw(m, q.overColor, q.outfitTrim)))
@@ -62,13 +71,19 @@ export function turnedLayers(recipe: PersonRecipe, { angle, move = {} }: Turn): 
 
   const style = { skin: q.skin, hair: q.hairColor, eyes: q.eyes, brows: q.brows }
   const lowerColors = [bare ? q.lowerColor : q.outfitColor, bare || HEMMED.has(q.lower) ? q.outfitTrim : q.lowerColor] as const
-  const under = [
+  const behind = [
     back, shift(onBody(extra('lung')), -34 * k), trailing ? behindHead : '', onHead(to('mu', shift(bone(sheet(hat.back?.(q.hatColor, q.hatTrim, w))), -14 * k))),
-    arm(1), shift(SHOES[q.shoes]!.draw(m, q.shoesColor, q.skin), 22 * k), body(LOWERS[q.lower]!.draw(m, ...lowerColors, q.skin)),
-    shift(neck(b, q.skin), 6 * k), to('than', shirt), onTop ? '' : over, body(onBody(extra('than'))), arm(-1), onTop ? over : '',
+  ].join('')
+  const middle = [
+    shift(SHOES[q.shoes]!.draw(m, q.shoesColor, q.skin), 22 * k), body(LOWERS[q.lower]!.draw(m, ...lowerColors, q.skin)),
+    shift(neck(b, q.skin), 6 * k), to('than', shirt), onTop ? '' : over, body(onBody(extra('than'))),
+  ].join('')
+  const front = [
+    onTop ? over : '',
     trailing || (hair.up && hat.covers) ? '' : behindHead,
     onHead(bone(L(head.draw(q.skin))) + face(sheet(mark.under?.(q.skin))) + to('mieng', face(sheet(beard.under?.(q.hairColor)))) + to('mui', shift(face(L(NOSES[q.nose]!.draw(q.skin))), 16 * k))),
   ].join('')
+  const under = behind + arm(1) + middle + arm(-1) + front
   const top = onHead([
     to('mieng', face(sheet(beard.over?.(q.hairColor)))), face(sheet(mark.over?.(q.skin))), ownMark ? (sided.has('mark') ? ownMark.art : face(ownMark.art)) : '', face(extra('mat')),
     to('tai', shift(near(EARS[q.ears]!.draw(q.skin, w)), 70 * k)), to('toc', shift(near(sheet(hair.side?.(q.hairColor, q.hatTrim, w))), 34 * k)),
@@ -83,6 +98,10 @@ export function turnedLayers(recipe: PersonRecipe, { angle, move = {} }: Turn): 
     face: (mood, mouth) => onHead(to('mat', face(drawEyes(style, mood))) + to('mieng', face(MOODS[mood]![mouth]))),
     brows: (mood) => onHead(to('mat', face(drawBrows(style, mood)))),
     faceArea: { x: x0 + area.x * b.head, y: y0 + area.y * b.head, w: area.w * b.head, h: area.h * b.head },
+    rig: () => ({
+      back: behind, middle, front, pieces: { ...armPieces(m, outfit.sleeve, cloth, q.skin), ...heldPieces(held) },
+      body: { cx: CX + (b.lean ?? 0) * 0.6 + 40 * k * b.head, chin: b.top - 60, head: b.head, turned: true, arms: [rigOf(-1), rigOf(1)] },
+    }),
   }
 }
 

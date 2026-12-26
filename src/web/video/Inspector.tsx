@@ -3,11 +3,14 @@ import { imageKey, isTurned, placeOf } from '../../shared/draw.ts'
 import { FX, FX_GROUPS, FX_NAMES, FX_TEXT, isFx, isPlaced, isTransition, type FxGroup, type FxName } from '../../shared/fx.ts'
 import { EFFECTS, type EffectName } from '../../shared/motion.ts'
 import type { Sound, SoundsView } from '../../shared/sound.ts'
-import { clipEnd, sceneSeconds, type Clip, type ClipFields, type Overlap, type Place, type Timeline } from '../../shared/timeline.ts'
+import type { GestureUse } from '../../shared/paper/gesture.ts'
+import { clipEnd, layoutTimes, sceneSeconds, type Clip, type ClipFields, type Overlap, type Place, type Timeline } from '../../shared/timeline.ts'
 import type { VideoAssets } from '../../shared/voice.ts'
 import type { Act, Data } from '../App.tsx'
 import { api, media } from '../api.ts'
 import { NewSound, SoundCard, useSoundSearch } from '../sounds.tsx'
+import { NumberInput } from '../NumberInput.tsx'
+import { GestureOptions, useGestures } from '../paper/Gestures.tsx'
 import { TurnOptions, recipeOf } from '../paper/Turns.tsx'
 import { DEFAULT_TURN } from '../../shared/paper/turn.ts'
 import { addClip, findClip, fxFields, isSounding, lookOf, opposite, placeClip, turnPatches, type LookTo, setClip, unlockClip, type Make } from './edits.ts'
@@ -87,6 +90,9 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
           ? <select aria-label="Kiểu quay" value={clip.turn ?? DEFAULT_TURN} onChange={(e) => { const style = e.target.value; save((t) => turnPatches(t, clip.id, lookOf(clip), style)) }}><TurnOptions inUse={clip.turn} /></select>
           : <p className="dim">Hình ComfyUI vốn vẽ hơi quay sang phải, nên chỉ lật trái phải.</p>)}
       </>)}
+      {clip.track === 'actor' && !tall && field('gestures', 'Cử chỉ của tay', kit
+        ? <Gestures clip={clip} now={() => player.time - layoutTimes(timeline)[timeline.scenes.indexOf(scene)]!.start - clip.start} save={(gestures) => set({ gestures })} />
+        : <p className="dim">Hình ComfyUI có tay dính liền nên không cử động được.</p>)}
       {clip.track === 'caption' && field('text', 'Lời hiện trên màn hình', <TextInput value={clip.text ?? ''} save={(text) => set({ text })} />)}
       {clip.track === 'caption' && field('size', 'Cỡ chữ', <Slider value={clip.size ?? 1} min={0.3} max={3} save={(v) => set({ size: v })} />)}
       {isSounding(clip) && field('volume', 'Âm lượng', <Slider value={clip.volume ?? 1} min={0} max={2} save={(v) => set({ volume: v })} />)}
@@ -140,6 +146,32 @@ function Effects({ clip, save }: { clip: Clip; save: (effects: Clip['effects']) 
   )
 }
 
+function Gestures({ clip, now, save }: { clip: Clip; now: () => number; save: (gestures: GestureUse[]) => void }) {
+  const all = clip.gestures ?? []
+  const { nameOf, loops } = useGestures()
+  const change = (i: number, next: Partial<GestureUse>) => save(all.map((g, j) => (j === i ? { ...g, ...next } : g)))
+  return (
+    <>
+      {all.map((g, i) => (
+        <div key={i} className="effect">
+          <b>{nameOf(g.id)}</b><button aria-label={`Bỏ ${nameOf(g.id)}`} onClick={() => save(all.filter((_, j) => j !== i))}>Bỏ</button>
+          <label>Từ<NumberInput value={g.start} step={0.1} min={0} save={(start) => change(i, { start })} /></label>
+          <label>Dài (0: vừa đủ)<NumberInput value={g.duration} step={0.1} min={0} save={(duration) => change(i, { duration })} /></label>
+        </div>
+      ))}
+      <select aria-label="Thêm cử chỉ" value="" onChange={(e) => {
+        // Đầu phát đang ở trong khối thì cử chỉ bắt đầu từ đó.
+        const head = now()
+        const start = head > 0 && head < clip.duration - 0.2 ? Math.round(head * 100) / 100 : 0
+        save([...all, { id: e.target.value, start, duration: loops(e.target.value) ? Math.min(2, clip.duration - start) : 0 }])
+      }}>
+        <option value="" disabled>Thêm cử chỉ</option>
+        <GestureOptions />
+      </select>
+    </>
+  )
+}
+
 function Nothing({ timeline, overlaps, sounds, onSounds, act, save, player, select, size, dropped, onDropped }: InspectorProps) {
   const tall = size.height > size.width
   const { found, box } = useSoundSearch('video', sounds)
@@ -168,17 +200,6 @@ function Nothing({ timeline, overlaps, sounds, onSounds, act, save, player, sele
   )
 }
 
-const shown = (v: number) => String(Math.round(v * 100) / 100)
-/** Lưu khi rời ô hoặc nhấn Enter, để mỗi lần sửa là một bước hoàn tác. */
-function NumberInput({ value, save, step, min, max }: { value: number; save: (v: number) => void; step: number; min?: number; max?: number }) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const done = () => {
-    const v = Number(draft)
-    if (draft !== null && draft.trim() !== '' && Number.isFinite(v) && draft !== shown(value)) save(Math.max(min ?? -Infinity, Math.min(max ?? Infinity, v)))
-    setDraft(null)
-  }
-  return <input type="number" step={step} min={min} max={max} value={draft ?? shown(value)} onChange={(e) => setDraft(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done() }} />
-}
 function TextInput({ value, save }: { value: string; save: (v: string) => void }) {
   const [draft, setDraft] = useState<string | null>(null)
   return <textarea rows={3} value={draft ?? value} onChange={(e) => setDraft(e.target.value)} onBlur={() => {

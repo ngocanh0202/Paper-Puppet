@@ -4,6 +4,8 @@ import { NARRATOR } from './episode.ts'
 import { FX, SIGN_TEXT, isFx, isPast, isPlaced, isTransition, type FxName } from './fx.ts'
 import { nameKey } from './names.ts'
 import type { Context2D, Layers, Sprite } from './sprite.ts'
+import type { Gesture } from './paper/gesture.ts'
+import { armsAt, drawPuppet as drawRig, type Puppet } from './puppet.ts'
 import { FRONT, clipEnd, layoutTimes, type Clip, type Effect, type Place, type Timeline, type TimelineScene } from './timeline.ts'
 import { MOUTH_FPS } from './voice.ts'
 
@@ -16,6 +18,10 @@ export interface Images { get(key: string): Sprite | undefined }
 export interface FrameInput {
   timeline: Timeline
   images: Images
+  /** Bộ rối theo `puppetKey`. Chưa có thì người đó dùng hình liền, tay đứng yên. */
+  puppets?: Record<string, Puppet>
+  /** Cử chỉ tự tạo, theo id. */
+  gestures?: Record<string, Gesture>
   /** Khung miệng của bản thu đang dùng, theo id câu. */
   mouths: Record<string, string>
   /** Tên hiển thị của nhân vật, theo slug. */
@@ -33,12 +39,17 @@ export function imageKey(clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn
   if (clip.track === 'prop') return `prop:${nameKey(clip.ref ?? '')}`
   return clip.track === 'actor' ? `actor:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}:${mouth}` : null
 }
+/** Khóa của bộ rối tay rời, chỉ có ở người đang có cử chỉ. */
+export const puppetKey = (clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn' | 'gestures'>): string | null =>
+  (clip.track === 'actor' && clip.gestures?.length ? `puppet:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}` : null)
+/** Nền và tờ mảnh rối thì dán nguyên; người và đạo cụ thì cắt viền, thêm bóng. */
+export const isCutout = (key: string) => !key.startsWith('bg:') && !key.startsWith('puppet:')
 /** Hình có bị lật ngang không. Người đang quay mặt thì theo hướng nhìn, còn lại theo nút lật. */
 export const isFlipped = (clip: Pick<Clip, 'track' | 'turn' | 'face'>, { flip }: Pick<Place, 'flip'>) => (isTurned(clip) ? clip.face === 'trai' : flip)
 /** Hình nhìn thẳng của cùng biểu cảm, dùng tạm khi hình quay chưa có. */
 export const frontKey = (key: string) => (key.startsWith('actor:') ? key.replace(/@[^:]*/, '') : key)
 export const imageKeys = ({ scenes }: Pick<Timeline, 'scenes'>): string[] => [...new Set(scenes.flatMap((s) =>
-  s.clips.flatMap((c) => (c.track === 'actor' ? [imageKey(c)!, imageKey(c, 'open')!] : imageKey(c) ?? []))))]
+  s.clips.flatMap((c) => (c.track === 'actor' ? [imageKey(c)!, imageKey(c, 'open')!, ...(puppetKey(c) ? [puppetKey(c)!] : [])] : imageKey(c) ?? []))))]
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const easeOut = (p: number) => 1 - (1 - p) ** 3
@@ -330,6 +341,7 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
   ctx.restore()
 }
 
+const PUPPET_PAGE = 40
 function drawPuppet(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number): void {
   const { width, height, images, draft, names } = input
   const { dx, dy, scale, rotate, alpha, spin } = effectAt(clip.effects, t, clip.duration)
@@ -339,10 +351,38 @@ function drawPuppet(ctx: Context2D, clip: Clip, scene: TimelineScene, input: Fra
   if (!sprite && !draft) throw missing(clip, names)
   const place = placeOf(clip, scene, input)
   const h = place.scale * scale * height
-  ctx.save()
+  const stand = (on: Context2D) => {
+    on.save()
+    on.translate((place.x + dx) * width, (place.y + dy) * height)
+    on.rotate(((place.rotate + rotate) * Math.PI) / 180)
+  }
+  const key = puppetKey(clip)
+  const puppet = key ? input.puppets?.[key] : undefined
+  const sheet = puppet && images.get(key!)
+  if (sprite && puppet && sheet) {
+    const { box } = sprite
+    const k = h / box.h
+    const pad = (sprite.width - puppet.width) / 2
+    // Đang mờ dần thì ráp xong trên tờ phụ rồi mới dán, để không nhìn xuyên qua các mảnh.
+    const page = alpha < 1 ? input.layer(PUPPET_PAGE, width, height) : null
+    const on = page ? page.getContext('2d')! : ctx
+    stand(on)
+    on.scale((isFlipped(clip, place) ? -k : k) * spin, k)
+    // Đặt trùng khít với hình liền, nên cỡ và chỗ đứng không đổi.
+    on.translate(pad - (box.x + box.w / 2) - puppet.view.x * puppet.scale, pad - (box.y + box.h) - puppet.view.y * puppet.scale)
+    on.scale(puppet.scale, puppet.scale)
+    drawRig(on, sheet, puppet, armsAt(puppet, clip.gestures!, input.gestures, t, clip.duration), open)
+    on.restore()
+    if (page) {
+      ctx.save()
+      ctx.globalAlpha = alpha
+      ctx.drawImage(page as unknown as CanvasImageSource, 0, 0, width, height)
+      ctx.restore()
+    }
+    return
+  }
+  stand(ctx)
   ctx.globalAlpha = alpha
-  ctx.translate((place.x + dx) * width, (place.y + dy) * height)
-  ctx.rotate(((place.rotate + rotate) * Math.PI) / 180)
   if (sprite) {
     const { box } = sprite
     const k = h / box.h

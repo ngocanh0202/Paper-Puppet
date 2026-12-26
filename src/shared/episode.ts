@@ -90,6 +90,8 @@ export const SceneActorSchema = z.object({
   look: z.enum(LOOKS).optional(),
   /** Kiểu quay mặt khi nhìn sang bên. */
   turn: z.string().optional(),
+  /** Cử chỉ của tay, làm từ câu đầu của người này. Không có thì người đang nói tự khua tay nhẹ; `khong` là đứng yên tay. */
+  gesture: z.string().optional(),
 })
 export type SceneActor = z.infer<typeof SceneActorSchema>
 /** Tiếng động của cảnh. Không có `lineId` là đầu cảnh; `at: 'end'` là ngay khi đọc xong câu. */

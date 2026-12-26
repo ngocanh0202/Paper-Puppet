@@ -10,6 +10,7 @@ import { FRONT } from '../shared/timeline.ts'
 import type { AssetStatus } from '../shared/schema.ts'
 import { mutate } from './assets.ts'
 import type { CharacterService } from './characters.ts'
+import type { DrawLine } from './drawLine.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { drawPair, drawPerson } from './paper.ts'
 import type { PartService } from './parts.ts'
@@ -27,29 +28,7 @@ type Pair = { closed: string; open: string }
 
 /** Kiểu quay mặt: có sẵn và tự tạo, và hình quay của từng nhân vật, vẽ khi video cần tới. */
 export class TurnService {
-  constructor(private readonly store: Store, private readonly characters: CharacterService, private readonly parts: PartService) {}
-
-  private readonly drawing = new Map<string, Promise<void>>()
-  /** Mở một tập lớn lần đầu cần hàng chục hình: vẽ lần lượt để trang không bị đứng, việc có người chờ thì làm trước. */
-  private readonly line: { place: string; run: () => Promise<void> }[] = []
-  private busy = false
-
-  private queued(place: string, work: () => Promise<void>): Promise<void> {
-    return new Promise((done, fail) => {
-      this.line.push({ place, run: () => work().then(done, fail) })
-      void this.next()
-    })
-  }
-  private async next(): Promise<void> {
-    if (this.busy) return
-    this.busy = true
-    for (let job = this.line.shift(); job; job = this.line.shift()) await job.run()
-    this.busy = false
-  }
-  private hurry(place: string): void {
-    const at = this.line.findIndex((j) => j.place === place)
-    if (at > 0) this.line.unshift(...this.line.splice(at, 1))
-  }
+  constructor(private readonly store: Store, private readonly characters: CharacterService, private readonly parts: PartService, private readonly line: DrawLine) {}
 
   async view(): Promise<OwnTurnsView> {
     const { rev, turns } = await this.read()
@@ -89,9 +68,9 @@ export class TurnService {
     if (!turn) throw new NotFoundError(`Không có kiểu quay "${id}"`)
     let recipe = MANNEQUIN
     if (character !== undefined) {
-      const found = await this.characters.paperRecipe(character)
+      const found = await this.recipeOf(character)
       if (!found) throw new InvalidError('Nhân vật này chưa có hình gốc lắp từ bộ khung giấy. Bỏ trống character để xem trên người mẫu')
-      recipe = await this.dressed(found)
+      recipe = found
     }
     return { image: await this.picture(turn, recipe, mood) }
   }
@@ -122,29 +101,18 @@ export class TurnService {
    * hoặc khi chưa vẽ xong mà không chờ (`wait`): khi đó dùng tạm hình nhìn thẳng.
    */
   async files(who: string, expression: string, id: string, wait: boolean): Promise<Pair | undefined> {
-    const [turn, found] = await Promise.all([this.known(id), this.characters.paperRecipe(who, expression)])
-    if (!turn || !found) return undefined
-    const recipe = await this.dressed(found)
+    const [turn, recipe] = await Promise.all([this.known(id), this.recipeOf(who, expression)])
+    if (!turn || !recipe) return undefined
     const key = createHash('sha256').update(JSON.stringify([ENGINE, recipe, expression, turn])).digest('hex').slice(0, 24)
     const file = (mouth: string) => `library/characters/${who}/turned/${key}.${mouth}.png`
     const pair = { closed: file('closed'), open: file('open') }
     const have = await this.store.list(`library/characters/${who}/turned`)
     if (have.includes(`${key}.closed.png`) && have.includes(`${key}.open.png`)) return pair
-    const place = `${who}/${key}`
-    let made = this.drawing.get(place)
-    if (!made) {
-      made = this.queued(place, () => this.draw(recipe, expression, turn, pair)).finally(() => this.drawing.delete(place))
-      this.drawing.set(place, made)
-      // Trang không chờ: lỗi sẽ hiện ra ở lần xuất hoặc chụp khung, là lúc có người chờ.
-      made.catch(() => {})
-    }
-    if (!wait) return undefined
-    this.hurry(place)
-    await made.catch((e) => {
+    await this.line.draw(pair.closed, () => this.draw(recipe, expression, turn, pair), wait).catch((e) => {
       if (e instanceof ArtError) throw new InvalidError(`Không vẽ được hình quay mặt của nhân vật "${who}". ${e.message}`)
       throw e
     })
-    return pair
+    return wait ? pair : undefined
   }
 
   private async draw(recipe: PersonRecipe, mood: string, turn: Turn, pair: Pair): Promise<void> {
@@ -153,6 +121,12 @@ export class TurnService {
       // Lần trước tắt máy giữa chừng thì một trong hai file đã có, và nó giống hệt.
       await this.store.saveMedia(pair[mouth], pictures[mouth].cutout).catch((e) => { if (e.code !== 'EEXIST') throw e })
     }
+  }
+
+  /** Công thức để vẽ lại một nhân vật, hoặc một biểu cảm đã duyệt của họ. Không có khi hình không lắp từ bộ khung. */
+  async recipeOf(who: string, expression?: string): Promise<PersonRecipe | undefined> {
+    const found = await this.characters.paperRecipe(who, expression)
+    return found && this.dressed(found)
   }
 
   /** Công thức giữ bản vẽ của lúc lắp hình; hình nhìn từ bên có thể được thêm về sau nên lấy bản mới nhất trong kho. */

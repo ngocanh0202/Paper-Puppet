@@ -87,6 +87,16 @@ Nhân vật lắp từ bộ khung giấy quay mặt được mà không phải v
 
 Nhân vật vẽ bằng ComfyUI vốn đã hơi quay sang phải nên chỉ lật trái phải. Tập đã dựng từ trước thì bấm cập nhật timeline để mọi người nhìn vào nhau; chỗ bạn đã chỉnh vẫn giữ.
 
+### Cử động tay
+
+Nhân vật lắp từ bộ khung giấy có tay bẻ được ở vai, khuỷu và cổ tay. Người đang nói tự khua tay nhẹ, không phải làm gì.
+
+- **Chọn cử chỉ cho một người trong cảnh:** ở bước *Cảnh* (*Sửa cảnh*), ô *Cử chỉ*: vẫy chào, chỉ tay, chém, vuốt râu, vỗ tay... hoặc *Đứng yên tay*.
+- **Chỉnh giờ:** bấm vào nhân vật ở tab **Dựng video**, phần *Cử chỉ của tay*. Thêm bao nhiêu cử chỉ cũng được; đặt lúc bắt đầu và độ dài.
+- **Tạo cử chỉ của bạn:** tab **Kho** → *Cử chỉ*. Chọn một mốc, kéo bàn tay hoặc khuỷu tới dáng muốn có, thêm mốc sau rồi bấm *Diễn thử*. Muốn nhanh thì bấm *Tạo cử chỉ mới từ đây* ở một cử chỉ có sẵn. Một cử chỉ dùng được cho mọi nhân vật ở mọi tập. Agent cũng tạo được, bạn duyệt rồi mới dùng.
+
+Nhân vật vẽ bằng ComfyUI có tay dính liền trong ảnh nên không cử động tay được. Tập đã dựng từ trước thì bấm cập nhật timeline để người nói bắt đầu khua tay; chỗ bạn đã chỉnh vẫn giữ.
+
 ### Làm nháp rồi đổi sang ComfyUI
 
 Dựng cả tập bằng bộ khung giấy cho nhanh, ưng nội dung rồi mới vẽ bản đẹp:

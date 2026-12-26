@@ -34,9 +34,9 @@ interface Task { slug: string; render: Render; input: WorkerInput; voices: Recor
 
 const linesOf = (t: Timeline) => new Set(t.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'voice').map((c) => c.ref)))
 /** Chỉ tính hình và giọng mà timeline này thật sự dùng. */
-function basisOf(timeline: Timeline, { images, voices, sounds }: VideoAssets): string {
+function basisOf(timeline: Timeline, { images, voices, sounds, gestures }: VideoAssets): string {
   const pick = (all: Record<string, string>, keys: Iterable<string | undefined>) => [...keys].map((k) => all[k ?? ''] ?? null)
-  return hash([timeline.scenes, pick(images, imageKeys(timeline)), pick(voices, linesOf(timeline)), pick(sounds, timeline.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'sound').map((c) => c.ref)))])
+  return hash([timeline.scenes, pick(images, imageKeys(timeline)), pick(voices, linesOf(timeline)), pick(sounds, timeline.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'sound').map((c) => c.ref))), ...(Object.keys(gestures).length ? [gestures] : [])])
 }
 
 /** Âm thanh kéo dài qua các cảnh của short, nhưng thuộc về một cảnh đứng trước không được chọn. */
@@ -114,7 +114,7 @@ export class RenderService {
     const absolute = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([k, f]) => [k, this.store.mediaPath(f)]))
     this.tasks.push({
       slug, render, voices: absolute(assets.voices), sounds: absolute(assets.sounds), abort: new AbortController(), saving: Promise.resolve(), threads: speed.threads ?? THREADS, chunkSeconds: speed.chunkSeconds ?? CHUNK_SECONDS,
-      input: { timeline, files: absolute(assets.images), mouths: assets.mouths, names: assets.names, width, height, draft },
+      input: { timeline, files: absolute(assets.images), mouths: assets.mouths, names: assets.names, puppets: assets.puppets, gestures: assets.gestures, width, height, draft },
     })
     const saved = structuredClone(render)
     this.wake()

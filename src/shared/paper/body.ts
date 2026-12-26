@@ -1,3 +1,4 @@
+import { reach, type ArmRig, type Hand } from './gesture.ts'
 import { GOLD, INK, L, RIM, e, limb, line, n, p, r, shade, type Part } from './paint.ts'
 
 const C = 420
@@ -105,35 +106,43 @@ export const BACKS: Record<string, Part & { draw: Draw }> = {
 }
 
 /** Tay tính từ vai, x dương là hướng ra ngoài. `behind`: tay khuất sau lưng. */
-export interface Pose extends Part { elbow: [number, number]; hand: [number, number]; behind?: true; point?: 'up' | 'out'; tilt?: number }
+export interface Pose extends Part { elbow: [number, number]; hand: [number, number]; behind?: true; point?: 'up' | 'out'; tilt?: number; /** Tay rảnh, khua thoải mái khi nói. */ loose?: true }
 export const POSES: Record<string, Pose> = {
-  buong: { name: 'Buông xuôi', words: 'arms down|relaxed', elbow: [40, 112], hand: [44, 226] },
+  buong: { name: 'Buông xuôi', words: 'arms down|relaxed', elbow: [40, 112], hand: [44, 226], loose: true },
   'chong-nanh': { name: 'Chống nạnh', words: 'hand on hip|hands on hips|chong nanh|arrogant|proud|boss', elbow: [112, 104], hand: [18, 196] },
   'gio-cao': { name: 'Giơ cao', words: 'raised|gio cao|cheer|charge|xung phong|victory', elbow: [104, 24], hand: [112, -128], tilt: 10 },
-  'chi-troi': { name: 'Chỉ lên trời', words: 'pointing up|chi troi|explaining|genius|lecture', elbow: [104, 66], hand: [112, -58], point: 'up' },
-  'chi-ngang': { name: 'Chỉ sang bên', words: 'pointing|chi ngang|order|command|accuse|ra lenh', elbow: [92, 56], hand: [186, 6], point: 'out' },
+  'chi-troi': { name: 'Chỉ lên trời', words: 'pointing up|chi troi|explaining|genius|lecture', elbow: [104, 66], hand: [112, -58], point: 'up', loose: true },
+  'chi-ngang': { name: 'Chỉ sang bên', words: 'pointing|chi ngang|order|command|accuse|ra lenh', elbow: [92, 56], hand: [186, 6], point: 'out', loose: true },
   'cam-truoc': { name: 'Cầm trước ngực', words: 'holding|cam truoc|hold', elbow: [62, 112], hand: [-42, 122], tilt: -8 },
   'cam-ngang': { name: 'Đưa đồ ra bên', words: 'holding spear|cam giao|staff|lean|guard|linh canh', elbow: [66, 104], hand: [136, 120] },
-  'xoe-tay': { name: 'Xòe tay nhún vai', words: 'shrug|xoe tay|confused|who knows', elbow: [64, 124], hand: [156, 62] },
+  'xoe-tay': { name: 'Xòe tay nhún vai', words: 'shrug|xoe tay|confused|who knows', elbow: [64, 124], hand: [156, 62], loose: true },
   'om-bung': { name: 'Ôm bụng', words: 'holding belly|om bung|laugh|hungry|full', elbow: [82, 132], hand: [-30, 198] },
   'chap-tay': { name: 'Chắp tay', words: 'praying|clasped|chap tay|respectful|cung kính', elbow: [52, 146], hand: [-112, 128] },
   'sau-lung': { name: 'Giấu sau lưng', words: 'behind back|sau lung|hiding|guilty|shy', elbow: [66, 112], hand: [-10, 190], behind: true },
 }
 
-export interface ArmParts { behind: string; front: string }
-export function drawArm(m: Build, side: -1 | 1, pose: Pose, sleeve: Outfit['sleeve'], cloth: string, skin: string, item: string): ArmParts {
+const reachOf = (m: Build) => Math.min(1.12, Math.max(0.72, (m.belt - m.top) / 210))
+/** Vai, khuỷu, bàn tay của một dáng tay, theo dáng người. */
+function armPoints(m: Build, side: -1 | 1, pose: Pose): [number, number][] {
   const k = m.arm ?? 1
   const from: [number, number] = [C + side * (m.sh - 24), m.top + 44]
-  const reach = Math.min(1.12, Math.max(0.72, (m.belt - m.top) / 210))
+  const reach = reachOf(m)
   // Tay thu vào trong phải chạm đúng giữa thân, dù vai rộng hay hẹp.
   const spread = (v: number) => (v < 0 ? v * Math.max(0.55, (m.sh - 24) / 118) : v)
   const to = ([x, y]: [number, number]): [number, number] => [from[0] + side * spread(x) * (x > 0 ? Math.max(0.85, k) : 1), from[1] + y * reach]
-  const [mid, hand] = [to(pose.elbow), to(pose.hand)]
-  const points: [number, number][] = [from, mid, hand]
+  return [from, to(pose.elbow), to(pose.hand)]
+}
+const sleeveWidths = (k: number): Record<Outfit['sleeve'], [number, number, number]> => ({ gon: [48 * k, 43 * k, 35 * k], rong: [48 * k, 56 * k, 74 * k], ngan: [52 * k, 50 * k, 46 * k], tran: [0, 0, 0] })
+const palmSize = (k: number) => 34 * (0.7 + k * 0.3)
+
+export interface ArmParts { behind: string; front: string }
+export function drawArm(m: Build, side: -1 | 1, pose: Pose, sleeve: Outfit['sleeve'], cloth: string, skin: string, item: string): ArmParts {
+  const k = m.arm ?? 1
+  const points = armPoints(m, side, pose)
+  const hand = points[2]!
   const bare = limb(points, [34 * k, 29 * k, 24 * k], skin)
-  const widths: Record<Outfit['sleeve'], [number, number, number]> = { gon: [48 * k, 43 * k, 35 * k], rong: [48 * k, 56 * k, 74 * k], ngan: [52 * k, 50 * k, 46 * k], tran: [0, 0, 0] }
-  const cover = sleeve === 'tran' ? '' : L(limb(points, widths[sleeve], cloth, sleeve === 'ngan' ? 0.42 : sleeve === 'rong' ? 0.86 : 0.93))
-  const size = 34 * (0.7 + k * 0.3)
+  const cover = sleeve === 'tran' ? '' : L(limb(points, sleeveWidths(k)[sleeve], cloth, sleeve === 'ngan' ? 0.42 : sleeve === 'rong' ? 0.86 : 0.93))
+  const size = palmSize(k)
   const finger = pose.point === 'up' ? p(`M${n(hand[0] - side * 33)} ${n(hand[1] - 2)} l${side * 3} -78 q${side * 12} -13 ${side * 23} 1 l${side * 1} 68 Z`, skin) : pose.point === 'out' ? p(`M${n(hand[0] + side * 14)} ${n(hand[1] - 15)} l${side * 56} 2 q14 12 0 24 l${side * -58} 1 Z`, skin) : ''
   // Ngón trỏ nằm ở mép bàn tay, ba ngón còn lại gập, để không bị nhìn nhầm.
   const folded = pose.point === 'up' ? line([-2, 9, 20].map((x) => `M${n(hand[0] + side * x)} ${n(hand[1] - 20)} v22`).join(' '), shade(skin, -0.28), 4) : ''
@@ -141,6 +150,41 @@ export function drawArm(m: Build, side: -1 | 1, pose: Pose, sleeve: Outfit['slee
   const held = item ? `<g transform="translate(${n(hand[0])} ${n(hand[1])}) rotate(${side * (pose.tilt ?? 0)})">${item}</g>` : ''
   const arm = `${L(bare)}${cover}`
   return pose.behind ? { behind: arm + palm + held, front: '' } : { behind: '', front: arm + held + palm }
+}
+
+/** Vai, độ dài hai khúc tay và dáng gốc, để ráp tay rời lúc dựng video. `dx`, `dy` là chỗ vai đã dời khi quay mặt. */
+export function armRig(m: Build, side: -1 | 1, pose: Pose, holds: boolean, dx = 0, dy = 0): ArmRig {
+  const [from, mid, hand] = armPoints(m, side, pose) as [[number, number], [number, number], [number, number]]
+  const bone = (m.arm ?? 1) * Math.max(0.9, reachOf(m))
+  const [upper, fore] = [122 * bone, 118 * bone]
+  const out = (a: [number, number], b: [number, number]) => Math.atan2(side * (b[0] - a[0]), b[1] - a[1])
+  const bend = Math.sin(out(mid, hand) - out(from, mid)) >= 0 ? 'up' : 'down'
+  return {
+    x: from[0] + dx, y: from[1] + dy, upper, fore,
+    rest: { ...reach(upper, fore, side * (hand[0] - from[0]), hand[1] - from[1], bend), hand: pose.point ? 'chi' : 'nam', item: pose.tilt ?? 0, behind: Boolean(pose.behind), holds, loose: Boolean(pose.loose) },
+  }
+}
+/** Một khúc tay thẳng: khớp ở gốc tọa độ, đầu kia ở (0, len). Hai đầu tròn để gập kiểu nào cũng kín. */
+const bone = (len: number, a: number, b: number, fill: string) => p(`M${n(-a)} 0 A${n(a)} ${n(a)} 0 0 1 ${n(a)} 0 L${n(b)} ${n(len)} A${n(b)} ${n(b)} 0 0 1 ${n(-b)} ${n(len)} Z`, fill)
+export type ArmPiece = 'upper' | 'fore' | Hand
+/** Các mảnh tay rời. Bàn tay hướng xuống, gốc là cổ tay. Bóng để lúc ráp mới vẽ, vì mảnh giấy còn xoay. */
+export function armPieces(m: Build, sleeve: Outfit['sleeve'], cloth: string, skin: string): Record<ArmPiece, string> {
+  const k = m.arm ?? 1
+  const { upper, fore } = armRig(m, 1, POSES.buong!, false)
+  const [a, b, c] = sleeveWidths(k)[sleeve]
+  const size = palmSize(k)
+  const cuff = (end: number, curve: number) => p(`M${n(-b)} 0 A${n(b)} ${n(b)} 0 0 1 ${n(b)} 0 L${n(c)} ${n(fore * end)} Q0 ${n(fore * (end + curve))} ${n(-c)} ${n(fore * end)} Z`, cloth)
+  const ball = (rim: number) => e(0, 0, n1(size), n1(size * 0.95), skin, rim)
+  const fold = (xs: number[]) => line(xs.map((x) => `M${x} 9 v16`).join(' '), shade(skin, -0.28), 4)
+  const fingers = [-24, -8, 8, 24].map((x, i) => p(`M${x - 9} 10 L${n(x * 1.35 - 8)} ${[52, 62, 60, 48][i]} q8 12 16 0 L${x + 9} 10 Z`, skin, 6)).join('')
+  const grown = (s: string) => `<g transform="scale(${n(size / 34)})">${s}</g>`
+  return {
+    upper: sleeve === 'tran' ? bone(upper, 34 * k, 29 * k, skin) : sleeve === 'ngan' ? bone(upper, 33 * k, 29 * k, skin) + bone(upper * 0.76, a, b, cloth) : bone(upper, a, b, cloth),
+    fore: bone(fore, 29 * k, 24 * k, skin) + (sleeve === 'gon' ? cuff(0.86, 0.02) : sleeve === 'rong' ? cuff(0.8, 0.12) : ''),
+    nam: ball(8) + fold([-12, 2, 15]),
+    xoe: grown(p('M-20 -8 L-54 14 q-6 16 12 16 L-14 16 Z', skin, 6) + fingers) + ball(0),
+    chi: grown(p('M-9 8 L-8 80 q10 14 20 0 L13 8 Z', skin, 7)) + ball(8) + fold([-16]),
+  }
 }
 
 /** Cổ áo và cổ người. */

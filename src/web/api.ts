@@ -1,5 +1,6 @@
 import type { Look, BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView, StoryPoint, StoryReviewsView } from '../shared/episode.ts'
 import type { AssetStatus, Character, FaceBox, ImageAsset, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
+import type { OwnGesture, OwnGesturesView } from '../shared/paper/gesture.ts'
 import type { OwnTurn, OwnTurnsView } from '../shared/paper/turn.ts'
 import type { OwnPart, OwnPartsView } from '../shared/paper/own.ts'
 import type { RenderCheck, RenderView } from '../shared/render.ts'
@@ -44,6 +45,7 @@ const onBeat = (d: EpisodeDetail, id: string, action: string, body: object = {})
 const onScenes = (d: EpisodeDetail, id: string, action: string, body: object = {}) =>
   call<BoardView>(episode(d.episode.slug, `/board/${id}/${action}`), { ...body, rev: d.board.rev })
 
+export type GestureInput = Pick<OwnGesture, 'name' | 'frames' | 'loop' | 'item' | 'empty'>
 export const api = {
   settings: () => call<SettingsView>('/api/settings'),
   saveSettings: (s: SettingsView, patch: Partial<Pick<SettingsView, 'theme' | 'comfyUrl' | 'voiceUrl' | 'resultsDir'>>) => call<SettingsView>('/api/settings', { ...patch, rev: s.rev }),
@@ -122,6 +124,11 @@ export const api = {
   reviewTurn: (id: string, status: AssetStatus, rev: number) => call<OwnTurnsView>(`/api/turns/${encodeURIComponent(id)}/review`, { status, rev }),
   editTurn: (id: string, change: Partial<Pick<OwnTurn, 'name' | 'angle' | 'move'>>, rev: number) => call<OwnTurnsView>(`/api/turns/${encodeURIComponent(id)}/edit`, { ...change, rev }),
   removeTurn: (id: string, rev: number) => call<OwnTurnsView>(`/api/turns/${encodeURIComponent(id)}/remove`, { rev }),
+  gestures: () => call<OwnGesturesView>('/api/gestures'),
+  addGesture: (gesture: GestureInput) => call<{ gesture: OwnGesture }>('/api/gestures', gesture),
+  reviewGesture: (id: string, status: AssetStatus, rev: number) => call<OwnGesturesView>(`/api/gestures/${encodeURIComponent(id)}/review`, { status, rev }),
+  editGesture: (id: string, change: Partial<GestureInput>, rev: number) => call<OwnGesturesView>(`/api/gestures/${encodeURIComponent(id)}/edit`, { ...change, rev }),
+  removeGesture: (id: string, rev: number) => call<OwnGesturesView>(`/api/gestures/${encodeURIComponent(id)}/remove`, { rev }),
   sounds: () => call<SoundsView>('/api/sounds'),
   addSound: (file: Blob, about: Required<SoundAbout>) => call<SoundsView>(`/api/sounds?${new URLSearchParams(about)}`, file),
   editSound: (id: string, change: Partial<SoundAbout>, rev: number) => call<SoundsView>(`/api/sounds/${encodeURIComponent(id)}/edit`, { ...change, rev }),

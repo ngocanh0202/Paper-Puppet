@@ -57,7 +57,7 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 - **Giữ trái phải:** hai phe đối đầu thì mỗi phe một bên suốt cả tập, để người xem không lạc.
 - **Hướng mặt kể ai đang nghe ai.** Mặc định mọi người nhìn vào nhau. Cho một người `look: "thang"` khi họ nói với khán giả hay đơ ra vì câu vừa nghe; quay lưng về phía người kia khi giận hoặc giấu chuyện. Quay phắt (`spin`) đúng một lần, ngay chữ gây sốc.
 - **Đứng yên cũng là một lựa chọn.** Mọi thứ đang nhún nhảy mà một người đứng im thì mắt nhìn vào người đó.
-- Hình là giấy cắt: chỉ trượt, nhún, rung, nghiêng, phóng to, và các hiệu ứng ở mục dưới. Đánh nhau thì kể bằng rung, tiếng va và cắt nhanh, đừng tả động tác tay chân.
+- Hình là giấy cắt: trượt, nhún, rung, nghiêng, phóng to, cử chỉ của tay (`gesture`, xem `list_gestures`) và các hiệu ứng ở mục dưới. Đánh nhau thì kể bằng `chem`, rung, tiếng va và cắt nhanh; chân không bước được. Người nói đã tự khua tay, nên cử chỉ riêng để dành cho lúc cần: ra lệnh, chối, đắc ý. Cảnh nào cũng vung tay thì chỗ gây cười hết nổi.
 
 Ghi ý đồ vào `motion` và `action` của cảnh để lúc dựng còn nhớ. Cỡ cảnh đặt bằng `edit_timeline` sau khi dựng nháp, xem lại bằng `view_frame`.
 

@@ -1,5 +1,6 @@
-import { drawFrame, imageKey, imageKeys, isTurned, scenesNear } from '../shared/draw.ts'
+import { drawFrame, imageKey, imageKeys, isTurned, puppetKey, scenesNear } from '../shared/draw.ts'
 import { nameKey } from '../shared/names.ts'
+import type { Puppet } from '../shared/puppet.ts'
 import { forShort, type Timeline } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
 import { contextOf, layers, loadSprites, newCanvas } from './canvas.ts'
@@ -12,13 +13,14 @@ import type { ShortService } from './shorts.ts'
 import type { SoundService } from './sounds.ts'
 import type { Store } from './store.ts'
 import type { TimelineService } from './timeline.ts'
+import type { GestureService } from './gestures.ts'
 import type { TurnService } from './turns.ts'
 import type { VoiceService } from './voice.ts'
 
 export class FrameService {
   constructor(
     private readonly store: Store, private readonly script: ScriptService, private readonly characters: CharacterService,
-    private readonly library: LibraryService, private readonly voice: VoiceService, private readonly timelines: TimelineService, private readonly shorts: ShortService, private readonly sounds: SoundService, private readonly turns: TurnService,
+    private readonly library: LibraryService, private readonly voice: VoiceService, private readonly timelines: TimelineService, private readonly shorts: ShortService, private readonly sounds: SoundService, private readonly turns: TurnService, private readonly gestures: GestureService,
   ) {}
 
   /** Timeline đang lưu, hoặc phần của nó thuộc một bản short. */
@@ -52,6 +54,16 @@ export class FrameService {
       const files = await this.turns.files(c.ref!, c.expression!, c.turn!, wait)
       for (const mouth of ['closed', 'open'] as const) images[imageKey(c, mouth)!] = files?.[mouth] ?? images[imageKey({ ...c, turn: undefined }, mouth)!]!
     }))
+    const acting = new Map(cut.scenes.flatMap((s) => s.clips).filter((c) => puppetKey(c) && images[imageKey(c)!]).map((c) => [puppetKey(c)!, c]))
+    const puppets: Record<string, Puppet> = {}
+    await Promise.all([...acting].map(async ([key, c]) => {
+      const made = await this.gestures.puppet(c.ref!, c.expression!, isTurned(c) ? c.turn : undefined, wait)
+      if (!made) return
+      images[key] = made.file
+      puppets[key] = made.puppet
+    }))
+    const used = new Set(cut.scenes.flatMap((s) => s.clips.flatMap((c) => c.gestures?.map((g) => g.id) ?? [])))
+    const gestures = Object.fromEntries(Object.entries(await this.gestures.all()).filter(([id]) => used.has(id)))
     const missing = new Map<string, string>()
     for (const clip of cut.scenes.flatMap((s) => s.clips)) {
       const key = imageKey(clip)
@@ -64,7 +76,7 @@ export class FrameService {
       return take ? [[l.lineId, take] as const] : []
     })
     return {
-      names, images, missing: [...new Set(missing.values())],
+      names, images, puppets, gestures, missing: [...new Set(missing.values())],
       mouths: Object.fromEntries(takes.map(([id, t]) => [id, t.mouth])), voices: Object.fromEntries(takes.map(([id, t]) => [id, t.file])), 
       sounds: Object.fromEntries(sounds.map((s) => [s.id, s.file])),
     }
@@ -81,7 +93,7 @@ export class FrameService {
     const files = Object.fromEntries(Object.entries(assets.images).map(([k, f]) => [k, this.store.mediaPath(f)]))
     const images = await loadSprites(files, imageKeys({ scenes: near }))
     const canvas = newCanvas(width, height)
-    drawFrame(contextOf(canvas), { timeline, images, mouths: assets.mouths, names: assets.names, width, height, draft: true, layer: layers() }, at)
+    drawFrame(contextOf(canvas), { timeline, images, mouths: assets.mouths, names: assets.names, puppets: assets.puppets, gestures: assets.gestures, width, height, draft: true, layer: layers() }, at)
     return canvas.encode('png')
   }
 }

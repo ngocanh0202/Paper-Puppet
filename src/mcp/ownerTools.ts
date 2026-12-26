@@ -16,7 +16,7 @@ Làm thay chủ kênh. Bạn có đủ công cụ để làm mọi việc trên 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập')
 const Beat = Id.describe('id của ý')
-const Rev = z.number().int().describe('rev của bản bạn vừa đọc: get_episode đúng phần đang sửa, get_character, list_styles, get_voice, get_timeline, list_sounds, list_my_parts, list_turns hoặc get_settings')
+const Rev = z.number().int().describe('rev của bản bạn vừa đọc: get_episode đúng phần đang sửa, get_character, list_styles, get_voice, get_timeline, list_sounds, list_my_parts, list_turns, list_gestures hoặc get_settings')
 export const OwnerSaid = z.string().trim().min(1).describe('Chép nguyên văn câu chủ kênh đã nói để giao đúng việc này')
 
 /** Công cụ cho đường dẫn OWNER_ONLY: `to` trả về đường dẫn và nội dung gửi đi. */
@@ -94,6 +94,14 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void 
     id: Id, name: z.string().optional(), angle: z.number().optional(), move: z.record(z.string(), z.array(z.number())).optional(),
   }, ({ id: turn, name, angle, move }) => [`/api/turns/${id(turn)}/edit`, { name, angle, move }])
   owner('remove_turn', 'Bỏ một kiểu quay tự tạo khỏi danh sách. Cảnh đang dùng nó vẫn giữ nguyên hình.', { id: Id }, ({ id: turn }) => [`/api/turns/${id(turn)}/remove`, {}])
+
+  owner('review_gesture', 'Duyệt hoặc loại một cử chỉ tự tạo. Duyệt thì chọn được cho cảnh và timeline; cảnh đang dùng cử chỉ bị loại vẫn giữ nguyên.', {
+    id: Id, status: AssetStatusSchema,
+  }, ({ id: gesture, status }) => [`/api/gestures/${id(gesture)}/review`, { status }])
+  owner('edit_gesture', 'Sửa tên, các mốc hoặc cách làm của một cử chỉ tự tạo. Mọi cảnh đang dùng nó đổi theo. frames gửi lên thay cả frames cũ, cách ghi như add_gesture. Cử chỉ có sẵn thì không sửa được: add_gesture một cử chỉ mới.', {
+    id: Id, name: z.string().optional(), frames: z.array(z.record(z.string(), z.unknown())).optional(), loop: z.boolean().optional(), item: z.boolean().optional(), empty: z.boolean().optional(),
+  }, ({ id: gesture, name, frames, loop, item, empty }) => [`/api/gestures/${id(gesture)}/edit`, { name, frames, loop, item, empty }])
+  owner('remove_gesture', 'Bỏ một cử chỉ tự tạo khỏi danh sách. Cảnh đang dùng nó vẫn giữ nguyên.', { id: Id }, ({ id: gesture }) => [`/api/gestures/${id(gesture)}/remove`, {}])
 
   owner('pick_style_image', 'Chọn hình đại diện cho một nhân vật mẫu của style, trước khi khóa style.', {
     id: Id.describe('id của style'), sample: Id, assetId: Id,

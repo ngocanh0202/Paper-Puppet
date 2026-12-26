@@ -1,4 +1,4 @@
-import { FONT, drawFrame, frontKey, imageKeys } from '../../shared/draw.ts'
+import { FONT, drawFrame, frontKey, isCutout, imageKeys } from '../../shared/draw.ts'
 import { soundKey, soundParts, type SoundPart } from '../../shared/mix.ts'
 import { cutoutSprite, flatSprite, layersOf, type CanvasLike, type Context2D, type Sprite } from '../../shared/sprite.ts'
 import { layoutTimes, totalSeconds, type Timeline } from '../../shared/timeline.ts'
@@ -175,7 +175,7 @@ export class Player {
     const t = this.time
     this.preload(input, t)
     const { timeline, assets, width, height } = input
-    drawFrame(this.canvas.getContext('2d') as unknown as Context2D, { timeline, images: this.images, mouths: assets.mouths, names: assets.names, width, height, draft: true, layer }, t)
+    drawFrame(this.canvas.getContext('2d') as unknown as Context2D, { timeline, images: this.images, mouths: assets.mouths, names: assets.names, puppets: assets.puppets, gestures: assets.gestures, width, height, draft: true, layer }, t)
     for (const tick of this.ticks) tick(t, this.playing)
   }
 
@@ -187,7 +187,7 @@ export class Player {
       const file = fileOf(assets, key)
       if (!file || this.sprites.has(file) || this.loading.has(file)) continue
       this.loading.add(file)
-      loadSprite(media(file), !key.startsWith('bg:')).then((sprite) => {
+      loadSprite(media(file), isCutout(key)).then((sprite) => {
         this.sprites.set(file, sprite)
         if (!this.playing) this.draw()
       }, () => {}).finally(() => this.loading.delete(file))

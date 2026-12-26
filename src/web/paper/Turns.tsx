@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useRef, useState } from 'react'
 import { MANNEQUIN } from '../../shared/paper/look.ts'
 import type { PersonRecipe } from '../../shared/paper/person.ts'
 import { ANGLE, DEFAULT_TURN, MAX_MOVE, TURNS, TURN_PARTS, type OwnTurn, type OwnTurnsView, type Turn, type TurnPart } from '../../shared/paper/turn.ts'
@@ -7,7 +7,7 @@ import type { Character } from '../../shared/schema.ts'
 import type { Act } from '../App.tsx'
 import { api } from '../api.ts'
 import { useLive } from '../useLive.ts'
-import { keepTurn } from './keep.ts'
+import { keepTurn, saveOver } from './keep.ts'
 import { SOFT, picture } from './picture.ts'
 import './paper.css'
 
@@ -106,13 +106,18 @@ const FRESH = { name: '', turn: TURNS[DEFAULT_TURN]!.turn }
 export function TurnLibrary({ act, characters, moods }: { act: Act; characters: Character[]; moods: Moods }) {
   const { value, put } = useLive(() => api.turns(), 3000, [])
   // Đổi `n` là mở lại khung chỉnh với giá trị mới.
-  const [open, setOpen] = useState<{ n: number; id?: string; rev?: number; name: string; turn: Turn }>({ n: 0, ...FRESH })
+  const [open, setOpen] = useState<{ n: number; id?: string; name: string; turn: Turn }>({ n: 0, ...FRESH })
+  /** Kiểu đang sửa như lúc mở ra, để biết có ai sửa nó trong lúc đó. */
+  const opened = useRef<object>({})
   const [busy, setBusy] = useState(false)
   if (!value) return null
-  const start = (from: { id?: string; rev?: number; name: string; turn: Turn }) => setOpen({ n: open.n + 1, ...from })
+  const start = (from: { id?: string; name: string; turn: Turn }) => {
+    opened.current = { name: from.name, ...from.turn }
+    setOpen({ n: open.n + 1, ...from })
+  }
   const save = async (turn: { name: string; angle: number; move: NonNullable<Turn['move']> }) => {
     setBusy(true)
-    if (await act(async () => put(open.id ? await api.editTurn(open.id, turn, open.rev!) : await keepTurn(turn, api)))) start(FRESH)
+    if (await act(async () => put(open.id ? await saveOver(opened.current, { view: api.turns, find: (v) => v.turns.find((t) => t.id === open.id), send: (rev) => api.editTurn(open.id!, turn, rev) }) : await keepTurn(turn, api)))) start(FRESH)
     setBusy(false)
   }
   return (
@@ -122,7 +127,7 @@ export function TurnLibrary({ act, characters, moods }: { act: Act; characters: 
       <Editor key={open.n} start={open} characters={characters} moods={moods} busy={busy} save={save} cancel={open.id ? () => start(FRESH) : undefined} />
       <h2>Kiểu đang có</h2>
       <div className="partgrid">
-        {value.turns.toReversed().map((t) => <Card key={t.id} turn={t} rev={value.rev} act={act} onTurns={put} edit={() => start({ id: t.id, rev: value.rev, name: t.name, turn: { angle: t.angle, move: t.move } })} />)}
+        {value.turns.toReversed().map((t) => <Card key={t.id} turn={t} rev={value.rev} act={act} onTurns={put} edit={() => start({ id: t.id, name: t.name, turn: { angle: t.angle, move: t.move } })} />)}
         {Object.entries(TURNS).map(([id, { name, turn }]) => (
           <figure key={id} className="partcard turncard">
             <Face turn={turn} name={name} />

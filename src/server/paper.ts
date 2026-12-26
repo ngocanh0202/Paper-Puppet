@@ -9,6 +9,7 @@ import { OwnsSchema, type Owns } from '../shared/paper/own.ts'
 import { GRAIN, hash, svg } from '../shared/paper/paint.ts'
 import type { Turn } from '../shared/paper/turn.ts'
 import { layersFor } from '../shared/paper/turned.ts'
+import { puppetParts, type Puppet } from '../shared/puppet.ts'
 import type { FaceBox, ImageAsset, ItemKind } from '../shared/schema.ts'
 import { InvalidError } from './errors.ts'
 import { paperGrain } from './grain.ts'
@@ -120,6 +121,48 @@ export async function drawPerson(recipe: PersonRecipe, mood = 'tinh-bo', mouth: 
 export async function drawPair(recipe: PersonRecipe, mood: string, turn?: Turn) {
   const [closed, open] = await Promise.all((['closed', 'open'] as const).map((mouth) => drawPerson(recipe, mood, mouth, turn)))
   return { closed: closed!.picture, open: open!.picture }
+}
+
+/** Chừa giữa các mảnh trên tờ, để phóng to thu nhỏ không lấy nhầm màu của mảnh bên cạnh. */
+const GUTTER = 4
+const SHEET_WIDTH = 2048
+/** Bộ rối của một biểu cảm: thân thiếu tay và các mảnh tay, xếp chung một tờ. Các mảnh thân dùng cùng khung nhìn với hình liền nên khớp từng điểm ảnh. */
+export async function drawPuppetSheet(recipe: PersonRecipe, mood: string, turn?: Turn): Promise<{ sheet: Buffer; puppet: Puppet }> {
+  const layers = layersFor(recipe, turn)
+  const { view } = layers
+  const { body, parts } = puppetParts(layers, mood)
+  const scale = SIZE.width / view.w
+  const cuts = (await Promise.all(parts.map(async ({ name, art, at }) => {
+    const raw = await paperGrain(await renderRaw(svg(view, SIZE.width, SIZE.height, art, null)), view, SIZE.width, SIZE.height, GRAIN.person)
+    const box = boxOf(raw, SIZE)
+    if (!box) return []
+    const input = await sharp(raw, { raw: { ...SIZE, channels: 4 } }).extract(box).raw().toBuffer()
+    return [{ name, input, ...box, x: view.x + box.left / scale - at[0], y: view.y + box.top / scale - at[1] }]
+  }))).flat().sort((a, b) => b.height - a.height)
+  const placed: Puppet['pieces'] = {}
+  let [left, top, shelf] = [0, 0, 0]
+  const layersOnSheet = cuts.map(({ name, input, width, height, x, y }) => {
+    if (left && left + width > SHEET_WIDTH) [left, top, shelf] = [0, top + shelf + GUTTER, 0]
+    placed[name] = [left, top, width, height, x, y]
+    const layer = { input, raw: { width, height, channels: 4 as const }, left, top }
+    left += width + GUTTER
+    shelf = Math.max(shelf, height)
+    return layer
+  })
+  const sheet = await sharp({ create: { width: SHEET_WIDTH, height: top + shelf, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layersOnSheet).png().toBuffer()
+  return { sheet, puppet: { rev: 0, view: { x: view.x, y: view.y }, width: SIZE.width, scale, body, pieces: placed } }
+}
+/** Khung bao của phần có hình. */
+function boxOf(raw: Buffer, { width, height }: Size): { left: number; top: number; width: number; height: number } | null {
+  let [left, top, right, bottom] = [width, height, -1, -1]
+  for (let y = 0, i = 3; y < height; y++) {
+    for (let x = 0; x < width; x++, i += 4) {
+      if (raw[i]! < 3) continue
+      left = Math.min(left, x); right = Math.max(right, x)
+      top = Math.min(top, y); bottom = y
+    }
+  }
+  return right < 0 ? null : { left, top, width: right - left + 1, height: bottom - top + 1 }
 }
 
 export const drawScene = async (recipe: SceneRecipe): Promise<{ picture: Picture; notes: string[] }> => {

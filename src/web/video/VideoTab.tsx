@@ -123,7 +123,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   const split = () => {
     if (!found || !timeline || !player) return
     const at = player.time - layoutTimes(timeline)[timeline.scenes.indexOf(found.scene)]!.start
-    void save((t) => splitClip(t, chosen!, at))
+    void save((t) => splitClip(t, chosen!, at, assets?.gestures))
   }
   useKeys((e) => {
     const key = e.key.toLowerCase()

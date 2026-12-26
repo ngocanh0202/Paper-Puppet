@@ -11,6 +11,7 @@ import { InvalidError, NotFoundError } from './errors.ts'
 import { hash, newId, type ScriptService } from './script.ts'
 import { ConflictError, type Store } from './store.ts'
 import { DEFAULT_TURN } from '../shared/paper/turn.ts'
+import { checkGesture, type GestureService } from './gestures.ts'
 import { checkTurn, type TurnService } from './turns.ts'
 import type { SoundService } from './sounds.ts'
 import type { StoryboardService } from './storyboard.ts'
@@ -39,7 +40,7 @@ interface Draft { scenes: TimelineScene[]; basis: string; pause: number; unplace
 export class TimelineService {
   constructor(
     private readonly store: Store, private readonly script: ScriptService,
-    private readonly board: StoryboardService, private readonly voice: VoiceService, private readonly sounds: SoundService, private readonly turns: TurnService,
+    private readonly board: StoryboardService, private readonly voice: VoiceService, private readonly sounds: SoundService, private readonly turns: TurnService, private readonly gestures: GestureService,
   ) {}
 
   async get(slug: string): Promise<TimelineView | null> {
@@ -64,14 +65,18 @@ export class TimelineService {
   }
 
   async edit(slug: string, patches: ClipPatch[], rev: number, by: EditedBy): Promise<TimelineView> {
-    const usable = await this.turns.usable()
+    const [usable, gestures] = await Promise.all([this.turns.usable(), this.gestures.usable()])
     return this.change(slug, rev, (doc, draft) => {
       if (!patches.length) throw new InvalidError('Chưa có gì để sửa')
       const ids = new Set(patches.map((p) => p.sceneId))
       const pick = () => structuredClone(doc.scenes.filter((s) => ids.has(s.id)))
       const before = pick()
       const inUse = new Set(doc.scenes.flatMap((s) => s.clips.map((c) => c.turn)))
-      for (const patch of patches) checkTurn(patch.set?.turn, usable, inUse, true)
+      const moving = new Set(doc.scenes.flatMap((s) => s.clips.flatMap((c) => c.gestures?.map((g) => g.id) ?? [])))
+      for (const patch of patches) {
+        checkTurn(patch.set?.turn, usable, inUse, true)
+        for (const { id } of patch.set?.gestures ?? []) checkGesture(id, gestures, moving)
+      }
       for (const patch of patches) apply(doc, patch, by, draft.takes)
       const next = patches.some((p) => p.unlock?.length) ? merge(doc, draft) : { ...doc, scenes: doc.scenes.map((s) => (ids.has(s.id) ? arrange(s, doc.pause) : s)) }
       const after = structuredClone(next.scenes.filter((s) => ids.has(s.id)))
@@ -104,8 +109,9 @@ export class TimelineService {
 
   /** Bản nháp dựng hoàn toàn từ kịch bản, cảnh và giọng. Cùng đầu vào thì luôn ra cùng kết quả. */
   private async draft(slug: string): Promise<Draft> {
-    const [script, board, voice, sounds] = await Promise.all([this.script.get(slug), this.board.get(slug), this.voice.get(slug), this.sounds.all()])
-    return script ? draftOf(script, board, voice, sounds) : { scenes: [], basis: hash([]), pause: 0, unplaced: 0, takes: new Map() }
+    const [script, board, voice, sounds, gestures, own] = await Promise.all([this.script.get(slug), this.board.get(slug), this.voice.get(slug), this.sounds.all(), this.gestures.usable(), this.gestures.all()])
+    const loops = (id: string) => Boolean(gestures[id]?.loop ?? own[id]?.loop)
+    return script ? draftOf(script, board, voice, sounds, loops) : { scenes: [], basis: hash([]), pause: 0, unplaced: 0, takes: new Map() }
   }
 
   private async archive(slug: string, doc: Doc): Promise<void> {
@@ -138,7 +144,7 @@ function view({ undo, redo, ...timeline }: Doc, { basis, unplaced, takes }: Draf
 const isEdited = ({ clips, removed, locked, kept }: TimelineScene) =>
   removed.length + locked.length + kept.length > 0 || clips.some((c) => !c.auto || c.locked.length > 0 || c.kept.length > 0)
 
-function draftOf(script: ScriptView, board: BoardView, voice: VoiceView, sounds: Sound[]): Draft {
+function draftOf(script: ScriptView, board: BoardView, voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean): Draft {
   const pause = voice.pauseSeconds
   const placed = new Set<string>()
   let before: string[] = []
@@ -146,7 +152,7 @@ function draftOf(script: ScriptView, board: BoardView, voice: VoiceView, sounds:
     const drawn = board.beats.find((b) => b.beatId === beat.id)?.current?.scenes ?? []
     return drawn.map((s, i) => {
       s.lineIds.forEach((id) => placed.add(id))
-      const scene = draftScene(s, beat.id, voice, sounds, before, i === drawn.length - 1 ? LAST_TAIL : TAIL)
+      const scene = draftScene(s, beat.id, voice, sounds, loops, before, i === drawn.length - 1 ? LAST_TAIL : TAIL)
       before = s.actors.map((a) => a.character)
       return arrange(scene, pause)
     })
@@ -182,7 +188,7 @@ function facing({ character, look }: SceneActor, x: number, others: number[]): '
   return Math.abs(aim) < 0.01 ? 'thang' : aim > 0 ? 'phai' : 'trai'
 }
 
-function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Sound[], before: string[], tail: number): TimelineScene {
+function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean, before: string[], tail: number): TimelineScene {
   const clips: Clip[] = []
   const used = new Set<string>()
   const add = (track: Track, ref: string, extra: Partial<Clip> = {}, key = ref) => {
@@ -205,7 +211,7 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const x = stands[i]!
     const look = facing(actor, x, stands.filter((_, k) => k !== i))
     const effects: Effect[] = before.includes(character) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
-    add('actor', character, { expression, ...(look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), place: place(x, 0.95, 0.72, position === 'right'), layer: 20 + i, effects })
+    add('actor', character, { expression, ...(look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture) } }), place: place(x, 0.95, 0.72, position === 'right'), layer: 20 + i, effects })
   }
   // Câu đã bị bỏ khỏi kịch bản thì bỏ qua.
   const lines = scene.lineIds.flatMap((id) => voice.lines.find((l) => l.lineId === id) ?? []).filter((l) => l.seconds > 0)
