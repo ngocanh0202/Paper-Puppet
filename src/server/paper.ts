@@ -127,8 +127,18 @@ export function planPerson(about: string, { recipe = {}, seed }: PaperRequest, o
   const score = (r: PersonRecipe) => others.filter((o) => tooAlike(r, o).length).length * 100 + Math.max(0, ...mine.map((m) => likeness(r, m)))
   return tries.map((r) => ({ r, score: score(r) })).reduce((best, t) => (t.score < best.score ? t : best)).r
 }
-export function planItem(kind: ItemKind, item: { name: string; description: string }, { recipe = {}, seed }: PaperRequest, from?: object): SceneRecipe | PropRecipe {
-  if (kind === 'background') return readScene(SceneShape.parse(recipe) as SceneInput, (from as SceneRecipe | undefined) ?? suggestScene(`${item.name}. ${item.description}`, variant(item.name, seed)))
+/** `mine` là các phương án đã vẽ của cùng món này, để hình mới không trùng. */
+export function planItem(kind: ItemKind, item: { name: string; description: string }, { recipe = {}, seed }: PaperRequest, from?: object, mine: SceneRecipe[] = []): SceneRecipe | PropRecipe {
+  if (kind === 'background') {
+    const wanted = SceneShape.parse(recipe) as SceneInput
+    if (from) return readScene(wanted, from as SceneRecipe)
+    const plan = (n: number) => readScene(wanted, suggestScene(`${item.name}. ${item.description}`, variant(item.name, n)))
+    if (seed !== undefined) return plan(seed)
+    const look = (q: SceneRecipe) => sceneSvg(q, SCENE_VIEW.w, SCENE_VIEW.h)
+    const seen = new Set(mine.map(look))
+    const tries = Array.from({ length: VARIETY }, (_, i) => plan(mine.length + i))
+    return tries.find((q) => !seen.has(look(q))) ?? tries[0]!
+  }
   const wanted: PropRecipe = PropShape.parse(recipe)
   // Có hình tự vẽ mà không nêu món có sẵn thì chỉ lấy hình tự vẽ.
   return readProp(from ? { ...from, ...wanted } : { ...(wanted.svg ? {} : suggestProp(item.name, item.description)), ...wanted })

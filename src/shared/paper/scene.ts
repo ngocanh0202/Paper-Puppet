@@ -91,7 +91,7 @@ export const GROUNDS: Record<string, Land> = {
 const boards = (color: string, y = 540) => L(r(-40, y, W + 80, 300, color)) + L(line(`M-40 ${y + 60} H${W + 40} M-40 ${y + 136} H${W + 40} M200 ${y} V${y + 60} M620 ${y} V${y + 60} M1040 ${y} V${y + 60} M400 ${y + 60} V${y + 136} M860 ${y + 60} V${y + 136} M180 ${y + 136} V${H + 20} M700 ${y + 136} V${H + 20} M1160 ${y + 136} V${H + 20}`, shade(color, -0.25), 6))
 const pillar = (x: number, c: string, w = 62) => L(r(x - w / 2, -30, w, 590, c)) + L(r(x - w * 0.75, 530, w * 1.5, 34, shade(c, -0.3), 6))
 const windowAt = (x: number, y: number, w: number, h: number, [far, , near]: Sky['tones'], frame: string) => L(r(x, y, w, h, frame)) + L(r(x + 14, y + 14, w - 28, h - 28, far, 0)) + L(p(`M${x + 14} ${y + h - 50} Q${x + w * 0.3} ${y + h - 96} ${x + w * 0.55} ${y + h - 54} T${x + w - 14} ${y + h - 62} V${y + h - 14} H${x + 14} Z`, shade(near, -0.25), 0)) + L(line(`M${x + w / 2} ${y + 10} V${y + h - 10} M${x + 10} ${y + h / 2} H${x + w - 10}`, frame, 11))
-export const ROOMS: Record<string, Part & { draw: (sky: Sky) => string }> = {
+export const ROOMS: Record<string, Part & { draw: (sky: Sky, next: () => number) => string }> = {
   khong: { name: 'Ngoài trời', words: '', draw: () => '' },
   'cung-dien': { name: 'Trong cung điện', words: 'trong cung|phu tiet do su|phu quan|cong duong|dinh than|chinh dien|throne room|palace hall|dai dien|ngai vua|trieu dinh|cung vua|noi cung', draw: () => L(r(-40, -40, W + 80, 620, '#a8402f', 0)) + L(...[160, 400, 640, 880, 1120].map((x) => p(`M${x} 90 L${x + 52} 150 L${x} 210 L${x - 52} 150 Z M${x} 300 L${x + 52} 360 L${x} 420 L${x - 52} 360 Z`, '#bf5440', 0))) + L(p(`M-40 -40 H${W + 40} V60 Q${W * 0.86} 116 ${W * 0.75} 60 Q${W * 0.625} 116 ${W * 0.5} 60 Q${W * 0.375} 116 ${W * 0.25} 60 Q${W * 0.125} 116 -40 60 Z`, COLORS['vang-kim']!)) + boards('#8f5a3a') + L(p(`M470 552 H874 L1010 ${H + 30} H334 Z`, '#7d1f26'), p(`M500 552 H844 L966 ${H + 30} H378 Z`, '#c43a3c', 0)) + [130, 390, 954, 1214].map((x) => pillar(x, '#7d1f26')).join('') + L(...[130, 390, 954, 1214].map((x) => p(`M${x - 34} 130 Q${x} 160 ${x + 34} 130 V168 Q${x} 198 ${x - 34} 168 Z`, COLORS['vang-kim']!, 5))) },
   'leu-tuong': { name: 'Trong lều tướng', words: 'trong leu|leu tuong|leu chi huy|leu cua tuong|inside tent|war tent|command tent|truong tuong', draw: () => L(p(`M-40 -40 H${W + 40} V600 H-40 Z`, '#d2b47e', 0)) + L(...[-3, -2, -1, 0, 1, 2, 3].map((i) => line(`M${W / 2} -60 Q${W / 2 + i * 130} 180 ${W / 2 + i * 236} 560`, '#b8955c', 9))) + L(p('M430 560 Q520 240 672 130 Q824 240 914 560 Z', '#8fae9a'), p('M430 560 Q520 240 672 130 Q560 330 540 560 Z M914 560 Q824 240 672 130 Q784 330 804 560 Z', '#e2caa0')) + boards('#b98a5a', 556) + pillar(230, '#7a5235', 38) + pillar(1114, '#7a5235', 38) },
@@ -102,11 +102,61 @@ export const ROOMS: Record<string, Part & { draw: (sky: Sky) => string }> = {
   'thu-phong': { name: 'Thư phòng', words: 'thu phong|thu vien|library|study|lop hoc|classroom|truong lang|phong sach', draw: (s) => L(r(-40, -40, W + 80, 620, '#c9b58e', 0)) + windowAt(560, 110, 250, 250, s.tones, '#7a5235') + L(r(70, 60, 380, 490, '#7a5235'), r(900, 60, 380, 490, '#7a5235')) + L(...[84, 914].flatMap((x) => [80, 200, 320, 440].flatMap((y, j) => [r(x, y, 352, 96, '#4a3226', 0), ...Array.from({ length: 10 }, (_, i) => r(x + 10 + i * 34, y + 14 + ((i * 7 + j * 5) % 4) * 6, 28, 82 - ((i * 7 + j * 5) % 4) * 6, ['#c43a3c', '#2c3f66', '#e0ab3f', '#5f8f4e', '#6b4a7d', '#b98a5a'][(i + j * 2) % 6]!, 3))]))) + boards('#96663c') },
   'boong-thuyen': { name: 'Trên boong thuyền', words: 'boong thuyen|boong tau|tren thuyen|tren tau|khoang thuyen|ship deck|on deck|on board|aboard', draw: ({ tones: [a, b, c] }) => L(r(-40, -40, W + 80, 500, a, 0)) + L(p(`M-40 130 Q300 80 700 130 T${W + 40} 120 V470 H-40 Z`, b, 5)) + L(p(`M-40 260 Q300 216 700 260 T${W + 40} 250 V470 H-40 Z`, c, 5)) + L(wave(350, 6, 46, 0, '#6ba5a8')) + L(wave(404, 8, 56, 1.4, '#4d8f99'))
     + L(p('M700 -40 Q960 40 1130 -40 V250 Q960 330 716 250 Z', '#c43a3c'), line('M708 60 Q930 124 1130 56 M712 156 Q930 226 1130 152', '#8f2529', 8)) + L(r(660, -60, 46, 640, '#7a5235')) + boards('#a5743f', 540) + L(...Array.from({ length: 12 }, (_, i) => r(40 + i * 118, 430, 24, 120, '#8a5d3a', 6))) + L(r(-40, 408, W + 80, 36, '#7a4c2e')) },
-  'ban-do-lon': { name: 'Tấm bản đồ lớn', words: 'ban do giay|tam ban do|ban do|map background|big map|parchment map', draw: () => L(r(-40, -40, W + 80, 900, '#7a5235', 0)) + L(p(`M50 60 L700 36 L${W - 50} 66 L${W - 66} 420 L${W - 44} 730 L640 752 L56 726 L74 400 Z`, '#ecd9ac')) + L(p('M80 520 Q300 420 520 500 T940 440 T1316 500 L1320 600 Q1120 540 940 560 T520 610 T80 640 Z', '#8fbcb8', 5)) + L(...[[200, 260, 1], [310, 230, 1.3], [430, 270, 0.9], [980, 250, 1.2], [1110, 280, 0.9]].map(([x, y, k]) => at(x!, y!, k!, p('M-60 50 L0 -60 L60 50 Z', '#93a37a', 6))))
-    + L(line('M250 380 q60 -30 110 6 M470 370 q70 40 150 0 M700 340 q70 -40 140 6', '#c43a3c', 10), line('M900 330 l44 44 M944 330 l-44 44', '#c43a3c', 12)) + L(...Array.from({ length: 7 }, (_, i) => p(`M${620 + i * 34} 540 l10 -40 l10 40 Z`, '#8a5d3a', 3))) + L(e(1210, 640, 52, 52, '#d9c39a', 6), p('M1210 594 L1224 640 L1210 686 L1196 640 Z', '#c43a3c', 0)) },
+  'ban-do-lon': { name: 'Tấm bản đồ lớn', words: 'ban do giay|tam ban do|ban do|map background|big map|parchment map', draw: (_, next) => {
+    // Sông chảy ngang, chéo lên hoặc chéo xuống; núi, đường hành quân và la bàn tránh dòng sông.
+    const lean = [0, -90, 90][Math.floor(next() * 3)]!
+    const y = 470 + next() * 60
+    const river = (x: number) => y + (lean * (x - 698)) / 618
+    const count = 5 + Math.floor(next() * 3)
+    const hills = Array.from({ length: count }, (_, i) => {
+      const x = 190 + ((i + next() * 0.6) * 960) / count
+      return at(x, Math.min(300, river(x) - 170) - next() * 90, 0.8 + next() * 0.6, p('M-60 50 L0 -60 L60 50 Z', '#93a37a', 6))
+    })
+    const start = 200 + next() * 240
+    const march = (x: number) => river(x) - 95
+    const target = start + 500 + next() * 160
+    const stakes = start + 120 + next() * 380
+    const compass = lean > 0 ? 190 : 1190
+    return L(r(-40, -40, W + 80, 900, '#7a5235', 0)) + L(p(`M50 60 L700 36 L${W - 50} 66 L${W - 66} 420 L${W - 44} 730 L640 752 L56 726 L74 400 Z`, '#ecd9ac'))
+      + L(p(`M80 ${river(80)} Q300 ${river(300) - 80} 520 ${river(520)} T940 ${river(940)} T1284 ${river(1284)} L1290 ${river(1284) + 105} Q1120 ${river(1120) + 60} 940 ${river(940) + 95} T520 ${river(520) + 110} T80 ${river(80) + 110} Z`, '#8fbcb8', 5)) + L(...hills)
+      + L(line([0, 1, 2].map((i) => { const x = start + i * 165; return `M${x} ${march(x)} q55 -34 110 ${(march(x + 110) - march(x)).toFixed(1)}` }).join(' '), '#c43a3c', 10), line(`M${target - 22} ${march(target) - 22} l44 44 m0 -44 l-44 44`, '#c43a3c', 12))
+      + L(...Array.from({ length: 7 }, (_, i) => p(`M${stakes + i * 34} ${river(stakes + i * 34) + 62} l10 -40 l10 40 Z`, '#8a5d3a', 3)))
+      + at(compass, 655, 1, L(e(0, 0, 52, 52, '#d9c39a', 6), p('M0 -46 L14 0 L0 46 L-14 0 Z', '#c43a3c', 0)))
+  } },
   'giay-tron': { name: 'Nền giấy trơn', words: 'nen giay|nen tron|nen trong|plain background|plain paper|blank', draw: ({ tones: [, b, c] }) => L(r(-40, -40, W + 80, 900, b, 0)) + L(p(`M-40 566 Q340 536 700 562 T${W + 40} 552 V${H + 40} H-40 Z`, c)) },
   'giay-toi': { name: 'Nền giấy tối, có vệt đèn', words: 'nen giay toi|nen toi|vet den|den roi|spotlight|dark background|san khau|stage', draw: () => L(r(-40, -40, W + 80, 900, '#2e2a33', 0)) + L(p(`M-40 580 Q340 550 700 576 T${W + 40} 566 V${H + 40} H-40 Z`, '#3d3843', 4)) + L(p('M560 -40 H820 L1080 650 H300 Z', '#5b5148', 0)) + L(e(690, 650, 392, 72, '#d9c39a', 0)) + L(p('M560 -60 H820 L780 46 H600 Z', '#4b4f5c', 5)) },
   'van-phong': { name: 'Văn phòng', words: 'van phong|office|phong hop|meeting room|cong ty|company', modern: true, draw: () => L(r(-40, -40, W + 80, 620, '#c9d3d3', 0)) + L(r(120, 80, 520, 300, '#7b8791'), r(136, 96, 488, 268, '#a9d3dc', 0)) + L(...[150, 230, 320, 410, 500, 570].map((x, i) => r(x, 364 - 90 - ((i * 53) % 130), 62, 90 + ((i * 53) % 130), i % 2 ? '#7b8791' : '#95a3ad', 0)), line('M380 90 V370', '#7b8791', 13)) + L(r(790, 100, 420, 250, RIM), line('M840 300 L920 230 L1000 260 L1140 150', '#c43a3c', 10), line('M830 320 H1170 M830 320 V140', '#4b4f5c', 6)) + L(r(-40, 548, W + 80, 260, '#8d95a5')) },
+}
+
+/** Màu khác của từng phòng: [màu gốc, màu thay]. Cách đầu tiên luôn là màu gốc. */
+const LOOKS: Record<string, [string, string][][]> = {
+  'cung-dien': [[['#a8402f', '#2f6b66'], ['#bf5440', '#43857c']], [['#a8402f', '#b8893a'], ['#bf5440', '#cda253'], ['#e0ab3f', '#a8402f']], [['#a8402f', '#3a4a73'], ['#bf5440', '#50628c']]],
+  'leu-tuong': [[['#d2b47e', '#b9553f'], ['#b8955c', '#94402f'], ['#e2caa0', '#d98a6c']], [['#d2b47e', '#7f8f6a'], ['#b8955c', '#66764f'], ['#e2caa0', '#a9b68c']], [['#d2b47e', '#6f8396'], ['#b8955c', '#586b7d'], ['#e2caa0', '#9db0be']]],
+  'nha-go': [[['#c9975f', '#a8794a'], ['#ad7c48', '#8c6239'], ['#96663c', '#7a4f30']], [['#c9975f', '#8fa38a'], ['#ad7c48', '#768a72']], [['#c9975f', '#d9b98a'], ['#ad7c48', '#c09c6a']]],
+  'nha-tranh': [[['#d8bb88', '#c99a72'], ['#b8955c', '#a87650']], [['#d8bb88', '#bdb594'], ['#b8955c', '#9a926f'], ['#c9a35a', '#a89a62']], [['#d8bb88', '#e6d3a8'], ['#b8955c', '#c7ab74'], ['#b98a5a', '#9c7a58']]],
+  'hang-da': [[['#3d3a42', '#4a3a33'], ['#57525c', '#6e574a'], ['#6b6570', '#85705f']], [['#3d3a42', '#2c4048'], ['#57525c', '#43606a'], ['#6b6570', '#5b7a82']], [['#3d3a42', '#4b4540'], ['#57525c', '#726a5e'], ['#6b6570', '#8b8272']]],
+  'nguc-toi': [[['#6d7078', '#7d6a5c'], ['#52555d', '#5f4f44']], [['#6d7078', '#5c7069'], ['#52555d', '#44564f']], [['#6d7078', '#5b5f78'], ['#52555d', '#444862']]],
+  'thu-phong': [[['#c9b58e', '#8fa99a']], [['#c9b58e', '#c98f7a']], [['#c9b58e', '#9aa9bd']]],
+  'boong-thuyen': [[['#c43a3c', '#e0ab3f'], ['#8f2529', '#b07f28']], [['#c43a3c', '#ecdcb4'], ['#8f2529', '#c4ae7e']], [['#c43a3c', '#2f7186'], ['#8f2529', '#1f5264']]],
+  'ban-do-lon': [[['#7a5235', '#4a5a68'], ['#ecd9ac', '#e6dcc0']], [['#7a5235', '#7d2f2a'], ['#8fbcb8', '#7fa9bf']], [['#7a5235', '#4f6149'], ['#ecd9ac', '#e3cb94']]],
+  'giay-toi': [[['#2e2a33', '#1f2d3a'], ['#3d3843', '#2c3e4e'], ['#5b5148', '#48586a']], [['#2e2a33', '#3a1f24'], ['#3d3843', '#4e2c32'], ['#5b5148', '#6e4a48']], [['#2e2a33', '#20332c'], ['#3d3843', '#2f473d'], ['#5b5148', '#4d6557']]],
+  'van-phong': [[['#c9d3d3', '#d9cdb8']], [['#c9d3d3', '#b9cbb8']], [['#c9d3d3', '#d6bfb4'], ['#8d95a5', '#a08c7c']]],
+}
+/** Nền trơn lấy màu theo trời rồi ngả thêm một màu nhẹ. */
+const TINTS = [null, '#c98274', '#7f8a45', '#2f7186', '#e0ab3f']
+function drawRoom(id: string, sky: Sky, next: () => number): string {
+  const look = next()
+  const flip = next() < 0.5
+  if (id === 'giay-tron') {
+    const tint = TINTS[Math.floor(look * TINTS.length)]
+    return ROOMS[id]!.draw(tint ? { ...sky, tones: sky.tones.map((t) => mix(t, tint, 0.28)) as Sky['tones'] } : sky, next)
+  }
+  const looks = [[], ...(LOOKS[id] ?? [])]
+  // Thay một lượt, để màu vừa thay không bị thay tiếp.
+  const swap = new Map(looks[Math.floor(look * looks.length)])
+  const art = ROOMS[id]!.draw(sky, next).replace(/#[0-9a-f]{6}/g, (v) => swap.get(v) ?? v)
+  // Bảng số liệu và bản đồ có chiều đọc, không lật.
+  return flip && !['van-phong', 'ban-do-lon'].includes(id) ? `<g transform="translate(${W} 0) scale(-1 1)">${art}</g>` : art
 }
 
 export const SCENE_PARTS = {
@@ -169,7 +219,7 @@ export function sceneSvg(q: SceneRecipe, width: number, height: number, grain: n
     const tone = indoors ? (v: string) => v : near
     return at((x / 100) * W, (y / 100) * H, size * 0.55, t.draw(tone(color ?? t.colors[0]), tone(t.colors[1])), 0, flip)
   }).join('')
-  return svg(SCENE_VIEW, width, height, (indoors ? ROOMS[q.room]!.draw(sky) : outdoors()) + things + (q.svg ? cleanArt(q.svg, { w: W, h: H }) : ''), grain)
+  return svg(SCENE_VIEW, width, height, (indoors ? drawRoom(q.room, sky, next) : outdoors()) + things + (q.svg ? cleanArt(q.svg, { w: W, h: H }) : ''), grain)
 }
 
 /** Món hay đi cùng từng loại cảnh, đặt hai bên để chừa giữa cho nhân vật. */

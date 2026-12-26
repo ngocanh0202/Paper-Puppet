@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { randomInt } from 'node:crypto'
 import { LibraryItemSchema, type AssetStatus, type ImageAsset, type ItemKind, type LibraryItem } from '../shared/schema.ts'
 import { sameName } from '../shared/names.ts'
+import type { SceneRecipe } from '../shared/paper/scene.ts'
 import { cutInto, mutate, saveAsset } from './assets.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { importImage } from './images.ts'
@@ -74,7 +75,7 @@ export class LibraryService {
     const old = from === undefined ? undefined : item.options.find((o) => o.id === from)
     if (from !== undefined && !old) throw new NotFoundError('Không có hình này')
     if (old && !old.recipe) throw new InvalidError('Hình này không lắp từ bộ khung nên không sửa từng món được. Bỏ trống from để lắp mới')
-    const recipe = planItem(kind, item, { seed: item.options.filter((o) => o.recipe).length, ...request }, old?.recipe)
+    const recipe = planItem(kind, item, request, old?.recipe, item.options.flatMap((o) => (o.recipe ? [o.recipe as unknown as SceneRecipe] : [])))
     const { picture, notes } = await drawItem(kind, recipe)
     const style = await this.styles.version(item.channel, item.styleVersion)
     const asset = await savePaper(this.store, `${FOLDER[kind]}/${slug}`, picture, { prompt: `Bộ khung giấy: ${item.name}`, styleVersion: item.styleVersion, recipe, ...(!isPaper(style) && { warning: OTHER_STYLE }) })

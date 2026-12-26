@@ -4,7 +4,7 @@ import { cleanArt } from '../src/shared/paper/art.ts'
 import { MOODS } from '../src/shared/paper/face.ts'
 import { PERSON_PARTS, personSvg, randomPerson, readPerson, suggestPerson, tooAlike, type PersonPart, type PersonRecipe } from '../src/shared/paper/person.ts'
 import { propSvg, readProp, suggestProp } from '../src/shared/paper/prop.ts'
-import { SCENE_PARTS, readScene, sceneSvg, suggestScene, type ScenePart, type SceneRecipe } from '../src/shared/paper/scene.ts'
+import { ROOMS, SCENE_PARTS, readScene, sceneSvg, suggestScene, type ScenePart, type SceneRecipe } from '../src/shared/paper/scene.ts'
 import { THINGS } from '../src/shared/paper/things.ts'
 import { planItem, planPerson } from '../src/server/paper.ts'
 import { EXPRESSIONS, SAMPLES } from '../src/server/prompts.ts'
@@ -102,4 +102,20 @@ test('phương án sau khác hẳn phương án trước, kể cả khi mô tả
   expect(made.every((m) => m.hat === 'canh-chuon' && m.outfitColor === '#2f7186')).toBe(true)
   const names = ['Bờ sông', 'Đồng cỏ', 'Ven đường', 'Trước cổng'].map((name) => planItem('background', { name, description: name }, { seed: 1 }))
   expect(new Set(names.map((s) => JSON.stringify((s as SceneRecipe).things))).size).toBe(4)
+})
+
+test('một căn phòng có nhiều dáng vẻ: đổi seed thì đổi hình, giữ seed thì giữ hình', () => {
+  for (const room of Object.keys(ROOMS).filter((id) => id !== 'khong')) {
+    const draw = (seed: number) => sceneSvg({ ...suggestScene('nền giấy', 1), room, things: [], seed }, 672, 384)
+    expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map(draw)).size, room).toBeGreaterThanOrEqual(4)
+    expect(draw(5)).toBe(draw(5))
+  }
+})
+
+test('các phương án của cùng một nền không bao giờ trùng hình', () => {
+  for (const name of ['Nền giấy tối có vệt đèn', 'Phòng họp', 'Bản đồ giấy', 'Sân đình', 'Nền tối', 'Sân khấu', 'Nền giấy trơn']) {
+    const mine: SceneRecipe[] = []
+    for (let i = 0; i < 4; i++) mine.push(planItem('background', { name, description: name }, {}, undefined, mine) as SceneRecipe)
+    expect(new Set(mine.map((q) => sceneSvg(q, 672, 384))).size, name).toBe(4)
+  }
 })
