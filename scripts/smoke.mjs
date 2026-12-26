@@ -43,6 +43,9 @@ try {
   const { tools } = await client.listTools()
   if (tools.length < 111) throw new Error(`MCP chỉ có ${tools.length} công cụ`)
   ok(`MCP có ${tools.length} công cụ`)
+  const { messages } = await client.getPrompt({ name: 'kich-ban' })
+  if (!messages[0]?.content.text?.includes('Bạn đang dùng MCP')) throw new Error('Lệnh gọi sẵn không kèm hướng dẫn')
+  ok('Lệnh gọi sẵn kèm hướng dẫn')
   const call = async (name, args = {}) => {
     const { isError, content } = await client.callTool({ name, arguments: args })
     if (isError) throw new Error(`${name}: ${content[0].text}`)

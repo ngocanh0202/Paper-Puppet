@@ -117,6 +117,17 @@ Vào *Cài đặt* → *Agent điều khiển qua MCP*:
 
 Agent chỉ điều khiển được khi app đang mở. Nối xong, thử nhắn: *Paper Puppet đang có gì?*
 
+**Lệnh gọi sẵn:** gõ `/` trong agent rồi chọn, agent nhận luôn hướng dẫn của phần đó, bạn không phải nhắc.
+
+| Lệnh trong opencode | Để làm gì |
+|---|---|
+| `/paper-puppet:kich-ban` | Tìm tư liệu, viết lời, chia cảnh, cắt short |
+| `/paper-puppet:nhan-vat` | Chọn style, vẽ nhân vật, tạo cử chỉ |
+| `/paper-puppet:dao-dien` | Xem lại cốt truyện, nhịp cắt, tiếng động |
+| `/paper-puppet:dung-video` | Đọc giọng, dựng và xuất video |
+
+Muốn giao việc ngay thì viết thêm phía sau, trong dấu ngoặc kép: `/paper-puppet:kich-ban "viết tập trận Chi Lăng"`. Để trống thì agent hỏi bạn muốn làm gì. Trong Claude Code, tên lệnh là `/mcp__paper-puppet__kich-ban`. Agent nào không hiện các lệnh này thì nhắn: *đọc read_guide script rồi viết kịch bản tập mới*.
+
 Qua MCP, agent làm được mọi việc của app: vẽ, tìm tư liệu, viết, và cả chọn, sửa, duyệt thay bạn. Với những việc vốn là của bạn, agent phải ghi lại
 đúng câu bạn đã nói, ví dụ *"duyệt cảnh ý 1 tới ý 3"*. Muốn xem agent đã làm thay những gì, nhắn: *liệt kê các việc đã làm thay tôi*. Lưu ý: app không tự
 kiểm chứng được câu đó có thật hay không, nên hãy chỉ nối những agent bạn tin.

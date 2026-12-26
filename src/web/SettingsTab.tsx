@@ -55,7 +55,7 @@ export function SettingsTab({ settings, put, doctor, act }: { settings: Settings
       <Address title="Giọng AI (VieNeu)" value={settings.voiceUrl} save={async (voiceUrl) => { const ok = await save({ voiceUrl }); await reloadTts(); return ok }} state={!tts ? 'Đang kiểm tra' : tts.online ? 'Đang chạy' : 'Chưa chạy'} ok={Boolean(tts?.online)} />
 
       <h2>Agent điều khiển qua MCP</h2>
-      <p className="dim">Paper Puppet phải đang mở thì agent mới điều khiển được. Nối xong thì mở lại agent đó.</p>
+      <p className="dim">Paper Puppet phải đang mở thì agent mới điều khiển được. Nối xong thì mở lại agent đó, gõ <b>/</b> và chọn lệnh có sẵn của Paper Puppet: kich-ban, nhan-vat, dao-dien, dung-video.</p>
       {agents?.map((a) => (
         <Card key={a.id} title={a.name} about={STATE[a.state]} ok={a.state === 'connected'}>
           {a.canConnect && a.state !== 'connected' && <button className="main" disabled={busy === a.id} onClick={() => during(a.id, async () => putAgents(await api.setAgent(a.id, true)))}>{busy === a.id ? 'Đang nối' : 'Kết nối'}</button>}

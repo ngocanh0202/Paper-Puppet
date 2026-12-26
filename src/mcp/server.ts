@@ -8,6 +8,7 @@ import { ITEM_KINDS } from '../shared/schema.ts'
 import { approvedInUse, stillToRedo } from '../shared/takes.ts'
 import { EPISODE_INSTRUCTIONS, addEpisodeTools } from './episodeTools.ts'
 import { VIDEO_INSTRUCTIONS, addVideoTools } from './videoTools.ts'
+import { addPrompts } from './prompts.ts'
 import { addPaperTools } from './paperTools.ts'
 import { OWNER_INSTRUCTIONS, addOwnerTools } from './ownerTools.ts'
 
@@ -163,5 +164,6 @@ export function createMcpServer(baseUrl: string): McpServer {
     }
   })
   tool('share_results', 'Xuất hình thu nhỏ và số đo vào thư mục results/ để đưa lên GitHub. Không tự commit hay push.', {}, false, () => post('/api/share'))
+  addPrompts(server, get)
   return server
 }

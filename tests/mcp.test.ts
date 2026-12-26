@@ -100,3 +100,35 @@ test('chạy thật qua stdio từ thư mục khác', async () => {
   expect(c.getInstructions()).toContain('chủ kênh')
   await c.close()
 })
+
+test('bốn lệnh gọi sẵn: có tên, mô tả tiếng Việt, và mang theo cả hướng dẫn nên agent không phải tự nhớ đọc', async () => {
+  const { prompts } = await client.listPrompts()
+  expect(prompts.map((p) => p.name)).toEqual(['nhan-vat', 'kich-ban', 'dao-dien', 'dung-video'])
+  // opencode đổi ký tự lạ trong tên lệnh thành "_", nên tên chỉ dùng chữ thường và gạch nối.
+  for (const p of prompts) {
+    expect(p.name).toMatch(/^[a-z-]+$/)
+    expect(p.description).toMatch(/\S{2}/)
+    expect(p.arguments).toEqual([expect.objectContaining({ name: 'viec', required: false })])
+  }
+  const read = async (name: string, args?: Record<string, string>) => {
+    const { messages } = await client.getPrompt({ name, ...(args && { arguments: args }) })
+    expect(messages).toHaveLength(1)
+    expect(messages[0]!.role).toBe('user')
+    return (messages[0]!.content as { text: string }).text
+  }
+  for (const [name, topic] of [['nhan-vat', 'style'], ['kich-ban', 'script'], ['dao-dien', 'director'], ['dung-video', 'video']] as const) {
+    expect(await read(name)).toContain((await call('read_guide', { topic })).text)
+  }
+  expect(await read('kich-ban', { viec: 'viết tập Chi Lăng 1427' })).toContain('Việc chủ kênh giao: "viết tập Chi Lăng 1427"')
+  // Bỏ trống thì hỏi; có app điền nguyên "$1" khi người dùng không gõ gì.
+  for (const args of [undefined, {}, { viec: '  ' }, { viec: '$1' }] as (Record<string, string> | undefined)[]) expect(await read('kich-ban', args)).toContain('hỏi chủ kênh')
+  // Bấm một lệnh không phải là lời duyệt.
+  expect(await read('dao-dien', { viec: 'xem tập 1' })).toMatch(/không phải lời duyệt/)
+})
+
+test('Paper Puppet đang tắt thì lệnh gọi sẵn báo phải mở app', async () => {
+  const off = await connect('http://127.0.0.1:9')
+  expect((await off.listPrompts()).prompts).toHaveLength(4)
+  await expect(off.getPrompt({ name: 'kich-ban' })).rejects.toThrow(/Paper Puppet/)
+  await off.close()
+})
