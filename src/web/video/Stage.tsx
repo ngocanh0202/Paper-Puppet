@@ -87,4 +87,5 @@ export function Stage({ timeline, player, selected, select, preview, save, width
     </svg>
   )
 }
-const layer = (c: Clip) => (c.track === 'fx' ? Infinity : c.layer ?? (c.track === 'actor' ? 20 : 10))
+/** Hiệu ứng bao quanh nhân vật, nên bấm trúng nhân vật thì chọn nhân vật. */
+const layer = (c: Clip) => (c.track === 'fx' ? -Infinity : c.layer ?? (c.track === 'actor' ? 20 : 10))

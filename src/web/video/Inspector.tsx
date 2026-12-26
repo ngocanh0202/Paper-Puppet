@@ -3,7 +3,7 @@ import { imageKey, placeOf } from '../../shared/draw.ts'
 import { FX, FX_GROUPS, FX_NAMES, isFx, isPlaced, isTransition, type FxGroup, type FxName } from '../../shared/fx.ts'
 import { EFFECTS, type EffectName } from '../../shared/motion.ts'
 import type { Sound, SoundsView } from '../../shared/sound.ts'
-import { clipEnd, type Clip, type ClipFields, type Overlap, type Place, type Timeline } from '../../shared/timeline.ts'
+import { clipEnd, sceneSeconds, type Clip, type ClipFields, type Overlap, type Place, type Timeline } from '../../shared/timeline.ts'
 import type { VideoAssets } from '../../shared/voice.ts'
 import type { Act, Data } from '../App.tsx'
 import { api, media } from '../api.ts'
@@ -52,7 +52,10 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
       <h2>{TITLE[clip.track]}: {clip.track === 'actor' ? assets.names[clip.ref!] ?? clip.ref : clip.track === 'sound' ? sounds.find((s) => s.id === clip.ref)?.name : clip.track === 'fx' ? isFx(clip.ref) && FX[clip.ref].name : names.length ? clip.ref : ''}</h2>
       {names.length > 1 && field('ref', 'Hình', <select value={clip.ref} onChange={(e) => set({ ref: e.target.value })}>{names.map((n) => <option key={n}>{n}</option>)}</select>)}
       {clip.track === 'fx' && isFx(clip.ref) && <>
-        {field('ref', 'Kiểu', <select value={clip.ref} onChange={(e) => set(fxFields(e.target.value as FxName, clip.duration))}><FxOptions /></select>)}
+        {field('ref', 'Kiểu', <select value={clip.ref} onChange={(e) => {
+          const name = e.target.value as FxName
+          set(fxFields(name, sceneSeconds(scene) - (isTransition(name) ? 0 : clip.start)))
+        }}><FxOptions /></select>)}
         <p className="dim">Hợp lúc {FX[clip.ref].when}.{isTransition(clip.ref) && ' Luôn nằm ở đầu cảnh, chuyển từ cảnh trước sang cảnh này.'}</p>
         {FX[clip.ref].group === 'mark' && people.length > 0 && field('who', 'Nhấn vào ai', <select value={clip.who ?? ''} onChange={(e) => set({ who: e.target.value })}>
           {!people.includes(clip.who ?? '') && <option value={clip.who ?? ''}>Người đứng trước nhất</option>}

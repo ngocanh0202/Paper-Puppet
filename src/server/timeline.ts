@@ -289,7 +289,11 @@ function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy, takes: Draft['ta
   if (clip.track === 'voice' && fields.some((f) => f === 'duration' || f === 'offset')) clip.take = takes.get(clip.ref ?? '')
   mark(clip, fields)
   if (patch.unlock && clip.auto) {
-    clip.locked = without(clip.locked, patch.unlock)
-    clip.kept = without(clip.kept, patch.unlock)
+    // `fill` đi cùng độ dài và không có nút riêng; độ dài của hiệu ứng thì đi cùng kiểu của nó.
+    const back = [...patch.unlock]
+    if (clip.track === 'fx' && back.includes('ref')) back.push('duration')
+    if (back.includes('duration')) back.push('fill')
+    clip.locked = without(clip.locked, back)
+    clip.kept = without(clip.kept, back)
   }
 }

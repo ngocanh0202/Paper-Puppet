@@ -3,7 +3,7 @@ import { SceneInputSchema } from '../src/shared/episode.ts'
 import { FX, FX_NAMES } from '../src/shared/fx.ts'
 import { ClipPatchSchema, clipEnd, findOverlaps, forShort, sceneSeconds, type TimelineScene } from '../src/shared/timeline.ts'
 import { dropScene, fitLines, moveLine, newScene } from '../src/web/script/drafts.ts'
-import { addFx, duplicateClip, moveClip, splitClip } from '../src/web/video/edits.ts'
+import { addFx, duplicateClip, fxFields, moveClip, splitClip } from '../src/web/video/edits.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { sound } from './sounds.ts'
 
@@ -121,4 +121,57 @@ test('mọi hiệu ứng có tên, lời chỉ dẫn và tiếng đi kèm nằm 
     expect(FX[name].when.length, name).toBeGreaterThan(15)
     expect(pack.some((p) => `pack-${p.slug}` === FX[name].sound), name).toBe(true)
   }
+})
+
+const save = async (patches: object[]) => { const t = await build(); return (await kit.timeline.edit(kit.slug, patches.map((p) => ClipPatchSchema.parse(p)), t.rev, 'owner')).timeline }
+
+test('short: dấu tự thêm nằm gọn trong câu bị cắt thì mất theo câu, không nhảy sang câu khác', async () => {
+  await propose(scene(ids))
+  let t = await build()
+  const cutLine = voiceOf(t.scenes[0]!, ids[0]!)
+  t = await save([{ sceneId: t.scenes[0]!.id, track: 'fx', set: { ref: 'cham-hoi', start: cutLine.start + 0.05, duration: Math.min(0.5, cutLine.duration - 0.1) } }])
+  expect(fx(forShort(t, [ids[1]!]).scenes[0]!)).toEqual([])
+  expect(fx(forShort(t, [ids[0]!]).scenes[0]!)).toHaveLength(1)
+})
+
+test('kéo chuyển cảnh sang phải không làm nó ngắn đi', async () => {
+  await propose(scene(ids, { fx: [{ name: 'lat-trang' }] }))
+  let t = await build()
+  t = await save(moveClip(t, fx(t.scenes[0]!)[0]!.id, sceneSeconds(t.scenes[0]!) - 0.2))
+  expect(fx(t.scenes[0]!)[0]).toMatchObject({ start: 0, duration: FX['lat-trang'].seconds })
+})
+
+test('nhân bản mưa đã phủ hết cảnh thì báo; dấu gần cuối cảnh thì bản sao không tràn ra ngoài', async () => {
+  await propose(scene(ids, { fx: [{ name: 'mua' }, { name: 'cham-hoi' }] }))
+  let t = await build()
+  const [rain, mark] = fx(t.scenes[0]!)
+  expect(() => duplicateClip(t, rain!.id)).toThrow('không còn chỗ')
+  t = await save([{ sceneId: t.scenes[0]!.id, id: mark!.id, set: { start: sceneSeconds(t.scenes[0]!) - 2 } }])
+  t = await save(duplicateClip(t, mark!.id))
+  expect(findOverlaps(t)).toEqual([])
+})
+
+test('đổi kiểu rồi trả về tự động thì độ dài cũng về như cũ', async () => {
+  await propose(scene(ids, { fx: [{ name: 'cham-hoi' }] }))
+  let t = await build()
+  const { id, duration } = fx(t.scenes[0]!)[0]!
+  t = await save([{ sceneId: t.scenes[0]!.id, id, set: fxFields('mua', 4) }])
+  expect(fx(t.scenes[0]!)[0]).toMatchObject({ ref: 'mua', fill: true })
+  t = await save([{ sceneId: t.scenes[0]!.id, id, unlock: ['ref'] }])
+  expect(fx(t.scenes[0]!)[0]).toMatchObject({ ref: 'cham-hoi', duration, locked: [] })
+  expect(fx(t.scenes[0]!)[0]!.fill).toBeUndefined()
+})
+
+test('chủ kênh dồn câu hoặc bỏ cảnh thì không bị chặn vì quá số hiệu ứng; AI thì vẫn bị', async () => {
+  const four = (['mua', 'chop', 'khoi', 'la-roi'] as const).map((name) => ({ name }))
+  await propose(scene([ids[0]!], { fx: four }), scene(ids.slice(1), { fx: [{ name: 'cham-hoi', lineId: ids[1] }] }))
+  const board = await kit.board.get(kit.slug)
+  const { scenes } = board.beats[0]!.current!
+  const after = await kit.board.editScenes(kit.slug, beat, fitLines(dropScene(scenes, scenes[1]!.id), ids), board.rev)
+  expect(after.beats[0]!.current!.scenes[0]!.fx).toHaveLength(5)
+})
+
+test('đổi kiểu ở gần cuối cảnh thì không dài quá phần còn lại', () => {
+  expect(fxFields('tia-sang', 0.7)).toEqual({ ref: 'tia-sang', duration: 0.7 })
+  expect(fxFields('tia-sang', 9)).toEqual({ ref: 'tia-sang', duration: 3 })
 })

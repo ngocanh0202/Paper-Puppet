@@ -19,17 +19,18 @@ const linesBasis = (beat: BeatView) => hash(beat.lines)
 const approvalBasis = ({ basis, current }: BoardBeat) => hash([basis, current?.scenes])
 const empty = (): Storyboard => ({ rev: 0, beats: {} })
 
-function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: ScriptView, sounds: { id: string }[]): void {
+/** `free`: chủ kênh tự sửa thì không giới hạn số tiếng và hiệu ứng, vì dồn câu hay bỏ cảnh có thể làm chúng nhiều lên. */
+function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: ScriptView, sounds: { id: string }[], free = false): void {
   if (!scenes.length || scenes.length > MAX_SCENES) throw new InvalidError(`Mỗi ý cần từ 1 đến ${MAX_SCENES} cảnh`)
   for (const { background, actors, lineIds, sounds: cues = [], fx = [] } of scenes) {
     if (!background.trim()) throw new InvalidError('Mỗi cảnh cần mô tả nền')
     if (actors.length > MAX_ACTORS) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_ACTORS} nhân vật`)
-    if (cues.length > MAX_SOUNDS) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_SOUNDS} tiếng động`)
+    if (!free && cues.length > MAX_SOUNDS) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_SOUNDS} tiếng động`)
     for (const { sound, lineId } of cues) {
       if (!sounds.some((s) => s.id === sound)) throw new InvalidError(`Kho không có âm thanh "${sound}". Lấy id ở list_sounds`)
       if (lineId !== undefined && !lineIds.includes(lineId)) throw new InvalidError(`Tiếng động gắn vào câu "${lineId}" không thuộc cảnh đó`)
     }
-    if (fx.length > MAX_FX) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_FX} hiệu ứng`)
+    if (!free && fx.length > MAX_FX) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_FX} hiệu ứng`)
     if (fx.filter((f) => isTransition(f.name)).length > 1) throw new InvalidError('Mỗi cảnh chỉ có một hiệu ứng chuyển cảnh')
     for (const { name, lineId, who } of fx) {
       if (lineId !== undefined && isTransition(name)) throw new InvalidError(`"${name}" là chuyển cảnh nên luôn ở đầu cảnh, đừng gắn vào câu`)
@@ -106,7 +107,7 @@ export class StoryboardService {
   editScenes(slug: string, beatId: string, scenes: Scene[], rev: number): Promise<BoardView> {
     return this.change(slug, beatId, rev, (entry, beat, script, sounds) => {
       if (new Set(scenes.map((s) => s.id)).size !== scenes.length) throw new InvalidError('Có hai cảnh trùng id')
-      checkScenes(scenes, beat, script, sounds)
+      checkScenes(scenes, beat, script, sounds, true)
       entry.edited ||= hash(scenes) !== hash(entry.current?.scenes)
       entry.current = { id: entry.current?.id ?? newId(), scenes }
       entry.basis = linesBasis(beat)
