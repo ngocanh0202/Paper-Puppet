@@ -70,7 +70,7 @@ test('đi trọn đường qua API: tạo tập → tư liệu → góc kể →
   short = await ok(`${one}/approve`, { approved: true, rev: short.rev })
   await ok(`${one}/remove`, { rev: short.rev })
   const all = await ok(at)
-  expect(Object.keys(all).sort()).toEqual(['board', 'episode', 'needs', 'research', 'review', 'script', 'shorts'])
+  expect(Object.keys(all).sort()).toEqual(['board', 'episode', 'look', 'needs', 'research', 'review', 'script', 'shorts'])
   expect(all.board.beats[0].approved).toBe(true)
   expect(all.needs.characters).toEqual([soldier])
   expect((await ok('/episodes')).map((e: { slug: string }) => e.slug)).toEqual(['bach-dang', 'tap-hai'])

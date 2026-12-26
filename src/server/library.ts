@@ -17,6 +17,11 @@ import { OTHER_STYLE, isPaper, type StyleService } from './styles.ts'
 const MAX_OPTIONS = 8
 const FOLDER: Record<ItemKind, string> = { background: 'library/backgrounds', prop: 'library/props' }
 
+/** Hình chủ kênh tự thêm thì không thuộc style nào. */
+export const isOwn = (item: LibraryItem) => item.options.some((o) => o.status === 'approved' && o.workflow === 'import')
+/** Đã đổi style mà chưa duyệt hình mới. */
+export const awaitsNewLook = (item: LibraryItem) => item.previousStyle !== undefined && !isOwn(item)
+
 /** Kho nền và đạo cụ, dùng chung cho mọi tập. Tên trong kho khớp với chữ ghi trong storyboard. */
 export class LibraryService {
   constructor(private readonly store: Store, private readonly queue: JobQueue, private readonly styles: StyleService) {}
@@ -54,6 +59,7 @@ export class LibraryService {
         params: { prompt: itemPrompt(kind, style.prompt, item.description, note), seed: randomInt(1, 2 ** 47), ...ITEM_SIZE[kind], refs: [] },
         refFiles: style.refs,
         target: { kind: 'item', itemKind: kind, item: slug },
+        styleVersion: style.version,
       }))
     }
     return jobs
@@ -62,7 +68,7 @@ export class LibraryService {
   async receive(job: Job, image: Buffer): Promise<void> {
     if (job.target.kind !== 'item') return
     const { itemKind, item: slug } = job.target
-    const { styleVersion } = await this.get(itemKind, slug)
+    const styleVersion = job.styleVersion ?? (await this.get(itemKind, slug)).styleVersion
     const asset = await saveAsset(this.store, `${FOLDER[itemKind]}/${slug}`, job, image, { styleVersion }, itemKind === 'prop')
     await mutate(this.store, this.path(itemKind, slug), LibraryItemSchema, ({ options }) => {
       if (!options.some((o) => o.id === asset.id)) options.push(asset)
@@ -98,6 +104,24 @@ export class LibraryService {
     return mutate(this.store, this.path(kind, slug), LibraryItemSchema, ({ options }) => void options.push(asset))
   }
 
+  /** Vẽ lại theo style khác. Hình đang dùng giữ nguyên tới khi hình mới được duyệt. */
+  async restyle(kind: ItemKind, slug: string, version: number): Promise<void> {
+    await mutate(this.store, this.path(kind, slug), LibraryItemSchema, (x) => {
+      if (x.styleVersion === version) return
+      x.previousStyle ??= x.styleVersion
+      x.styleVersion = version
+    })
+  }
+
+  /** Thôi đổi style, dùng tiếp hình đang duyệt. */
+  async keepPrevious(kind: ItemKind, slug: string): Promise<void> {
+    await mutate(this.store, this.path(kind, slug), LibraryItemSchema, (x) => {
+      if (x.previousStyle === undefined) return
+      x.styleVersion = x.options.find((o) => o.status === 'approved')?.styleVersion ?? x.previousStyle
+      delete x.previousStyle
+    })
+  }
+
   /** Mỗi thứ chỉ có một hình đang dùng: duyệt hình khác thì hình cũ về lại chờ duyệt. */
   async review(kind: ItemKind, slug: string, assetId: string, status: AssetStatus, rev: number): Promise<LibraryItem> {
     const item = await this.get(kind, slug)
@@ -107,6 +131,7 @@ export class LibraryService {
     if (status === 'approved') {
       if (kind === 'prop' && !chosen.cutoutFile) throw new InvalidError('Hình này chưa tách được nền nên không dùng được. Hãy vẽ lại.')
       for (const o of item.options) if (o.status === 'approved') o.status = 'pending'
+      if (chosen.styleVersion === item.styleVersion || chosen.workflow === 'import') delete item.previousStyle
     }
     chosen.status = status
     return this.store.write(this.path(kind, slug), item, rev)
@@ -116,9 +141,9 @@ export class LibraryService {
     return (await this.list(kind)).find((x) => sameName(x.name, name))?.options.find((o) => o.status === 'approved')
   }
 
-  /** Tên của mọi thứ đã có hình duyệt. */
+  /** Tên của mọi thứ đã có hình duyệt và không chờ vẽ lại theo style khác. */
   async approvedNames(kind: ItemKind): Promise<string[]> {
-    return (await this.list(kind)).filter((x) => x.options.some((o) => o.status === 'approved')).map((x) => x.name)
+    return (await this.list(kind)).filter((x) => x.options.some((o) => o.status === 'approved') && !awaitsNewLook(x)).map((x) => x.name)
   }
 
   private path = (kind: ItemKind, slug: string) => `${FOLDER[kind]}/${slug}/item.json`

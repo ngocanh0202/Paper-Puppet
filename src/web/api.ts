@@ -1,4 +1,4 @@
-import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView, StoryPoint, StoryReviewsView } from '../shared/episode.ts'
+import type { Look, BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView, StoryPoint, StoryReviewsView } from '../shared/episode.ts'
 import type { AssetStatus, Character, FaceBox, ImageAsset, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import type { RenderCheck, RenderView } from '../shared/render.ts'
 import type { AgentName, AgentView } from '../shared/agents.ts'
@@ -82,6 +82,8 @@ export const api = {
   addItemImage: (x: LibraryItem, file: Blob) => call<LibraryItem>(`${item(x)}/image`, file),
   reviewItem: (x: LibraryItem, assetId: string, status: AssetStatus) => call<LibraryItem>(`${item(x)}/review`, { assetId, status, rev: x.rev }),
 
+  restyle: (slug: string) => call<Filled>(episode(slug, '/restyle'), {}),
+  keepDraft: (slug: string) => call<Look>(episode(slug, '/restyle'), { keepDraft: true }),
   drawMissing: (slug: string, source: DrawSource) => call<Filled>(episode(slug, '/draw-missing'), { source }),
   decidePoint: (d: EpisodeDetail, id: string, decision: StoryPoint['decision']) => call<StoryReviewsView>(episode(d.episode.slug, `/review/${id}/decide`), { decision, rev: d.review.rev }),
 

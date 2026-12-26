@@ -33,6 +33,9 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void 
       return { saved: true, rev: result.rev ?? result.timeline?.rev }
     })
 
+  tool('switch_episode_style', 'Đổi cả tập sang style kênh đang chốt, ví dụ từ bản nháp bằng bộ khung giấy sang ComfyUI: vẽ lại mọi nhân vật, nền, đạo cụ của tập. Video dùng hình cũ tới khi chủ kênh duyệt hình mới; nhân vật thay trọn bộ khi đủ biểu cảm. Phải khóa style mới bằng lock_style trước. Sau đó chủ kênh chọn hình gốc, đặt khung mặt, rồi gọi draw_missing để vẽ biểu cảm. keepDraft: true thì thôi đổi, dùng tiếp hình cũ cho thứ chưa thay xong.', {
+    slug: Slug, keepDraft: z.boolean().optional(), ownerSaid: OwnerSaid,
+  }, false, ({ slug, keepDraft, ownerSaid }) => post(at(slug, 'restyle'), { keepDraft }, ownerSaid))
   owner('update_profile', 'Sửa hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, tốc độ đọc. Chỉ gửi trường cần đổi.', ProfileSchema.omit({ rev: true }).partial().shape,
     ({ rev, ...patch }) => ['/api/profile', patch])
   owner('choose_angle', 'Chọn góc kể, mở kịch bản với các ý của góc đó. rev lấy ở phần research. Đã có kịch bản thì cần replace: true; bản cũ được cất lại.', {

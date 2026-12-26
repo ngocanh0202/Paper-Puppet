@@ -1,7 +1,7 @@
 import { useState, type PointerEvent } from 'react'
 import type { Character, Expression, FaceBox, ImageAsset } from '../shared/schema.ts'
 import type { PersonRecipe } from '../shared/paper/person.ts'
-import { currentTake } from '../shared/takes.ts'
+import { approvedInUse, approvedNow, currentTake, stillToRedo } from '../shared/takes.ts'
 import type { Act, Data } from './App.tsx'
 import { api, media, type Job } from './api.ts'
 import { PersonKit } from './paper/Kit.tsx'
@@ -10,11 +10,11 @@ import { useKept } from './useKept.ts'
 
 const ROUND = 4
 const picture = (a: ImageAsset) => media(a.cutoutFile ?? a.file)
-const latestApproved = (c: Character) => Object.values(c.expressions).flatMap((takes) => takes.findLast((t) => t.status === 'approved') ?? [])
+const inUse = (c: Character) => Object.values(approvedInUse(c))
 
 const coreProgress = (c: Character, { meta }: Data) => {
   const core = Object.keys(meta.expressions).filter((id) => meta.expressions[id]!.core)
-  return `${core.filter((id) => c.expressions[id]?.some((t) => t.status === 'approved')).length}/${core.length} biểu cảm chính đã duyệt`
+  return `${core.filter((id) => approvedNow(c)[id]).length}/${core.length} biểu cảm chính đã duyệt`
 }
 
 export function CharacterTab({ data, act, active }: { data: Data; act: Act; active: Job[] }) {
@@ -29,7 +29,7 @@ export function CharacterTab({ data, act, active }: { data: Data; act: Act; acti
         {characters.map((c) => (
           <button key={c.slug} className="item" aria-current={c.slug === current?.slug} onClick={() => setSlug(c.slug)}>
             {c.name}
-            <small>{c.baseId ? coreProgress(c, data) : 'Chờ chọn hình gốc'}</small>
+            <small>{c.previous && 'Đang đổi style. '}{c.baseId ? coreProgress(c, data) : 'Chờ chọn hình gốc'}</small>
           </button>
         ))}
         <NewCharacter act={act} samples={Object.values(data.meta.samples).map((s) => s.name).filter((n) => !characters.some((c) => c.name === n))} onCreated={setSlug} />
@@ -72,7 +72,8 @@ function Detail({ character: c, data, act, active }: { character: Character; dat
   const [kit, setKit] = useState<{ from?: PersonRecipe; key: string } | null>(null)
   const [filling, setFilling] = useState(false)
   const base = c.options.find((o) => o.id === c.baseId)
-  const locked = latestApproved(c).length > 0
+  const locked = !c.previous && inUse(c).length > 0
+  const left = stillToRedo(c)
   const drawing = active.filter((j) => j.target.kind === 'option' && j.target.character === c.slug).length
   const recent = c.options.slice(-ROUND)
   const older = c.options.slice(0, -ROUND)
@@ -84,6 +85,8 @@ function Detail({ character: c, data, act, active }: { character: Character; dat
       {o.warning && <p className="warning">{o.warning}</p>}
       {o.id === c.baseId
         ? <figcaption>Hình gốc</figcaption>
+        : o.id === c.previous?.baseId
+        ? <figcaption>Đang dùng trong video</figcaption>
         : <button disabled={!o.cutoutFile || locked} title={locked ? 'Đã duyệt biểu cảm nên không đổi hình gốc được' : ''} onClick={() => act(() => api.chooseBase(c, o.id))}>Chọn làm hình gốc</button>}
       {o.recipe && <button onClick={() => setKit({ from: o.recipe as unknown as PersonRecipe, key: o.id })}>Sửa từng món</button>}
     </figure>
@@ -92,6 +95,7 @@ function Detail({ character: c, data, act, active }: { character: Character; dat
     <div className="page">
       <section>
         <h2>1. Chọn hình gốc cho {c.name}</h2>
+        {c.previous && <p role="status">Đang đổi sang style mới. {left.length > 0 ? `Video vẫn dùng bản cũ cho tới khi bạn duyệt đủ ${left.length} biểu cảm nữa: ${left.map((id) => data.meta.expressions[id]?.name ?? id).join(', ')}.` : 'Duyệt biểu cảm đầu tiên của bản mới là đổi xong.'}{' '}<button onClick={() => act(() => api.chooseBase(c, c.previous!.baseId))}>Thôi đổi, giữ bản cũ</button></p>}
         <div className="row">{recent.map(option)}</div>
         {older.length > 0 && <details><summary>{older.length} phương án cũ hơn</summary><div className="row">{older.map(option)}</div></details>}
         <div className="line">
@@ -200,7 +204,7 @@ function Lineup({ current, characters }: { current: Character; characters: Chara
   const [backdrop, setBackdrop] = useState<keyof typeof BACKDROPS>('Kem')
   const base = current.options.find((o) => o.id === current.baseId)
   const shown = characters.flatMap((c) => {
-    const drawn = latestApproved(c)[0]?.closed ?? (c.slug === current.slug ? base : undefined)
+    const drawn = inUse(c)[0]?.closed ?? (c.slug === current.slug ? base : undefined)
     return drawn ? [{ c, drawn }] : []
   })
   if (shown.length === 0) return null

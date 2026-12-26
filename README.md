@@ -62,7 +62,16 @@ App giữ sẵn hàng trăm món cắt giấy: dáng người, khuôn mặt, tó
 
 Agent cũng làm được các việc này, kể cả model chỉ trả ra chữ như Qwen: nó chọn món, tự vẽ thêm món còn thiếu, rồi xem lại hình. Nhắn chẳng hạn *vẽ hết những thứ còn thiếu của tập Bạch Đằng bằng bộ khung giấy, món nào chưa có thì tự vẽ*.
 
-Trong một tập nên dùng một cách vẽ, bộ khung hoặc ComfyUI, để hình không lệch nét.
+### Làm nháp rồi đổi sang ComfyUI
+
+Dựng cả tập bằng bộ khung giấy cho nhanh, ưng nội dung rồi mới vẽ bản đẹp:
+
+1. Tab **Style** → *Thêm 5 style mẫu*, vẽ thử bằng ComfyUI rồi chốt style bạn thích.
+2. Tab **Kịch bản** → *Cảnh* → *Cần vẽ* → **Đổi cả tập sang ComfyUI**. App xếp hàng vẽ lại mọi nhân vật, nền và đạo cụ của tập. Hình bạn tự thêm thì giữ nguyên.
+3. Tab **Kho**: duyệt hình mới, video thay ngay.
+4. Tab **Nhân vật**: chọn hình gốc mới và khoanh mặt, rồi quay lại *Cần vẽ* bấm *Vẽ hết bằng ComfyUI* để vẽ biểu cảm. Duyệt đủ những biểu cảm đang dùng thì video thay cả bộ.
+
+Trong lúc đó video vẫn dùng hình nháp; lời, cảnh và timeline giữ nguyên. Đổi ý thì bấm *Thôi đổi, giữ hình cũ*. Nhân vật, nền dùng chung với tập khác cũng đổi theo.
 
 ## Nối agent (MCP)
 

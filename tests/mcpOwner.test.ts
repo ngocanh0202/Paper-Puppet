@@ -207,6 +207,11 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect((await json('seed_paper_style')).id).toBe('giay-xep-lop')
   const filled = await json('draw_missing', { slug, source: 'paper' })
   expect(filled.drawn).toBeGreaterThan(0)
+  // Đổi cả tập sang style khác, rồi thôi.
+  await json('lock_style', { id: 'giay-xep-lop' })
+  expect((await json('get_drawing_needs', { slug })).look.behind).toBeGreaterThan(0)
+  expect((await json('switch_episode_style', { slug, ownerSaid })).drawn).toBeGreaterThan(0)
+  expect((await json('switch_episode_style', { slug, keepDraft: true, ownerSaid })).changing).toBe(0)
   await json('share_results')
   await json('cancel_jobs', { id: 'all' })
   await json('cancel_jobs', { id: (await kit.queue.list())[0]!.id })

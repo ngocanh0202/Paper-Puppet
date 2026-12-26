@@ -41,7 +41,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
   tool('get_episode', 'Một phần của tập: research (nguồn, sự kiện, góc kể), script (ý, cách diễn, lời, nhận xét) storyboard (cảnh), shorts (bản dọc cắt ra) hoặc review (góp ý cho cả tập, và chủ kênh đã chọn sửa góp ý nào).', {
     slug: Slug, part: z.enum(['research', 'script', 'storyboard', 'shorts', 'review']),
   }, true, async ({ slug, part: name }) => part(await get(at(slug)), name))
-  tool('get_drawing_needs', 'Những gì storyboard cần mà chưa có: nhân vật, biểu cảm, nền, đạo cụ.', { slug: Slug }, true, async ({ slug }) => (await get(at(slug))).needs)
+  tool('get_drawing_needs', 'Những gì storyboard cần mà chưa có: nhân vật, biểu cảm, nền, đạo cụ. look: style kênh đang chốt, behind là số thứ còn theo style khác, changing là số thứ đang đổi style, video còn dùng hình cũ.', { slug: Slug }, true, async ({ slug }) => { const { needs, look } = await get(at(slug)); return { ...needs, look } })
 
   tool('draw_missing', 'Vẽ hết những thứ storyboard cần mà chưa có hình: nhân vật, biểu cảm, nền, đạo cụ. source paper: lắp từ bộ khung giấy, có hình ngay (có thể mất một hai phút). source comfy: xếp hàng cho ComfyUI. Không vẽ trùng thứ đang chờ duyệt. skipped ghi thứ chưa vẽ được và lý do.', {
     slug: Slug, source: z.enum(['paper', 'comfy']),

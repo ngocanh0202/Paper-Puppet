@@ -1,8 +1,9 @@
+import { approvedInUse, approvedNow, stillToRedo } from '../shared/takes.ts'
 import { randomInt } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
-import { CharacterSchema, type AssetStatus, type Character, type Expression, type FaceBox, type ImageAsset } from '../shared/schema.ts'
+import { CharacterSchema, type AssetStatus, type Character, type Expression, type FaceBox, type ImageAsset, type StyleSet } from '../shared/schema.ts'
 import { mutate, saveAsset } from './assets.ts'
 import { HATS } from '../shared/paper/head.ts'
 import { tooAlike, type PersonRecipe } from '../shared/paper/person.ts'
@@ -17,6 +18,10 @@ import { OTHER_STYLE, isPaper, type StyleService } from './styles.ts'
 
 const MAX_SEAM_DIFF = 25
 const MAX_OPTIONS = 8
+/** Cất mọi biểu cảm trừ của hình gốc `keep`; chọn lại hình gốc của chúng thì chúng lại chờ duyệt. */
+const shelve = (c: Character, keep?: string) => {
+  for (const e of Object.values(c.expressions).flat()) if (e.baseId !== keep && e.status !== 'rejected') Object.assign(e, { status: 'rejected', shelved: true })
+}
 const newSeed = () => randomInt(1, 2 ** 47)
 
 export type ReviewTarget = { assetId: string } | { expression: string; index: number }
@@ -61,6 +66,7 @@ export class CharacterService {
         params: { prompt: characterPrompt(style.prompt, character.description, true, note), seed: newSeed(), ...SIZE, refs: [] },
         refFiles: style.refs,
         target: { kind: 'option', character: slug },
+        styleVersion: style.version,
       }))
     }
     return jobs
@@ -89,26 +95,69 @@ export class CharacterService {
     return { asset, notes: [...notes, ...(twins.length ? [`Dễ nhầm với ${twins.join(', ')}. Đổi mũ, màu áo hoặc dáng người`] : [])] }
   }
 
+  /** Chuyển sang style khác để vẽ lại. Hình gốc và biểu cảm cũ vẫn dùng trong video cho tới khi bản mới đủ. Trả về false nếu đã theo style đó. */
+  async restyle(slug: string, style: StyleSet): Promise<boolean> {
+    let changed = false
+    await mutate(this.store, this.path(slug), CharacterSchema, (c) => {
+      changed = c.styleVersion !== style.version
+      if (!changed) return
+      if (!c.previous && c.baseId) c.previous = { styleVersion: c.styleVersion, baseId: c.baseId, ...(c.faceBox && { faceBox: c.faceBox }) }
+      shelve(c, c.previous?.baseId)
+      for (const o of c.options) if (o.id === c.baseId) o.status = 'pending'
+      delete c.baseId
+      delete c.faceBox
+      c.styleVersion = style.version
+      const sample = style.samples[slug]
+      if (sample && !c.options.some((o) => o.id === sample.id)) c.options.push({ ...sample, status: 'pending', styleVersion: style.version })
+    })
+    return changed
+  }
+
+  /** Thôi đổi style, dùng tiếp bản cũ. */
+  async keepPrevious(slug: string): Promise<void> {
+    for (let tries = 0; ; tries++) {
+      const { previous, rev } = await this.get(slug)
+      if (!previous) return
+      try {
+        await this.chooseBase(slug, previous.baseId, rev)
+        return
+      } catch (e) {
+        // Một hình vừa vẽ xong đúng lúc này: đọc lại rồi làm tiếp.
+        if (!(e instanceof ConflictError) || tries >= 5) throw e
+      }
+    }
+  }
+
   chooseBase(slug: string, assetId: string, rev: number): Promise<Character> {
     return this.change(slug, rev, async (c) => {
       const chosen = c.options.find((o) => o.id === assetId)
       if (!chosen) throw new NotFoundError('Không có phương án này')
       if (!chosen.cutoutFile) throw new InvalidError('Hình này chưa tách được nền nên không dùng được. Hãy vẽ lại.')
       if (c.baseId === assetId) return
-      const drawn = Object.values(c.expressions).flat()
-      if (drawn.some((e) => e.status === 'approved')) {
+      const { previous } = c
+      if (!previous && Object.keys(approvedNow(c)).length) {
         throw new InvalidError('Nhân vật này đã duyệt biểu cảm nên không đổi được hình gốc. Hãy tạo nhân vật mới.')
       }
-      for (const e of drawn) {
+      // Bộ biểu cảm video đang dùng thì để nguyên.
+      shelve(c, previous?.baseId)
+      for (const e of Object.values(c.expressions).flat()) {
         if (e.baseId === assetId && e.shelved) {
           e.status = 'pending'
           delete e.shelved
-        } else if (e.status === 'pending') Object.assign(e, { status: 'rejected', shelved: true })
+        }
       }
       for (const o of c.options) if (o.id === c.baseId) o.status = 'pending'
       chosen.status = 'approved'
       c.baseId = assetId
+      c.styleVersion = chosen.styleVersion ?? c.styleVersion
       delete c.faceBox
+      if (previous?.baseId === assetId) {
+        // Chọn lại hình gốc của bản đang dùng: thôi đổi style.
+        c.styleVersion = previous.styleVersion
+        if (previous.faceBox) c.faceBox = previous.faceBox
+        delete c.previous
+        return
+      }
       // Bộ khung biết sẵn mặt nằm ở đâu nên không cần khoanh.
       if (chosen.recipe) c.faceBox = (await drawPerson(chosen.recipe as unknown as PersonRecipe)).faceBox
     })
@@ -149,6 +198,7 @@ export class CharacterService {
         params: { prompt: expressionPrompt(name, mouth, note), seed, width, height, refs: [] },
         refFiles: [this.base(character).file],
         target: { kind: 'expression', character: slug, expression: name, mouth, index },
+        styleVersion: style.version,
       }))
     }
     return jobs
@@ -173,14 +223,15 @@ export class CharacterService {
   async receive(job: Job, image: Buffer): Promise<void> {
     if (job.target.kind === 'option') {
       const { character: slug } = job.target
-      const { styleVersion } = await this.get(slug)
+      const styleVersion = job.styleVersion ?? (await this.get(slug)).styleVersion
       const asset = await saveAsset(this.store, this.dir(slug), job, image, { styleVersion })
       await mutate(this.store, this.path(slug), CharacterSchema, (c) => {
         if (!c.options.some((o) => o.id === asset.id)) c.options.push(asset)
       })
     } else if (job.target.kind === 'expression') {
       const { character: slug, expression, mouth, index } = job.target
-      const { styleVersion, expressions } = await this.get(slug)
+      const { expressions, ...now } = await this.get(slug)
+      const styleVersion = job.styleVersion ?? now.styleVersion
       const { faceBox } = this.take({ expressions }, expression, index)
       const base = await readFile(this.store.mediaPath(job.refFiles[0]!))
       const { image: merged, seamDiff } = await compositeFace(base, image, faceBox)
@@ -201,6 +252,9 @@ export class CharacterService {
         return
       }
       const take = this.take(c, target.expression, target.index)
+      if (c.previous && take.baseId === c.previous.baseId && take.status === 'approved') {
+        throw new InvalidError('Biểu cảm này của bản cũ, video đang dùng trong lúc đổi style. Muốn sửa bản cũ thì bấm "Thôi đổi, giữ bản cũ" trước')
+      }
       if (status === 'approved') {
         if (!take.closed || !take.open) throw new InvalidError('Biểu cảm này chưa đủ cặp miệng đóng và mở')
         if (!take.closed.cutoutFile || !take.open.cutoutFile) throw new InvalidError('Biểu cảm này chưa tách được nền. Hãy vẽ lại.')
@@ -209,15 +263,16 @@ export class CharacterService {
       take.status = status
       take.note = note
       delete take.shelved
+      if (status === 'approved' && c.previous && !stillToRedo(c).length) {
+        // Bản mới đã đủ: từ đây video dùng bản mới, cả bộ một lần.
+        shelve(c, c.baseId)
+        delete c.previous
+      }
     })
   }
 
   async approvedFiles(slug: string): Promise<Record<string, { closed: string; open: string }>> {
-    const { expressions } = await this.get(slug)
-    return Object.fromEntries(Object.entries(expressions).flatMap(([name, takes]) => {
-      const take = takes.findLast((t) => t.status === 'approved')
-      return take ? [[name, { closed: take.closed!.cutoutFile!, open: take.open!.cutoutFile! }]] : []
-    }))
+    return Object.fromEntries(Object.entries(approvedInUse(await this.get(slug))).map(([name, { closed, open }]) => [name, { closed: closed!.cutoutFile!, open: open!.cutoutFile! }]))
   }
 
   private async change(slug: string, rev: number, edit: (c: Character) => void | Promise<void>): Promise<Character> {

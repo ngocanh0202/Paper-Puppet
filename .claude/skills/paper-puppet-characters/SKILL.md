@@ -22,6 +22,8 @@ Mọi thao tác đi qua `npx tsx src/cli/main.ts <lệnh>`, dưới đây viết
 | Bạn làm | Chọn món, màu; tự vẽ SVG món còn thiếu | Viết mô tả tiếng Anh |
 
 Trong một tập chỉ dùng một cách, để hình không lệch nét. Chủ kênh chưa nói dùng cách nào thì hỏi một câu rồi làm.
+Làm nháp rồi đổi: có thể dựng cả tập bằng bộ khung giấy, sau đó chủ kênh chốt một style ComfyUI và bảo đổi cả tập (MCP `switch_episode_style`, hoặc nút *Đổi cả tập sang ComfyUI* ở *Cần vẽ*). Video giữ hình nháp tới khi hình mới được duyệt. Đổi xong thì chủ kênh chọn hình gốc, đặt khung mặt, rồi `draw_missing` với `comfy` để vẽ biểu cảm. Đổi ý thì gọi lại với `keepDraft: true`. Nhân vật và nền dùng chung với tập khác cũng đổi theo, hãy nhắc chủ kênh trước.
+
 Muốn làm nhanh cả tập: `pup ep fill <tập> --source paper` (hoặc `comfy`) vẽ mọi thứ storyboard cần mà chưa có. Đọc `skipped` rồi làm tiếp phần đó.
 
 ## Vẽ bằng bộ khung giấy

@@ -25,6 +25,8 @@ export const JobSchema = z.object({
   params: z.object({ prompt: z.string(), seed: z.number(), width: z.number(), height: z.number(), refs: z.array(z.string()) }),
   refFiles: z.array(z.string()),
   target: JobTargetSchema,
+  /** Style lúc xếp hàng. Hình về sau khi đổi style vẫn thuộc style này. */
+  styleVersion: z.number().optional(),
   promptId: z.string().optional(),
   error: z.string().optional(),
   createdAt: z.string(),
@@ -77,7 +79,7 @@ export class JobQueue {
     await this.saving
   }
 
-  async add(input: Pick<Job, 'workflow' | 'params' | 'refFiles' | 'target'>): Promise<Job> {
+  async add(input: Pick<Job, 'workflow' | 'params' | 'refFiles' | 'target' | 'styleVersion'>): Promise<Job> {
     const job: Job = { ...input, attempts: 0, id: randomUUID(), state: 'queued', createdAt: new Date().toISOString() }
     this.jobs.push(job)
     try {

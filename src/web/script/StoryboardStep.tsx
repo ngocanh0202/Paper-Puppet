@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { BeatView, BoardView, EpisodeDetail, Scene, SceneActor, SceneSound, ScriptView } from '../../shared/episode.ts'
+import type { BeatView, BoardView, EpisodeDetail, Look, Scene, SceneActor, SceneSound, ScriptView } from '../../shared/episode.ts'
 import { FX, isTransition, type FxName, type SceneFx } from '../../shared/fx.ts'
 import { FxOptions } from '../video/Inspector.tsx'
 import type { Act, Data } from '../App.tsx'
@@ -7,7 +7,7 @@ import { SOUND_KINDS, type Sound, type SoundKind } from '../../shared/sound.ts'
 import { useLive } from '../useLive.ts'
 import type { DrawSource, Filled } from '../../server/fill.ts'
 import { api, media } from '../api.ts'
-import { currentTake } from '../../shared/takes.ts'
+import { approvedInUse, currentTake } from '../../shared/takes.ts'
 import { DraftText, Status, runSettled, type Run } from './common.tsx'
 import { Review } from './Review.tsx'
 import { dropScene, fitLines, hasKept, moveLine, newScene, settle } from './drafts.ts'
@@ -26,7 +26,7 @@ export function StoryboardStep({ detail, data, run, act }: { detail: EpisodeDeta
   return (
     <>
       {board.beats.every((b) => !b.current) && <p className="dim">Duyệt lời ở bước Lời, rồi nhắn agent: <code>chia cảnh cho tập {detail.episode.title}</code></p>}
-      <Review name={`${detail.episode.slug}/storyboard`} label="Cảnh của các ý" extra={wanted ? { id: NEEDS, title: 'Cần vẽ', note: `${wanted} thứ` } : undefined}
+      <Review name={`${detail.episode.slug}/storyboard`} label="Cảnh của các ý" extra={wanted || (data.active && board.beats.some((b) => b.current)) ? { id: NEEDS, title: 'Cần vẽ', note: wanted ? `${wanted} thứ` : 'Đã đủ hình' } : undefined}
         items={script.beats.map((beat) => {
           const entry = board.beats.find((b) => b.beatId === beat.id)
           const count = entry?.current?.scenes.length
@@ -146,7 +146,8 @@ export function Frame({ scene, beat, script, data, tall, only, sounds }: { sound
 
 function Puppet({ actor, name, data }: { actor: SceneActor; name: string; data: Data }) {
   const mood = data.meta.expressions[actor.expression]?.name ?? actor.expression
-  const file = data.characters.find((c) => c.slug === actor.character)?.expressions[actor.expression]?.findLast((t) => t.status === 'approved')?.closed?.cutoutFile
+  const known = data.characters.find((c) => c.slug === actor.character)
+  const file = known && approvedInUse(known)[actor.expression]?.closed?.cutoutFile
   return file ? <img src={media(file)} alt={`${name}, ${mood}`} /> : <span className="shadow"><b>{name}</b>{mood}</span>
 }
 
@@ -252,11 +253,45 @@ function SceneEditor({ group, scene, index, count, beat, sounds, script, data, s
   )
 }
 
-function NeedsList({ detail: { episode, needs, script }, data, act }: { detail: EpisodeDetail; data: Data; act: Act }) {
+/** Đổi cả tập giữa bản nháp và style đang chốt. */
+function Restyle({ slug, look, act, onDone }: { slug: string; look: Look; act: Act; onDone: (f: Filled | null) => void }) {
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const target = look.paper ? 'bộ khung giấy' : 'ComfyUI'
+  const run = async (work: () => Promise<Filled | null>) => {
+    setBusy(true)
+    await act(async () => onDone(await work()))
+    setBusy(false)
+    setAsking(false)
+  }
+  return (
+    <div className="restyle">
+      <h3>Đổi kiểu vẽ của cả tập</h3>
+      {look.changing > 0 && (
+        <>
+          <p>Đang đổi: còn {look.changing} thứ, video vẫn dùng hình cũ. Nền và đạo cụ thay khi bạn duyệt hình mới ở tab Kho. Nhân vật thì chọn hình gốc mới, khoanh mặt nếu vẽ bằng ComfyUI, rồi quay lại đây bấm vẽ hết; duyệt đủ biểu cảm thì thay cả bộ. Thôi đổi thì nhân vật, nền dùng chung với tập khác cũng về hình cũ.</p>
+          <button disabled={busy} onClick={() => run(async () => { await api.keepDraft(slug); return null })}>Thôi đổi, giữ hình cũ</button>
+        </>
+      )}
+      {look.behind > 0 && (asking
+        ? <div className="confirm">
+            <p>Vẽ lại {look.behind} thứ theo style "{look.style}". Video vẫn dùng hình hiện tại cho tới khi bạn duyệt hình mới. Lời, cảnh và timeline giữ nguyên. Nhân vật, nền dùng chung với tập khác cũng đổi theo.</p>
+            <button className="main" disabled={busy} onClick={() => run(() => api.restyle(slug))}>{busy ? 'Đang chuyển' : 'Đổi'}</button>{' '}
+            <button disabled={busy} onClick={() => setAsking(false)}>Chưa</button>
+          </div>
+        : <p><button className="main" onClick={() => setAsking(true)}>Đổi cả tập sang {target}</button> <span className="dim">{look.behind} thứ còn theo kiểu vẽ cũ.</span></p>)}
+      {look.behind === 0 && look.changing === 0 && <p className="dim">{look.paper
+        ? 'Tập đang dùng bộ khung giấy. Muốn đổi sang hình ComfyUI thì chốt một style vẽ bằng ComfyUI ở tab Style, rồi quay lại đây.'
+        : `Tập đang theo style "${look.style}". Muốn đổi thì chốt style khác ở tab Style, rồi quay lại đây.`}</p>}
+    </div>
+  )
+}
+
+function NeedsList({ detail: { episode, needs, script, look }, data, act }: { detail: EpisodeDetail; data: Data; act: Act }) {
   const { characters, expressions, backgrounds, props } = needs
   const [filling, setFilling] = useState<DrawSource | null>(null)
   const [filled, setFilled] = useState<Filled | null>(null)
-  if (!characters.length && !expressions.length && !backgrounds.length && !props.length) return null
+  const complete = !characters.length && !expressions.length && !backgrounds.length && !props.length
   const beatNumbers = (ids: string[]) => `ý ${ids.map((id) => script!.beats.findIndex((b) => b.id === id) + 1).join(', ')}`
   const fill = async (source: DrawSource) => {
     setFilling(source)
@@ -269,11 +304,15 @@ function NeedsList({ detail: { episode, needs, script }, data, act }: { detail: 
     <section className="needs">
       <h2>Cần vẽ</h2>
       {!data.active && (characters.length > 0 || expressions.length > 0) && <p className="dim">Kênh chưa chốt style, nên chưa tạo nhân vật được. Bạn vẫn duyệt cảnh bình thường.</p>}
-      {data.active && (
+      {complete && <p>Mọi thứ trong storyboard đã có hình được duyệt.</p>}
+      {data.active && !complete && (
         <>
           <div className="line">
-            <button className="main" disabled={filling !== null} onClick={() => fill('paper')}>{filling === 'paper' ? 'Đang vẽ, tập dài có thể mất hơn một phút' : 'Vẽ hết bằng bộ khung giấy'}</button>
-            <button disabled={filling !== null} onClick={() => fill('comfy')}>Vẽ hết bằng ComfyUI</button>
+            {(look.paper ? ['paper', 'comfy'] as const : ['comfy', 'paper'] as const).map((source, i) => (
+              <button key={source} className={i === 0 ? 'main' : ''} disabled={filling !== null} onClick={() => fill(source)}>
+                {source === 'comfy' ? 'Vẽ hết bằng ComfyUI' : filling === 'paper' ? 'Đang vẽ, tập dài có thể mất hơn một phút' : 'Vẽ hết bằng bộ khung giấy'}
+              </button>
+            ))}
           </div>
           <p className="dim">Bộ khung giấy có hình ngay. ComfyUI vẽ lần lượt ở máy có card đồ họa. Chọn một cách cho cả tập để hình không lệch nét. Vẽ xong bạn vẫn chọn và duyệt.</p>
         </>
@@ -284,6 +323,8 @@ function NeedsList({ detail: { episode, needs, script }, data, act }: { detail: 
           {filled.skipped.length > 0 && <details open><summary>{filled.skipped.length} thứ chưa vẽ</summary><ul>{filled.skipped.map((s) => <li key={s.name}><b>{s.name}</b>: {s.reason}</li>)}</ul></details>}
         </div>
       )}
+      {data.active && <Restyle slug={episode.slug} look={look} act={act} onDone={setFilled} />}
+      {!complete && <h3>Danh sách</h3>}
       <ul>
         {characters.map((c) => (
           <li key={c.slug}>Nhân vật <b>{c.name}</b> {data.active && (c.description || data.meta.samples[c.slug]

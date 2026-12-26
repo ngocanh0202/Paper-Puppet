@@ -37,6 +37,7 @@ export function StyleTab({ data, act, isDrawing }: { data: Data; act: Act; isDra
         {active ? <>Style đang dùng: <b>{active.name}</b>, phiên bản {active.version}. Đã khóa.</> : 'Chưa chốt style. So từng cột để xem cùng một nhân vật ở các style khác nhau.'}
       </p>
       {!candidates.some((s) => s.id === 'giay-xep-lop') && <p><button disabled={making} onClick={paper}>{making ? 'Đang vẽ' : 'Thêm style giấy xếp lớp'}</button> <span className="dim">Có hình ngay, không cần ComfyUI.</span></p>}
+      {candidates.every((s) => s.id === 'giay-xep-lop') && <p><button onClick={() => act(api.seedStyles)}>Thêm 5 style mẫu</button> <span className="dim">Vẽ bằng ComfyUI. Chốt một style ở đây rồi thì đổi được cả tập từ bản nháp sang style đó.</span></p>}
       <table className="styles">
         <thead><tr><th>Style</th>{samples.map(([id, s]) => <th key={id}>{s.name}</th>)}</tr></thead>
         <tbody>
@@ -49,7 +50,7 @@ export function StyleTab({ data, act, isDrawing }: { data: Data; act: Act; isDra
                 </button>
                 {chosen === style.id
                   ? <div className="confirm">
-                      <p>Chốt rồi không sửa được. Mọi nhân vật sau sẽ vẽ theo style này.</p>
+                      <p>Chốt rồi không sửa được. Nhân vật tạo sau sẽ vẽ theo style này.{active && ' Tập đã có hình thì giữ nguyên; muốn đổi thì vào Kịch bản, Cảnh, Cần vẽ.'}</p>
                       <button className="main" onClick={async () => (await act(() => api.lockStyle(style.id))) && setChosen(null)}>Chốt</button>
                       <button onClick={() => setChosen(null)}>Chưa</button>
                     </div>

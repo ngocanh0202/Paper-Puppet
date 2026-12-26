@@ -27,6 +27,7 @@ const Bodies = {
   review: z.object({ summary: z.string(), points: z.array(PointInputSchema) }),
   decide: z.object({ decision: StoryPointSchema.shape.decision, rev: Rev }),
   finish: z.object({ reply: z.string() }),
+  restyle: z.object({ keepDraft: z.boolean().optional() }),
   drawMissing: z.object({ source: z.enum(['paper', 'comfy']) }),
   short: z.object({ title: z.string(), reason: z.string().optional(), lineIds: z.array(z.string()) }),
   editShort: z.object({ title: z.string().optional(), lineIds: z.array(z.string()).optional(), rev: Rev }),
@@ -56,8 +57,8 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
   app.get('/api/episodes', () => episodes.list())
   app.post('/api/episodes', (req) => episodes.create(channel, Bodies.create.parse(req.body)))
   app.get<Slug>('/api/episodes/:slug', async ({ params: { slug } }): Promise<EpisodeDetail> => {
-    const [e, r, s, b, needs, cuts, notes] = await Promise.all([episodes.get(slug), research.get(slug), script.get(slug), board.get(slug), board.needs(slug), shorts.get(slug), review.get(slug)])
-    return { episode: e, research: r, script: s, board: b, needs, shorts: cuts, review: notes }
+    const [e, r, s, b, needs, cuts, notes, look] = await Promise.all([episodes.get(slug), research.get(slug), script.get(slug), board.get(slug), board.needs(slug), shorts.get(slug), review.get(slug), fill.look(slug)])
+    return { episode: e, research: r, script: s, board: b, needs, look, shorts: cuts, review: notes }
   })
   app.get<Slug>('/api/episodes/:slug/markdown', async (req) => ({ markdown: await episodeMarkdown(services, req.params.slug) }))
   app.post<Slug>('/api/episodes/:slug/research', (req) => research.add(req.params.slug, Bodies.research.parse(req.body)))
@@ -79,6 +80,8 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
   app.post<Item>('/api/episodes/:slug/review/:id/finish', (req) => review.finish(req.params.slug, req.params.id, Bodies.finish.parse(req.body).reply))
 
   app.post<Slug>('/api/episodes/:slug/draw-missing', (req) => fill.all(req.params.slug, Bodies.drawMissing.parse(req.body).source))
+  app.post<Slug>('/api/episodes/:slug/restyle', OWNER_ONLY, (req) =>
+    Bodies.restyle.parse(req.body ?? {}).keepDraft ? fill.keepDraft(req.params.slug) : fill.restyle(req.params.slug))
   app.post<Slug>('/api/episodes/:slug/shorts', (req) => shorts.propose(req.params.slug, Bodies.short.parse(req.body)))
   const short = '/api/episodes/:slug/shorts/:id'
   app.post<Item>(`${short}/edit`, OWNER_ONLY, (req) => {

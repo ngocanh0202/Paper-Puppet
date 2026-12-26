@@ -1,3 +1,5 @@
+import { approvedNow, stillToRedo } from '../shared/takes.ts'
+import type { ItemKind } from '../shared/schema.ts'
 import { StoryboardSchema, type BeatView, type BoardBeat, type BoardView, type Needs, type Scene, type SceneInput, type ScriptView, type Storyboard } from '../shared/episode.ts'
 import { isTransition } from '../shared/fx.ts'
 import type { Sound } from '../shared/sound.ts'
@@ -129,11 +131,19 @@ export class StoryboardService {
     })
   }
 
+  /** Mọi nhân vật (slug), nền và đạo cụ (tên) có mặt trong các cảnh đang dùng. */
+  async used(slug: string): Promise<{ characters: Set<string> } & Record<ItemKind, string[]>> {
+    const [script, board] = await Promise.all([this.script.get(slug), this.read(slug)])
+    const scenes = (script?.beats ?? []).flatMap(({ id }) => board.beats[id]?.current?.scenes ?? [])
+    return { characters: new Set(scenes.flatMap((s) => s.actors.map((a) => a.character))), background: scenes.map((s) => s.background), prop: scenes.flatMap((s) => s.props) }
+  }
+
   async needs(slug: string): Promise<Needs> {
     const script = await this.script.get(slug)
     const [board, known, backgrounds, props] = await Promise.all([
       this.read(slug), this.characters.list(), this.library.approvedNames('background'), this.library.approvedNames('prop'),
     ])
+    const used = await this.used(slug)
     const needs: Needs = { characters: [], expressions: [], backgrounds: [], props: [] }
     const gather = (list: Needs['props'], text: string, beatId: string, have: string[]) => {
       const description = text.trim().replace(/\s+/g, ' ')
@@ -150,11 +160,17 @@ export class StoryboardService {
           const drawn = known.find((c) => c.slug === character)
           if (!drawn) {
             if (!needs.characters.some((c) => c.slug === character)) needs.characters.push(script!.cast.find((c) => c.slug === character)!)
-          } else if (!drawn.expressions[expression]?.some((t) => t.status === 'approved')
+          } else if (!approvedNow(drawn)[expression]
             && !needs.expressions.some((e) => e.character === character && e.expression === expression)) {
             needs.expressions.push({ character, expression })
           }
         }
+      }
+    }
+    // Đang đổi style thì còn phải vẽ lại cả những biểu cảm video đang dùng.
+    for (const c of known.filter((k) => used.characters.has(k.slug))) {
+      for (const expression of stillToRedo(c)) {
+        if (!needs.expressions.some((e) => e.character === c.slug && e.expression === expression)) needs.expressions.push({ character: c.slug, expression })
       }
     }
     return needs

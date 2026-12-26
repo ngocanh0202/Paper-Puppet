@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { z } from 'zod'
 import { coreExpressions, request, requestBinary, requestImage } from '../client/request.ts'
 import { ITEM_KINDS } from '../shared/schema.ts'
+import { approvedInUse, stillToRedo } from '../shared/takes.ts'
 import { EPISODE_INSTRUCTIONS, addEpisodeTools } from './episodeTools.ts'
 import { VIDEO_INSTRUCTIONS, addVideoTools } from './videoTools.ts'
 import { addPaperTools } from './paperTools.ts'
@@ -17,6 +18,7 @@ const INSTRUCTIONS = `Paper Puppet giúp làm video YouTube cắt giấy: viết
 - Gọi check_comfyui trước khi vẽ bằng ComfyUI. Nếu có problems thì báo chủ kênh, đừng vẽ thử. Không tự tải model.
 - Có hai cách vẽ. Bộ khung giấy: bạn chọn món, app lắp thành hình ngay, không cần ComfyUI (đọc list_paper_parts, rồi draw_paper_character, draw_paper_item). ComfyUI: vẽ bằng model ảnh. Trong một tập chỉ dùng một cách để hình không lệch nét; chủ kênh chưa nói dùng cách nào thì hỏi.
 - Vẽ bằng bộ khung xong luôn nhìn lại hình trả về và sửa bằng from tới khi vừa ý. Mỗi nhân vật nên khác nhau ở mũ, màu áo, dáng người.
+- Có thể nháp cả tập bằng bộ khung giấy rồi đổi sang ComfyUI: chủ kênh chốt style ComfyUI, rồi switch_episode_style. Video giữ hình nháp tới khi hình mới được duyệt.
 - draw_missing vẽ hết những thứ storyboard còn thiếu. Vẽ xong vẫn phải chờ chủ kênh chọn hình gốc và duyệt.
 - Vẽ ComfyUI chạy nền: công cụ vẽ trả về ngay, xem tiến độ bằng list_jobs. ComfyUI tắt thì việc tự chờ, đừng gửi lại.
 - Chỉ gọi lock_style khi chủ kênh đã nói rõ chọn style nào.
@@ -85,10 +87,14 @@ export function createMcpServer(baseUrl: string): McpServer {
 
   tool('list_characters', 'Danh sách nhân vật và số biểu cảm đã duyệt.', {}, true, async () => {
     const all: any[] = await get('/api/characters')
-    return all.map(({ slug, name, description, baseId, faceBox, expressions }) => ({
-      slug, name, description, hasBase: Boolean(baseId), hasFaceBox: Boolean(faceBox),
-      approved: Object.entries<any[]>(expressions).filter(([, takes]) => takes.some((t) => t.status === 'approved')).map(([id]) => id),
-    }))
+    return all.map((c) => {
+      const { slug, name, description, baseId, faceBox, previous } = c
+      return {
+        slug, name, description, hasBase: Boolean(baseId), hasFaceBox: Boolean(faceBox),
+        approved: Object.keys(approvedInUse(c)),
+        ...(previous && { changingStyle: true, stillToRedo: stillToRedo(c) }),
+      }
+    })
   })
   tool('get_character', 'Chi tiết một nhân vật: phương án, hình gốc, khung mặt, biểu cảm, nhận xét của chủ kênh.', { slug: Id }, true, ({ slug }) => get(at('characters', slug)))
   tool('create_character', 'Tạo nhân vật mới theo style đã khóa. Bỏ trống description nếu là nhân vật mẫu.', {

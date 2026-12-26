@@ -81,6 +81,8 @@ export const CharacterSchema = z.object({
   options: z.array(ImageAssetSchema),
   baseId: z.string().optional(),
   faceBox: FaceBoxSchema.optional(),
+  /** Đang vẽ lại theo style khác: bản cũ này vẫn dùng trong video cho tới khi bản mới được duyệt đủ biểu cảm. */
+  previous: z.object({ styleVersion: z.number(), baseId: z.string(), faceBox: FaceBoxSchema.optional() }).optional(),
   /** Mỗi biểu cảm có nhiều lượt vẽ, lượt cuối là mới nhất. */
   expressions: z.record(z.string(), z.array(ExpressionSchema)),
 })
@@ -97,6 +99,8 @@ export const LibraryItemSchema = z.object({
   name: z.string(),
   description: z.string(),
   styleVersion: z.number(),
+  /** Đang vẽ lại theo style khác: style trước khi đổi, để đổi ý thì quay về. */
+  previousStyle: z.number().optional(),
   options: z.array(ImageAssetSchema),
 })
 export type LibraryItem = z.infer<typeof LibraryItemSchema>
