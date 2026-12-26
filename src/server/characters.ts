@@ -99,7 +99,12 @@ export class CharacterService {
       if (drawn.some((e) => e.status === 'approved')) {
         throw new InvalidError('Nhân vật này đã duyệt biểu cảm nên không đổi được hình gốc. Hãy tạo nhân vật mới.')
       }
-      for (const e of drawn) e.status = 'rejected'
+      for (const e of drawn) {
+        if (e.baseId === assetId && e.shelved) {
+          e.status = 'pending'
+          delete e.shelved
+        } else if (e.status === 'pending') Object.assign(e, { status: 'rejected', shelved: true })
+      }
       for (const o of c.options) if (o.id === c.baseId) o.status = 'pending'
       chosen.status = 'approved'
       c.baseId = assetId
@@ -203,6 +208,7 @@ export class CharacterService {
       }
       take.status = status
       take.note = note
+      delete take.shelved
     })
   }
 

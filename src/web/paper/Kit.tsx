@@ -35,12 +35,12 @@ function Panel({ image, alt, wide, act, save, onSaved, onShuffle, onClose, child
         <img src={image} alt={alt} />
         <div className="line">
           <button className="main" disabled={busy} onClick={store}>{busy ? 'Đang vẽ' : 'Lưu thành phương án'}</button>
-          <button onClick={onShuffle}>Đổi ngẫu nhiên</button>
+          <button disabled={busy} onClick={onShuffle}>Đổi ngẫu nhiên</button>
           <button onClick={onClose}>Đóng</button>
         </div>
         {notes.length > 0 && <p className="warning" role="status">Đã lưu. {notes.join('. ')}.</p>}
       </div>
-      <div className="kit-parts">{children}</div>
+      <div className="kit-parts" inert={busy}>{children}</div>
     </div>
   )
 }

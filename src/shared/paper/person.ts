@@ -1,8 +1,9 @@
-import { ArtError, cleanArt } from './art.ts'
+import { ArtError, MAX_SHEETS, cleanArt, countSheets } from './art.ts'
 import { BACKS, BUILDS, LOWERS, OUTFITS, OVERS, POSES, SHOES, drawArm, neck } from './body.ts'
 import { FACE_AREA, MOODS, drawBrows, drawFace } from './face.ts'
 import { BEARDS, BROWS, CX, EARS, EYES, HAIR, HATS, HEADS, MARKS, NOSES } from './head.ts'
 import { HELD } from './held.ts'
+import { hasWord, matchPart } from './match.ts'
 import { COLORS, L, fold, hash, isKeyColor, n, randomFrom, svg, toHex, type Part, type View } from './paint.ts'
 
 /** Khung nhìn của mọi nhân vật; chân đứng ở y=1160, giữa hình là x=420. */
@@ -53,7 +54,7 @@ export function readColor(name: string, value: string, more: Record<string, stri
 
 /** Kiểm tra phần người dùng hoặc AI chọn, điền chỗ trống từ `base`. Sai thì nói rõ có những món nào. */
 export function readPerson(input: PersonInput, base: PersonRecipe): PersonRecipe {
-  const out = structuredClone(base)
+  const out = structuredClone(mendPerson(base))
   const given: Record<string, unknown> = { ...input }
   // Đổi áo mà không nói phần dưới thì phần dưới đi theo áo mới.
   if (typeof given.outfit === 'string' && given.lower === undefined && has(OUTFITS, given.outfit)) out.lower = OUTFITS[given.outfit]!.lower
@@ -68,18 +69,33 @@ export function readPerson(input: PersonInput, base: PersonRecipe): PersonRecipe
   }
   if (input.extras) {
     if (input.extras.length > MAX_EXTRAS) throw new ArtError(`Tối đa ${MAX_EXTRAS} món tự vẽ`)
+    let sheets = 0
     out.extras = input.extras.map(({ at, svg: art }) => {
       if (!has(SPOTS, at)) throw new ArtError(`extras: không có chỗ "${at}". Chọn một trong: ${Object.keys(SPOTS).join(', ')}`)
-      cleanArt(art, { w: 840, h: 1200 })
+      sheets += countSheets(cleanArt(art, { w: 840, h: 1200 }))
+      if (sheets > MAX_SHEETS) throw new ArtError(`Các món tự vẽ cộng lại quá ${MAX_SHEETS} tờ giấy. Gom các hình cùng lớp vào một <g>`)
       return { at, svg: art }
     })
   }
   return out
 }
 
+/** Hình cũ có thể dùng món mà bản bộ khung này không còn: thay bằng món thường để vẫn vẽ và sửa được. */
+export function mendPerson(q: PersonRecipe): PersonRecipe {
+  const lost = (Object.keys(PERSON_PARTS) as PersonPart[]).filter((part) => !has(partOf(part), q[part]))
+  const uncolored = (Object.keys(PERSON_COLORS) as PersonColor[]).filter((c) => !toHex(String(q[c])))
+  if (!lost.length && !uncolored.length && Array.isArray(q.extras)) return q
+  const spare = suggestPerson('', 1)
+  const out = { ...q, extras: (Array.isArray(q.extras) ? q.extras : []).filter((v) => has(SPOTS, v.at)) }
+  for (const part of lost) out[part] = has(partOf(part), 'khong') ? 'khong' : has(partOf(part), 'thuong') ? 'thuong' : spare[part]
+  for (const c of uncolored) out[c] = spare[c]
+  return out
+}
+
 export interface PersonLayers { view: View; under: string; over: string; face: (mood: string, mouth: 'closed' | 'open') => string; brows: (mood: string) => string; faceArea: { x: number; y: number; w: number; h: number } }
 /** Bốn lớp từ dưới lên: thân và đầu, mắt miệng, tóc mũ kính, lông mày. Chỉ lớp mặt và lông mày đổi theo biểu cảm. */
-export function personLayers(q: PersonRecipe): PersonLayers {
+export function personLayers(recipe: PersonRecipe): PersonLayers {
+  const q = mendPerson(recipe)
   const m = BUILDS[q.build]!
   const head = HEADS[q.head]!
   const hair = HAIR[q.hair]!
@@ -130,18 +146,6 @@ export function personSvg(recipe: PersonRecipe, width: number, height: number, m
 export const hasMood = (mood: string) => has(MOODS, mood)
 
 // ---------- chọn món theo mô tả, hoặc ngẫu nhiên ----------
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-/** Món hợp nhất với đoạn chữ (đã bỏ dấu): từ khóa dài nhất thắng. */
-export function matchPart(parts: Record<string, Part>, text: string): string | undefined {
-  let best: { id: string; size: number } | undefined
-  for (const [id, { words }] of Object.entries(parts)) {
-    for (const word of words.split('|')) {
-      if (word && word.length > (best?.size ?? 0) && new RegExp(`(?<![a-z0-9])${escape(word)}(?![a-z0-9])`).test(text)) best = { id, size: word.length }
-    }
-  }
-  return best?.id
-}
-
 const CLOTH = ['#2f7186', '#c43a3c', '#7f8a45', '#6b4a7d', '#7a4c2e', '#2c3f66', '#d9772f', '#4fa39a', '#5f8f4e', '#b98a5a', '#4b4f5c', '#7d1f26', '#c98274', '#e0ab3f', '#8fbfd0', '#ecdcb4']
 const TRIM = ['#e0ab3f', '#ecdcb4', '#c43a3c', '#2b2628', '#7a4c2e', '#4fa39a', '#f7f1e1', '#2c3f66', '#d9772f', '#5f7d4a']
 const HAIRS = ['#2a211c', '#2a211c', '#3a2723', '#4a3324', '#6b4329', '#8a5a2c']
@@ -152,32 +156,49 @@ const HAT_OWN: Record<string, [string, string]> = {
 }
 const BACK_OWN: Record<string, string> = { canh: '#f7f1e1', gui: '#b98a5a', 'kiem-lung': '#5b3a29', 'song-kiem': '#4b4f5c', 'ong-ten': '#7a4c2e' }
 const OVER_OWN: Record<string, string> = { 'giap-vai': '#8a4a30', 'chuoi-hat': '#7a4c2e', 'tap-de': '#ecdcb4', 'day-cheo': '#7a4c2e', 'huy-hieu': '#c43a3c' }
-const FEMALE = /(?<![a-z])(woman|girl|lady|princess|queen|empress|mother|wife|bride|goddess|fairy|grandmother|phu nu|co gai|thieu nu|cong chua|hoang hau|thai hau|cung nu|tien nu|co dau|ba lao|ba gia|be gai|chi|me gia|ni co|ba trung|ba trieu)(?![a-z])/
-const CHILD = /(?<![a-z])(child|kid|boy|little girl|cau be|chu be|be trai|be gai|tre em)(?![a-z])/
-const MODERN = /(?<![a-z])(modern|office|student|boss|hien dai|van phong|sinh vien|giam doc)(?![a-z])/
+const FEMALE = 'woman|girl|lady|princess|queen|empress|mother|wife|bride|goddess|fairy|grandmother|phụ nữ|cô gái|thiếu nữ|công chúa|hoàng hậu|thái hậu|cung nữ|tiên nữ|nữ tướng|cô dâu|bà lão|bà già|bà cụ|bé gái|người mẹ|bà mẹ|người vợ|người chị|mụ già|ni cô|bà trưng|bà triệu|!nữ'
+/** "Mẹ Ngô Quyền", "Bà hàng nước": chỉ khi đứng đầu tên hoặc đầu câu, vì "sợ vợ" thì người đó không phải nữ. */
+const SHE_LEADS = /(?:^|[.,;:]\s*)(?:mẹ|vợ|chị|bà|cô|mụ)\s/
+const CHILD = 'child|kid|boy|little girl|cậu bé|chú bé|bé trai|bé gái|trẻ em'
+const MODERN = 'modern|office|student|boss|hiện đại|văn phòng|sinh viên|giám đốc'
+/** "Hầu cận vua", "advisor to the king": nói tới vua nhưng người này không phải vua. */
+const NEAR_KING = /(?<![\p{L}])(?:(?:hầu cận|hầu|cận|của|cho|giúp|phò|theo|bên|cạnh|lừa|sợ|gặp|với|hau can|cua|giup|theo hau)\s+(?:nhà\s+)?vua|(?:to|of|for|by|the)\s+(?:the\s+)?(?:king|emperor|queen)(?:'s)?\s+\p{L}+|(?:to|of|for)\s+(?:the\s+)?(?:king|emperor|queen))(?![\p{L}])/gu
 
 const GARMENT = 'robe|tunic|coat|dress|shirt|suit|gown|armor|armour|clothes'
 const HEADWEAR = 'hat|helmet|crown|turban|cap|headband|scarf'
+/** Tên màu tiếng Việt; dấu quyết định nghĩa: "áo đỏ" là màu, "áo đó" thì không. */
+const SPOKEN: [string, string][] = [
+  ['đỏ sẫm', 'do-sam'], ['đỏ thẫm', 'do-sam'], ['vàng kim', 'vang-kim'], ['xanh lá', 'xanh-la'], ['xanh rêu', 'xanh-reu'], ['xanh đậm', 'xanh-dam'], ['xanh lam', 'xanh-lam'], ['xanh chàm', 'xanh-cham'], ['xanh ngọc', 'xanh-ngoc'], ['xanh trời', 'xanh-troi'], ['xanh da trời', 'xanh-troi'],
+  ['nâu nhạt', 'nau-nhat'], ['xám đậm', 'xam-dam'], ['hồng đất', 'hong-dat'], ['xanh', 'xanh-lam'], ['đen', 'den'], ['trắng', 'trang'], ['=kem', 'kem'], ['đỏ', 'do'], ['=cam', 'cam'], ['vàng', 'vang'], ['tím', 'tim'], ['nâu', 'nau'], ['xám', 'xam'], ['=be', 'be'], ['bạc', 'bac'], ['hồng', 'hong-dat'],
+]
 /** Màu nói trong mô tả: "teal robe", "áo đỏ". */
-function colorNear(text: string, english: string, vietnamese: string): string | undefined {
+function colorNear(about: string, english: string, vietnamese: string): string | undefined {
+  const raw = about.normalize('NFC').toLowerCase()
+  const text = fold(raw)
   for (const m of text.matchAll(new RegExp(`([a-z-]+)(?:\\s+[a-z-]+){0,2}\\s+(?:${english})(?![a-z])`, 'g'))) {
     for (const word of m[0].split(/\s+/)) if (toHex(word)) return toHex(word)
   }
   for (const m of text.matchAll(new RegExp(`(?<![a-z])(?:${vietnamese})((?:\\s+[a-z]+){1,4})`, 'g'))) {
-    const words = m[1]!.trim().split(/\s+/)
-    for (let i = 0; i < words.length; i++) for (const word of [`${words[i]}-${words[i + 1] ?? ''}`, words[i]!]) if (has(COLORS, word)) return COLORS[word]
+    // Cắt từ chữ gốc để còn dấu, rồi lấy màu đứng gần tên áo nhất.
+    const words = raw.slice(m.index + m[0].length - m[1]!.length, m.index + m[0].length).trim().split(/\s+/)
+    const marked = fold(raw) !== raw
+    for (let i = 0; i < words.length; i++) {
+      const rest = words.slice(i).join(' ')
+      const said = SPOKEN.find(([word]) => { const w = word.replace('=', ''); const target = marked ? rest : fold(rest); const seek = marked ? w : fold(w); return target === seek || target.startsWith(`${seek} `) })
+      if (said) return COLORS[said[1]]
+    }
   }
   return undefined
 }
 
 /** Công thức đủ mọi trường. Có `about` thì chọn theo mô tả; chỗ mô tả không nói thì bốc theo `seed`. */
 export function suggestPerson(about = '', seed = hash(about)): PersonRecipe {
-  const text = ` ${fold(about)} `
+  const text = about.normalize('NFC').toLowerCase().replace(NEAR_KING, ' ')
   const next = randomFrom(seed)
   const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)]!
-  const female = FEMALE.test(text) || (!text.trim() && next() < 0.35)
-  const child = CHILD.test(text)
-  const modern = MODERN.test(text)
+  const female = hasWord(text, FEMALE) || SHE_LEADS.test(text) || (!text.trim() && next() < 0.35)
+  const child = hasWord(text, CHILD)
+  const modern = hasWord(text, MODERN)
   const told = (part: PersonPart) => matchPart(partOf(part), text)
   const pool = (part: PersonPart, ids: string[]) => { const v = told(part); const rolled = pick(ids); return v ?? rolled }
   const era = (part: PersonPart) => partIds(part).filter((id) => modern || !partOf(part)[id]!.modern)
@@ -219,6 +240,6 @@ export const likeness = (a: PersonRecipe, b: PersonRecipe) => ([...Object.keys(P
 const TELLING = ['build', 'head', 'hair', 'hat', 'outfit', 'beard', 'outfitColor'] as const
 /** Các điểm giống nhau nếu hai nhân vật dễ bị nhầm, không thì rỗng. */
 export function tooAlike(a: PersonRecipe, b: PersonRecipe): string[] {
-  const same = TELLING.filter((k) => a[k] === b[k] || (k === 'hair' && HATS[a.hat]!.covers && a.hat === b.hat))
+  const same = TELLING.filter((k) => a[k] === b[k] || (k === 'hair' && HATS[a.hat]?.covers && a.hat === b.hat))
   return same.length >= 5 ? same : []
 }

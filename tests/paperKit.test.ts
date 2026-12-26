@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { expect, test } from 'vitest'
-import { cleanArt } from '../src/shared/paper/art.ts'
+import { ArtError, cleanArt } from '../src/shared/paper/art.ts'
 import { MOODS } from '../src/shared/paper/face.ts'
 import { PERSON_PARTS, personSvg, randomPerson, readPerson, suggestPerson, tooAlike, type PersonPart, type PersonRecipe } from '../src/shared/paper/person.ts'
 import { propSvg, readProp, suggestProp } from '../src/shared/paper/prop.ts'
@@ -118,4 +118,93 @@ test('các phương án của cùng một nền không bao giờ trùng hình', 
     for (let i = 0; i < 4; i++) mine.push(planItem('background', { name, description: name }, {}, undefined, mine) as SceneRecipe)
     expect(new Set(mine.map((q) => sceneSvg(q, 672, 384))).size, name).toBe(4)
   }
+})
+
+const ms = (work: () => unknown) => { const t = performance.now(); try { work() } catch (e) { if (!(e instanceof ArtError)) throw e } return performance.now() - t }
+test('nét vẽ viết hỏng bị từ chối ngay, không làm treo app', () => {
+  const steps = 'L 120.55 330.25 '.repeat(2000)
+  const wide = ' '.repeat(39_000)
+  for (const [name, svg] of Object.entries({
+    'số dài': `<path d="M${'1'.repeat(3000)}x"/>`, 'có NaN': `<path d="M10.5 20.5 ${steps} NaN"/>`, points: `<polygon points="${'12.5,30.25 '.repeat(2000)}..."/>`,
+    transform: `<g transform="translate(1)${wide}x"><path d="M0 0"/></g>`, 'số trống': `<circle r="1${wide}x"/>`, 'chú thích hở': '<!--'.repeat(9000), 'xml hở': '<?xml '.repeat(6000),
+  })) {
+    expect(ms(() => cleanArt(svg, FRAME)), name).toBeLessThan(200)
+    expect(() => cleanArt(svg, FRAME), name).toThrow(ArtError)
+  }
+  expect(cleanArt('<?xml version="1.0"?><!-- a --><path d="M0,0L10.5-3.2.5.5a5 5 0 01 3 3z" transform="translate(4, 5) rotate(-3)"/><!-- b -->', FRAME)).toContain('M0,0L10.5-3.2')
+})
+
+test('mô tả tiếng Việt được hiểu theo dấu', () => {
+  const WOMEN = ['xoa-dai', 'bui-doi', 'bui-sau', 'mai-ngang', 'hai-bim']
+  const who = (about: string) => suggestPerson(about)
+  for (const about of ['Ngô Quyền. tướng chỉ huy quân Việt', 'Lính chỉ biết ngủ', 'Lý Thường Kiệt. tướng chỉ huy']) expect(WOMEN, about).not.toContain(who(about).hair)
+  for (const about of ['Mẹ Ngô Quyền', 'người mẹ hiền', 'nữ tướng cầm kiếm', 'Bà Triệu', 'chị bán cá']) expect(WOMEN, about).toContain(who(about).hair)
+  expect(who('Quan. người kinh thành, vẻ cung kính').mark).not.toBe('kinh')
+  expect(who('Thầy đồ đeo kính').mark).toBe('kinh')
+  expect(who('Lính. hơi béo')).toMatchObject({ build: 'map' })
+  expect(who('Lính. hơi béo').hair).not.toBe('hoi-dau')
+  expect(who('Lái buôn mập').build).toBe('map')
+  expect(who('Hầu cận vua').hat).not.toBe('mien')
+  expect(who('Hầu cận vua').outfit).not.toBe('long-bao')
+  expect(who('Vua Nam Hán').hat).toBe('mien')
+  expect(who('vua nam han').hat).toBe('mien')
+  expect(who('Lính vừa khỏe').hat).not.toBe('mien')
+  expect(who('Thư ký mặc áo xanh').outfitColor).toBe('#2f7186')
+  expect(who('Thư ký mặc áo đỏ').outfitColor).toBe('#c43a3c')
+  expect(who('Người mặc áo giáp cầm kiếm').holdRight).toBe('kiem')
+})
+
+test('nền và đạo cụ tiếng Việt được hiểu theo dấu', () => {
+  const place = (about: string) => suggestScene(about)
+  expect(place('Biên giới phía bắc').ground).not.toBe('bien')
+  expect(place('Ngô Quyền đem quân đi').sky).not.toBe('dem')
+  expect(place('sống trong làng').ground).not.toBe('song')
+  expect(place('sống trong làng').far).toBe('lang-que')
+  expect(place('quân chạy tán loạn').sky).not.toBe('do')
+  expect(place('Thành Thăng Long').things.map((t) => t.what)).not.toContain('rong')
+  expect(place('Bờ sông ban đêm')).toMatchObject({ ground: 'song', sky: 'dem' })
+  expect(place('bo song ban dem')).toMatchObject({ ground: 'song', sky: 'dem' })
+  for (const [name, thing] of [['Cờ trắng', 'co'], ['Kiếm', 'kiem'], ['kiếm', 'kiem'], ['Cò trắng', 'chim'], ['Con cá', 'ca'], ['Đèn dầu', 'gia-nen']]) expect(suggestProp(name!)?.thing, name).toBe(thing)
+  for (const name of ['Phòng thủ', 'Con cả', 'Được mất', 'Đi đến đâu']) expect(suggestProp(name), name).toBeUndefined()
+})
+
+test('đổi trời thì mặt trời, mặt trăng đi theo', () => {
+  for (let seed = 1; seed < 12; seed++) {
+    const from = { ...suggestScene('đồng cỏ ban ngày', seed), light: 'mat-troi' }
+    expect(readScene({ sky: 'bao' }, from).light).toBe('khong')
+    expect(readScene({ sky: 'dem' }, from).light).toMatch(/^trang/)
+    expect(readScene({ sky: 'ban-ngay' }, { ...from, sky: 'dem', light: 'trang-tron' }).light).toMatch(/^mat-troi/)
+  }
+})
+
+test('công thức cũ có món không còn trong bộ khung vẫn vẽ và sửa được', () => {
+  const old = { ...base, hat: 'mu-cu', outfit: 'constructor' } as PersonRecipe
+  expect(personSvg(old, 200, 292)).toContain('<svg')
+  expect(readPerson({ beard: 'khong' }, old)).toMatchObject({ beard: 'khong', hat: expect.stringMatching(/./) })
+  expect(tooAlike(old, base)).toBeInstanceOf(Array)
+  const place = { ...suggestScene('sông'), far: 'nui-cu', things: [{ what: 'mon-cu', x: 1, y: 50, size: 1, flip: false }] } as SceneRecipe
+  expect(sceneSvg(place, 200, 114)).toContain('<svg')
+  expect(readScene({ sky: 'dem' }, place).things).toEqual([])
+  expect(propSvg({ thing: 'mon-cu' }, 200)).toContain('<svg')
+})
+
+test('hình tự vẽ có giới hạn tổng số tờ giấy, kể cả khi chia ra nhiều chỗ', () => {
+  const sheets = (k: number) => '<g><path d="M0 0 L300 0 L300 300 Z" fill="#c43a3c"/></g>'.repeat(k)
+  expect(() => cleanArt(sheets(25), FRAME)).toThrow('tờ giấy')
+  expect(() => readPerson({ extras: Array.from({ length: 4 }, () => ({ at: 'than', svg: sheets(8) })) }, base)).toThrow('tờ giấy')
+})
+
+test('hình tự vẽ: viền giấy dày như nhau dù khung to hay nhỏ, nét thẳng đứng không biến mất', async () => {
+  const rows = async (svg: string) => {
+    const { data, info } = await sharp(Buffer.from(propSvg({ svg }, 832, null))).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+    const alpha = Array.from({ length: info.width }, (_, x) => data[(416 * info.width + x) * 4 + 3]!)
+    return alpha.filter((a) => a > 200).length
+  }
+  // Ô vuông rộng 400 ở giữa khung 800, viết bằng hai cỡ khung.
+  const big = await rows('<svg viewBox="0 0 800 800"><rect x="200" y="200" width="400" height="400" fill="#c43a3c"/></svg>')
+  const small = await rows('<svg viewBox="0 0 100 100"><rect x="25" y="25" width="50" height="50" fill="#c43a3c"/></svg>')
+  expect(big).toBeGreaterThan(404)
+  expect(big).toBeLessThan(425)
+  expect(Math.abs(big - small)).toBeLessThanOrEqual(1)
+  expect(await rows('<svg viewBox="0 0 800 800"><line x1="400" y1="100" x2="400" y2="700" stroke="#2f7186" stroke-width="10"/></svg>')).toBeGreaterThan(9)
 })

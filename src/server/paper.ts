@@ -33,7 +33,23 @@ export type PaperKind = 'person' | 'scene' | 'prop'
 export interface PaperRequest { recipe?: object; seed?: number }
 type Size = { width: number; height: number }
 
-const render = (source: string) => sharp(Buffer.from(source)).png().toBuffer()
+/** Vẽ hình dùng chung các luồng với việc đọc ghi file, nên chừa chỗ để trang không bị đứng. */
+const MAX_AT_ONCE = 2
+let running = 0
+const line: (() => void)[] = []
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  if (running >= MAX_AT_ONCE) await new Promise<void>((go) => line.push(go))
+  else running++
+  try {
+    return await work()
+  } finally {
+    const next = line.shift()
+    if (next) next()
+    else running--
+  }
+}
+const render = (source: string) => inTurn(() => sharp(Buffer.from(source)).png().toBuffer())
+const renderRaw = (source: string) => inTurn(() => sharp(Buffer.from(source)).ensureAlpha().raw().toBuffer())
 interface Layer { input: Buffer; left: number; top: number }
 const stack = async (layers: Layer[], { width, height }: Size) => sharp({ create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
   .composite(layers).raw().toBuffer()
@@ -105,13 +121,13 @@ export async function drawPair(recipe: PersonRecipe, mood: string) {
 
 export const drawScene = async (recipe: SceneRecipe): Promise<{ picture: Picture; notes: string[] }> => {
   const { width, height } = ITEM_SIZE.background
-  const flat = await sharp(Buffer.from(sceneSvg(recipe, width, height, null))).ensureAlpha().raw().toBuffer()
+  const flat = await renderRaw(sceneSvg(recipe, width, height, null))
   const raw = await paperGrain(flat, SCENE_VIEW, width, height, GRAIN.scene)
   return { picture: { file: await sharp(raw, { raw: { width, height, channels: 4 } }).flatten({ background: '#cfc4a8' }).png().toBuffer() }, notes: [] }
 }
 export const drawProp = async (recipe: PropRecipe) => {
   const size = ITEM_SIZE.prop
-  const flat = await sharp(Buffer.from(propSvg(recipe, size.width, null))).ensureAlpha().raw().toBuffer()
+  const flat = await renderRaw(propSvg(recipe, size.width, null))
   return cut(await paperGrain(flat, PROP_VIEW, size.width, size.height, GRAIN.person), size)
 }
 

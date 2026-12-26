@@ -110,7 +110,7 @@ function Detail({ item, act, drawing }: { item: LibraryItem; act: Act; drawing: 
             if (file) add(file)
           }} /></label>
         </div>
-        {kit && <ItemKit key={kit.key} kind={item.kind} item={item} from={kit.from} act={act} save={(recipe) => api.paperItem(item, recipe)} onClose={() => setKit(null)} />}
+        {kit && <ItemKit key={kit.key} kind={item.kind} item={item} from={kit.from} act={act} save={(recipe) => api.paperItem(item, recipe)} onClose={() => setKit((open) => (open?.key === kit.key ? null : open))} />}
       </section>
     </div>
   )

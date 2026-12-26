@@ -61,3 +61,35 @@ test('chưa chốt style thì báo phải làm gì', async () => {
   await board()
   await expect(kit.fill.all(kit.slug, 'paper')).rejects.toThrow(InvalidError)
 })
+
+test('hai lượt vẽ hết chạy chồng nhau không tạo nhân vật hay hình trùng', async () => {
+  await paperStyle()
+  await board({ background: 'Cửa sông đêm', props: ['Cọc gỗ'] })
+  const one = kit.fill.all(kit.slug, 'paper')
+  const two = kit.fill.all(kit.slug, 'paper')
+  await new Promise((r) => setTimeout(r, 300))
+  await Promise.all([one, two, kit.fill.all(kit.slug, 'paper')])
+  expect((await kit.characters.list()).map((c) => [c.slug, c.options.length])).toEqual([['linh-nam-han', 3]])
+  expect((await kit.library.list('background')).map((b) => b.options.length)).toEqual([2])
+  expect((await kit.library.list('prop')).map((b) => b.options.length)).toEqual([1])
+})
+
+test('một tên hỏng không chặn những món còn lại; tên rất dài vẫn vẽ được', async () => {
+  await paperStyle()
+  await board({ background: `Bờ sông ${'rất dài và đông vui '.repeat(15)}`.trim(), props: ['剑', 'Cọc gỗ'] })
+  const { skipped } = await kit.fill.all(kit.slug, 'paper')
+  expect(skipped).toEqual([expect.objectContaining({ name: '剑' })])
+  expect((await kit.library.list('prop')).map((p) => p.name)).toEqual(['Cọc gỗ'])
+  expect((await kit.library.list('background'))[0]!.options).toHaveLength(2)
+})
+
+test('đạo cụ của bộ khung đã bị loại thì không vẽ lại y hệt', async () => {
+  await paperStyle()
+  await board({ props: ['Cọc gỗ'] })
+  await kit.fill.all(kit.slug, 'paper')
+  const [item] = await kit.library.list('prop')
+  await kit.library.review('prop', item!.slug, item!.options[0]!.id, 'rejected', item!.rev)
+  const again = await kit.fill.all(kit.slug, 'paper')
+  expect(again.drawn).toBe(0)
+  expect(again.skipped).toContainEqual(expect.objectContaining({ name: 'Cọc gỗ', reason: expect.stringContaining('loại') }))
+})

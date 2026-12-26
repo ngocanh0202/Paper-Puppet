@@ -14,3 +14,9 @@ test('tên trùng được đánh số', () => {
 test('tên không có chữ hay số bị từ chối', () => {
   expect(() => slugify('!!!')).toThrow('Tên không hợp lệ')
 })
+
+test('tên rất dài vẫn ra tên thư mục vừa phải', () => {
+  const slug = slugify('Bờ sông Bạch Đằng lúc nước rút '.repeat(12))
+  expect(slug.length).toBeLessThanOrEqual(60)
+  expect(slug).toMatch(/^bo-song.*[a-z0-9]$/)
+})

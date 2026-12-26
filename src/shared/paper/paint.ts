@@ -31,8 +31,8 @@ export function isKeyColor(hex: string): boolean {
 export const shade = (hex: string, k: number) => `#${channels(hex).map((v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k).toString(16).padStart(2, '0')).join('')}`
 
 /** Bóng của một tờ giấy; `rim` thêm viền giấy trắng cho hình tự vẽ. */
-const sheetFilter = (id: string, rim: boolean) => `<filter id="${id}" x="-15%" y="-15%" width="130%" height="135%" color-interpolation-filters="sRGB">
-${rim ? `<feMorphology in="SourceAlpha" operator="dilate" radius="4.5" result="fat"/><feFlood flood-color="${RIM}"/><feComposite in2="fat" operator="in" result="edge"/><feMerge result="src"><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge>` : '<feOffset in="SourceGraphic" result="src"/>'}
+const sheetFilter = (id: string, rim: boolean) => `<filter id="${id}" ${rim ? 'filterUnits="userSpaceOnUse" x="-1200" y="-1200" width="3600" height="3600"' : 'x="-15%" y="-15%" width="130%" height="135%"'} color-interpolation-filters="sRGB">
+${rim ? `<feGaussianBlur in="SourceAlpha" stdDeviation="3" result="halo"/><feComponentTransfer in="halo" result="fat"><feFuncA type="linear" slope="14" intercept="-0.7"/></feComponentTransfer><feFlood flood-color="${RIM}"/><feComposite in2="fat" operator="in" result="edge"/><feMerge result="src"><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge>` : '<feOffset in="SourceGraphic" result="src"/>'}
 <feGaussianBlur in="src" stdDeviation="5" result="b"/><feOffset in="b" dx="4" dy="8" result="o"/><feColorMatrix in="o" type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.07  0 0 0 0 0.04  0 0 0 0.42 0" result="sh"/>
 <feMerge><feMergeNode in="sh"/><feMergeNode in="src"/></feMerge></filter>`
 /** Hai loại nhiễu của giấy: mép cắt tay hơi gợn, và hạt giấy. Server tính sẵn một lần rồi dùng lại, trang thì để trình duyệt tính. */

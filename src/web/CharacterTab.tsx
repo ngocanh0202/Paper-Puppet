@@ -1,6 +1,7 @@
 import { useState, type PointerEvent } from 'react'
 import type { Character, Expression, FaceBox, ImageAsset } from '../shared/schema.ts'
 import type { PersonRecipe } from '../shared/paper/person.ts'
+import { currentTake } from '../shared/takes.ts'
 import type { Act, Data } from './App.tsx'
 import { api, media, type Job } from './api.ts'
 import { PersonKit } from './paper/Kit.tsx'
@@ -98,7 +99,7 @@ function Detail({ character: c, data, act, active }: { character: Character; dat
           <button disabled={drawing > 0} onClick={async () => (await act(() => api.options(c.slug, note))) && setNote('')}>{drawing ? `Đang vẽ ${drawing} hình` : 'Vẽ 4 phương án bằng ComfyUI'}</button>
           <button aria-pressed={kit !== null} onClick={() => setKit(kit ? null : { key: 'new' })}>Lắp từ bộ khung giấy</button>
         </div>
-        {kit && <PersonKit key={kit.key} name={c.name} description={c.description} from={kit.from} moods={data.meta.expressions} act={act} save={(recipe) => api.paperCharacter(c.slug, recipe)} onClose={() => setKit(null)} />}
+        {kit && <PersonKit key={kit.key} name={c.name} description={c.description} from={kit.from} moods={data.meta.expressions} act={act} save={(recipe) => api.paperCharacter(c.slug, recipe)} onClose={() => setKit((open) => (open?.key === kit.key ? null : open))} />}
       </section>
       {base && !base.recipe && (
         <section>
@@ -166,7 +167,7 @@ const STATUS = { pending: 'Chờ duyệt', approved: 'Đã duyệt', rejected: '
 function ExpressionCard({ character: c, id, name, act, drawing }: { character: Character; id: string; name: string; act: Act; drawing: boolean }) {
   const [note, setNote] = useState('')
   const takes = c.expressions[id] ?? []
-  const index = takes.length - 1
+  const index = currentTake(c, id)
   const take: Expression | undefined = takes[index]
   const ready = take?.closed && take.open
   const arrived = useArrivals(ready ? [take.open!.id] : [])

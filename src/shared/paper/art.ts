@@ -5,7 +5,8 @@ export class ArtError extends Error {}
 
 const MAX_TEXT = 40_000
 const MAX_SHAPES = 400
-const MAX_SHEETS = 40
+/** Mỗi tờ giấy là một lần vẽ bóng và viền, nên số tờ quyết định vẽ nhanh hay chậm. */
+export const MAX_SHEETS = 24
 const MAX_DEPTH = 8
 const NUMBER = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?'
 const GEOMETRY: Record<string, string[]> = {
@@ -15,6 +16,14 @@ const GEOMETRY: Record<string, string[]> = {
 const PAINT = ['fill', 'stroke', 'stroke-width', 'opacity', 'transform']
 /** Vô hại và không ảnh hưởng tới hình của bộ khung nên bỏ qua thay vì báo lỗi. */
 const IGNORED = ['id', 'class', 'xmlns', 'version', 'stroke-linecap', 'stroke-linejoin', 'fill-rule', 'preserveAspectRatio', 'role', 'aria-label']
+
+/** Đọc từng mẩu từ trái sang phải và dừng ở mẩu sai đầu tiên, nên chuỗi dài hay hỏng tới đâu cũng xong ngay. */
+function madeOf(value: string, token: string): boolean {
+  const next = new RegExp(token, 'y')
+  while (next.lastIndex < value.length) if (!next.test(value)) return false
+  return true
+}
+const MAX_SHORT = 300
 
 function numeric(name: string, value: string): string {
   const v = value.trim().replace(/px$/, '')
@@ -29,13 +38,14 @@ function color(name: string, value: string): string {
   return hex
 }
 function attribute(name: string, value: string): string {
+  if (name !== 'd' && name !== 'points' && value.length > MAX_SHORT) throw new ArtError(`${name} dài quá ${MAX_SHORT} ký tự`)
   if (name === 'fill' || name === 'stroke') return color(name, value)
   if (name === 'd') {
-    if (!new RegExp(`^\\s*[Mm](?:[MmLlHhVvCcSsQqTtAaZz,\\s]|${NUMBER})*$`).test(value)) throw new ArtError('Thuộc tính d của path có ký tự lạ hoặc không bắt đầu bằng M')
+    if (!/^[Mm]/.test(value.trimStart()) || !madeOf(value, `[MmLlHhVvCcSsQqTtAaZz]|[,\\s]+|${NUMBER}`)) throw new ArtError('Thuộc tính d của path có ký tự lạ hoặc không bắt đầu bằng M')
     return value.replace(/\s+/g, ' ').trim()
   }
   if (name === 'points') {
-    if (!new RegExp(`^(?:[\\s,]|${NUMBER})+$`).test(value)) throw new ArtError('Thuộc tính points chỉ được chứa số')
+    if (!madeOf(value, `[,\\s]+|${NUMBER}`)) throw new ArtError('Thuộc tính points chỉ được chứa số')
     return value.replace(/\s+/g, ' ').trim()
   }
   if (name === 'transform') {
@@ -48,19 +58,30 @@ function attribute(name: string, value: string): string {
 /** Đọc SVG do người khác viết và viết lại từ đầu, chỉ với hình cơ bản, số và màu. Mỗi `<g>` hay hình ngoài cùng là một tờ giấy. */
 export function cleanArt(text: string, frame: { w: number; h: number }): string {
   if (text.length > MAX_TEXT) throw new ArtError(`Hình dài quá ${MAX_TEXT} ký tự. Bớt chi tiết lại`)
-  const source = text.replace(/<\?xml[^>]*\?>/g, '').replace(/<!--[\s\S]*?-->/g, '').trim()
+  const source = text.trim()
   const tag = /<(\/?)([A-Za-z]+)((?:\s+[\w:-]+\s*=\s*(?:"[^"<>]*"|'[^'<>]*'))*)\s*(\/?)>/y
   const out: string[] = []
   const open: string[] = []
   let shapes = 0
   let sheets = 0
   let fit = ''
+  // Viền và bóng nằm ngoài phép phóng, nên dày như nhau dù hình viết theo khung nào.
+  const sheetStart = () => `<g filter="url(#own)"><g stroke-linecap="round" stroke-linejoin="round"${fit && ` transform="${fit}"`}>`
+  const sheetEnd = () => '</g></g>'
   let pos = 0
   while (pos < source.length) {
     const gap = /\s*/y
     gap.lastIndex = pos
     pos += gap.exec(source)![0].length
     if (pos >= source.length) break
+    // Lời ghi chú và dòng khai báo <?xml ?>: bỏ qua.
+    const aside = source.startsWith('<!--', pos) ? '-->' : source.startsWith('<?', pos) ? '?>' : undefined
+    if (aside) {
+      const end = source.indexOf(aside, pos + 2)
+      if (end < 0) throw new ArtError(`Thiếu ${aside} để đóng "${source.slice(pos, pos + 20)}"`)
+      pos = end + aside.length
+      continue
+    }
     tag.lastIndex = pos
     const found = tag.exec(source)
     if (!found) throw new ArtError(`Không đọc được SVG ở chỗ "${source.slice(pos, pos + 40)}"`)
@@ -69,7 +90,7 @@ export function cleanArt(text: string, frame: { w: number; h: number }): string 
     if (closing) {
       if (open.pop() !== name) throw new ArtError(`Thẻ </${name}> đóng không đúng chỗ`)
       if (name === 'g') out.push('</g>')
-      if (name === 'g' && !open.includes('g')) out.push('</g>')
+      if (name === 'g' && !open.includes('g')) out.push(sheetEnd())
       continue
     }
     const attrs = new Map([...rest.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map((m) => [m[1]!, m[2] ?? m[3] ?? '']))
@@ -97,15 +118,18 @@ export function cleanArt(text: string, frame: { w: number; h: number }): string 
       if (selfClosing) continue
       if (open.length >= MAX_DEPTH) throw new ArtError('Các thẻ <g> lồng nhau quá sâu')
       open.push(name)
-      out.push(outermost ? `<g filter="url(#own)"><g stroke-linecap="round" stroke-linejoin="round"${clean}>` : `<g${clean}>`)
+      out.push(outermost ? `${sheetStart()}<g${clean}>` : `<g${clean}>`)
       continue
     }
     if (++shapes > MAX_SHAPES) throw new ArtError(`Nhiều quá ${MAX_SHAPES} hình. Bớt chi tiết lại`)
     const shape = `<${name}${clean}/>`
-    out.push(outermost ? `<g filter="url(#own)" stroke-linecap="round" stroke-linejoin="round">${shape}</g>` : shape)
+    out.push(outermost ? `${sheetStart()}${shape}${sheetEnd()}` : shape)
     if (!selfClosing) open.push(name)
   }
   if (open.length) throw new ArtError(`Thẻ <${open.at(-1)}> chưa đóng`)
   if (!shapes) throw new ArtError('SVG chưa có hình nào')
-  return fit ? `<g transform="${fit}">${out.join('')}</g>` : out.join('')
+  return out.join('')
 }
+
+/** Số tờ giấy của một hình đã lọc. */
+export const countSheets = (clean: string) => clean.split('url(#own)').length - 1

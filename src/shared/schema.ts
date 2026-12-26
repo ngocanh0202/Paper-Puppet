@@ -66,6 +66,8 @@ export const ExpressionSchema = z.object({
   faceBox: FaceBoxSchema,
   /** Hình gốc đã dùng để vẽ. */
   baseId: z.string(),
+  /** Bị cất đi vì đổi hình gốc, không phải chủ kênh trả lại. Chọn lại hình gốc cũ thì lại chờ duyệt. */
+  shelved: z.boolean().optional(),
 })
 export type Expression = z.infer<typeof ExpressionSchema>
 

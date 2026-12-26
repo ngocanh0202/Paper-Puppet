@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { PAPER_STYLE } from '../src/server/styles.ts'
 import { EXPRESSIONS } from '../src/server/prompts.ts'
 import type { PersonRecipe } from '../src/shared/paper/person.ts'
+import { previewPaper } from '../src/server/paper.ts'
+import { currentTake } from '../src/shared/takes.ts'
 import { CHANNEL } from './kit.ts'
 import { startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 
@@ -130,4 +132,38 @@ test('style chưa khóa kiểu giấy: vẫn vẽ được nhưng nhắc dễ l�
   await kit.lockedStyle()
   const { slug } = await kit.characters.create(CHANNEL, { name: 'Ngô Quyền', description: 'a king' })
   expect((await kit.characters.addPaper(slug, {})).asset.warning).toContain('style')
+})
+
+test('đổi hình gốc rồi đổi lại: biểu cảm cũ dùng tiếp được, cái chủ kênh đã trả lại thì vẫn là trả lại', async () => {
+  await paperStyle()
+  let c = await person()
+  const a = c.baseId!
+  const { asset: b } = await kit.characters.addPaper(c.slug, {})
+  for (const name of ['vui', 'tuc']) await kit.characters.generateExpression(c.slug, name, {})
+  c = await kit.characters.get(c.slug)
+  c = await kit.characters.review(c.slug, { expression: 'tuc', index: 0 }, 'rejected', undefined, c.rev)
+  c = await kit.characters.chooseBase(c.slug, b.id, c.rev)
+  await kit.characters.generateExpression(c.slug, 'vui', {})
+  c = await kit.characters.get(c.slug)
+  expect(c.expressions.vui!.map((t) => t.status)).toEqual(['rejected', 'pending'])
+  c = await kit.characters.chooseBase(c.slug, a, c.rev)
+  expect(c.expressions.vui!.map((t) => t.status)).toEqual(['pending', 'rejected'])
+  expect(c.expressions.tuc![0]!.status).toBe('rejected')
+  expect(currentTake(c, 'vui')).toBe(0)
+  c = await kit.characters.review(c.slug, { expression: 'vui', index: currentTake(c, 'vui') }, 'approved', undefined, c.rev)
+  expect(Object.keys(await kit.characters.approvedFiles(c.slug))).toEqual(['vui'])
+})
+
+test('hình tự vẽ nặng nhất vẫn xong nhanh, và lúc vẽ thì trang vẫn đọc được dữ liệu', async () => {
+  await paperStyle()
+  const big = Array.from({ length: 24 }, (_, i) => `<g><path d="M${i} 0 L800 ${i} L800 800 L0 800 Z" fill="#c43a3c"/></g>`).join('')
+  let slowest = 0
+  let going = true
+  const reads = (async () => { while (going) { const t = performance.now(); await kit.characters.list(); await kit.library.list('prop'); slowest = Math.max(slowest, performance.now() - t); await new Promise((r) => setTimeout(r, 20)) } })()
+  const t = performance.now()
+  await Promise.all([1, 2, 3, 4].map(() => previewPaper({ kind: 'prop', recipe: { svg: big } })))
+  going = false
+  await reads
+  console.log('4 hình nặng', Math.round(performance.now() - t), 'ms, đọc chậm nhất', Math.round(slowest), 'ms')
+  expect(slowest).toBeLessThan(2000)
 })

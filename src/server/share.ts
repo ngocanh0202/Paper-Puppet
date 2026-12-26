@@ -1,3 +1,4 @@
+import { currentTake } from '../shared/takes.ts'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
@@ -24,7 +25,7 @@ export async function share(services: Omit<Services, 'start'>, outDir: string): 
     'characters.jpg': people.filter((c) => c.baseId).map((c) => [
       { label: `${c.name}: gốc`, asset: c.options.find((o) => o.id === c.baseId) },
       ...Object.entries(EXPRESSIONS).filter(([id, { core }]) => core || c.expressions[id]).flatMap(([id, { name }]): Tile[] => {
-        const take = c.expressions[id]?.at(-1)
+        const take = c.expressions[id]?.[currentTake(c, id)]
         const mark = take?.status === 'approved' ? ' ✓' : take?.status === 'rejected' ? ' ✗' : ''
         return [{ label: `${name}${mark}`, asset: take?.closed }, { label: `${name}, mở`, asset: take?.open }]
       }),

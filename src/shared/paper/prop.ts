@@ -1,6 +1,7 @@
 import { ArtError, cleanArt } from './art.ts'
-import { fold, n, svg } from './paint.ts'
-import { matchPart, readColor } from './person.ts'
+import { matchPart } from './match.ts'
+import { n, svg } from './paint.ts'
+import { readColor } from './person.ts'
 import { THINGS } from './things.ts'
 
 export interface PropRecipe { thing?: string; color?: string; trim?: string; svg?: string }
@@ -19,7 +20,8 @@ export function readProp({ thing, color, trim, svg: art, ...rest }: PropRecipe):
 /** Món có sẵn được phóng vừa khung vuông; hình tự vẽ nằm trên. */
 export function propSvg({ thing, color, trim, svg: art }: PropRecipe, size: number, grain?: number | null): string {
   let body = ''
-  if (thing) {
+  // Hình cũ có thể dùng món mà bộ khung không còn.
+  if (thing && Object.hasOwn(THINGS, thing)) {
     const t = THINGS[thing]!
     const [x, y, w, h] = t.box
     const k = 700 / Math.max(w, h)
@@ -30,6 +32,7 @@ export function propSvg({ thing, color, trim, svg: art }: PropRecipe, size: numb
 
 /** Món khớp với tên, không khớp thì tìm trong mô tả. Không có thì undefined: phải vẽ riêng. */
 export function suggestProp(name: string, description = ''): PropRecipe | undefined {
-  const thing = matchPart(THINGS, ` ${fold(name)} `) ?? matchPart(THINGS, ` ${fold(description)} `)
+  const said = name.trim().normalize('NFC').toLowerCase()
+  const thing = Object.keys(THINGS).find((id) => THINGS[id]!.name.normalize('NFC').toLowerCase() === said) ?? matchPart(THINGS, name) ?? matchPart(THINGS, description)
   return thing ? { thing } : undefined
 }

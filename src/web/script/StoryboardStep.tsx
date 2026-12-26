@@ -7,6 +7,7 @@ import { SOUND_KINDS, type Sound, type SoundKind } from '../../shared/sound.ts'
 import { useLive } from '../useLive.ts'
 import type { DrawSource, Filled } from '../../server/fill.ts'
 import { api, media } from '../api.ts'
+import { currentTake } from '../../shared/takes.ts'
 import { DraftText, Status, runSettled, type Run } from './common.tsx'
 import { Review } from './Review.tsx'
 import { dropScene, fitLines, hasKept, moveLine, newScene, settle } from './drafts.ts'
@@ -294,7 +295,7 @@ function NeedsList({ detail: { episode, needs, script }, data, act }: { detail: 
           return (
             <li key={`${character}-${expression}`}>{known?.name ?? character}: <b>{data.meta.expressions[expression]?.name}</b>{' '}
               {!known?.baseId || !known.faceBox ? <span className="dim">vào tab Nhân vật để chọn hình gốc</span>
-                : known.expressions[expression]?.at(-1)?.closed ? <span className="dim">đã vẽ, chờ bạn duyệt ở tab Nhân vật</span>
+                : known.expressions[expression]?.[currentTake(known, expression)]?.closed ? <span className="dim">đã vẽ, chờ bạn duyệt ở tab Nhân vật</span>
                   : <button disabled={drawing(character, expression)} onClick={() => act(() => api.express(character, expression))}>{drawing(character, expression) ? 'Đang vẽ' : 'Vẽ'}</button>}
             </li>
           )
