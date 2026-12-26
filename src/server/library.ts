@@ -8,6 +8,7 @@ import { InvalidError, NotFoundError } from './errors.ts'
 import { importImage } from './images.ts'
 import type { Job, JobQueue } from './jobs.ts'
 import { drawItem, planItem, savePaper, type PaperRequest } from './paper.ts'
+import type { PartService } from './parts.ts'
 import { ITEM_SIZE, itemPrompt } from './prompts.ts'
 import { newId } from './script.ts'
 import { uniqueSlug } from './slug.ts'
@@ -24,7 +25,7 @@ export const awaitsNewLook = (item: LibraryItem) => item.previousStyle !== undef
 
 /** Kho nền và đạo cụ, dùng chung cho mọi tập. Tên trong kho khớp với chữ ghi trong storyboard. */
 export class LibraryService {
-  constructor(private readonly store: Store, private readonly queue: JobQueue, private readonly styles: StyleService) {}
+  constructor(private readonly store: Store, private readonly queue: JobQueue, private readonly styles: StyleService, private readonly parts: PartService) {}
 
   async create(channel: string, kind: ItemKind, input: { name: string; description: string }): Promise<LibraryItem> {
     const style = await this.styles.active(channel)
@@ -81,7 +82,7 @@ export class LibraryService {
     const old = from === undefined ? undefined : item.options.find((o) => o.id === from)
     if (from !== undefined && !old) throw new NotFoundError('Không có hình này')
     if (old && !old.recipe) throw new InvalidError('Hình này không lắp từ bộ khung nên không sửa từng món được. Bỏ trống from để lắp mới')
-    const recipe = planItem(kind, item, request, old?.recipe, item.options.flatMap((o) => (o.recipe ? [o.recipe as unknown as SceneRecipe] : [])))
+    const recipe = planItem(kind, item, request, old?.recipe, item.options.flatMap((o) => (o.recipe ? [o.recipe as unknown as SceneRecipe] : [])), await this.parts.approved())
     const { picture, notes } = await drawItem(kind, recipe)
     const style = await this.styles.version(item.channel, item.styleVersion)
     const asset = await savePaper(this.store, `${FOLDER[kind]}/${slug}`, picture, { prompt: `Bộ khung giấy: ${item.name}`, styleVersion: item.styleVersion, recipe, ...(!isPaper(style) && { warning: OTHER_STYLE }) })

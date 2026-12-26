@@ -5,6 +5,7 @@ import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { ZodError, z } from 'zod'
 import { ArtError } from '../shared/paper/art.ts'
+import { OwnPartSchema } from '../shared/paper/own.ts'
 import { paperCatalog } from '../shared/paper/catalog.ts'
 import { AssetStatusSchema, FaceBoxSchema, ITEM_KINDS } from '../shared/schema.ts'
 import { ComfyOfflineError } from './comfy/client.ts'
@@ -35,9 +36,14 @@ const Rev = z.number().int()
 const Note = z.string().optional()
 const Recipe = z.record(z.string(), z.unknown()).optional()
 const Seed = z.number().int().min(0).max(1e9).optional()
+const PartDraft = OwnPartSchema.pick({ kind: true, svg: true, covers: true }).extend({ colors: OwnPartSchema.shape.colors.optional() })
 const Bodies = {
   paper: z.object({ recipe: Recipe, seed: Seed, from: z.string().optional() }),
   preview: z.object({ kind: z.enum(['person', 'scene', 'prop']), about: z.string().optional(), recipe: Recipe, seed: Seed, mood: z.string().optional(), mouth: z.enum(['closed', 'open']).optional() }),
+  part: PartDraft.extend({ name: z.string(), words: z.array(z.string()).optional() }),
+  partPreview: z.union([z.object({ id: z.string() }), PartDraft]),
+  reviewPart: z.object({ status: AssetStatusSchema, rev: Rev }),
+  editPart: z.object({ name: z.string().optional(), words: z.array(z.string()).optional(), rev: Rev }),
   addStyle: z.object({ name: z.string(), prompt: z.string(), refs: z.array(z.string()).default([]) }),
   lock: z.object({ palette: z.array(z.string()).min(1).optional(), lineWeight: z.string().min(1).optional(), headBodyRatio: z.string().min(1).optional() }),
   generate: z.object({ sample: z.string().optional() }),
@@ -64,7 +70,7 @@ function statusOf(error: unknown): number {
 }
 
 export function createApp(services: Omit<Services, 'start'>, resultsDir?: string): FastifyInstance {
-  const { client, queue, styles, characters, library, store, ownerActions } = services
+  const { client, queue, styles, characters, library, parts, store, ownerActions } = services
   const app = Fastify()
   app.decorate('apiRoutes', [])
   app.addHook('onRoute', ({ method, url }) => {
@@ -131,8 +137,20 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   })
   app.post<Id>('/api/styles/:id/lock', (req) => styles.lock(channel, req.params.id, Bodies.lock.parse(req.body ?? {})))
 
-  app.get('/api/paper/parts', () => paperCatalog())
-  app.post('/api/paper/preview', (req) => previewPaper(Bodies.preview.parse(req.body)))
+  app.get('/api/paper/parts', async () => paperCatalog(await parts.approved()))
+  app.post('/api/paper/preview', async (req) => previewPaper(Bodies.preview.parse(req.body), await parts.approved()))
+  app.get('/api/parts', () => parts.view())
+  app.post('/api/parts', (req) => parts.add(Bodies.part.parse(req.body)))
+  app.post('/api/parts/preview', (req) => parts.preview(Bodies.partPreview.parse(req.body)))
+  app.post<Id>('/api/parts/:id/review', OWNER_ONLY, (req) => {
+    const { status, rev } = Bodies.reviewPart.parse(req.body)
+    return parts.review(req.params.id, status, rev)
+  })
+  app.post<Id>('/api/parts/:id/edit', OWNER_ONLY, (req) => {
+    const { rev, ...change } = Bodies.editPart.parse(req.body)
+    return parts.edit(req.params.id, change, rev)
+  })
+  app.post<Id>('/api/parts/:id/remove', OWNER_ONLY, (req) => parts.remove(req.params.id, z.object({ rev: Rev }).parse(req.body).rev))
 
   app.get('/api/characters', () => characters.list())
   app.post('/api/characters', (req) => characters.create(channel, Bodies.character.parse(req.body)))

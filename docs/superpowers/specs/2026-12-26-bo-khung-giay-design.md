@@ -22,3 +22,14 @@ Model AI chỉ trả ra chữ (chủ kênh dùng Qwen 4) vẫn vẽ được nh�
 - **Chống giống nhau:** hình mới quá giống nhân vật có sẵn thì báo cho agent biết nên đổi món nào.
 - **Vẽ hết những thứ còn thiếu** theo storyboard: `paper` lắp nháp theo tên và mô tả (không cần AI), món nào không khớp thì báo để agent vẽ riêng; `comfy` gửi mọi lượt vẽ. Thứ đang có hình chờ duyệt thì bỏ qua, nên bấm lại không vẽ trùng.
 - Trang có khung "Lắp từ bộ khung" để chủ kênh tự chọn món, đổi màu, đổi ngẫu nhiên, không cần AI. MCP có đủ việc tương đương và trả hình về để model tự xem.
+
+## Món của tôi
+Chủ kênh bảo làm ngày 26/12/2026: "Sau đó làm Món của tôi đi".
+
+- **Vì sao:** món AI vẽ bằng `extras` hay `svg` chỉ sống trong một hình. Cất lại thì bộ khung lớn dần theo kênh.
+- **Chung danh sách:** id bắt đầu bằng `my-`, điền vào đúng trường của món có sẵn (`hat`, `mark`, `over`, `back`, `holdLeft`, `holdRight`, `things[].what`, `thing`). Tìm theo mô tả cũng dùng chung.
+- **Bản vẽ đi theo công thức** (`recipe.own`). Đã cân nhắc chỉ lưu id: gọn hơn, nhưng bỏ món là hỏng hình cũ, và mọi chỗ vẽ đều phải đọc kho trước.
+- **Server đo phần nhìn thấy** lúc thêm: đồ vật đứng đúng trên đất, món vẽ sai hệ tọa độ hoặc tràn khung bị báo ngay kèm cách sửa.
+- **Duyệt:** món agent thêm thì chờ chủ kênh. Chủ kênh tự bấm cất trên trang thì tính là đã duyệt.
+- **Không sửa được bản vẽ của món đã có**, chỉ đổi tên và từ khóa. Muốn khác hình thì thêm món mới.
+- **Chưa làm:** áo, quần, tóc, tay tự vẽ, vì các món này phải đổi theo dáng người và tư thế.

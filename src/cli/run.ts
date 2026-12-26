@@ -16,6 +16,7 @@ export const USAGE = `Cách dùng: pup <lệnh>
   style paper                                            style giấy xếp lớp, không cần ComfyUI
   paper parts                                            mọi món của bộ khung
   paper item <background|prop> <slug> [--file <json>]
+  paper mine | paper add --file <json>                   Món của tôi: xem, thêm món {kind, name, words, svg}
   char express <slug> <biểu cảm|all> [--note <nhận xét tiếng Anh>]
 ${EPISODE_USAGE}
 ${VIDEO_USAGE}`
@@ -53,6 +54,11 @@ export async function runCli(argv: string[], baseUrl: string, stdin: AsyncIterab
     case 'style seed': return send('/api/styles/seed', {})
     case 'style paper': return send('/api/styles/paper', {})
     case 'paper parts': return send('/api/paper/parts')
+    case 'paper mine': return send('/api/parts')
+    case 'paper add': {
+      const { part } = await send('/api/parts', await readJson(need(values.file, '--file'), stdin))
+      return part
+    }
     case 'paper item': return send(`/api/library/${id()}/${encodeURIComponent(need(rest[0], 'tên món'))}/paper`, { recipe: await recipe(), from: values.from })
     case 'char paper': return send(`/api/characters/${id()}/paper`, { recipe: await recipe(), from: values.from })
     case 'style add': return send('/api/styles', { name: need(values.name, '--name'), prompt: need(values.prompt, '--prompt'), refs: values.ref ?? [] })

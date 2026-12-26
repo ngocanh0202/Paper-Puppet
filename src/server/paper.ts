@@ -5,6 +5,7 @@ import { hasMood, personLayers, likeness, readPerson, suggestPerson, tooAlike, t
 import { MOODS } from '../shared/paper/face.ts'
 import { PROP_VIEW, propSvg, readProp, suggestProp, type PropRecipe } from '../shared/paper/prop.ts'
 import { SCENE_VIEW, readScene, sceneSvg, suggestScene, type SceneInput, type SceneRecipe } from '../shared/paper/scene.ts'
+import { OwnsSchema, type Owns } from '../shared/paper/own.ts'
 import { GRAIN, hash, svg } from '../shared/paper/paint.ts'
 import type { FaceBox, ImageAsset, ItemKind } from '../shared/schema.ts'
 import { InvalidError } from './errors.ts'
@@ -20,12 +21,12 @@ const MIN_SOLID = 0.002
 const VARIETY = 24
 
 /** Dạng của phần gửi lên; tên món và màu do bộ khung tự kiểm tra để báo lỗi rõ hơn. */
-const PersonShape = z.looseObject({ extras: z.array(z.object({ at: z.string(), svg: z.string() })).optional() })
+const PersonShape = z.looseObject({ extras: z.array(z.object({ at: z.string(), svg: z.string() })).optional(), own: OwnsSchema.optional() })
 const SceneShape = z.looseObject({
-  clouds: z.number().optional(), seed: z.number().optional(), svg: z.string().optional(),
+  own: OwnsSchema.optional(), clouds: z.number().optional(), seed: z.number().optional(), svg: z.string().optional(),
   things: z.array(z.object({ what: z.string(), x: z.number().optional(), y: z.number().optional(), size: z.number().optional(), flip: z.boolean().optional(), color: z.string().optional() })).optional(),
 })
-const PropShape = z.looseObject({ thing: z.string().optional(), color: z.string().optional(), trim: z.string().optional(), svg: z.string().optional() })
+const PropShape = z.looseObject({ thing: z.string().optional(), color: z.string().optional(), trim: z.string().optional(), svg: z.string().optional(), own: OwnsSchema.optional() })
 
 export interface Picture { file: Buffer; cutout?: Buffer }
 export type PaperKind = 'person' | 'scene' | 'prop'
@@ -135,20 +136,20 @@ export const drawProp = async (recipe: PropRecipe) => {
 const variant = (about: string, n = 0) => (n ? hash(`${about}#${n}`) : hash(about)) % 1_000_000
 
 /** Công thức cho một nhân vật: bám mô tả, tránh giống những người đã có và những phương án đã vẽ. */
-export function planPerson(about: string, { recipe = {}, seed }: PaperRequest, others: PersonRecipe[] = [], mine: PersonRecipe[] = [], from?: PersonRecipe): PersonRecipe {
+export function planPerson(about: string, { recipe = {}, seed }: PaperRequest, others: PersonRecipe[] = [], mine: PersonRecipe[] = [], from?: PersonRecipe, parts: Owns = {}): PersonRecipe {
   const wanted = PersonShape.parse(recipe) as PersonInput
-  if (from) return readPerson(wanted, from)
-  if (seed !== undefined) return readPerson(wanted, suggestPerson(about, variant(about, seed)))
-  const tries = Array.from({ length: VARIETY }, (_, i) => readPerson(wanted, suggestPerson(about, variant(about, i))))
+  if (from) return readPerson(wanted, from, parts)
+  if (seed !== undefined) return readPerson(wanted, suggestPerson(about, variant(about, seed), parts), parts)
+  const tries = Array.from({ length: VARIETY }, (_, i) => readPerson(wanted, suggestPerson(about, variant(about, i), parts), parts))
   const score = (r: PersonRecipe) => others.filter((o) => tooAlike(r, o).length).length * 100 + Math.max(0, ...mine.map((m) => likeness(r, m)))
   return tries.map((r) => ({ r, score: score(r) })).reduce((best, t) => (t.score < best.score ? t : best)).r
 }
 /** `mine` là các phương án đã vẽ của cùng món này, để hình mới không trùng. */
-export function planItem(kind: ItemKind, item: { name: string; description: string }, { recipe = {}, seed }: PaperRequest, from?: object, mine: SceneRecipe[] = []): SceneRecipe | PropRecipe {
+export function planItem(kind: ItemKind, item: { name: string; description: string }, { recipe = {}, seed }: PaperRequest, from?: object, mine: SceneRecipe[] = [], parts: Owns = {}): SceneRecipe | PropRecipe {
   if (kind === 'background') {
     const wanted = SceneShape.parse(recipe) as SceneInput
-    if (from) return readScene(wanted, from as SceneRecipe)
-    const plan = (n: number) => readScene(wanted, suggestScene(`${item.name}. ${item.description}`, variant(item.name, n)))
+    if (from) return readScene(wanted, from as SceneRecipe, parts)
+    const plan = (n: number) => readScene(wanted, suggestScene(`${item.name}. ${item.description}`, variant(item.name, n), parts), parts)
     if (seed !== undefined) return plan(seed)
     const look = (q: SceneRecipe) => sceneSvg(q, SCENE_VIEW.w, SCENE_VIEW.h)
     const seen = new Set(mine.map(look))
@@ -157,7 +158,7 @@ export function planItem(kind: ItemKind, item: { name: string; description: stri
   }
   const wanted: PropRecipe = PropShape.parse(recipe)
   // Có hình tự vẽ mà không nêu món có sẵn thì chỉ lấy hình tự vẽ.
-  return readProp(from ? { ...from, ...wanted } : { ...(wanted.svg ? {} : suggestProp(item.name, item.description)), ...wanted })
+  return readProp(from ? { ...from, ...wanted } : { ...(wanted.svg ? {} : suggestProp(item.name, item.description, parts)), ...wanted }, parts)
 }
 export const drawItem = (kind: ItemKind, recipe: SceneRecipe | PropRecipe) => (kind === 'background' ? drawScene(recipe as SceneRecipe) : drawProp(recipe as PropRecipe))
 
@@ -174,10 +175,10 @@ export async function savePaper(store: Store, dir: string, { file, cutout }: Pic
 }
 
 /** Vẽ thử, không ghi gì vào kho. */
-export async function previewPaper({ kind, about = '', recipe = {}, seed, mood = 'tinh-bo', mouth = 'closed' }: PaperRequest & { kind: PaperKind; about?: string; mood?: string; mouth?: 'closed' | 'open' }) {
+export async function previewPaper({ kind, about = '', recipe = {}, seed, mood = 'tinh-bo', mouth = 'closed' }: PaperRequest & { kind: PaperKind; about?: string; mood?: string; mouth?: 'closed' | 'open' }, parts: Owns = {}) {
   if (!hasMood(mood)) throw new InvalidError(`Không có biểu cảm "${mood}". Chọn một trong: ${Object.keys(MOODS).join(', ')}`)
   const item = kind === 'scene' ? 'background' : 'prop'
-  const plan = kind === 'person' ? planPerson(about, { recipe, seed }) : planItem(item, { name: about, description: '' }, { recipe, seed })
+  const plan = kind === 'person' ? planPerson(about, { recipe, seed }, [], [], undefined, parts) : planItem(item, { name: about, description: '' }, { recipe, seed }, undefined, [], parts)
   const { picture, notes } = kind === 'person' ? await drawPerson(plan as PersonRecipe, mood, mouth) : await drawItem(item, plan as SceneRecipe | PropRecipe)
   const image = await sharp(picture.cutout ?? picture.file).flatten({ background: '#cfc4a8' }).resize(768, 768, { fit: 'inside' }).png().toBuffer()
   return { recipe: plan, notes, image: image.toString('base64') }

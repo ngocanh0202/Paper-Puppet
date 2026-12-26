@@ -62,6 +62,16 @@ App giữ sẵn hàng trăm món cắt giấy: dáng người, khuôn mặt, tó
 
 Agent cũng làm được các việc này, kể cả model chỉ trả ra chữ như Qwen: nó chọn món, tự vẽ thêm món còn thiếu, rồi xem lại hình. Nhắn chẳng hạn *vẽ hết những thứ còn thiếu của tập Bạch Đằng bằng bộ khung giấy, món nào chưa có thì tự vẽ*.
 
+### Món của tôi
+
+Bộ khung thiếu món nào thì thêm món đó, rồi dùng lại cho mọi nhân vật, nền và đạo cụ ở mọi tập.
+
+- **Tự vẽ:** tab **Kho** → *Món của tôi* → *Vẽ món mới*. Chọn loại món, rê chuột một vòng là được một mảnh giấy, ngay trên người mẫu. Bật *Đối xứng* thì chỉ cần vẽ một nửa.
+- **Nhờ agent:** *vẽ cho tôi cái mũ da sói rồi cất vào Món của tôi*. Món agent vẽ nằm chờ, bạn bấm *Duyệt* rồi mới dùng được.
+- **Cất món AI đã vẽ:** mở *Sửa từng món* ở một phương án, bấm *Cất ... AI vẽ vào Món của tôi*.
+
+Món đã duyệt nằm đầu danh sách ở mỗi ô chọn. App cũng tự lấy món khi mô tả nhân vật, nền hoặc đạo cụ có tên hay từ khóa của nó. Bỏ món khỏi kho thì hình đã vẽ vẫn còn nguyên và sửa tiếp được. Có sáu loại: mũ khăn, đồ đeo mặt, mặc thêm, đồ sau lưng, đồ cầm tay, và đồ vật.
+
 ### Làm nháp rồi đổi sang ComfyUI
 
 Dựng cả tập bằng bộ khung giấy cho nhanh, ưng nội dung rồi mới vẽ bản đẹp:

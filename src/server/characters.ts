@@ -5,11 +5,11 @@ import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
 import { CharacterSchema, type AssetStatus, type Character, type Expression, type FaceBox, type ImageAsset, type StyleSet } from '../shared/schema.ts'
 import { mutate, saveAsset } from './assets.ts'
-import { HATS } from '../shared/paper/head.ts'
-import { tooAlike, type PersonRecipe } from '../shared/paper/person.ts'
+import { partName, tooAlike, type PersonRecipe } from '../shared/paper/person.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { compositeFace, validateFaceBox } from './images.ts'
 import { drawPair, drawPerson, planPerson, savePaper, type PaperRequest } from './paper.ts'
+import type { PartService } from './parts.ts'
 import type { Job, JobQueue } from './jobs.ts'
 import { EXPRESSIONS, SAMPLES, SIZE, characterPrompt, expressionPrompt } from './prompts.ts'
 import { slugify, uniqueSlug } from './slug.ts'
@@ -27,7 +27,7 @@ const newSeed = () => randomInt(1, 2 ** 47)
 export type ReviewTarget = { assetId: string } | { expression: string; index: number }
 
 export class CharacterService {
-  constructor(private readonly store: Store, private readonly queue: JobQueue, private readonly styles: StyleService) {}
+  constructor(private readonly store: Store, private readonly queue: JobQueue, private readonly styles: StyleService, private readonly parts: PartService) {}
 
   async create(channel: string, input: { name: string; description?: string }): Promise<Character> {
     const style = await this.styles.active(channel)
@@ -84,11 +84,11 @@ export class CharacterService {
     })
     const mine = character.options.flatMap((o) => (o.recipe ? [o.recipe as unknown as PersonRecipe] : []))
     const about = `${character.name}. ${character.description}`
-    const recipe = planPerson(about, request, others.map((o) => o.recipe), mine, old?.recipe as unknown as PersonRecipe | undefined)
+    const recipe = planPerson(about, request, others.map((o) => o.recipe), mine, old?.recipe as unknown as PersonRecipe | undefined, await this.parts.approved())
     const { picture, notes } = await drawPerson(recipe)
     const style = await this.styles.version(character.channel, character.styleVersion)
     const asset = await savePaper(this.store, this.dir(slug), picture, {
-      prompt: `Bộ khung giấy: ${HATS[recipe.hat]!.name}`, styleVersion: character.styleVersion, recipe, ...(!isPaper(style) && { warning: OTHER_STYLE }),
+      prompt: `Bộ khung giấy: ${partName(recipe, 'hat')}`, styleVersion: character.styleVersion, recipe, ...(!isPaper(style) && { warning: OTHER_STYLE }),
     })
     await mutate(this.store, this.path(slug), CharacterSchema, (c) => void c.options.push(asset))
     const twins = others.filter((o) => tooAlike(recipe, o.recipe).length).map((o) => o.name)

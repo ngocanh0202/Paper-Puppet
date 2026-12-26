@@ -1,6 +1,7 @@
 import { ArtError, cleanArt } from './art.ts'
 import { COLORS, GRAIN, L, RIM, at, e, flat, fold, hash, line, n, p, r, randomFrom, shade, svg, type Part, type View } from './paint.ts'
 import { matchPart } from './match.ts'
+import { gatherOwns, keepOwns, ownOf, ownThings, type Owns } from './own.ts'
 import { readColor } from './person.ts'
 import { THINGS } from './things.ts'
 
@@ -166,8 +167,8 @@ export const SCENE_PARTS = {
 export type ScenePart = keyof typeof SCENE_PARTS
 /** Một món bày trong nền; `x` là 0-100 theo bề ngang, `y` là chân món theo bề cao. */
 export interface Placed { what: string; x: number; y: number; size: number; flip: boolean; color?: string }
-export type SceneRecipe = Record<ScenePart, string> & { clouds: number; seed: number; things: Placed[]; svg?: string }
-export type SceneInput = Partial<Record<ScenePart, string>> & { clouds?: number; seed?: number; things?: (Partial<Placed> & { what: string })[]; svg?: string }
+export type SceneRecipe = Record<ScenePart, string> & { clouds: number; seed: number; things: Placed[]; svg?: string; own?: Owns }
+export type SceneInput = Partial<Record<ScenePart, string>> & { clouds?: number; seed?: number; things?: (Partial<Placed> & { what: string })[]; svg?: string; own?: Owns }
 const MAX_THINGS = 16
 const has = Object.hasOwn as <T extends object>(o: T, k: PropertyKey) => k is keyof T
 const sceneOf = (part: ScenePart) => SCENE_PARTS[part].of as Record<string, Part>
@@ -176,15 +177,18 @@ const inside = (name: string, v: number, lo: number, hi: number) => { if (!Numbe
 /** Như `mendPerson`: món không còn trong bộ khung thì bỏ, để hình cũ vẫn mở được. */
 function mendScene(q: SceneRecipe): SceneRecipe {
   const lost = (Object.keys(SCENE_PARTS) as ScenePart[]).filter((part) => !has(sceneOf(part), q[part]))
-  if (!lost.length && q.things.every((t) => has(THINGS, t.what))) return q
+  const known = { ...THINGS, ...ownThings(q.own) }
+  if (!lost.length && q.things.every((t) => has(known, t.what))) return q
   const plain: Record<ScenePart, string> = { room: 'khong', sky: 'ban-ngay', light: 'khong', far: 'khong', ground: 'dong-co' }
-  return { ...q, ...Object.fromEntries(lost.map((part) => [part, plain[part]])), things: q.things.filter((t) => has(THINGS, t.what)) }
+  return { ...q, ...Object.fromEntries(lost.map((part) => [part, plain[part]])), things: q.things.filter((t) => has(known, t.what)) }
 }
 
-export function readScene(input: SceneInput, base: SceneRecipe): SceneRecipe {
-  const out = structuredClone(mendScene(base))
+export function readScene(input: SceneInput, base: SceneRecipe, mine: Owns = {}): SceneRecipe {
+  const { own: _, ...out }: SceneRecipe = structuredClone(mendScene(base))
+  const pool = gatherOwns(input.own, base.own, mine)
+  const known = { ...THINGS, ...ownThings(pool) }
   for (const [key, value] of Object.entries(input)) {
-    if (value === undefined || ['clouds', 'seed', 'things', 'svg'].includes(key)) continue
+    if (value === undefined || ['clouds', 'seed', 'things', 'svg', 'own'].includes(key)) continue
     if (!has(SCENE_PARTS, key)) throw new ArtError(`Không có trường "${key}". Có: ${[...Object.keys(SCENE_PARTS), 'clouds', 'seed', 'things', 'svg'].join(', ')}`)
     if (typeof value !== 'string' || !has(sceneOf(key), value)) throw new ArtError(`${key}: không có "${String(value)}". Chọn một trong: ${Object.keys(sceneOf(key)).join(', ')}`)
     out[key] = value
@@ -201,7 +205,7 @@ export function readScene(input: SceneInput, base: SceneRecipe): SceneRecipe {
   if (input.things) {
     if (input.things.length > MAX_THINGS) throw new ArtError(`Nền có tối đa ${MAX_THINGS} món`)
     out.things = input.things.map(({ what, x = 50, y = 88, size = 1, flip = false, color }) => {
-      if (!has(THINGS, what)) throw new ArtError(`things: không có "${what}". Xem list_paper_parts nhóm thing, hoặc vẽ thêm bằng svg`)
+      if (!has(known, what)) throw new ArtError(`things: không có "${what}". Xem list_paper_parts nhóm thing, hoặc vẽ thêm bằng svg`)
       return { what, x: inside('x', x, -10, 110), y: inside('y', y, 20, 115), size: inside('size', size, 0.1, 4), flip, ...(color && { color: readColor('color', color) }) }
     })
   }
@@ -209,7 +213,7 @@ export function readScene(input: SceneInput, base: SceneRecipe): SceneRecipe {
     cleanArt(input.svg, { w: W, h: H })
     out.svg = input.svg
   }
-  return out
+  return { ...out, ...keepOwns(pool, out.things.map((t) => t.what)) }
 }
 
 const mix = (a: string, b: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`
@@ -227,10 +231,13 @@ export function sceneSvg(recipe: SceneRecipe, width: number, height: number, gra
   const outdoors = () => `<rect x="-60" y="-60" width="${W + 120}" height="${H + 120}" fill="${a}"/>` + L(p(`M-40 150 Q200 110 420 150 T900 140 T${W + 40} 160 V${H + 40} H-40 Z`, b, 5)) + L(p(`M-40 270 Q240 226 520 262 T${W + 40} 250 V${H + 40} H-40 Z`, c, 5)) + stars
     + LIGHTS[q.light]!.draw(Math.round(W * (0.2 + next() * 0.6)), 190) + (q.clouds ? L(...Array.from({ length: q.clouds }, (_, i) => cloud(Math.round(((i + 0.15 + next() * 0.5) / q.clouds) * W), Math.round(80 + next() * 110), 0.8 + next() * 0.7))) : '')
     + FARS[q.far]!.draw(far, next) + GROUNDS[q.ground]!.draw(near, next)
+  const own = ownThings(q.own)
   const things = [...q.things].sort((u, v) => u.y - v.y).map(({ what, x, y, size, flip, color }) => {
-    const t = THINGS[what]!
+    const t = own[what] ?? THINGS[what]!
     const tone = indoors ? (v: string) => v : near
-    return at((x / 100) * W, (y / 100) * H, size * 0.55, t.draw(tone(color ?? t.colors[0]), tone(t.colors[1])), 0, flip)
+    // Món của tôi thường ghi thẳng mã màu, nên ngả màu theo giờ trong ngày cho cả bản vẽ.
+    const art = own[what] ? t.draw(color ?? t.colors[0], t.colors[1]).replace(/#[0-9a-f]{6}/g, tone) : t.draw(tone(color ?? t.colors[0]), tone(t.colors[1]))
+    return at((x / 100) * W, (y / 100) * H, size * 0.55, art, 0, flip)
   }).join('')
   return svg(SCENE_VIEW, width, height, (indoors ? drawRoom(q.room, sky, next) : outdoors()) + things + (q.svg ? cleanArt(q.svg, { w: W, h: H }) : ''), grain)
 }
@@ -244,7 +251,8 @@ const SETS: Record<string, string[]> = {
 const BACKDROPS = { 'ban-do-lon': 1, 'giay-tron': 1, 'giay-toi': 1, 'boong-thuyen': 1 }
 const ROOM_SETS: Record<string, string[]> = { 'cung-dien': ['gia-nen', 'binh-phong', 'gia-nen'], 'leu-tuong': ['giao-dung', 'gia-nen', 'ruong'], 'nha-go': ['vai-ruou', 'ban-thap', 'gia-nen'], 'nha-tranh': ['noi-lau', 'vai-ruou', 'ga'], 'hang-da': ['lua-trai', 'ruong'], 'nguc-toi': ['dong-rom', 'gia-nen'], 'thu-phong': ['ban-thap', 'gia-nen'], 'van-phong': ['may-tinh', 'bang-trang'], 'boong-thuyen': ['trong-tran', 'vai-ruou', 'den-long'], 'ban-do-lon': [], 'giay-tron': [], 'giay-toi': [] }
 
-export function suggestScene(about = '', seed = hash(about) % 1_000_000): SceneRecipe {
+export function suggestScene(about = '', seed = hash(about) % 1_000_000, mine: Owns = {}): SceneRecipe {
+  const known = { ...ownThings(mine), ...THINGS }
   const text = about.trim()
   const next = randomFrom(seed)
   const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)]!
@@ -255,16 +263,16 @@ export function suggestScene(about = '', seed = hash(about) % 1_000_000): SceneR
   const water = ['song', 'bien', 'bai-coc', 'bai-cat'].includes(told('ground') ?? '')
   const far = told('far') ?? pick(water ? ['nui-da-voi', 'nui-da-voi', 'doi', 'khong', 'nui-nhon'] : old('far').filter((id) => !['rung-kho', 'nui-tuyet', 'ham-doi'].includes(id)))
   const ground = told('ground') ?? (far === 'nui-tuyet' ? 'tuyet' : far === 'ham-doi' ? 'bien' : pick(Object.keys(GROUNDS).filter((id) => !['tuyet', 'sa-mac', 'bien', 'bai-cat', 'bai-lay', 'bai-coc'].includes(id))))
-  const named = Object.keys(THINGS).filter((id) => THINGS[id]!.group !== 'Đồ cầm tay' && !(room !== 'khong' && (THINGS[id]!.group === 'Nhà cửa' || id === 'leu-trai' || room in BACKDROPS)) && matchPart({ [id]: THINGS[id]! }, text) && !(far === 'doanh-trai' && id === 'leu-trai')).slice(0, 4)
+  const named = Object.keys(known).filter((id) => known[id]!.group !== 'Đồ cầm tay' && ownOf(mine, id)?.kind !== 'hold' && !(room !== 'khong' && (known[id]!.group === 'Nhà cửa' || id === 'leu-trai' || room in BACKDROPS)) && matchPart({ [id]: known[id]! }, text) && !(far === 'doanh-trai' && id === 'leu-trai')).slice(0, 4)
   const set = room === 'khong' ? SETS[ground]! : ROOM_SETS[room]!
   const chosen = [...new Set([...named, ...[...set].sort(() => next() - 0.5)])].slice(0, Math.max(4, named.length))
   const spots = [[9, 80], [91, 84], [22, 70], [78, 71]] as const
   const things = chosen.map((what, i): Placed => {
     const [x, y] = spots[i]!
-    const t = THINGS[what]!
+    const t = known[what]!
     // Món to nhỏ khác nhau được đưa về cỡ hợp với chỗ đứng.
     const tall = (what === 'chim' ? 90 : i < 2 ? 330 : 220) * (0.85 + next() * 0.3)
     return { what, x: x + Math.round(next() * 6 - 3), y: what === 'chim' ? 28 : y, size: Math.round((Math.min(tall / t.box[3], (i < 2 ? 330 : 240) / t.box[2]) / 0.55) * 100) / 100, flip: x > 50 }
   })
-  return { room, sky, light: told('light') ?? (SKIES[sky]!.night ? pick(['trang-tron', 'trang-khuyet']) : ['bao', 'suong'].includes(sky) ? 'khong' : pick(['mat-troi', 'mat-troi-tia', 'khong'])), far, ground, clouds: sky === 'bao' ? 4 : Math.floor(next() * 4), seed, things }
+  return { room, sky, light: told('light') ?? (SKIES[sky]!.night ? pick(['trang-tron', 'trang-khuyet']) : ['bao', 'suong'].includes(sky) ? 'khong' : pick(['mat-troi', 'mat-troi-tia', 'khong'])), far, ground, clouds: sky === 'bao' ? 4 : Math.floor(next() * 4), seed, things, ...keepOwns(mine, chosen) }
 }

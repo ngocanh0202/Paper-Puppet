@@ -6,6 +6,7 @@ import { InvalidError } from './errors.ts'
 import type { Job, JobQueue } from './jobs.ts'
 import { awaitsNewLook, isOwn, type LibraryService } from './library.ts'
 import { suggestProp } from '../shared/paper/prop.ts'
+import type { PartService } from './parts.ts'
 import { EXPRESSIONS, SAMPLES } from './prompts.ts'
 import type { StoryboardService } from './storyboard.ts'
 import { isPaper, type StyleService } from './styles.ts'
@@ -27,7 +28,7 @@ const WAITING = 'Đã có hình, chờ chủ kênh chọn hoặc duyệt'
 
 /** Vẽ hết những thứ storyboard cần mà chưa có. Chỉ vẽ, không chọn và không duyệt thay. */
 export class FillService {
-  constructor(private readonly board: StoryboardService, private readonly characters: CharacterService, private readonly library: LibraryService, private readonly styles: StyleService, private readonly queue: JobQueue) {}
+  constructor(private readonly board: StoryboardService, private readonly characters: CharacterService, private readonly library: LibraryService, private readonly styles: StyleService, private readonly queue: JobQueue, private readonly parts: PartService) {}
 
   private last: Promise<unknown> = Promise.resolve()
   private readonly running = new Map<string, Promise<Filled>>()
@@ -186,7 +187,7 @@ export class FillService {
         else if (active.some((j) => j.target.kind === 'item' && j.target.itemKind === kind && j.target.item === item.slug)) skip(name, DRAWING)
         else if (source === 'comfy') queued(await this.library.draw(kind, item.slug, {}))
         else if (kind === 'prop' && item.options.some((o) => o.recipe && o.status === 'rejected')) skip(name, 'Hình của bộ khung đã bị loại. Đổi màu hoặc chọn món khác ở tab Kho, nhờ agent vẽ riêng, hoặc dùng ComfyUI')
-        else if (kind === 'prop' && !suggestProp(item.name, item.description)) skip(name, 'Bộ khung chưa có món này. Nhờ agent vẽ riêng (draw_paper_item), hoặc dùng ComfyUI')
+        else if (kind === 'prop' && !suggestProp(item.name, item.description, await this.parts.approved())) skip(name, 'Bộ khung chưa có món này. Nhờ agent vẽ riêng (draw_paper_item), hoặc dùng ComfyUI')
         else for (let i = 0; i < (kind === 'background' ? VARIANTS : 1); i++, done.drawn++) await this.library.addPaper(kind, item.slug, {})
       })
     }

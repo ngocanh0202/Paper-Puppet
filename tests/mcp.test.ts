@@ -75,13 +75,13 @@ test('view_image trả hình thu nhỏ kèm kích thước gốc để đặt kh
 test('mọi công cụ làm việc của chủ kênh đều bắt buộc có ownerSaid', async () => {
   const { tools } = await client.listTools()
   const owner = tools.filter((t) => 'ownerSaid' in (t.inputSchema.properties ?? {}))
-  expect(owner.map((t) => t.name).sort()).toEqual(['answer_scene_proposal', 'approve', 'back_up', 'change_settings', 'choose_angle', 'choose_base', 'choose_staging', 'choose_take', 'connect_agent', 'decide_story_point', 'edit_lines', 'edit_scenes', 'edit_short', 'edit_sound', 'edit_timeline_as_owner', 'install_update', 'pick_style_image', 'redo_timeline', 'remove_short', 'remove_sound', 'review_image', 'review_library_item', 'set_beats', 'set_update_token', 'switch_episode_style', 'undo_lines', 'undo_timeline', 'update_profile', 'use_data_folder', 'write_note'])
+  expect(owner.map((t) => t.name).sort()).toEqual(['answer_scene_proposal', 'approve', 'back_up', 'change_settings', 'choose_angle', 'choose_base', 'choose_staging', 'choose_take', 'connect_agent', 'decide_story_point', 'edit_lines', 'edit_my_part', 'edit_scenes', 'edit_short', 'edit_sound', 'edit_timeline_as_owner', 'install_update', 'pick_style_image', 'redo_timeline', 'remove_my_part', 'remove_short', 'remove_sound', 'review_image', 'review_library_item', 'review_my_part', 'set_beats', 'set_update_token', 'switch_episode_style', 'undo_lines', 'undo_timeline', 'update_profile', 'use_data_folder', 'write_note'])
   for (const t of owner) expect(t.inputSchema.required, t.name).toContain('ownerSaid')
 })
 
 test('công cụ chỉ đọc được đánh dấu để agent không hỏi phép thừa', async () => {
   const readOnly = (await client.listTools()).tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort()
-  expect(readOnly).toEqual(['check_comfyui', 'check_render', 'check_voice', 'get_channel_profile', 'get_character', 'get_drawing_needs', 'get_episode', 'get_settings', 'get_status', 'get_timeline', 'get_update', 'get_video_assets', 'get_voice', 'list_agents', 'list_characters', 'list_episodes', 'list_jobs', 'list_library', 'list_owner_actions', 'list_paper_parts', 'list_renders', 'list_sounds', 'list_styles', 'preview_paper', 'read_episode', 'read_guide', 'view_frame', 'view_image'])
+  expect(readOnly).toEqual(['check_comfyui', 'check_render', 'check_voice', 'get_channel_profile', 'get_character', 'get_drawing_needs', 'get_episode', 'get_settings', 'get_status', 'get_timeline', 'get_update', 'get_video_assets', 'get_voice', 'list_agents', 'list_characters', 'list_episodes', 'list_jobs', 'list_library', 'list_my_parts', 'list_owner_actions', 'list_paper_parts', 'list_renders', 'list_sounds', 'list_styles', 'preview_my_part', 'preview_paper', 'read_episode', 'read_guide', 'view_frame', 'view_image'])
 })
 
 test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớt kết nối', async () => {
@@ -96,7 +96,7 @@ test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớ
 test('chạy thật qua stdio từ thư mục khác', async () => {
   const c = new Client({ name: 'test', version: '1' })
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../scripts/mcp.mjs', import.meta.url))], cwd: tmpdir() }))
-  expect((await c.listTools()).tools).toHaveLength(93)
+  expect((await c.listTools()).tools).toHaveLength(99)
   expect(c.getInstructions()).toContain('chủ kênh')
   await c.close()
 })

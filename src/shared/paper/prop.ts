@@ -1,28 +1,31 @@
 import { ArtError, cleanArt } from './art.ts'
 import { matchPart } from './match.ts'
+import { gatherOwns, keepOwns, ownThings, type Owns } from './own.ts'
 import { n, svg } from './paint.ts'
 import { readColor } from './person.ts'
 import { THINGS } from './things.ts'
 
-export interface PropRecipe { thing?: string; color?: string; trim?: string; svg?: string }
+export interface PropRecipe { thing?: string; color?: string; trim?: string; svg?: string; own?: Owns }
 const SIZE = 800
 export const PROP_VIEW = { x: -16, y: -16, w: 832, h: 832 }
 
-export function readProp({ thing, color, trim, svg: art, ...rest }: PropRecipe): PropRecipe {
+export function readProp({ thing, color, trim, svg: art, own, ...rest }: PropRecipe, mine: Owns = {}): PropRecipe {
+  const pool = gatherOwns(own, undefined, mine)
   const [extra] = Object.keys(rest)
   if (extra) throw new ArtError(`Không có trường "${extra}". Có: thing, color, trim, svg`)
   if (!thing && !art) throw new ArtError('Cần thing (tên món có sẵn) hoặc svg (tự vẽ, khung 800x800)')
-  if (thing && !Object.hasOwn(THINGS, thing)) throw new ArtError(`Không có món "${thing}". Xem list_paper_parts nhóm thing, hoặc tự vẽ bằng svg`)
+  if (thing && !Object.hasOwn({ ...THINGS, ...ownThings(pool) }, thing)) throw new ArtError(`Không có món "${thing}". Xem list_paper_parts nhóm thing, hoặc tự vẽ bằng svg`)
   if (art) cleanArt(art, { w: SIZE, h: SIZE })
-  return { ...(thing && { thing }), ...(color && { color: readColor('color', color) }), ...(trim && { trim: readColor('trim', trim) }), ...(art && { svg: art }) }
+  return { ...(thing && { thing }), ...(color && { color: readColor('color', color) }), ...(trim && { trim: readColor('trim', trim) }), ...(art && { svg: art }), ...(thing && keepOwns(pool, [thing])) }
 }
 
 /** Món có sẵn được phóng vừa khung vuông; hình tự vẽ nằm trên. */
-export function propSvg({ thing, color, trim, svg: art }: PropRecipe, size: number, grain?: number | null): string {
+export function propSvg({ thing, color, trim, svg: art, own }: PropRecipe, size: number, grain?: number | null): string {
   let body = ''
+  const known = { ...THINGS, ...ownThings(own) }
   // Hình cũ có thể dùng món mà bộ khung không còn.
-  if (thing && Object.hasOwn(THINGS, thing)) {
-    const t = THINGS[thing]!
+  if (thing && Object.hasOwn(known, thing)) {
+    const t = known[thing]!
     const [x, y, w, h] = t.box
     const k = 700 / Math.max(w, h)
     body = `<g transform="translate(${n(400 - (x + w / 2) * k)} ${n(400 - (y + h / 2) * k)}) scale(${n(k)})">${t.draw(color ?? t.colors[0], trim ?? t.colors[1])}</g>`
@@ -31,8 +34,9 @@ export function propSvg({ thing, color, trim, svg: art }: PropRecipe, size: numb
 }
 
 /** Món khớp với tên, không khớp thì tìm trong mô tả. Không có thì undefined: phải vẽ riêng. */
-export function suggestProp(name: string, description = ''): PropRecipe | undefined {
+export function suggestProp(name: string, description = '', mine: Owns = {}): PropRecipe | undefined {
+  const known = { ...ownThings(mine), ...THINGS }
   const said = name.trim().normalize('NFC').toLowerCase()
-  const thing = Object.keys(THINGS).find((id) => THINGS[id]!.name.normalize('NFC').toLowerCase() === said) ?? matchPart(THINGS, name) ?? matchPart(THINGS, description)
-  return thing ? { thing } : undefined
+  const thing = Object.keys(known).find((id) => known[id]!.name.normalize('NFC').toLowerCase() === said) ?? matchPart(known, name) ?? matchPart(known, description)
+  return thing ? { thing, ...keepOwns(mine, [thing]) } : undefined
 }

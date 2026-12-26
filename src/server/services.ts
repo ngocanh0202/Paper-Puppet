@@ -9,6 +9,7 @@ import { FrameService } from './frames.ts'
 import { JobQueue } from './jobs.ts'
 import { LibraryService } from './library.ts'
 import { OwnerActions } from './ownerActions.ts'
+import { PartService } from './parts.ts'
 import { ProfileService } from './profile.ts'
 import { RenderService } from './render.ts'
 import { ResearchService } from './research.ts'
@@ -34,9 +35,10 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const client = new ComfyClient(settings.get().comfyUrl, 'paper-puppet')
   const queue: JobQueue = new JobQueue(store, client, (job, image) =>
     job.target.kind === 'style' ? styles.receive(job, image) : job.target.kind === 'item' ? library.receive(job, image) : characters.receive(job, image), opts.pollMs)
+  const parts = new PartService(store)
   const styles = new StyleService(store, queue)
-  const characters = new CharacterService(store, queue, styles)
-  const library: LibraryService = new LibraryService(store, queue, styles)
+  const characters = new CharacterService(store, queue, styles, parts)
+  const library: LibraryService = new LibraryService(store, queue, styles, parts)
   const profiles = new ProfileService(store)
   const episodes = new EpisodeService(store)
   const research = new ResearchService(store, episodes)
@@ -44,7 +46,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const review = new StoryReviewService(store, episodes, script)
   const sounds = new SoundService(store)
   const board = new StoryboardService(store, script, characters, library, sounds)
-  const fill = new FillService(board, characters, library, styles, queue)
+  const fill = new FillService(board, characters, library, styles, queue, parts)
   const shorts = new ShortService(store, script)
   const voice = new VoiceService(store, script)
   const tts = new TtsClient(settings.get().voiceUrl)
@@ -72,6 +74,6 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
   const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
-  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, profiles, episodes, research, script, review, board, fill, shorts, voice, speech, timeline, sounds, frames, renders, ownerActions, start }
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, profiles, episodes, research, script, review, board, fill, shorts, voice, speech, timeline, sounds, frames, renders, ownerActions, start }
 }
 export type Services = ReturnType<typeof createServices>

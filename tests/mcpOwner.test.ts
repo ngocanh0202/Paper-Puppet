@@ -198,6 +198,19 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
     expect(content[1]).toMatchObject({ type: 'image' })
     return JSON.parse(content[0]!.text)
   }
+  // Món của tôi: agent vẽ thử, cất, chủ kênh duyệt rồi mới dùng được.
+  const horn = { kind: 'hat', svg: '<path d="M250 300 L420 90 L590 300 Z" fill="main"/>', colors: ['#7d1f26', '#e0ab3f'] }
+  await seen('preview_my_part', horn)
+  const mine = await seen('add_my_part', { ...horn, name: 'Mũ sừng', words: ['horned hat'] })
+  await seen('preview_my_part', { id: mine.id })
+  const partRev = async () => (await json('list_my_parts')).rev
+  expect((await call('preview_paper', { kind: 'person', recipe: { hat: mine.id } })).text).toContain('không có')
+  await json('review_my_part', { id: mine.id, status: 'approved', rev: await partRev(), ownerSaid })
+  await json('edit_my_part', { id: mine.id, name: 'Mũ sừng đỏ', rev: await partRev(), ownerSaid })
+  expect((await json('list_paper_parts', { kind: 'person' })).person.parts.hat.options[mine.id]).toBe('Mũ sừng đỏ')
+  expect((await seen('preview_paper', { kind: 'person', recipe: { hat: mine.id } })).recipe).toMatchObject({ hat: mine.id, hatColor: '#7d1f26' })
+  await json('remove_my_part', { id: mine.id, rev: await partRev(), ownerSaid })
+  expect((await json('list_my_parts')).parts).toEqual([])
   const trial = await seen('preview_paper', { kind: 'person', about: 'a fat cook', mood: 'vui', recipe: { hat: 'mu-bep' } })
   expect(trial.recipe).toMatchObject({ hat: 'mu-bep', build: 'map' })
   const paperOne = await seen('draw_paper_character', { slug: made.slug, recipe: { hat: 'mu-tru' } })

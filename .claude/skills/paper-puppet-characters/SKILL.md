@@ -35,6 +35,7 @@ Muốn làm nhanh cả tập: `pup ep fill <tập> --source paper` (hoặc `comf
 5. Làm cho mỗi người khác nhau từ xa: đổi **dáng người, mũ, màu áo** trước, rồi mới tới mắt, râu, nét riêng. Đừng cho cả đoàn cùng một kiểu mũ, trừ khi là lính cùng đội. Một chi tiết buồn cười cho mỗi người là đủ.
 6. Chủ kênh chọn hình gốc rồi thì `pup char express <slug> all`. Hình có ngay, không cần khoanh khung mặt. Vẽ lại vẫn ra hình cũ: muốn nét mặt khác thì đổi `eyes`, `brows` ở hình gốc.
 7. Nền và đạo cụ: `pup paper item <background|prop> <slug> --file recipe.json`. Nền thì chừa khoảng giữa cho nhân vật, đặt đồ hai bên, món gần có `y` lớn hơn.
+8. Món sẽ dùng lại (mũ của một đạo quân, trống đồng, cờ hiệu) thì cất vào **Món của tôi** thay vì vẽ lại bằng `extras`: xem hệ tọa độ từng loại ở `own.kinds` của `pup paper parts`, viết `{"kind":"hat","name":"Mũ da sói","words":["wolf hat"],"svg":"..."}`, rồi `pup paper add --file mon.json` (MCP: `preview_my_part` xem trước, `add_my_part`). Ghi `fill="main"`, `fill="trim"` ở chỗ muốn đổi màu được. Chủ kênh duyệt ở tab Kho xong thì ghi id (`my-...`) vào recipe như món có sẵn. `pup paper mine` xem những món đang có.
 
 ### Tự vẽ món còn thiếu
 Đạo cụ dùng `{"svg":"<svg viewBox=\"0 0 800 800\">...</svg>"}`. Món gắn lên người dùng `extras` với `at` là chỗ gắn, tọa độ ghi ở `extras.spots`.

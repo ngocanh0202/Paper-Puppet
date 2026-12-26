@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import sharp from 'sharp'
 import { z } from 'zod'
+import { OWN_KINDS, type OwnKind, type OwnPartsView } from '../shared/paper/own.ts'
 import { ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, Tool } from './episodeTools.ts'
 
@@ -33,8 +34,8 @@ export function addPaperTools(server: McpServer, tool: Tool, { get, post }: Pick
   tool('list_paper_parts', 'Mọi món của bộ khung giấy để điền vào recipe: dáng người, mặt, tóc, mũ, áo, đồ cầm, màu, cảnh nền, đạo cụ, và luật tự vẽ SVG. Đọc trước khi lắp hình.', {
     kind: z.enum(['person', 'scene', 'prop']),
   }, true, async ({ kind }) => {
-    const { colors, svg, things, ...kinds } = await get('/api/paper/parts')
-    return { [kind]: kinds[kind], ...(kind !== 'person' && { things }), colors, svg }
+    const { colors, svg, things, own, ...kinds } = await get('/api/paper/parts')
+    return { [kind]: kinds[kind], ...(kind !== 'person' && { things }), own, colors, svg }
   })
   look('preview_paper', 'Vẽ thử bằng bộ khung giấy và xem ngay, không lưu gì vào kho.', {
     kind: z.enum(['person', 'scene', 'prop']), about: z.string().optional().describe('Mô tả để app tự chọn món, tiếng Anh hoặc tiếng Việt'),
@@ -43,6 +44,26 @@ export function addPaperTools(server: McpServer, tool: Tool, { get, post }: Pick
   }, true, async (args) => {
     const { image: data, ...about } = await post('/api/paper/preview', args)
     return { about, picture: Buffer.from(data, 'base64') }
+  })
+  tool('list_my_parts', 'Món của tôi: món chủ kênh hoặc AI tự vẽ, dùng lại được cho mọi hình. Món đã duyệt thì có sẵn trong list_paper_parts, chọn bằng id. Xem hình bằng preview_my_part.', {
+    withArt: z.boolean().optional().describe('true để kèm mã SVG'),
+  }, true, async ({ withArt }) => {
+    const { rev, parts }: OwnPartsView = await get('/api/parts')
+    return { rev, parts: parts.map(({ box, createdAt, svg, ...p }) => ({ ...p, ...(withArt && { svg }) })) }
+  })
+  const Art = {
+    kind: z.enum(Object.keys(OWN_KINDS) as [OwnKind, ...OwnKind[]]).describe(Object.entries(OWN_KINDS).map(([id, { name, guide }]) => `${id}: ${name}, ${guide}`).join('. ')),
+    svg: z.string().describe('Theo luật svg của list_paper_parts, tối đa 12 tờ giấy. Chỗ muốn đổi màu được thì ghi fill="main" hoặc fill="trim"'),
+    colors: z.array(z.string()).length(2).optional().describe('Màu ban đầu của main và trim'), covers: z.boolean().optional().describe('Chỉ cho hat: mũ trùm kín, giấu tóc trên đỉnh đầu'),
+  }
+  look('preview_my_part', 'Xem hình một món trong Món của tôi (chỉ ghi id), hoặc vẽ thử món mới (kind và svg) mà không lưu. Món mặc được thì hiện trên người mẫu.', {
+    id: z.string().optional(), kind: Art.kind.optional(), svg: Art.svg.optional(), colors: Art.colors, covers: Art.covers,
+  }, true, async (args) => ({ about: { saved: false }, picture: Buffer.from((await post('/api/parts/preview', args)).image, 'base64') }))
+  look('add_my_part', 'Cất một món tự vẽ vào Món của tôi để dùng lại ở mọi nhân vật, nền, đạo cụ. Vẽ thử bằng preview_my_part tới khi vừa ý rồi mới cất. Chủ kênh duyệt xong thì mới dùng được.', {
+    name: z.string().describe('Tên tiếng Việt, ngắn'), words: z.array(z.string()).optional().describe('Từ khóa Việt và Anh, để app tự chọn món khi mô tả nói tới'), ...Art,
+  }, false, async (args) => {
+    const { part, image: data } = await post('/api/parts', args)
+    return { about: { id: part.id, status: part.status, next: 'Mời chủ kênh duyệt ở tab Kho, phần Món của tôi. Duyệt rồi thì ghi id này vào recipe.' }, picture: Buffer.from(data, 'base64') }
   })
   look('draw_paper_character', 'Lắp một phương án cho nhân vật từ bộ khung giấy, có hình ngay, không cần ComfyUI. Chủ kênh vẫn chọn hình gốc. Sau khi có hình gốc thì vẽ biểu cảm bằng draw_expressions, không cần đặt khung mặt.', {
     slug: Id, recipe: Recipe.describe(PERSON), seed: Seed, from: From,

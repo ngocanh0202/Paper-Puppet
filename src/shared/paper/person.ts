@@ -4,6 +4,7 @@ import { FACE_AREA, MOODS, drawBrows, drawFace } from './face.ts'
 import { BEARDS, BROWS, CX, EARS, EYES, HAIR, HATS, HEADS, MARKS, NOSES } from './head.ts'
 import { HELD } from './held.ts'
 import { hasWord, matchPart } from './match.ts'
+import { gatherOwns, keepOwns, ownArt, ownOf, ownParts, type OwnKind, type Owns } from './own.ts'
 import { COLORS, L, fold, hash, isKeyColor, n, randomFrom, svg, toHex, type Part, type View } from './paint.ts'
 
 /** Khung nhìn của mọi nhân vật; chân đứng ở y=1160, giữa hình là x=420. */
@@ -37,13 +38,21 @@ export const SPOTS = {
 } as const
 export type Spot = keyof typeof SPOTS
 export interface Extra { at: Spot; svg: string }
-export type PersonRecipe = Record<PersonPart, string> & Record<PersonColor, string> & { extras: Extra[] }
-export type PersonInput = Partial<Record<PersonPart | PersonColor, string>> & { extras?: { at: string; svg: string }[] }
+export type PersonRecipe = Record<PersonPart, string> & Record<PersonColor, string> & { extras: Extra[]; own?: Owns }
+export type PersonInput = Partial<Record<PersonPart | PersonColor, string>> & { extras?: { at: string; svg: string }[]; own?: Owns }
 
 const has = Object.hasOwn as <T extends object>(o: T, k: PropertyKey) => k is keyof T
 const MAX_EXTRAS = 6
 const partIds = (part: PersonPart) => Object.keys(PERSON_PARTS[part].of)
 const partOf = (part: PersonPart) => PERSON_PARTS[part].of as Record<string, Part>
+/** Trường nào nhận loại nào của Món của tôi. */
+export const OWN_FIELDS: Partial<Record<PersonPart, OwnKind>> = { hat: 'hat', mark: 'mark', over: 'over', back: 'back', holdLeft: 'hold', holdRight: 'hold' }
+const ownIn = (part: PersonPart, owns: Owns): Record<string, Part> => (OWN_FIELDS[part] ? ownParts(owns, OWN_FIELDS[part]) : {})
+const fits = (part: PersonPart, id: string, owns: Owns = {}) => has(partOf(part), id) || (OWN_FIELDS[part] !== undefined && ownOf(owns, id)?.kind === OWN_FIELDS[part])
+/** Màu người mặc lấy theo món khi vừa chọn món đó. */
+const OWN_TINTS: Partial<Record<PersonPart, PersonColor[]>> = { hat: ['hatColor', 'hatTrim'], over: ['overColor'], back: ['backColor'] }
+const withOwns = ({ own: _, ...q }: PersonRecipe, pool: Owns): PersonRecipe => ({ ...q, ...keepOwns(pool, (Object.keys(OWN_FIELDS) as PersonPart[]).map((part) => q[part])) })
+export const partName = (q: PersonRecipe, part: PersonPart): string => (ownOf(q.own, q[part]) ?? partOf(part)[q[part]])?.name ?? ''
 
 export function readColor(name: string, value: string, more: Record<string, string> = {}): string {
   const hex = (has(more, value) && more[value]) || toHex(value)
@@ -53,16 +62,19 @@ export function readColor(name: string, value: string, more: Record<string, stri
 }
 
 /** Kiểm tra phần người dùng hoặc AI chọn, điền chỗ trống từ `base`. Sai thì nói rõ có những món nào. */
-export function readPerson(input: PersonInput, base: PersonRecipe): PersonRecipe {
+export function readPerson(input: PersonInput, base: PersonRecipe, mine: Owns = {}): PersonRecipe {
   const out = structuredClone(mendPerson(base))
+  const pool = gatherOwns(input.own, base.own, mine)
   const given: Record<string, unknown> = { ...input }
   // Đổi áo mà không nói phần dưới thì phần dưới đi theo áo mới.
   if (typeof given.outfit === 'string' && given.lower === undefined && has(OUTFITS, given.outfit)) out.lower = OUTFITS[given.outfit]!.lower
   for (const [key, value] of Object.entries(given)) {
-    if (value === undefined || key === 'extras') continue
+    if (value === undefined || key === 'extras' || key === 'own') continue
     if (typeof value !== 'string') throw new ArtError(`${key} phải là chữ`)
     if (has(PERSON_PARTS, key)) {
-      if (!has(partOf(key), value)) throw new ArtError(`${key}: không có "${value}". Chọn một trong: ${partIds(key).join(', ')}. Chưa có món vừa ý thì vẽ thêm bằng extras`)
+      if (!fits(key, value, pool)) throw new ArtError(`${key}: không có "${value}". Chọn một trong: ${[...partIds(key), ...Object.keys(ownIn(key, pool))].join(', ')}. Chưa có món vừa ý thì vẽ thêm bằng extras`)
+      const art = ownOf(pool, value)
+      if (art && out[key] !== value) OWN_TINTS[key]?.forEach((field, i) => { if (given[field] === undefined) out[field] = art.colors[i]! })
       out[key] = value
     } else if (has(PERSON_COLORS, key)) out[key] = readColor(key, value, key === 'skin' ? SKINS : {})
     else throw new ArtError(`Không có trường "${key}". Có: ${[...Object.keys(PERSON_PARTS), ...Object.keys(PERSON_COLORS), 'extras'].join(', ')}`)
@@ -77,12 +89,12 @@ export function readPerson(input: PersonInput, base: PersonRecipe): PersonRecipe
       return { at, svg: art }
     })
   }
-  return out
+  return withOwns(out, pool)
 }
 
 /** Hình cũ có thể dùng món mà bản bộ khung này không còn: thay bằng món thường để vẫn vẽ và sửa được. */
 export function mendPerson(q: PersonRecipe): PersonRecipe {
-  const lost = (Object.keys(PERSON_PARTS) as PersonPart[]).filter((part) => !has(partOf(part), q[part]))
+  const lost = (Object.keys(PERSON_PARTS) as PersonPart[]).filter((part) => !fits(part, q[part], q.own))
   const uncolored = (Object.keys(PERSON_COLORS) as PersonColor[]).filter((c) => !toHex(String(q[c])))
   if (!lost.length && !uncolored.length && Array.isArray(q.extras)) return q
   const spare = suggestPerson('', 1)
@@ -99,10 +111,13 @@ export function personLayers(recipe: PersonRecipe): PersonLayers {
   const m = BUILDS[q.build]!
   const head = HEADS[q.head]!
   const hair = HAIR[q.hair]!
-  const hat = HATS[q.hat]!
+  // Món của tôi thay cho món có sẵn ở đúng trường đó, và vẽ ở cùng chỗ.
+  const mine = (part: PersonPart, main?: string, trim?: string) => { const art = ownOf(q.own, q[part]); return art && { covers: art.covers, art: ownArt(art, main ?? art.colors[0], trim ?? art.colors[1]) } }
+  const [ownHat, ownMark, ownOver, ownBack] = [mine('hat', q.hatColor, q.hatTrim), mine('mark'), mine('over', q.overColor, q.outfitTrim), mine('back', q.backColor, q.outfitTrim)]
+  const hat = ownHat ? { ...HATS.khong!, covers: ownHat.covers, draw: () => ownHat.art } : HATS[q.hat]!
   const outfit = OUTFITS[q.outfit]!
   const beard = BEARDS[q.beard]!
-  const mark = MARKS[q.mark]!
+  const mark = MARKS[ownMark ? 'khong' : q.mark]!
   const w = head.w
   const x = CX + (m.lean ?? 0) - CX * m.head
   const y = m.top - 590 * m.head
@@ -115,19 +130,19 @@ export function personLayers(recipe: PersonRecipe): PersonLayers {
   // Cởi trần thì khố và quần lấy màu quần; còn lại vạt áo cùng màu áo.
   const bare = q.outfit === 'coi-tran'
   const cloth = bare ? q.skin : q.outfitColor
-  const hold = (id: string, spot: Spot) => (id === 'khong' ? '' : HELD[id]!.draw(...HELD[id]!.colors)) + extra(spot)
+  const hold = (id: string, spot: Spot) => { const art = ownOf(q.own, id); return (art ? ownArt(art, ...art.colors) : id === 'khong' ? '' : HELD[id]!.draw(...HELD[id]!.colors)) + extra(spot) }
   const arms = ([-1, 1] as const).map((s) => drawArm(m, s, POSES[s < 0 ? q.armLeft : q.armRight]!, outfit.sleeve, cloth, q.skin, hold(s < 0 ? q.holdLeft : q.holdRight, s < 0 ? 'tay-trai' : 'tay-phai')))
-  const over = OVERS[q.over]!.draw(m, q.overColor, q.outfitTrim)
+  const over = ownOver ? onBody(ownOver.art) : OVERS[q.over]!.draw(m, q.overColor, q.outfitTrim)
   const onTop = q.over === 'giap-vai' || q.over === 'khan-quang'
   const trailing = q.hair === 'xoa-dai' ? onHead(sheet(hair.back?.(q.hairColor, q.hatTrim, w))) : ''
   const under = [
-    BACKS[q.back]!.draw(m, q.backColor, q.outfitTrim), onBody(extra('lung')), trailing, onHead(sheet(hat.back?.(q.hatColor, q.hatTrim, w))), arms.map((a) => a.behind).join(''),
+    ownBack ? onBody(ownBack.art) : BACKS[q.back]!.draw(m, q.backColor, q.outfitTrim), onBody(extra('lung')), trailing, onHead(sheet(hat.back?.(q.hatColor, q.hatTrim, w))), arms.map((a) => a.behind).join(''),
     SHOES[q.shoes]!.draw(m, q.shoesColor, q.skin), LOWERS[q.lower]!.draw(m, bare ? q.lowerColor : q.outfitColor, bare || HEMMED.has(q.lower) ? q.outfitTrim : q.lowerColor, q.skin),
     neck(m, q.skin), outfit.draw(m, cloth, q.outfitTrim), onTop ? '' : over, onBody(extra('than')), arms.map((a) => a.front).join(''), onTop ? over : '',
     trailing || (hair.up && hat.covers) ? '' : onHead(sheet(hair.back?.(q.hairColor, q.hatTrim, w))),
     onHead(L(EARS[q.ears]!.draw(q.skin, w)) + L(head.draw(q.skin)) + sheet(mark.under?.(q.skin)) + sheet(beard.under?.(q.hairColor)) + L(NOSES[q.nose]!.draw(q.skin))),
   ].join('')
-  const top = onHead(sheet(beard.over?.(q.hairColor)) + sheet(mark.over?.(q.skin)) + extra('mat')
+  const top = onHead(sheet(beard.over?.(q.hairColor)) + sheet(mark.over?.(q.skin)) + (ownMark?.art ?? '') + extra('mat')
     + sheet(hair.side?.(q.hairColor, q.hatTrim, w)) + (hat.covers ? '' : sheet(hair.front?.(q.hairColor, q.hatTrim, w))) + hat.draw(q.hatColor, q.hatTrim, w) + extra('mu'))
   const style = { skin: q.skin, hair: q.hairColor, eyes: q.eyes, brows: q.brows }
   return {
@@ -192,29 +207,29 @@ function colorNear(about: string, english: string, vietnamese: string): string |
 }
 
 /** Công thức đủ mọi trường. Có `about` thì chọn theo mô tả; chỗ mô tả không nói thì bốc theo `seed`. */
-export function suggestPerson(about = '', seed = hash(about)): PersonRecipe {
+export function suggestPerson(about = '', seed = hash(about), mine: Owns = {}): PersonRecipe {
   const text = about.normalize('NFC').toLowerCase().replace(NEAR_KING, ' ')
   const next = randomFrom(seed)
   const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)]!
   const female = hasWord(text, FEMALE) || SHE_LEADS.test(text) || (!text.trim() && next() < 0.35)
   const child = hasWord(text, CHILD)
   const modern = hasWord(text, MODERN)
-  const told = (part: PersonPart) => matchPart(partOf(part), text)
+  const told = (part: PersonPart) => matchPart({ ...ownIn(part, mine), ...partOf(part) }, text)
   const pool = (part: PersonPart, ids: string[]) => { const v = told(part); const rolled = pick(ids); return v ?? rolled }
   const era = (part: PersonPart) => partIds(part).filter((id) => modern || !partOf(part)[id]!.modern)
   const build = child ? 'tre-em' : pool('build', female ? ['thuong', 'gay', 'qua-le', 'lun', 'cao', 'thuong'] : ['thuong', 'gay', 'map', 'luc-si', 'lun', 'cao', 'thuong'])
   const outfit = pool('outfit', modern ? ['ao-gi-le', 'ao-thun'] : female ? ['giao-linh', 'tu-than', 'ao-dai', 'ao-ba-ba'] : era('outfit').filter((id) => !SPECIAL.has(id)))
   const hat = pool('hat', female ? ['khong', 'hoa-cai', 'tram-cai', 'khan-trum', 'non-la', 'khong', 'vong-la'] : era('hat').filter((id) => !SPECIAL.has(id)))
-  const [hatColor, hatTrim] = HAT_OWN[hat] ?? [pick(HATS_COLOR), pick(TRIM)]
+  const [hatColor, hatTrim] = HAT_OWN[hat] ?? ownOf(mine, hat)?.colors ?? [pick(HATS_COLOR), pick(TRIM)]
   const old = build === 'gia' || told('mark') === 'nep-nhan'
   const beard = female || child ? 'khong' : pool('beard', ['khong', 'khong', 'khong', ...partIds('beard')])
   const outfitColor = colorNear(text, GARMENT, 'ao|giap|vay') ?? pick(CLOTH)
   const over = pool('over', ['khong', 'khong', 'khong', 'giap-vai', 'khan-quang', 'day-cheo', 'chuoi-hat'])
   const back = pool('back', ['khong', 'khong', 'khong', 'khong', 'ao-choang', 'kiem-lung'])
-  const holds = matchPart(HELD, text)
+  const holds = matchPart({ ...ownIn('holdRight', mine), ...HELD }, text)
   const holdRight = holds ?? pick(['khong', 'khong', 'khong', ...Object.keys(HELD).filter((id) => modern || !HELD[id]!.modern)])
   const trims = TRIM.filter((c) => c !== outfitColor)
-  return {
+  return withOwns({
     build, head: pool('head', female ? ['trai-xoan', 'tron', 'hat-dau', 'cam-nhon'] : partIds('head')), ears: pool('ears', ['thuong', 'thuong', 'to']), nose: pool('nose', female ? ['nho', 'cong', 'tet'] : partIds('nose').filter((id) => id !== 'do')),
     eyes: pool('eyes', female ? ['long-mi', 'long-mi', 'to'] : partIds('eyes').filter((id) => id !== 'long-mi')), brows: pool('brows', female ? ['manh', 'thuong', 'cup-duoi'] : partIds('brows')),
     beard, mark: pool('mark', ['khong', 'khong', 'ma-hong', 'tan-nhang', 'not-ruoi', 'seo'].slice(0, female ? 5 : 6)),
@@ -224,8 +239,8 @@ export function suggestPerson(about = '', seed = hash(about)): PersonRecipe {
     holdLeft: 'khong', holdRight,
     skin: female || child ? pick([SKINS.sang!, SKINS.vua!]) : pick([SKINS.sang!, SKINS.vua!, SKINS.vua!, SKINS['banh-mat']!, SKINS.ngam!]), hairColor: old ? '#c9ccd1' : pick(HAIRS),
     hatColor: colorNear(text, HEADWEAR, 'mu|non|khan') ?? hatColor, hatTrim, outfitColor, outfitTrim: pick(trims), lowerColor: pick(['#4b4f5c', '#2b2628', '#7a4c2e', '#d9c39a', '#2c3f66', '#ecdcb4']),
-    overColor: OVER_OWN[over] ?? pick(CLOTH.filter((c) => c !== outfitColor)), backColor: BACK_OWN[back] ?? pick(['#7d1f26', '#2c3f66', '#2f5a4a', '#6b4a7d', '#4b4f5c']), shoesColor: pick(['#2b2628', '#4a3226', '#7a4c2e', '#7d1f26']), extras: [],
-  }
+    overColor: OVER_OWN[over] ?? ownOf(mine, over)?.colors[0] ?? pick(CLOTH.filter((c) => c !== outfitColor)), backColor: BACK_OWN[back] ?? ownOf(mine, back)?.colors[0] ?? pick(['#7d1f26', '#2c3f66', '#2f5a4a', '#6b4a7d', '#4b4f5c']), shoesColor: pick(['#2b2628', '#4a3226', '#7a4c2e', '#7d1f26']), extras: [],
+  }, mine)
 }
 /** Món quá riêng để bốc ngẫu nhiên: chỉ dùng khi mô tả nói tới, hoặc khi tự chọn. */
 const SPECIAL = new Set(['hoa-cai', 'tram-cai', 'mu-bep', 'mu-sung', 'mien', 'vuong-mien', 'mu-ni', 'mu-chop-cao', 'mu-phot', 'luoi-trai', 'mu-bao-hiem', 'vong-la', 'long-bao', 'ca-sa', 'coi-tran', 'ao-rach', 'tu-than'])
