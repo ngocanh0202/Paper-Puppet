@@ -1,0 +1,111 @@
+import { isKeyColor, n, toHex } from './paint.ts'
+
+/** Lỗi trong hình do người hoặc AI đưa vào; lời báo nói rõ phải sửa gì. */
+export class ArtError extends Error {}
+
+const MAX_TEXT = 40_000
+const MAX_SHAPES = 400
+const MAX_SHEETS = 40
+const MAX_DEPTH = 8
+const NUMBER = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?'
+const GEOMETRY: Record<string, string[]> = {
+  path: ['d'], circle: ['cx', 'cy', 'r'], ellipse: ['cx', 'cy', 'rx', 'ry'], rect: ['x', 'y', 'width', 'height', 'rx', 'ry'],
+  line: ['x1', 'y1', 'x2', 'y2'], polyline: ['points'], polygon: ['points'],
+}
+const PAINT = ['fill', 'stroke', 'stroke-width', 'opacity', 'transform']
+/** Vô hại và không ảnh hưởng tới hình của bộ khung nên bỏ qua thay vì báo lỗi. */
+const IGNORED = ['id', 'class', 'xmlns', 'version', 'stroke-linecap', 'stroke-linejoin', 'fill-rule', 'preserveAspectRatio', 'role', 'aria-label']
+
+function numeric(name: string, value: string): string {
+  const v = value.trim().replace(/px$/, '')
+  if (!new RegExp(`^${NUMBER}$`).test(v) || Math.abs(Number(v)) > 10_000) throw new ArtError(`${name}="${value.slice(0, 30)}" không phải số dùng được`)
+  return n(Number(v))
+}
+function color(name: string, value: string): string {
+  if (value.trim() === 'none' || value.trim() === 'transparent') return 'none'
+  const hex = toHex(value)
+  if (!hex) throw new ArtError(`${name}="${value.slice(0, 30)}" không phải màu dùng được. Ghi mã như #7a4c2e, không dùng gradient hay url()`)
+  if (isKeyColor(hex)) throw new ArtError(`Màu ${value} quá gần màu hồng dùng để tách nền. Chọn màu khác`)
+  return hex
+}
+function attribute(name: string, value: string): string {
+  if (name === 'fill' || name === 'stroke') return color(name, value)
+  if (name === 'd') {
+    if (!new RegExp(`^\\s*[Mm](?:[MmLlHhVvCcSsQqTtAaZz,\\s]|${NUMBER})*$`).test(value)) throw new ArtError('Thuộc tính d của path có ký tự lạ hoặc không bắt đầu bằng M')
+    return value.replace(/\s+/g, ' ').trim()
+  }
+  if (name === 'points') {
+    if (!new RegExp(`^(?:[\\s,]|${NUMBER})+$`).test(value)) throw new ArtError('Thuộc tính points chỉ được chứa số')
+    return value.replace(/\s+/g, ' ').trim()
+  }
+  if (name === 'transform') {
+    if (!new RegExp(`^(?:\\s*(?:translate|rotate|scale|skewX|skewY|matrix)\\(\\s*${NUMBER}(?:[\\s,]+${NUMBER})*\\s*\\)[\\s,]*)+$`).test(value)) throw new ArtError(`transform="${value.slice(0, 40)}" không dùng được`)
+    return value.replace(/\s+/g, ' ').trim()
+  }
+  return numeric(name, value)
+}
+
+/** Đọc SVG do người khác viết và viết lại từ đầu, chỉ với hình cơ bản, số và màu. Mỗi `<g>` hay hình ngoài cùng là một tờ giấy. */
+export function cleanArt(text: string, frame: { w: number; h: number }): string {
+  if (text.length > MAX_TEXT) throw new ArtError(`Hình dài quá ${MAX_TEXT} ký tự. Bớt chi tiết lại`)
+  const source = text.replace(/<\?xml[^>]*\?>/g, '').replace(/<!--[\s\S]*?-->/g, '').trim()
+  const tag = /<(\/?)([A-Za-z]+)((?:\s+[\w:-]+\s*=\s*(?:"[^"<>]*"|'[^'<>]*'))*)\s*(\/?)>/y
+  const out: string[] = []
+  const open: string[] = []
+  let shapes = 0
+  let sheets = 0
+  let fit = ''
+  let pos = 0
+  while (pos < source.length) {
+    const gap = /\s*/y
+    gap.lastIndex = pos
+    pos += gap.exec(source)![0].length
+    if (pos >= source.length) break
+    tag.lastIndex = pos
+    const found = tag.exec(source)
+    if (!found) throw new ArtError(`Không đọc được SVG ở chỗ "${source.slice(pos, pos + 40)}"`)
+    pos = tag.lastIndex
+    const [, closing, name, rest, selfClosing] = found as unknown as [string, string, string, string, string]
+    if (closing) {
+      if (open.pop() !== name) throw new ArtError(`Thẻ </${name}> đóng không đúng chỗ`)
+      if (name === 'g') out.push('</g>')
+      if (name === 'g' && !open.includes('g')) out.push('</g>')
+      continue
+    }
+    const attrs = new Map([...rest.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map((m) => [m[1]!, m[2] ?? m[3] ?? '']))
+    if (name === 'svg') {
+      if (open.length || out.length) throw new ArtError('Chỉ có một thẻ <svg> ở ngoài cùng')
+      const box = attrs.get('viewBox')?.trim().split(/[\s,]+/).map(Number)
+      if (box?.length === 4 && box.every(Number.isFinite) && box[2]! > 0 && box[3]! > 0) {
+        const k = Math.min(frame.w / box[2]!, frame.h / box[3]!)
+        fit = `translate(${n((frame.w - box[2]! * k) / 2 - box[0]! * k)} ${n((frame.h - box[3]! * k) / 2 - box[1]! * k)}) scale(${n(k)})`
+      }
+      if (!selfClosing) open.push(name)
+      continue
+    }
+    if (name !== 'g' && !Object.hasOwn(GEOMETRY, name)) throw new ArtError(`Thẻ <${name}> không dùng được. Chỉ dùng g, ${Object.keys(GEOMETRY).join(', ')}`)
+    const allowed = name === 'g' ? PAINT : [...GEOMETRY[name]!, ...PAINT]
+    let clean = ''
+    for (const [key, value] of attrs) {
+      if (IGNORED.includes(key)) continue
+      if (!allowed.includes(key)) throw new ArtError(`Thuộc tính ${key} của <${name}> không dùng được. Dùng ${allowed.join(', ')}`)
+      clean += ` ${key}="${attribute(key, value)}"`
+    }
+    const outermost = !open.includes('g')
+    if (outermost && !(name === 'g' && selfClosing) && ++sheets > MAX_SHEETS) throw new ArtError(`Nhiều quá ${MAX_SHEETS} tờ giấy. Gom các hình cùng lớp vào một <g>`)
+    if (name === 'g') {
+      if (selfClosing) continue
+      if (open.length >= MAX_DEPTH) throw new ArtError('Các thẻ <g> lồng nhau quá sâu')
+      open.push(name)
+      out.push(outermost ? `<g filter="url(#own)"><g stroke-linecap="round" stroke-linejoin="round"${clean}>` : `<g${clean}>`)
+      continue
+    }
+    if (++shapes > MAX_SHAPES) throw new ArtError(`Nhiều quá ${MAX_SHAPES} hình. Bớt chi tiết lại`)
+    const shape = `<${name}${clean}/>`
+    out.push(outermost ? `<g filter="url(#own)" stroke-linecap="round" stroke-linejoin="round">${shape}</g>` : shape)
+    if (!selfClosing) open.push(name)
+  }
+  if (open.length) throw new ArtError(`Thẻ <${open.at(-1)}> chưa đóng`)
+  if (!shapes) throw new ArtError('SVG chưa có hình nào')
+  return fit ? `<g transform="${fit}">${out.join('')}</g>` : out.join('')
+}

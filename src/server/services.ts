@@ -1,8 +1,10 @@
 import { dirname } from 'node:path'
+import { DEFAULT_CHANNEL } from './channel.ts'
 import { AgentLinks, type AgentOptions } from './agents.ts'
 import { ComfyClient } from './comfy/client.ts'
 import { CharacterService } from './characters.ts'
 import { EpisodeService } from './episodes.ts'
+import { FillService } from './fill.ts'
 import { FrameService } from './frames.ts'
 import { JobQueue } from './jobs.ts'
 import { LibraryService } from './library.ts'
@@ -23,7 +25,7 @@ import { TtsClient, TtsQueue } from './tts.ts'
 import { UpdateService, type UpdateOptions } from './updates.ts'
 import { VoiceService } from './voice.ts'
 
-export const DEFAULT_CHANNEL = { slug: 'lich-su-hai', name: 'Lịch sử hài' }
+export { DEFAULT_CHANNEL }
 
 /** `restart`: bật lại server, sau khi đổi thư mục dữ liệu. */
 export function createServices(opts: { settings: SettingsService; restart?: () => void; agents?: AgentOptions; updates?: UpdateOptions; pollMs?: number }) {
@@ -42,6 +44,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const review = new StoryReviewService(store, episodes, script)
   const sounds = new SoundService(store)
   const board = new StoryboardService(store, script, characters, library, sounds)
+  const fill = new FillService(board, characters, library, styles, queue)
   const shorts = new ShortService(store, script)
   const voice = new VoiceService(store, script)
   const tts = new TtsClient(settings.get().voiceUrl)
@@ -69,6 +72,6 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
   const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
-  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, profiles, episodes, research, script, review, board, shorts, voice, speech, timeline, sounds, frames, renders, ownerActions, start }
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, profiles, episodes, research, script, review, board, fill, shorts, voice, speech, timeline, sounds, frames, renders, ownerActions, start }
 }
 export type Services = ReturnType<typeof createServices>

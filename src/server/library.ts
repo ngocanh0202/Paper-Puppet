@@ -6,11 +6,12 @@ import { cutInto, mutate, saveAsset } from './assets.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { importImage } from './images.ts'
 import type { Job, JobQueue } from './jobs.ts'
+import { drawItem, planItem, savePaper, type PaperRequest } from './paper.ts'
 import { ITEM_SIZE, itemPrompt } from './prompts.ts'
 import { newId } from './script.ts'
 import { uniqueSlug } from './slug.ts'
 import { ConflictError, type Store } from './store.ts'
-import type { StyleService } from './styles.ts'
+import { OTHER_STYLE, isPaper, type StyleService } from './styles.ts'
 
 const MAX_OPTIONS = 8
 const FOLDER: Record<ItemKind, string> = { background: 'library/backgrounds', prop: 'library/props' }
@@ -65,6 +66,20 @@ export class LibraryService {
     await mutate(this.store, this.path(itemKind, slug), LibraryItemSchema, ({ options }) => {
       if (!options.some((o) => o.id === asset.id)) options.push(asset)
     })
+  }
+
+  /** Lắp một phương án từ bộ khung giấy, có hình ngay. `from`: sửa tiếp từ một phương án cũ. */
+  async addPaper(kind: ItemKind, slug: string, { from, ...request }: PaperRequest & { from?: string }): Promise<{ asset: ImageAsset; notes: string[] }> {
+    const item = await this.get(kind, slug)
+    const old = from === undefined ? undefined : item.options.find((o) => o.id === from)
+    if (from !== undefined && !old) throw new NotFoundError('Không có hình này')
+    if (old && !old.recipe) throw new InvalidError('Hình này không lắp từ bộ khung nên không sửa từng món được. Bỏ trống from để lắp mới')
+    const recipe = planItem(kind, item, { seed: item.options.filter((o) => o.recipe).length, ...request }, old?.recipe)
+    const { picture, notes } = await drawItem(kind, recipe)
+    const style = await this.styles.version(item.channel, item.styleVersion)
+    const asset = await savePaper(this.store, `${FOLDER[kind]}/${slug}`, picture, { prompt: `Bộ khung giấy: ${item.name}`, styleVersion: item.styleVersion, recipe, ...(!isPaper(style) && { warning: OTHER_STYLE }) })
+    await mutate(this.store, this.path(kind, slug), LibraryItemSchema, ({ options }) => void options.push(asset))
+    return { asset, notes }
   }
 
   /** Thêm hình chủ kênh đã có sẵn. Vẫn phải duyệt như hình vẽ. */

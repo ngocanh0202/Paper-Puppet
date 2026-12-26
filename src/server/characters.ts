@@ -2,15 +2,18 @@ import { randomInt } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
-import { CharacterSchema, type AssetStatus, type Character, type Expression, type FaceBox } from '../shared/schema.ts'
+import { CharacterSchema, type AssetStatus, type Character, type Expression, type FaceBox, type ImageAsset } from '../shared/schema.ts'
 import { mutate, saveAsset } from './assets.ts'
+import { HATS } from '../shared/paper/head.ts'
+import { tooAlike, type PersonRecipe } from '../shared/paper/person.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { compositeFace, validateFaceBox } from './images.ts'
+import { drawPair, drawPerson, planPerson, savePaper, type PaperRequest } from './paper.ts'
 import type { Job, JobQueue } from './jobs.ts'
 import { EXPRESSIONS, SAMPLES, SIZE, characterPrompt, expressionPrompt } from './prompts.ts'
 import { slugify, uniqueSlug } from './slug.ts'
 import { ConflictError, type Store } from './store.ts'
-import type { StyleService } from './styles.ts'
+import { OTHER_STYLE, isPaper, type StyleService } from './styles.ts'
 
 const MAX_SEAM_DIFF = 25
 const MAX_OPTIONS = 8
@@ -63,8 +66,31 @@ export class CharacterService {
     return jobs
   }
 
+  /** Lắp một phương án từ bộ khung giấy, có hình ngay. `from`: sửa tiếp từ một phương án cũ, giữ mọi món không nhắc tới. */
+  async addPaper(slug: string, { from, ...request }: PaperRequest & { from?: string }): Promise<{ asset: ImageAsset; notes: string[] }> {
+    const character = await this.get(slug)
+    const old = from === undefined ? undefined : character.options.find((o) => o.id === from)
+    if (from !== undefined && !old) throw new NotFoundError('Không có phương án này')
+    if (old && !old.recipe) throw new InvalidError('Phương án này không lắp từ bộ khung nên không sửa từng món được. Bỏ trống from để lắp mới')
+    const others = (await this.list()).filter((c) => c.slug !== slug).flatMap((c) => {
+      const recipe = (c.options.find((o) => o.id === c.baseId) ?? c.options.findLast((o) => o.recipe && o.status === 'pending'))?.recipe
+      return recipe ? [{ name: c.name, recipe: recipe as unknown as PersonRecipe }] : []
+    })
+    const mine = character.options.flatMap((o) => (o.recipe ? [o.recipe as unknown as PersonRecipe] : []))
+    const about = `${character.name}. ${character.description}`
+    const recipe = planPerson(about, request, others.map((o) => o.recipe), mine, old?.recipe as unknown as PersonRecipe | undefined)
+    const { picture, notes } = await drawPerson(recipe)
+    const style = await this.styles.version(character.channel, character.styleVersion)
+    const asset = await savePaper(this.store, this.dir(slug), picture, {
+      prompt: `Bộ khung giấy: ${HATS[recipe.hat]!.name}`, styleVersion: character.styleVersion, recipe, ...(!isPaper(style) && { warning: OTHER_STYLE }),
+    })
+    await mutate(this.store, this.path(slug), CharacterSchema, (c) => void c.options.push(asset))
+    const twins = others.filter((o) => tooAlike(recipe, o.recipe).length).map((o) => o.name)
+    return { asset, notes: [...notes, ...(twins.length ? [`Dễ nhầm với ${twins.join(', ')}. Đổi mũ, màu áo hoặc dáng người`] : [])] }
+  }
+
   chooseBase(slug: string, assetId: string, rev: number): Promise<Character> {
-    return this.change(slug, rev, (c) => {
+    return this.change(slug, rev, async (c) => {
       const chosen = c.options.find((o) => o.id === assetId)
       if (!chosen) throw new NotFoundError('Không có phương án này')
       if (!chosen.cutoutFile) throw new InvalidError('Hình này chưa tách được nền nên không dùng được. Hãy vẽ lại.')
@@ -78,11 +104,14 @@ export class CharacterService {
       chosen.status = 'approved'
       c.baseId = assetId
       delete c.faceBox
+      // Bộ khung biết sẵn mặt nằm ở đâu nên không cần khoanh.
+      if (chosen.recipe) c.faceBox = (await drawPerson(chosen.recipe as unknown as PersonRecipe)).faceBox
     })
   }
 
   setFaceBox(slug: string, box: FaceBox, rev: number): Promise<Character> {
     return this.change(slug, rev, async (c) => {
+      if (this.base(c).recipe) throw new InvalidError('Hình lắp từ bộ khung đã có sẵn khung mặt, không cần đặt')
       const { width, height } = await sharp(await this.readBase(c)).metadata()
       try {
         validateFaceBox(box, width, height)
@@ -95,6 +124,9 @@ export class CharacterService {
 
   async generateExpression(slug: string, name: string, { note }: { note?: string }): Promise<Job[]> {
     if (!Object.hasOwn(EXPRESSIONS, name)) throw new InvalidError(`Không có biểu cảm "${name}". Chọn một trong: ${Object.keys(EXPRESSIONS).join(', ')}`)
+    const known = await this.get(slug)
+    const kitBase = this.base(known)
+    if (kitBase.recipe) return this.addPaperExpression(known, kitBase, name)
     let index = 0
     const character = await mutate(this.store, this.path(slug), CharacterSchema, (c) => {
       const base = this.base(c)
@@ -115,6 +147,22 @@ export class CharacterService {
       }))
     }
     return jobs
+  }
+
+  /** Vẽ ngay, không qua hàng đợi. Cùng hình gốc thì ra đúng hình cũ, nên đã có rồi thì không thêm. */
+  private async addPaperExpression({ slug, name: who, expressions, styleVersion }: Character, base: ImageAsset, name: string): Promise<Job[]> {
+    const have = expressions[name]?.findLast((t) => t.baseId === base.id && t.closed && t.open)
+    if (have?.status === 'rejected') throw new InvalidError(`Biểu cảm lắp từ bộ khung vẽ lại vẫn ra hình cũ. Muốn ${who} có nét mặt khác thì đổi mắt hoặc lông mày ở hình gốc`)
+    if (have) return []
+    const recipe = base.recipe as unknown as PersonRecipe
+    const [{ faceBox }, pair] = await Promise.all([drawPerson(recipe), drawPair(recipe, name)])
+    const save = (mouth: 'closed' | 'open') => savePaper(this.store, this.dir(slug), pair[mouth], { prompt: `Bộ khung giấy: ${EXPRESSIONS[name]!.name}, miệng ${mouth === 'open' ? 'mở' : 'đóng'}`, styleVersion })
+    const [closed, open] = await Promise.all([save('closed'), save('open')])
+    await mutate(this.store, this.path(slug), CharacterSchema, (c) => {
+      const takes = (c.expressions[name] ??= [])
+      if (!takes.some((t) => t.baseId === base.id && t.closed && t.open)) takes.push({ status: 'pending', baseId: base.id, faceBox, closed, open })
+    })
+    return []
   }
 
   async receive(job: Job, image: Buffer): Promise<void> {

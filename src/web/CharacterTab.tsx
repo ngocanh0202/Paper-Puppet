@@ -1,7 +1,9 @@
 import { useState, type PointerEvent } from 'react'
 import type { Character, Expression, FaceBox, ImageAsset } from '../shared/schema.ts'
+import type { PersonRecipe } from '../shared/paper/person.ts'
 import type { Act, Data } from './App.tsx'
 import { api, media, type Job } from './api.ts'
+import { PersonKit } from './paper/Kit.tsx'
 import { useArrivals } from './useArrivals.ts'
 import { useKept } from './useKept.ts'
 
@@ -65,11 +67,15 @@ function NewCharacter({ act, samples, onCreated }: { act: Act; samples: string[]
 
 function Detail({ character: c, data, act, active }: { character: Character; data: Data; act: Act; active: Job[] }) {
   const [note, setNote] = useState('')
+  /** Công thức đang sửa trong bộ khung; {} là lắp mới. */
+  const [kit, setKit] = useState<{ from?: PersonRecipe; key: string } | null>(null)
+  const [filling, setFilling] = useState(false)
   const base = c.options.find((o) => o.id === c.baseId)
   const locked = latestApproved(c).length > 0
   const drawing = active.filter((j) => j.target.kind === 'option' && j.target.character === c.slug).length
   const recent = c.options.slice(-ROUND)
   const older = c.options.slice(0, -ROUND)
+  const undrawn = Object.keys(data.meta.expressions).filter((id) => !c.expressions[id]?.some((t) => t.baseId === c.baseId && t.closed && t.open))
   const arrived = useArrivals(c.options.map((o) => o.id))
   const option = (o: ImageAsset) => (
     <figure key={o.id} className={`${o.id === c.baseId ? 'chosen' : ''} ${arrived(o.id)}`}>
@@ -78,6 +84,7 @@ function Detail({ character: c, data, act, active }: { character: Character; dat
       {o.id === c.baseId
         ? <figcaption>Hình gốc</figcaption>
         : <button disabled={!o.cutoutFile || locked} title={locked ? 'Đã duyệt biểu cảm nên không đổi hình gốc được' : ''} onClick={() => act(() => api.chooseBase(c, o.id))}>Chọn làm hình gốc</button>}
+      {o.recipe && <button onClick={() => setKit({ from: o.recipe as unknown as PersonRecipe, key: o.id })}>Sửa từng món</button>}
     </figure>
   )
   return (
@@ -88,10 +95,12 @@ function Detail({ character: c, data, act, active }: { character: Character; dat
         {older.length > 0 && <details><summary>{older.length} phương án cũ hơn</summary><div className="row">{older.map(option)}</div></details>}
         <div className="line">
           <input aria-label="Nhận xét để vẽ thêm" placeholder="Nhận xét, ví dụ: bigger hat, smug face" value={note} onChange={(e) => setNote(e.target.value)} />
-          <button disabled={drawing > 0} onClick={async () => (await act(() => api.options(c.slug, note))) && setNote('')}>{drawing ? `Đang vẽ ${drawing} hình` : 'Vẽ thêm 4 phương án'}</button>
+          <button disabled={drawing > 0} onClick={async () => (await act(() => api.options(c.slug, note))) && setNote('')}>{drawing ? `Đang vẽ ${drawing} hình` : 'Vẽ 4 phương án bằng ComfyUI'}</button>
+          <button aria-pressed={kit !== null} onClick={() => setKit(kit ? null : { key: 'new' })}>Lắp từ bộ khung giấy</button>
         </div>
+        {kit && <PersonKit key={kit.key} name={c.name} description={c.description} from={kit.from} moods={data.meta.expressions} act={act} save={(recipe) => api.paperCharacter(c.slug, recipe)} onClose={() => setKit(null)} />}
       </section>
-      {base && (
+      {base && !base.recipe && (
         <section>
           <h2>2. Khoanh vùng mặt</h2>
           <FacePicker key={base.id} character={c} image={base} act={act} />
@@ -99,7 +108,12 @@ function Detail({ character: c, data, act, active }: { character: Character; dat
       )}
       {base && c.faceBox && (
         <section>
-          <h2>3. Duyệt biểu cảm</h2>
+          <h2>{base.recipe ? '2' : '3'}. Duyệt biểu cảm</h2>
+          {base.recipe && undrawn.length > 0 && <div className="line"><button disabled={filling} onClick={async () => {
+            setFilling(true)
+            await act(async () => { for (const id of undrawn) await api.express(c.slug, id) })
+            setFilling(false)
+          }}>{filling ? 'Đang vẽ' : `Vẽ ${undrawn.length} biểu cảm còn thiếu`}</button><span className="dim">Có hình ngay, không cần ComfyUI.</span></div>}
           <div className="row">
             {Object.entries(data.meta.expressions).map(([id, { name }]) => (
               <ExpressionCard key={id} character={c} id={id} name={name} act={act}
@@ -156,6 +170,8 @@ function ExpressionCard({ character: c, id, name, act, drawing }: { character: C
   const take: Expression | undefined = takes[index]
   const ready = take?.closed && take.open
   const arrived = useArrivals(ready ? [take.open!.id] : [])
+  // Lắp từ bộ khung thì vẽ lại vẫn ra đúng hình đó.
+  const settled = ready && take.baseId === c.baseId && Boolean(c.options.find((o) => o.id === c.baseId)?.recipe)
   const blocked = ready && !(take.closed!.cutoutFile && take.open!.cutoutFile)
   const warning = take?.closed?.warning ?? take?.open?.warning
   const draw = async () => (await act(() => api.express(c.slug, id, note))) && setNote('')
@@ -171,7 +187,7 @@ function ExpressionCard({ character: c, id, name, act, drawing }: { character: C
       <div className="line">
         {ready && take.status !== 'approved' && <button className="main" disabled={blocked} onClick={() => review('approved')}>Duyệt</button>}
         {ready && take.status !== 'rejected' && <button onClick={() => review('rejected')}>Trả lại</button>}
-        <button disabled={drawing} onClick={draw}>{take ? 'Vẽ lại' : 'Vẽ'}</button>
+        {!settled && <button disabled={drawing} onClick={draw}>{take ? 'Vẽ lại' : 'Vẽ'}</button>}
       </div>
     </figure>
   )

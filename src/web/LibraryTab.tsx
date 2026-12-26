@@ -4,6 +4,7 @@ import type { Act, Data } from './App.tsx'
 import { api, media, type Job } from './api.ts'
 import { isPicture, useDrop } from './drop.ts'
 import { SoundLibrary } from './sounds.tsx'
+import { ItemKit } from './paper/Kit.tsx'
 import { useArrivals } from './useArrivals.ts'
 import { useKept } from './useKept.ts'
 
@@ -75,6 +76,7 @@ function NewItem({ kind, act, onCreated }: { kind: ItemKind; act: Act; onCreated
 
 function Detail({ item, act, drawing }: { item: LibraryItem; act: Act; drawing: number }) {
   const [note, setNote] = useState('')
+  const [kit, setKit] = useState<{ from?: object; key: string } | null>(null)
   const arrived = useArrivals(item.options.map((o) => o.id))
   const add = (file: File) => void act(() => api.addItemImage(item, file))
   const drop = useDrop(isPicture, add)
@@ -93,19 +95,22 @@ function Detail({ item, act, drawing }: { item: LibraryItem; act: Act; drawing: 
               <div className="line">
                 {o.status !== 'approved' && <button className="main" disabled={item.kind === 'prop' && !o.cutoutFile} onClick={() => review(o, 'approved')}>Duyệt</button>}
                 {o.status !== 'rejected' && <button onClick={() => review(o, 'rejected')}>Loại</button>}
+                {o.recipe && <button onClick={() => setKit({ from: o.recipe, key: o.id })}>Sửa từng món</button>}
               </div>
             </figure>
           ))}
         </div>
         <div className="line">
           <input aria-label="Nhận xét để vẽ thêm" placeholder="Nhận xét, ví dụ: darker sky, fewer trees" value={note} onChange={(e) => setNote(e.target.value)} />
-          <button disabled={drawing > 0} onClick={async () => (await act(() => api.drawItem(item, note))) && setNote('')}>{drawing ? `Đang vẽ ${drawing} hình` : 'Vẽ thêm 2 phương án'}</button>
+          <button disabled={drawing > 0} onClick={async () => (await act(() => api.drawItem(item, note))) && setNote('')}>{drawing ? `Đang vẽ ${drawing} hình` : 'Vẽ 2 phương án bằng ComfyUI'}</button>
+          <button aria-pressed={kit !== null} onClick={() => setKit(kit ? null : { key: 'new' })}>Lắp từ bộ khung giấy</button>
           <label className="file" title={item.kind === 'prop' ? 'Đạo cụ cần nền trong suốt, hoặc nền hồng dành riêng để tách' : ''}>Thêm hình có sẵn<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => {
             const [file] = e.target.files ?? []
             e.target.value = ''
             if (file) add(file)
           }} /></label>
         </div>
+        {kit && <ItemKit key={kit.key} kind={item.kind} item={item} from={kit.from} act={act} save={(recipe) => api.paperItem(item, recipe)} onClose={() => setKit(null)} />}
       </section>
     </div>
   )

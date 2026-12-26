@@ -15,6 +15,8 @@ export const ImageAssetSchema = z.object({
   note: z.string().optional(),
   warning: z.string().optional(),
   createdAt: z.string(),
+  /** Có khi hình lắp từ bộ khung giấy: đủ để vẽ lại y hệt, đổi một món, hoặc vẽ biểu cảm. */
+  recipe: z.record(z.string(), z.unknown()).optional(),
 })
 export type ImageAsset = z.infer<typeof ImageAssetSchema>
 

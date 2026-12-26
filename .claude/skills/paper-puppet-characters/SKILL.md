@@ -1,6 +1,6 @@
 ---
 name: paper-puppet-characters
-description: Dùng khi chủ kênh muốn chọn, trộn hoặc chốt style vẽ, tạo hoặc sửa nhân vật, vẽ biểu cảm, hay xem vì sao Paper Puppet không vẽ được hình.
+description: Dùng khi chủ kênh muốn chọn, trộn hoặc chốt style vẽ, tạo hoặc sửa nhân vật, vẽ biểu cảm, vẽ nền, đạo cụ, vẽ bằng bộ khung giấy không cần ComfyUI, vẽ hết những thứ còn thiếu, hay xem vì sao Paper Puppet không vẽ được hình.
 ---
 
 # Style và nhân vật của Paper Puppet
@@ -14,10 +14,38 @@ Mọi thao tác đi qua `npx tsx src/cli/main.ts <lệnh>`, dưới đây viết
 - Chưa có sự đồng ý thì không tải model hay cài node.
 - Lệnh lỗi thì báo nguyên văn. ComfyUI tắt thì việc tự chờ, không gửi lại lần nữa.
 
-## Trước khi vẽ
+## Chọn cách vẽ
+| | Bộ khung giấy | ComfyUI |
+|---|---|---|
+| Cần gì | Không cần gì thêm | Máy có card đồ họa, model đã tải |
+| Có hình | Ngay | Vài chục giây tới vài phút mỗi hình |
+| Bạn làm | Chọn món, màu; tự vẽ SVG món còn thiếu | Viết mô tả tiếng Anh |
+
+Trong một tập chỉ dùng một cách, để hình không lệch nét. Chủ kênh chưa nói dùng cách nào thì hỏi một câu rồi làm.
+Muốn làm nhanh cả tập: `pup ep fill <tập> --source paper` (hoặc `comfy`) vẽ mọi thứ storyboard cần mà chưa có. Đọc `skipped` rồi làm tiếp phần đó.
+
+## Vẽ bằng bộ khung giấy
+1. Kênh chưa chốt style: `pup style paper` tạo style giấy xếp lớp kèm 3 hình mẫu. Chủ kênh vẫn là người chốt.
+2. `pup paper parts` để biết có những món nào. Chỉ dùng đúng id trong đó.
+3. Nhân vật: `pup char create`, rồi `pup char paper <slug> --file recipe.json`. Recipe chỉ ghi món muốn chọn, món khác app tự chọn theo mô tả:
+   `{"build":"map","head":"beo","hat":"non-la","beard":"ria-vuot","outfit":"ao-lao-dong","outfitColor":"#7f8a45","holdRight":"cheo"}`
+4. **Nhìn hình trả về trước khi báo xong.** Hỏi: có nhận ra ngay là ai không, tay có che mất món đang cầm không, có giống nhân vật khác không. Chưa ổn thì sửa đúng món đó: `--from <id hình>` và recipe chỉ có món cần đổi. `notes` nói gì thì xử lý điều đó.
+5. Làm cho mỗi người khác nhau từ xa: đổi **dáng người, mũ, màu áo** trước, rồi mới tới mắt, râu, nét riêng. Đừng cho cả đoàn cùng một kiểu mũ, trừ khi là lính cùng đội. Một chi tiết buồn cười cho mỗi người là đủ.
+6. Chủ kênh chọn hình gốc rồi thì `pup char express <slug> all`. Hình có ngay, không cần khoanh khung mặt. Vẽ lại vẫn ra hình cũ: muốn nét mặt khác thì đổi `eyes`, `brows` ở hình gốc.
+7. Nền và đạo cụ: `pup paper item <background|prop> <slug> --file recipe.json`. Nền thì chừa khoảng giữa cho nhân vật, đặt đồ hai bên, món gần có `y` lớn hơn.
+
+### Tự vẽ món còn thiếu
+Đạo cụ dùng `{"svg":"<svg viewBox=\"0 0 800 800\">...</svg>"}`. Món gắn lên người dùng `extras` với `at` là chỗ gắn, tọa độ ghi ở `extras.spots`.
+- Nghĩ như cắt giấy: 3-8 mảng to, màu phẳng, mỗi mảng một `<g>` hoặc một hình. Mảng sau nằm trên mảng trước.
+- Không vẽ viền, bóng, vân giấy: app tự thêm. Không dùng gradient, `style`, chữ, ảnh.
+- `opacity` chỉ dùng cho chi tiết nằm trên mảng khác; phần mờ nằm riêng ngoài nền sẽ bị bỏ.
+- Vẽ to, chiếm khoảng 80% khung. Lỗi trả về nói rõ chỗ sai: sửa đúng chỗ đó rồi gửi lại.
+- Ví dụ cái trống con: `<g><path d="M200 300 H600 L560 640 H240 Z" fill="#c43a3c"/></g><g><ellipse cx="400" cy="300" rx="205" ry="60" fill="#ecdcb4"/></g>`
+
+## Trước khi vẽ bằng ComfyUI
 `pup doctor`. Nếu `ok` là false, đọc `problems` cho chủ kênh trước, đừng vẽ thử.
 
-## Style
+## Style bằng ComfyUI
 1. `pup style seed`, rồi `pup style generate all` (15 hình). Xem tiến độ bằng `pup jobs`.
 2. Mời chủ kênh xem tab Style. Muốn trộn ("nét của A, màu của B"): lấy `file` trong `pup style list`, rồi
    `pup style add --name "Trộn A B" --prompt "<mô tả tiếng Anh>" --ref <file A> --ref <file B>` và `pup style generate <id>`.
@@ -27,7 +55,7 @@ Mọi thao tác đi qua `npx tsx src/cli/main.ts <lệnh>`, dưới đây viết
 4. Chủ kênh tự chốt trên trang, hoặc bảo bạn: `pup style lock <id>`. Bảng màu tự đọc từ hình.
 5. Vẽ nhầm: `pup cancel <id|all>`.
 
-## Nhân vật
+## Nhân vật bằng ComfyUI
 1. `pup char list` trước. Đã có nhân vật thì dùng lại, không tạo bản thứ hai.
 2. `pup char create --name "Ngô Quyền" --desc "<ngoại hình, trang phục, tiếng Anh>"`, rồi `pup char options <slug>`.
    Mô tả chỉ nói về nhân vật. Không nhắc tới nét vẽ hay màu nền, vì style đã khóa lo phần đó.

@@ -6,6 +6,12 @@ import { useArrivals } from './useArrivals.ts'
 
 export function StyleTab({ data, act, isDrawing }: { data: Data; act: Act; isDrawing: (id: string) => boolean }) {
   const { candidates, active, meta } = data
+  const [making, setMaking] = useState(false)
+  const paper = async () => {
+    setMaking(true)
+    await act(api.paperStyle)
+    setMaking(false)
+  }
   const [chosen, setChosen] = useState<string | null>(null)
   const arrived = useArrivals(candidates.flatMap((s) => Object.values(s.images).flat().map((i) => i.id)))
   const [zoom, setZoom] = useState<ImageAsset | null>(null)
@@ -18,8 +24,9 @@ export function StyleTab({ data, act, isDrawing }: { data: Data; act: Act; isDra
   if (candidates.length === 0) {
     return (
       <main className="empty">
-        <p>Chưa có style nào. Bắt đầu với 5 style mẫu, mỗi style vẽ cùng 3 nhân vật để bạn so.</p>
-        <button className="main" onClick={() => act(api.seedStyles)}>Tạo 5 style mẫu</button>
+        <p>Chưa có style nào. Style giấy xếp lớp có hình ngay, app tự lắp từ bộ khung có sẵn.<br />Hoặc tạo 5 style mẫu rồi vẽ bằng ComfyUI. Style nào cũng vẽ cùng 3 nhân vật để bạn so.</p>
+        <button className="main" disabled={making} onClick={paper}>{making ? 'Đang vẽ' : 'Tạo style giấy xếp lớp'}</button>{' '}
+        <button onClick={() => act(api.seedStyles)}>Tạo 5 style mẫu</button>
       </main>
     )
   }
@@ -29,6 +36,7 @@ export function StyleTab({ data, act, isDrawing }: { data: Data; act: Act; isDra
       <p className="dim">
         {active ? <>Style đang dùng: <b>{active.name}</b>, phiên bản {active.version}. Đã khóa.</> : 'Chưa chốt style. So từng cột để xem cùng một nhân vật ở các style khác nhau.'}
       </p>
+      {!candidates.some((s) => s.id === 'giay-xep-lop') && <p><button disabled={making} onClick={paper}>{making ? 'Đang vẽ' : 'Thêm style giấy xếp lớp'}</button> <span className="dim">Có hình ngay, không cần ComfyUI.</span></p>}
       <table className="styles">
         <thead><tr><th>Style</th>{samples.map(([id, s]) => <th key={id}>{s.name}</th>)}</tr></thead>
         <tbody>

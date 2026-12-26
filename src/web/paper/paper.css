@@ -1,0 +1,16 @@
+.kit { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 20px; padding: 14px; margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.kit.wide { grid-template-columns: minmax(320px, 1.1fr) minmax(0, 1fr); }
+.kit-look { position: sticky; top: 0; align-self: start; }
+.kit-look img { width: 100%; background: var(--paper); border-radius: 6px; }
+.kit-look .line { flex-wrap: wrap; }
+.kit fieldset { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+.kit legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.kit-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; align-items: end; margin-bottom: 8px; }
+.kit-row label { display: grid; gap: 3px; font-size: 13px; color: var(--dim); min-width: 0; }
+.kit-row select { width: 100%; }
+.kit-row.thing { grid-template-columns: minmax(120px, 1.4fr) repeat(3, minmax(60px, 1fr)) auto auto; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.kit input[type='color'] { padding: 2px; height: 34px; cursor: pointer; }
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatches button, .swatches button:hover:not(:disabled) { width: 30px; height: 30px; padding: 0; border-radius: 50%; }
+.swatches button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--red); }
+@media (max-width: 900px) { .kit, .kit.wide { grid-template-columns: minmax(0, 1fr); } .kit-look { position: static; } .kit-row.thing { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

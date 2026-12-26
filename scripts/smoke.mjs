@@ -41,7 +41,7 @@ try {
   // Agent chạy ở thư mục bất kỳ.
   await client.connect(new StdioClientTransport({ command: node, args: [join(server, 'scripts', 'mcp.mjs')], env, cwd: tmpdir() }))
   const { tools } = await client.listTools()
-  if (tools.length < 86) throw new Error(`MCP chỉ có ${tools.length} công cụ`)
+  if (tools.length < 92) throw new Error(`MCP chỉ có ${tools.length} công cụ`)
   ok(`MCP có ${tools.length} công cụ`)
   const call = async (name, args = {}) => {
     const { isError, content } = await client.callTool({ name, arguments: args })
@@ -83,6 +83,12 @@ try {
   // Mỗi cảnh một chuyển cảnh và một dấu, để bản xuất vẽ cả hai loại.
   for (const s of drawn.scenes) s.fx = [{ name: 'lat-trang' }, { name: 'cham-hoi' }]
   await call('propose_scenes', { slug, beat, ...drawn })
+  // Bộ khung giấy: chốt style rồi vẽ hết, không cần ComfyUI.
+  await call('seed_paper_style')
+  await call('lock_style', { id: 'giay-xep-lop' })
+  const filled = await json('draw_missing', { slug, source: 'paper' })
+  if (!filled.drawn) throw new Error(`Bộ khung giấy không vẽ được: ${JSON.stringify(filled)}`)
+  ok(`bộ khung giấy vẽ ${filled.drawn} hình, còn ${filled.skipped.length} thứ chưa vẽ`)
   await call('build_timeline', { slug })
   await call('start_render', { slug, draft: true })
   const video = await until('chưa xuất xong', async () => {

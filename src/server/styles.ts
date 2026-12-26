@@ -8,12 +8,19 @@ import { mutate, saveAsset } from './assets.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { dominantColors } from './images.ts'
 import type { Job, JobQueue } from './jobs.ts'
+import { drawPerson, planPerson, savePaper } from './paper.ts'
+import type { PersonRecipe } from '../shared/paper/person.ts'
 import { REFERENCE_SAMPLE, SAMPLES, SEED_STYLES, SIZE, characterPrompt } from './prompts.ts'
 import { slugify, uniqueSlug } from './slug.ts'
 import { ConflictError, type Store } from './store.ts'
 
 const WORKFLOW_BY_REFS = ['create', 'edit-1ref', 'edit-2ref']
 const FIRST_SEED = 938
+/** Style của bộ khung giấy: app tự lắp hình, không cần ComfyUI. */
+export const PAPER_STYLE = 'giay-xep-lop'
+const PAPER_PROMPT = '2D paper cut-out puppet, layered cut paper with cream torn-edge rims, soft drop shadows and visible paper grain, flat muted colors, big head and small body, simple geometric shapes'
+export const isPaper = (style: StyleSet) => Object.values(style.samples).every((s) => s.recipe)
+export const OTHER_STYLE = 'Kênh đang khóa style khác, nên hình lắp từ bộ khung có thể lệch nét với các hình còn lại'
 
 export class StyleService {
   constructor(private readonly store: Store, private readonly queue: JobQueue) {}
@@ -30,6 +37,28 @@ export class StyleService {
       }
     }
     return this.list(channel)
+  }
+
+  /** Style giấy xếp lớp kèm 3 nhân vật mẫu lắp từ bộ khung. Gọi lại chỉ bù hình còn thiếu. */
+  async seedPaper(channel: string): Promise<StyleCandidate> {
+    if (!(await this.store.read(this.path(channel, PAPER_STYLE), StyleCandidateSchema))) {
+      await this.store.write(this.path(channel, PAPER_STYLE), { rev: 0, id: PAPER_STYLE, name: 'Giấy xếp lớp (bộ khung có sẵn)', prompt: PAPER_PROMPT, refs: [], images: {}, picks: {} }, 0)
+    }
+    const { images } = await this.get(channel, PAPER_STYLE)
+    await this.addPaper(channel, Object.keys(SAMPLES).filter((s) => !images[s]?.length))
+    return this.get(channel, PAPER_STYLE)
+  }
+
+  private async addPaper(channel: string, samples: string[]): Promise<void> {
+    const { images } = await this.get(channel, PAPER_STYLE)
+    await Promise.all(samples.map(async (sample) => {
+      const { name, description } = SAMPLES[sample]!
+      const before = (images[sample] ?? []).flatMap((a) => (a.recipe ? [a.recipe as unknown as PersonRecipe] : []))
+      const recipe = planPerson(`${name}. ${description}`, before.length ? { seed: FIRST_SEED + before.length } : {})
+      const { picture } = await drawPerson(recipe)
+      const asset = await savePaper(this.store, `channels/${channel}/images/${PAPER_STYLE}`, picture, { prompt: `Bộ khung giấy: ${name}`, styleVersion: null, recipe })
+      await mutate(this.store, this.path(channel, PAPER_STYLE), StyleCandidateSchema, (style) => void (style.images[sample] ??= []).push(asset))
+    }))
   }
 
   async add(channel: string, input: { name: string; prompt: string; refs: string[] }): Promise<StyleCandidate> {
@@ -58,6 +87,10 @@ export class StyleService {
   async generate(channel: string, id: string, only?: string): Promise<Job[]> {
     const style = await this.get(channel, id)
     if (only !== undefined && !Object.hasOwn(SAMPLES, only)) throw new InvalidError(`Không có nhân vật mẫu "${only}"`)
+    if (id === PAPER_STYLE) {
+      await this.addPaper(channel, only === undefined ? Object.keys(SAMPLES) : [only])
+      return []
+    }
     const jobs: Job[] = []
     for (const [sample, { description }] of Object.entries(SAMPLES)) {
       if (only !== undefined && sample !== only) continue

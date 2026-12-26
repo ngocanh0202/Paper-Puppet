@@ -7,7 +7,7 @@ Bạn duyệt và chỉnh trong app; agent (Claude Code, Codex, opencode, Strata
 
 *Hình trong ảnh là hình giữ chỗ, chưa phải nhân vật vẽ thật.*
 
-- [Cài app](#cài-app) · [Lần mở đầu tiên](#lần-mở-đầu-tiên) · [Nối ComfyUI](#nối-comfyui) · [Nối agent](#nối-agent-mcp)
+- [Cài app](#cài-app) · [Lần mở đầu tiên](#lần-mở-đầu-tiên) · [Nối ComfyUI](#nối-comfyui) · [Vẽ bằng bộ khung giấy](#vẽ-bằng-bộ-khung-giấy) · [Nối agent](#nối-agent-mcp)
 - [Chọn style và nhân vật](#chọn-style-và-nhân-vật) · [Làm một tập](#làm-một-tập) · [Dựng video](#dựng-video) · [Giọng AI](#giọng-ai-không-bắt-buộc)
 - [Cài đặt, sao lưu, cập nhật](#cài-đặt-sao-lưu-cập-nhật) · [Khi gặp lỗi](#khi-gặp-lỗi) · [Cho người viết code](#cho-người-viết-code)
 
@@ -32,7 +32,7 @@ App hỏi dữ liệu để ở đâu:
 
 ## Nối ComfyUI
 
-Chỉ cần khi vẽ hình. Viết kịch bản, chia cảnh, thu giọng và dựng nháp đều làm được khi chưa có ComfyUI.
+Chỉ cần khi muốn vẽ bằng model ảnh. App có sẵn **bộ khung giấy** để vẽ nhân vật, nền và đạo cụ mà không cần ComfyUI, xem [Vẽ bằng bộ khung giấy](#vẽ-bằng-bộ-khung-giấy).
 
 1. Mở ComfyUI. App nối sẵn vào cổng 8000 của ComfyUI Desktop. Dùng cổng khác (bản portable là 8188) thì vào *Cài đặt* → *ComfyUI* → *Sửa*.
 2. Nếu app báo thiếu model, tải về đúng thư mục trong `models` của ComfyUI rồi khởi động lại ComfyUI:
@@ -49,6 +49,20 @@ Chỉ cần khi vẽ hình. Viết kịch bản, chia cảnh, thu giọng và d�
   làm theo mục Intel trong [hướng dẫn cài tay của ComfyUI](https://docs.comfy.org/installation/manual_install), và cập nhật driver Intel.
 - Hết bộ nhớ khi vẽ: khởi động ComfyUI với `--lowvram`, chưa đủ thì đổi thành `--novram` (chậm hơn).
 - Vẽ nhầm nhiều hình thì bấm *Dừng hết* trên trang.
+
+
+## Vẽ bằng bộ khung giấy
+
+App giữ sẵn hàng trăm món cắt giấy: dáng người, khuôn mặt, tóc, mũ, áo giáp, đồ cầm, cảnh nền, đạo cụ. Lắp là có hình ngay, không cần card đồ họa.
+
+1. Tab **Style** → *Tạo style giấy xếp lớp*, xem 3 nhân vật mẫu rồi chốt.
+2. Tab **Kịch bản** → *Cảnh* → *Cần vẽ* → **Vẽ hết bằng bộ khung giấy**. App lắp mọi nhân vật, nền và đạo cụ mà storyboard đang cần. Món nào chưa có sẵn thì app liệt kê ra.
+3. Tab **Nhân vật** và **Kho**: chọn, duyệt, hoặc bấm *Sửa từng món* để tự đổi mũ, áo, màu, đồ bày trong cảnh.
+4. Chọn hình gốc xong, bấm *Vẽ 8 biểu cảm còn thiếu*. Không phải khoanh khung mặt.
+
+Agent cũng làm được các việc này, kể cả model chỉ trả ra chữ như Qwen: nó chọn món, tự vẽ thêm món còn thiếu, rồi xem lại hình. Nhắn chẳng hạn *vẽ hết những thứ còn thiếu của tập Bạch Đằng bằng bộ khung giấy, món nào chưa có thì tự vẽ*.
+
+Trong một tập nên dùng một cách vẽ, bộ khung hoặc ComfyUI, để hình không lệch nét.
 
 ## Nối agent (MCP)
 

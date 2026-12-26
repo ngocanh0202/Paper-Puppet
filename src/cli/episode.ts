@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
 export const EPISODE_USAGE = `  ep list | show <tập> | read <tập> | needs <tập> | profile
+  ep fill <tập> --source <paper|comfy>     vẽ hết những thứ còn thiếu
   ep new --name <tên> --topic <chủ đề> [--min <phút>] [--max <phút>]
   ep research <tập> --file <json>          nguồn, sự kiện, góc kể
   ep fact <tập> <sự kiện> --file <json>    sửa một sự kiện
@@ -15,13 +16,13 @@ interface Context {
   action: string
   target: string | undefined
   item: string | undefined
-  values: { name?: string; topic?: string; min?: string; max?: string; file?: string }
+  values: { name?: string; topic?: string; min?: string; max?: string; file?: string; source?: string }
   send: (path: string, body?: object) => Promise<any>
   need: (value: string | undefined, label: string) => string
   stdin: AsyncIterable<Uint8Array | string>
 }
 
-async function readJson(file: string, stdin: Context['stdin']): Promise<object> {
+export async function readJson(file: string, stdin: Context['stdin']): Promise<object> {
   let text: string
   if (file === '-') {
     const parts: Buffer[] = []
@@ -48,6 +49,7 @@ export async function runEpisode({ action, target, item, values, send, need, std
     case 'show': return send(at())
     case 'read': return (await send(`${at()}/markdown`)).markdown
     case 'needs': return (await send(at())).needs
+    case 'fill': return send(`${at()}/draw-missing`, { source: need(values.source, '--source') })
     case 'new': return send('/api/episodes', {
       title: need(values.name, '--name'), topic: need(values.topic, '--topic'),
     })

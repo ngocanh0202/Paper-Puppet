@@ -5,6 +5,7 @@ import { FxOptions } from '../video/Inspector.tsx'
 import type { Act, Data } from '../App.tsx'
 import { SOUND_KINDS, type Sound, type SoundKind } from '../../shared/sound.ts'
 import { useLive } from '../useLive.ts'
+import type { DrawSource, Filled } from '../../server/fill.ts'
 import { api, media } from '../api.ts'
 import { DraftText, Status, runSettled, type Run } from './common.tsx'
 import { Review } from './Review.tsx'
@@ -250,16 +251,38 @@ function SceneEditor({ group, scene, index, count, beat, sounds, script, data, s
   )
 }
 
-function NeedsList({ detail: { needs, script }, data, act }: { detail: EpisodeDetail; data: Data; act: Act }) {
+function NeedsList({ detail: { episode, needs, script }, data, act }: { detail: EpisodeDetail; data: Data; act: Act }) {
   const { characters, expressions, backgrounds, props } = needs
+  const [filling, setFilling] = useState<DrawSource | null>(null)
+  const [filled, setFilled] = useState<Filled | null>(null)
   if (!characters.length && !expressions.length && !backgrounds.length && !props.length) return null
   const beatNumbers = (ids: string[]) => `ý ${ids.map((id) => script!.beats.findIndex((b) => b.id === id) + 1).join(', ')}`
+  const fill = async (source: DrawSource) => {
+    setFilling(source)
+    await act(async () => setFilled(await api.drawMissing(episode.slug, source)))
+    setFilling(null)
+  }
   const drawing = (slug: string, expression: string) => data.jobs.some((j) =>
     ['queued', 'waiting', 'running'].includes(j.state) && j.target.kind === 'expression' && j.target.character === slug && j.target.expression === expression)
   return (
     <section className="needs">
       <h2>Cần vẽ</h2>
       {!data.active && (characters.length > 0 || expressions.length > 0) && <p className="dim">Kênh chưa chốt style, nên chưa tạo nhân vật được. Bạn vẫn duyệt cảnh bình thường.</p>}
+      {data.active && (
+        <>
+          <div className="line">
+            <button className="main" disabled={filling !== null} onClick={() => fill('paper')}>{filling === 'paper' ? 'Đang vẽ, tập dài có thể mất hơn một phút' : 'Vẽ hết bằng bộ khung giấy'}</button>
+            <button disabled={filling !== null} onClick={() => fill('comfy')}>Vẽ hết bằng ComfyUI</button>
+          </div>
+          <p className="dim">Bộ khung giấy có hình ngay. ComfyUI vẽ lần lượt ở máy có card đồ họa. Chọn một cách cho cả tập để hình không lệch nét. Vẽ xong bạn vẫn chọn và duyệt.</p>
+        </>
+      )}
+      {filled && (
+        <div role="status">
+          <p>{filled.drawn > 0 && `Đã vẽ ${filled.drawn} hình, chờ bạn duyệt ở tab Nhân vật và Kho. `}{filled.queued > 0 && `Đã xếp hàng ${filled.queued} lượt vẽ. `}{!filled.drawn && !filled.queued && 'Không vẽ thêm hình nào.'}</p>
+          {filled.skipped.length > 0 && <details open><summary>{filled.skipped.length} thứ chưa vẽ</summary><ul>{filled.skipped.map((s) => <li key={s.name}><b>{s.name}</b>: {s.reason}</li>)}</ul></details>}
+        </div>
+      )}
       <ul>
         {characters.map((c) => (
           <li key={c.slug}>Nhân vật <b>{c.name}</b> {data.active && (c.description || data.meta.samples[c.slug]
@@ -270,7 +293,7 @@ function NeedsList({ detail: { needs, script }, data, act }: { detail: EpisodeDe
           const known = data.characters.find((c) => c.slug === character)
           return (
             <li key={`${character}-${expression}`}>{known?.name ?? character}: <b>{data.meta.expressions[expression]?.name}</b>{' '}
-              {!known?.baseId || !known.faceBox ? <span className="dim">vào tab Nhân vật để chọn hình gốc và khoanh mặt</span>
+              {!known?.baseId || !known.faceBox ? <span className="dim">vào tab Nhân vật để chọn hình gốc</span>
                 : known.expressions[expression]?.at(-1)?.closed ? <span className="dim">đã vẽ, chờ bạn duyệt ở tab Nhân vật</span>
                   : <button disabled={drawing(character, expression)} onClick={() => act(() => api.express(character, expression))}>{drawing(character, expression) ? 'Đang vẽ' : 'Vẽ'}</button>}
             </li>

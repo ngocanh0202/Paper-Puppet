@@ -7,14 +7,18 @@ import { coreExpressions, request, requestBinary, requestImage } from '../client
 import { ITEM_KINDS } from '../shared/schema.ts'
 import { EPISODE_INSTRUCTIONS, addEpisodeTools } from './episodeTools.ts'
 import { VIDEO_INSTRUCTIONS, addVideoTools } from './videoTools.ts'
+import { addPaperTools } from './paperTools.ts'
 import { OWNER_INSTRUCTIONS, addOwnerTools } from './ownerTools.ts'
 
 const MAX_VIEW = 1024
 const INSTRUCTIONS = `Paper Puppet giúp làm video YouTube cắt giấy: viết kịch bản, thiết kế style và nhân vật đồng nhất, vẽ bằng ComfyUI, đọc giọng, dựng và xuất video dài lẫn short.
 - Chủ kênh xem và duyệt trên trang http://127.0.0.1:4310, hoặc bảo bạn làm thay (xem phần Làm thay chủ kênh).
 - Trước khi viết kịch bản, thiết kế nhân vật hay dựng video, đọc read_guide đúng phần đó.
-- Gọi check_comfyui trước khi vẽ. Nếu có problems thì báo chủ kênh, đừng vẽ thử. Không tự tải model.
-- Vẽ chạy nền: công cụ vẽ trả về ngay, xem tiến độ bằng list_jobs. ComfyUI tắt thì việc tự chờ, đừng gửi lại.
+- Gọi check_comfyui trước khi vẽ bằng ComfyUI. Nếu có problems thì báo chủ kênh, đừng vẽ thử. Không tự tải model.
+- Có hai cách vẽ. Bộ khung giấy: bạn chọn món, app lắp thành hình ngay, không cần ComfyUI (đọc list_paper_parts, rồi draw_paper_character, draw_paper_item). ComfyUI: vẽ bằng model ảnh. Trong một tập chỉ dùng một cách để hình không lệch nét; chủ kênh chưa nói dùng cách nào thì hỏi.
+- Vẽ bằng bộ khung xong luôn nhìn lại hình trả về và sửa bằng from tới khi vừa ý. Mỗi nhân vật nên khác nhau ở mũ, màu áo, dáng người.
+- draw_missing vẽ hết những thứ storyboard còn thiếu. Vẽ xong vẫn phải chờ chủ kênh chọn hình gốc và duyệt.
+- Vẽ ComfyUI chạy nền: công cụ vẽ trả về ngay, xem tiến độ bằng list_jobs. ComfyUI tắt thì việc tự chờ, đừng gửi lại.
 - Chỉ gọi lock_style khi chủ kênh đã nói rõ chọn style nào.
 - Gọi list_characters trước khi tạo, để không tạo trùng nhân vật.
 - Mô tả và nhận xét gửi cho model vẽ nên viết bằng tiếng Anh, cụ thể. Không tả nét vẽ hay màu nền: style đã khóa lo phần đó. Tránh trang phục màu hồng cánh sen vì màu đó dùng để tách nền.
@@ -40,7 +44,7 @@ export function createMcpServer(baseUrl: string): McpServer {
   const drawAll = async (paths: string[], body: object = {}) => {
     const jobs: JobView[] = []
     for (const path of paths) jobs.push(...(await post(path, body)))
-    return { queued: jobs.length, jobIds: jobs.map((j) => j.id) }
+    return jobs.length ? { queued: jobs.length, jobIds: jobs.map((j) => j.id) } : { queued: 0, message: 'Hình lắp từ bộ khung nên đã có ngay, đang chờ duyệt.' }
   }
 
   tool('check_comfyui', 'Kiểm tra kết nối ComfyUI, card đồ họa, model và node còn thiếu.', {}, true, () => get('/api/doctor'))
@@ -62,6 +66,7 @@ export function createMcpServer(baseUrl: string): McpServer {
 
   tool('list_styles', 'Các style vẽ thử kèm đường dẫn hình, và style đang được khóa.', {}, true, () => get('/api/styles'))
   tool('seed_styles', 'Tạo 5 style mẫu để vẽ thử. Gọi lại không tạo trùng.', {}, false, () => post('/api/styles/seed'))
+  tool('seed_paper_style', 'Tạo style giấy xếp lớp kèm 3 nhân vật mẫu lắp từ bộ khung, có hình ngay, không cần ComfyUI. Chủ kênh vẫn chọn và khóa style như các style khác.', {}, false, () => post('/api/styles/paper'))
   tool('add_style', 'Thêm một style thử, có thể trộn từ tối đa 2 hình có sẵn.', {
     name: z.string(), prompt: z.string().describe('Mô tả nét vẽ bằng tiếng Anh'),
     refs: z.array(z.string()).max(2).optional().describe('Trường "file" của hình trong list_styles'),
@@ -120,6 +125,7 @@ export function createMcpServer(baseUrl: string): McpServer {
   tool('draw_library_item', 'Vẽ thêm phương án cho một nền hoặc đạo cụ.', { kind: Kind, slug: Id, note: Note, count: z.number().int().min(1).max(8).optional() }, false, ({ kind, slug, note, count }) =>
     drawAll([`/api/library/${kind}/${encodeURIComponent(slug)}/draw`], { note, count }))
 
+  addPaperTools(server, tool, { get, post }, (file) => requestImage(baseUrl, file))
   addEpisodeTools(tool, { get, post })
   addVideoTools(tool, { get, post, upload: post })
   addOwnerTools(tool, { get, post })

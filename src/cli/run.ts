@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util'
 import { coreExpressions, request } from '../client/request.ts'
-import { EPISODE_USAGE, runEpisode } from './episode.ts'
+import { EPISODE_USAGE, readJson, runEpisode } from './episode.ts'
 import { VIDEO_USAGE, runVideo } from './video.ts'
 
 export const USAGE = `Cách dùng: pup <lệnh>
@@ -12,6 +12,10 @@ export const USAGE = `Cách dùng: pup <lệnh>
   char create --name <tên> [--desc <mô tả tiếng Anh>]
   char options <slug> [--note <nhận xét tiếng Anh>] [--count <số>]
   char face-box <slug> x y w h
+  char paper <slug> [--file <json>] [--from <id hình>]   lắp từ bộ khung giấy, có hình ngay
+  style paper                                            style giấy xếp lớp, không cần ComfyUI
+  paper parts                                            mọi món của bộ khung
+  paper item <background|prop> <slug> [--file <json>]
   char express <slug> <biểu cảm|all> [--note <nhận xét tiếng Anh>]
 ${EPISODE_USAGE}
 ${VIDEO_USAGE}`
@@ -24,7 +28,7 @@ export async function runCli(argv: string[], baseUrl: string, stdin: AsyncIterab
       name: { type: 'string' }, prompt: { type: 'string' }, ref: { type: 'string', multiple: true },
       palette: { type: 'string' }, line: { type: 'string' }, ratio: { type: 'string' },
       desc: { type: 'string' }, note: { type: 'string' }, count: { type: 'string' }, sample: { type: 'string' },
-      topic: { type: 'string' }, file: { type: 'string' }, voice: { type: 'string' }, short: { type: 'string' }, draft: { type: 'boolean' },
+      topic: { type: 'string' }, file: { type: 'string' }, voice: { type: 'string' }, short: { type: 'string' }, source: { type: 'string' }, from: { type: 'string' }, draft: { type: 'boolean' },
     },
   })
   const [group = '', action = '', target, ...rest] = positionals
@@ -33,6 +37,7 @@ export async function runCli(argv: string[], baseUrl: string, stdin: AsyncIterab
     if (!value) throw new Error(`Thiếu ${label}\n${USAGE}`)
     return value
   }
+  const recipe = async () => (values.file ? readJson(values.file, stdin) : undefined)
   const id = () => encodeURIComponent(need(target, 'tên hoặc id'))
   const each = async (names: string[], path: (name: string) => string, body: object) => {
     const jobs: unknown[] = []
@@ -46,6 +51,10 @@ export async function runCli(argv: string[], baseUrl: string, stdin: AsyncIterab
     case 'share': return send('/api/share', {})
     case 'style list': return send('/api/styles')
     case 'style seed': return send('/api/styles/seed', {})
+    case 'style paper': return send('/api/styles/paper', {})
+    case 'paper parts': return send('/api/paper/parts')
+    case 'paper item': return send(`/api/library/${id()}/${encodeURIComponent(need(rest[0], 'tên món'))}/paper`, { recipe: await recipe(), from: values.from })
+    case 'char paper': return send(`/api/characters/${id()}/paper`, { recipe: await recipe(), from: values.from })
     case 'style add': return send('/api/styles', { name: need(values.name, '--name'), prompt: need(values.prompt, '--prompt'), refs: values.ref ?? [] })
     case 'style generate': {
       const ids = id() === 'all' ? (await send('/api/styles')).candidates.map((s: { id: string }) => s.id) : [id()]

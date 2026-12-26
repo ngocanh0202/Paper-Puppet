@@ -43,6 +43,9 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
   }, true, async ({ slug, part: name }) => part(await get(at(slug)), name))
   tool('get_drawing_needs', 'Những gì storyboard cần mà chưa có: nhân vật, biểu cảm, nền, đạo cụ.', { slug: Slug }, true, async ({ slug }) => (await get(at(slug))).needs)
 
+  tool('draw_missing', 'Vẽ hết những thứ storyboard cần mà chưa có hình: nhân vật, biểu cảm, nền, đạo cụ. source paper: lắp từ bộ khung giấy, có hình ngay (có thể mất một hai phút). source comfy: xếp hàng cho ComfyUI. Không vẽ trùng thứ đang chờ duyệt. skipped ghi thứ chưa vẽ được và lý do.', {
+    slug: Slug, source: z.enum(['paper', 'comfy']),
+  }, false, ({ slug, source }) => post(at(slug, '/draw-missing'), { source }))
   tool('create_episode', 'Tạo tập mới.', {
     title: Id, topic: Id,
   }, false, (args) => post('/api/episodes', args))

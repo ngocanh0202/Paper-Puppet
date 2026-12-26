@@ -1,11 +1,12 @@
 import type { BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView, StoryPoint, StoryReviewsView } from '../shared/episode.ts'
-import type { AssetStatus, Character, FaceBox, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
+import type { AssetStatus, Character, FaceBox, ImageAsset, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import type { RenderCheck, RenderView } from '../shared/render.ts'
 import type { AgentName, AgentView } from '../shared/agents.ts'
 import type { SettingsView, UpdateView } from '../shared/settings.ts'
 import type { SoundAbout, SoundsView } from '../shared/sound.ts'
 import type { ClipPatch, TimelineView } from '../shared/timeline.ts'
 import type { TtsStatus, VideoAssets, VoiceView } from '../shared/voice.ts'
+import type { Filled, DrawSource } from '../server/fill.ts'
 import type { Job } from '../server/jobs.ts'
 
 export type { Job }
@@ -60,12 +61,14 @@ export const api = {
   retry: (id: string) => call<Job>(`/api/jobs/${id}/retry`, {}),
   styles: () => call<{ candidates: StyleCandidate[]; active: StyleSet | null }>('/api/styles'),
   seedStyles: () => call<StyleCandidate[]>('/api/styles/seed', {}),
+  paperStyle: () => call<StyleCandidate>('/api/styles/paper', {}),
   generateStyle: (id: string, sample?: string) => call<Job[]>(`/api/styles/${id}/generate`, { sample }),
   pickSample: (s: StyleCandidate, sample: string, assetId: string) => call<StyleCandidate>(`/api/styles/${s.id}/pick`, { sample, assetId, rev: s.rev }),
   lockStyle: (id: string) => call<StyleSet>(`/api/styles/${id}/lock`, {}),
   characters: () => call<Character[]>('/api/characters'),
   createCharacter: (name: string, description?: string) => call<Character>('/api/characters', { name, description }),
   options: (slug: string, note?: string) => call<Job[]>(`${character(slug)}/options`, { note }),
+  paperCharacter: (slug: string, recipe: object) => call<{ asset: ImageAsset; notes: string[] }>(`${character(slug)}/paper`, { recipe }),
   chooseBase: (c: Character, assetId: string) => call<Character>(`${character(c.slug)}/base`, { assetId, rev: c.rev }),
   setFaceBox: (c: Character, box: FaceBox) => call<Character>(`${character(c.slug)}/face-box`, { box, rev: c.rev }),
   express: (slug: string, name: string, note?: string) => call<Job[]>(`${character(slug)}/expressions/${name}`, { note }),
@@ -75,9 +78,11 @@ export const api = {
   library: (kind: ItemKind) => call<LibraryItem[]>(`/api/library/${kind}`),
   createItem: (kind: ItemKind, name: string, description: string) => call<LibraryItem>(`/api/library/${kind}`, { name, description }),
   drawItem: (x: LibraryItem, note?: string) => call<Job[]>(`${item(x)}/draw`, { note }),
+  paperItem: (x: LibraryItem, recipe: object) => call<{ asset: ImageAsset; notes: string[] }>(`${item(x)}/paper`, { recipe }),
   addItemImage: (x: LibraryItem, file: Blob) => call<LibraryItem>(`${item(x)}/image`, file),
   reviewItem: (x: LibraryItem, assetId: string, status: AssetStatus) => call<LibraryItem>(`${item(x)}/review`, { assetId, status, rev: x.rev }),
 
+  drawMissing: (slug: string, source: DrawSource) => call<Filled>(episode(slug, '/draw-missing'), { source }),
   decidePoint: (d: EpisodeDetail, id: string, decision: StoryPoint['decision']) => call<StoryReviewsView>(episode(d.episode.slug, `/review/${id}/decide`), { decision, rev: d.review.rev }),
 
   addShort: (d: EpisodeDetail, title: string, lineIds: string[]) => call<ShortsView>(episode(d.episode.slug, '/shorts'), { title, lineIds }),

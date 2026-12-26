@@ -190,6 +190,23 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect((await json('add_library_image', { kind: 'prop', slug: item.slug, path: picture })).options).toHaveLength(2)
   expect((await kit.library.approved('prop', 'cọc gỗ'))!.id).toBe(stake.options[0].id)
   await call('view_image', { file: image.file })
+  // Bộ khung giấy: có hình ngay, trả hình về cho agent xem.
+  expect((await json('list_paper_parts', { kind: 'person' })).person.parts.hat.options['non-la']).toBe('Nón lá')
+  const seen = async (name: string, args: object) => {
+    const { isError, content } = (await client.callTool({ name, arguments: { ...args } })) as { isError?: boolean; content: { type: string; text: string }[] }
+    if (isError) throw new Error(content[0]!.text)
+    expect(content[1]).toMatchObject({ type: 'image' })
+    return JSON.parse(content[0]!.text)
+  }
+  const trial = await seen('preview_paper', { kind: 'person', about: 'a fat cook', mood: 'vui', recipe: { hat: 'mu-bep' } })
+  expect(trial.recipe).toMatchObject({ hat: 'mu-bep', build: 'map' })
+  const paperOne = await seen('draw_paper_character', { slug: made.slug, recipe: { hat: 'mu-tru' } })
+  expect((await seen('draw_paper_character', { slug: made.slug, from: paperOne.assetId, recipe: '{"hat":"non-la"}' })).recipe).toEqual({ ...paperOne.recipe, hat: 'non-la' })
+  await seen('draw_paper_item', { kind: 'prop', slug: item.slug, recipe: { svg: '<rect x="100" y="100" width="500" height="500" fill="#c43a3c"/>' } })
+  expect((await call('draw_paper_item', { kind: 'prop', slug: item.slug, recipe: { thing: 'ufo' } })).text).toContain('không có món "ufo"'.replace('không', 'Không'))
+  expect((await json('seed_paper_style')).id).toBe('giay-xep-lop')
+  const filled = await json('draw_missing', { slug, source: 'paper' })
+  expect(filled.drawn).toBeGreaterThan(0)
   await json('share_results')
   await json('cancel_jobs', { id: 'all' })
   await json('cancel_jobs', { id: (await kit.queue.list())[0]!.id })
@@ -224,7 +241,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   const missing = app.apiRoutes.filter((r) => !used.has(r))
   expect(missing, 'Đường dẫn API chưa có công cụ MCP. Thêm công cụ rồi gọi nó trong test này').toEqual([])
   expect(app.apiRoutes.length).toBeGreaterThan(40)
-}, 60_000)
+}, 90_000)
 
 test('việc của chủ kênh phải kèm lời chủ kênh đã nói; thiếu hoặc để trống thì bị từ chối', async () => {
   const { slug } = await kit.episodes.create(CHANNEL, { title: 'A', topic: 'b' })

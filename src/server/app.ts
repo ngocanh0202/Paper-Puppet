@@ -4,11 +4,14 @@ import { fileURLToPath } from 'node:url'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { ZodError, z } from 'zod'
+import { ArtError } from '../shared/paper/art.ts'
+import { paperCatalog } from '../shared/paper/catalog.ts'
 import { AssetStatusSchema, FaceBoxSchema, ITEM_KINDS } from '../shared/schema.ts'
 import { ComfyOfflineError } from './comfy/client.ts'
 import { doctor } from './comfy/workflow.ts'
 import { OWNER_ONLY, episodeRoutes } from './episodeRoutes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
+import { previewPaper } from './paper.ts'
 import { EXPRESSIONS, SAMPLES } from './prompts.ts'
 import { DEFAULT_CHANNEL, type Services } from './services.ts'
 import { settingsRoutes } from './settingsRoutes.ts'
@@ -30,7 +33,11 @@ declare module 'fastify' {
 
 const Rev = z.number().int()
 const Note = z.string().optional()
+const Recipe = z.record(z.string(), z.unknown()).optional()
+const Seed = z.number().int().min(0).max(1e9).optional()
 const Bodies = {
+  paper: z.object({ recipe: Recipe, seed: Seed, from: z.string().optional() }),
+  preview: z.object({ kind: z.enum(['person', 'scene', 'prop']), about: z.string().optional(), recipe: Recipe, seed: Seed, mood: z.string().optional(), mouth: z.enum(['closed', 'open']).optional() }),
   addStyle: z.object({ name: z.string(), prompt: z.string(), refs: z.array(z.string()).default([]) }),
   lock: z.object({ palette: z.array(z.string()).min(1).optional(), lineWeight: z.string().min(1).optional(), headBodyRatio: z.string().min(1).optional() }),
   generate: z.object({ sample: z.string().optional() }),
@@ -49,7 +56,7 @@ const Bodies = {
 }
 
 function statusOf(error: unknown): number {
-  if (error instanceof ZodError || error instanceof InvalidError) return 400
+  if (error instanceof ZodError || error instanceof InvalidError || error instanceof ArtError) return 400
   if (error instanceof NotFoundError) return 404
   if (error instanceof ConflictError) return 409
   if (error instanceof ComfyOfflineError || error instanceof TtsOfflineError) return 503
@@ -116,6 +123,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   app.get('/api/styles', async () => ({ candidates: await styles.list(channel), active: await styles.active(channel) }))
   app.post('/api/styles', (req) => styles.add(channel, Bodies.addStyle.parse(req.body)))
   app.post('/api/styles/seed', () => styles.seed(channel))
+  app.post('/api/styles/paper', () => styles.seedPaper(channel))
   app.post<Id>('/api/styles/:id/generate', (req) => styles.generate(channel, req.params.id, Bodies.generate.parse(req.body ?? {}).sample))
   app.post<Id>('/api/styles/:id/pick', OWNER_ONLY, (req) => {
     const { sample, assetId, rev } = Bodies.pick.parse(req.body)
@@ -123,10 +131,14 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   })
   app.post<Id>('/api/styles/:id/lock', (req) => styles.lock(channel, req.params.id, Bodies.lock.parse(req.body ?? {})))
 
+  app.get('/api/paper/parts', () => paperCatalog())
+  app.post('/api/paper/preview', (req) => previewPaper(Bodies.preview.parse(req.body)))
+
   app.get('/api/characters', () => characters.list())
   app.post('/api/characters', (req) => characters.create(channel, Bodies.character.parse(req.body)))
   app.get<Slug>('/api/characters/:slug', (req) => characters.get(req.params.slug))
   app.post<Slug>('/api/characters/:slug/options', (req) => characters.generateOptions(req.params.slug, Bodies.options.parse(req.body ?? {})))
+  app.post<Slug>('/api/characters/:slug/paper', (req) => characters.addPaper(req.params.slug, Bodies.paper.parse(req.body ?? {})))
   app.post<Slug>('/api/characters/:slug/base', OWNER_ONLY, (req) => {
     const { assetId, rev } = Bodies.base.parse(req.body)
     return characters.chooseBase(req.params.slug, assetId, rev)
@@ -147,6 +159,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   app.get<Item>('/api/library/:kind', (req) => library.list(kindOf(req.params.kind)))
   app.post<Item>('/api/library/:kind', (req) => library.create(channel, kindOf(req.params.kind), Bodies.item.parse(req.body)))
   app.post<Item>('/api/library/:kind/:slug/draw', (req) => library.draw(kindOf(req.params.kind), req.params.slug, Bodies.options.parse(req.body ?? {})))
+  app.post<Item>('/api/library/:kind/:slug/paper', (req) => library.addPaper(kindOf(req.params.kind), req.params.slug, Bodies.paper.parse(req.body ?? {})))
   app.post<Item>('/api/library/:kind/:slug/image', { bodyLimit: 30_000_000 }, (req) => {
     if (!Buffer.isBuffer(req.body)) throw new InvalidError('Hãy gửi nguyên file hình')
     return library.addImage(kindOf(req.params.kind), req.params.slug, req.body)

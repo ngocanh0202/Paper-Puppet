@@ -1,0 +1,224 @@
+import { ArtError, cleanArt } from './art.ts'
+import { BACKS, BUILDS, LOWERS, OUTFITS, OVERS, POSES, SHOES, drawArm, neck } from './body.ts'
+import { FACE_AREA, MOODS, drawBrows, drawFace } from './face.ts'
+import { BEARDS, BROWS, CX, EARS, EYES, HAIR, HATS, HEADS, MARKS, NOSES } from './head.ts'
+import { HELD } from './held.ts'
+import { COLORS, L, fold, hash, isKeyColor, n, randomFrom, svg, toHex, type Part, type View } from './paint.ts'
+
+/** Khung nhìn của mọi nhân vật; chân đứng ở y=1160, giữa hình là x=420. */
+const VIEW: View = { x: -80, y: -140, w: 1000, h: 1461.5 }
+const NONE: Part = { name: 'Tay không', words: '' }
+
+/** Mỗi trường là tên một món trong nhóm đó. */
+export const PERSON_PARTS = {
+  build: { name: 'Dáng người', of: BUILDS }, head: { name: 'Khuôn mặt', of: HEADS }, ears: { name: 'Tai', of: EARS }, nose: { name: 'Mũi', of: NOSES }, eyes: { name: 'Mắt', of: EYES }, brows: { name: 'Lông mày', of: BROWS },
+  beard: { name: 'Râu', of: BEARDS }, mark: { name: 'Nét riêng', of: MARKS }, hair: { name: 'Tóc', of: HAIR }, hat: { name: 'Mũ, khăn', of: HATS }, outfit: { name: 'Áo', of: OUTFITS }, lower: { name: 'Phần dưới', of: LOWERS },
+  over: { name: 'Mặc thêm', of: OVERS }, back: { name: 'Sau lưng', of: BACKS }, shoes: { name: 'Giày dép', of: SHOES },
+  armLeft: { name: 'Tay bên trái hình', of: POSES }, armRight: { name: 'Tay bên phải hình', of: POSES },
+  holdLeft: { name: 'Cầm ở tay trái hình', of: { khong: NONE, ...HELD } }, holdRight: { name: 'Cầm ở tay phải hình', of: { khong: NONE, ...HELD } },
+} satisfies Record<string, { name: string; of: Record<string, Part> }>
+export type PersonPart = keyof typeof PERSON_PARTS
+
+export const SKINS: Record<string, string> = { sang: '#f6d6b3', vua: '#efc398', 'banh-mat': '#dba374', ngam: '#b97c52', nau: '#8a5638', 'xanh-xao': '#cfd2a8', 'do-gay': '#e39a7a', 'nhot-nhat': '#f3e6d6' }
+export const PERSON_COLORS = {
+  skin: 'Da', hairColor: 'Màu tóc, râu, lông mày', hatColor: 'Màu mũ', hatTrim: 'Viền mũ', outfitColor: 'Màu áo', outfitTrim: 'Viền, thắt lưng', lowerColor: 'Màu quần, tà', overColor: 'Màu đồ mặc thêm', backColor: 'Màu đồ sau lưng', shoesColor: 'Màu giày',
+} as const
+export type PersonColor = keyof typeof PERSON_COLORS
+
+/** Chỗ gắn món tự vẽ. */
+export const SPOTS = {
+  mu: 'trên đầu, che lên mũ: tâm mặt (420,400), đỉnh đầu y=230, cằm y=565, nửa bề ngang 176',
+  mat: 'trên mặt, dưới mũ: cùng hệ với mu; đừng che mắt (342,408), (498,408) và miệng (428,506)',
+  than: 'trước thân: giữa x=420, vai y=590, thắt lưng y=800, gót y=1150',
+  lung: 'sau lưng: cùng hệ với than',
+  'tay-trai': 'trong tay bên trái hình: chỗ nắm là (0,0), y âm hướng lên, cao khoảng 300',
+  'tay-phai': 'trong tay bên phải hình: như tay-trai',
+} as const
+export type Spot = keyof typeof SPOTS
+export interface Extra { at: Spot; svg: string }
+export type PersonRecipe = Record<PersonPart, string> & Record<PersonColor, string> & { extras: Extra[] }
+export type PersonInput = Partial<Record<PersonPart | PersonColor, string>> & { extras?: { at: string; svg: string }[] }
+
+const has = Object.hasOwn as <T extends object>(o: T, k: PropertyKey) => k is keyof T
+const MAX_EXTRAS = 6
+const partIds = (part: PersonPart) => Object.keys(PERSON_PARTS[part].of)
+const partOf = (part: PersonPart) => PERSON_PARTS[part].of as Record<string, Part>
+
+export function readColor(name: string, value: string, more: Record<string, string> = {}): string {
+  const hex = (has(more, value) && more[value]) || toHex(value)
+  if (!hex) throw new ArtError(`${name}: không hiểu màu "${value}". Dùng mã như #2f7186 hoặc một trong: ${[...Object.keys(more), ...Object.keys(COLORS)].join(', ')}`)
+  if (isKeyColor(hex)) throw new ArtError(`${name}: màu ${value} quá gần màu hồng dùng để tách nền. Chọn màu khác`)
+  return hex
+}
+
+/** Kiểm tra phần người dùng hoặc AI chọn, điền chỗ trống từ `base`. Sai thì nói rõ có những món nào. */
+export function readPerson(input: PersonInput, base: PersonRecipe): PersonRecipe {
+  const out = structuredClone(base)
+  const given: Record<string, unknown> = { ...input }
+  // Đổi áo mà không nói phần dưới thì phần dưới đi theo áo mới.
+  if (typeof given.outfit === 'string' && given.lower === undefined && has(OUTFITS, given.outfit)) out.lower = OUTFITS[given.outfit]!.lower
+  for (const [key, value] of Object.entries(given)) {
+    if (value === undefined || key === 'extras') continue
+    if (typeof value !== 'string') throw new ArtError(`${key} phải là chữ`)
+    if (has(PERSON_PARTS, key)) {
+      if (!has(partOf(key), value)) throw new ArtError(`${key}: không có "${value}". Chọn một trong: ${partIds(key).join(', ')}. Chưa có món vừa ý thì vẽ thêm bằng extras`)
+      out[key] = value
+    } else if (has(PERSON_COLORS, key)) out[key] = readColor(key, value, key === 'skin' ? SKINS : {})
+    else throw new ArtError(`Không có trường "${key}". Có: ${[...Object.keys(PERSON_PARTS), ...Object.keys(PERSON_COLORS), 'extras'].join(', ')}`)
+  }
+  if (input.extras) {
+    if (input.extras.length > MAX_EXTRAS) throw new ArtError(`Tối đa ${MAX_EXTRAS} món tự vẽ`)
+    out.extras = input.extras.map(({ at, svg: art }) => {
+      if (!has(SPOTS, at)) throw new ArtError(`extras: không có chỗ "${at}". Chọn một trong: ${Object.keys(SPOTS).join(', ')}`)
+      cleanArt(art, { w: 840, h: 1200 })
+      return { at, svg: art }
+    })
+  }
+  return out
+}
+
+export interface PersonLayers { view: View; under: string; over: string; face: (mood: string, mouth: 'closed' | 'open') => string; brows: (mood: string) => string; faceArea: { x: number; y: number; w: number; h: number } }
+/** Bốn lớp từ dưới lên: thân và đầu, mắt miệng, tóc mũ kính, lông mày. Chỉ lớp mặt và lông mày đổi theo biểu cảm. */
+export function personLayers(q: PersonRecipe): PersonLayers {
+  const m = BUILDS[q.build]!
+  const head = HEADS[q.head]!
+  const hair = HAIR[q.hair]!
+  const hat = HATS[q.hat]!
+  const outfit = OUTFITS[q.outfit]!
+  const beard = BEARDS[q.beard]!
+  const mark = MARKS[q.mark]!
+  const w = head.w
+  const x = CX + (m.lean ?? 0) - CX * m.head
+  const y = m.top - 590 * m.head
+  const onHead = (s: string) => (s ? `<g transform="translate(${n(x)} ${n(y)}) scale(${m.head})">${s}</g>` : '')
+  const sheet = (s?: string) => (s ? L(s) : '')
+  const extra = (spot: Spot) => q.extras.filter((v) => v.at === spot).map((v) => cleanArt(v.svg, { w: 840, h: 1200 })).join('')
+  // Món vẽ cho thân cỡ thường được co theo thân đang chọn.
+  const bodyScale = (1150 - m.top) / 560
+  const onBody = (s: string) => (s ? `<g transform="translate(${n(CX - CX * bodyScale)} ${n(1150 - 1150 * bodyScale)}) scale(${n(bodyScale)})">${s}</g>` : '')
+  // Cởi trần thì khố và quần lấy màu quần; còn lại vạt áo cùng màu áo.
+  const bare = q.outfit === 'coi-tran'
+  const cloth = bare ? q.skin : q.outfitColor
+  const hold = (id: string, spot: Spot) => (id === 'khong' ? '' : HELD[id]!.draw(...HELD[id]!.colors)) + extra(spot)
+  const arms = ([-1, 1] as const).map((s) => drawArm(m, s, POSES[s < 0 ? q.armLeft : q.armRight]!, outfit.sleeve, cloth, q.skin, hold(s < 0 ? q.holdLeft : q.holdRight, s < 0 ? 'tay-trai' : 'tay-phai')))
+  const over = OVERS[q.over]!.draw(m, q.overColor, q.outfitTrim)
+  const onTop = q.over === 'giap-vai' || q.over === 'khan-quang'
+  const trailing = q.hair === 'xoa-dai' ? onHead(sheet(hair.back?.(q.hairColor, q.hatTrim, w))) : ''
+  const under = [
+    BACKS[q.back]!.draw(m, q.backColor, q.outfitTrim), onBody(extra('lung')), trailing, onHead(sheet(hat.back?.(q.hatColor, q.hatTrim, w))), arms.map((a) => a.behind).join(''),
+    SHOES[q.shoes]!.draw(m, q.shoesColor, q.skin), LOWERS[q.lower]!.draw(m, bare ? q.lowerColor : q.outfitColor, bare || HEMMED.has(q.lower) ? q.outfitTrim : q.lowerColor, q.skin),
+    neck(m, q.skin), outfit.draw(m, cloth, q.outfitTrim), onTop ? '' : over, onBody(extra('than')), arms.map((a) => a.front).join(''), onTop ? over : '',
+    trailing || (hair.up && hat.covers) ? '' : onHead(sheet(hair.back?.(q.hairColor, q.hatTrim, w))),
+    onHead(L(EARS[q.ears]!.draw(q.skin, w)) + L(head.draw(q.skin)) + sheet(mark.under?.(q.skin)) + sheet(beard.under?.(q.hairColor)) + L(NOSES[q.nose]!.draw(q.skin))),
+  ].join('')
+  const top = onHead(sheet(beard.over?.(q.hairColor)) + sheet(mark.over?.(q.skin)) + extra('mat')
+    + sheet(hair.side?.(q.hairColor, q.hatTrim, w)) + (hat.covers ? '' : sheet(hair.front?.(q.hairColor, q.hatTrim, w))) + hat.draw(q.hatColor, q.hatTrim, w) + extra('mu'))
+  const style = { skin: q.skin, hair: q.hairColor, eyes: q.eyes, brows: q.brows }
+  return {
+    view: VIEW, under, over: top,
+    face: (mood, mouth) => onHead(drawFace(style, mood, mouth)), brows: (mood) => onHead(drawBrows(style, mood)),
+    faceArea: { x: x + FACE_AREA.x * m.head, y: y + FACE_AREA.y * m.head, w: FACE_AREA.w * m.head, h: FACE_AREA.h * m.head },
+  }
+}
+/** Tà dài liền áo thì màu thứ hai là gấu; các kiểu khác là quần. */
+const HEMMED = new Set(['vay-dai', 'vay-xoe'])
+
+export function personSvg(recipe: PersonRecipe, width: number, height: number, mood = 'tinh-bo', mouth: 'closed' | 'open' = 'closed', grain?: number): string {
+  const v = personLayers(recipe)
+  return svg(v.view, width, height, v.under + v.face(mood, mouth) + v.over + v.brows(mood), grain)
+}
+export const hasMood = (mood: string) => has(MOODS, mood)
+
+// ---------- chọn món theo mô tả, hoặc ngẫu nhiên ----------
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** Món hợp nhất với đoạn chữ (đã bỏ dấu): từ khóa dài nhất thắng. */
+export function matchPart(parts: Record<string, Part>, text: string): string | undefined {
+  let best: { id: string; size: number } | undefined
+  for (const [id, { words }] of Object.entries(parts)) {
+    for (const word of words.split('|')) {
+      if (word && word.length > (best?.size ?? 0) && new RegExp(`(?<![a-z0-9])${escape(word)}(?![a-z0-9])`).test(text)) best = { id, size: word.length }
+    }
+  }
+  return best?.id
+}
+
+const CLOTH = ['#2f7186', '#c43a3c', '#7f8a45', '#6b4a7d', '#7a4c2e', '#2c3f66', '#d9772f', '#4fa39a', '#5f8f4e', '#b98a5a', '#4b4f5c', '#7d1f26', '#c98274', '#e0ab3f', '#8fbfd0', '#ecdcb4']
+const TRIM = ['#e0ab3f', '#ecdcb4', '#c43a3c', '#2b2628', '#7a4c2e', '#4fa39a', '#f7f1e1', '#2c3f66', '#d9772f', '#5f7d4a']
+const HAIRS = ['#2a211c', '#2a211c', '#3a2723', '#4a3324', '#6b4329', '#8a5a2c']
+const HATS_COLOR = ['#4b4f5c', '#2b2628', '#7a4c2e', '#c43a3c', '#2c3f66', '#2f5a4a', '#6b4a7d', '#b98a5a']
+const HAT_OWN: Record<string, [string, string]> = {
+  'non-la': ['#dcb766', '#c43a3c'], 'non-rom': ['#d9b45a', '#c43a3c'], 'non-dau': ['#c9a35a', '#c43a3c'], 'vuong-mien': ['#e0ab3f', '#c43a3c'], mien: ['#2b2628', '#e0ab3f'], 'mu-ni': ['#c43a3c', '#e0ab3f'], 'mu-bep': ['#f7f1e1', '#c9ccd1'],
+  'hoa-cai': ['#e2907a', '#e0ab3f'], 'tram-cai': ['#e0ab3f', '#4fa39a'], 'mu-sung': ['#6b7280', '#ecdcb4'], 'mu-tru': ['#5d6372', '#d1382f'], 'mu-chop': ['#6b7280', '#7a4c2e'], 'canh-chuon': ['#2b2628', '#e0ab3f'], 'mu-quan': ['#2b2628', '#e0ab3f'], 'mu-long': ['#8a5a3a', '#7d1f26'], 'mu-bao-hiem': ['#e8c14a', '#f7f1e1'],
+}
+const BACK_OWN: Record<string, string> = { canh: '#f7f1e1', gui: '#b98a5a', 'kiem-lung': '#5b3a29', 'song-kiem': '#4b4f5c', 'ong-ten': '#7a4c2e' }
+const OVER_OWN: Record<string, string> = { 'giap-vai': '#8a4a30', 'chuoi-hat': '#7a4c2e', 'tap-de': '#ecdcb4', 'day-cheo': '#7a4c2e', 'huy-hieu': '#c43a3c' }
+const FEMALE = /(?<![a-z])(woman|girl|lady|princess|queen|empress|mother|wife|bride|goddess|fairy|grandmother|phu nu|co gai|thieu nu|cong chua|hoang hau|thai hau|cung nu|tien nu|co dau|ba lao|ba gia|be gai|chi|me gia|ni co|ba trung|ba trieu)(?![a-z])/
+const CHILD = /(?<![a-z])(child|kid|boy|little girl|cau be|chu be|be trai|be gai|tre em)(?![a-z])/
+const MODERN = /(?<![a-z])(modern|office|student|boss|hien dai|van phong|sinh vien|giam doc)(?![a-z])/
+
+const GARMENT = 'robe|tunic|coat|dress|shirt|suit|gown|armor|armour|clothes'
+const HEADWEAR = 'hat|helmet|crown|turban|cap|headband|scarf'
+/** Màu nói trong mô tả: "teal robe", "áo đỏ". */
+function colorNear(text: string, english: string, vietnamese: string): string | undefined {
+  for (const m of text.matchAll(new RegExp(`([a-z-]+)(?:\\s+[a-z-]+){0,2}\\s+(?:${english})(?![a-z])`, 'g'))) {
+    for (const word of m[0].split(/\s+/)) if (toHex(word)) return toHex(word)
+  }
+  for (const m of text.matchAll(new RegExp(`(?<![a-z])(?:${vietnamese})((?:\\s+[a-z]+){1,4})`, 'g'))) {
+    const words = m[1]!.trim().split(/\s+/)
+    for (let i = 0; i < words.length; i++) for (const word of [`${words[i]}-${words[i + 1] ?? ''}`, words[i]!]) if (has(COLORS, word)) return COLORS[word]
+  }
+  return undefined
+}
+
+/** Công thức đủ mọi trường. Có `about` thì chọn theo mô tả; chỗ mô tả không nói thì bốc theo `seed`. */
+export function suggestPerson(about = '', seed = hash(about)): PersonRecipe {
+  const text = ` ${fold(about)} `
+  const next = randomFrom(seed)
+  const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)]!
+  const female = FEMALE.test(text) || (!text.trim() && next() < 0.35)
+  const child = CHILD.test(text)
+  const modern = MODERN.test(text)
+  const told = (part: PersonPart) => matchPart(partOf(part), text)
+  const pool = (part: PersonPart, ids: string[]) => { const v = told(part); const rolled = pick(ids); return v ?? rolled }
+  const era = (part: PersonPart) => partIds(part).filter((id) => modern || !partOf(part)[id]!.modern)
+  const build = child ? 'tre-em' : pool('build', female ? ['thuong', 'gay', 'qua-le', 'lun', 'cao', 'thuong'] : ['thuong', 'gay', 'map', 'luc-si', 'lun', 'cao', 'thuong'])
+  const outfit = pool('outfit', modern ? ['ao-gi-le', 'ao-thun'] : female ? ['giao-linh', 'tu-than', 'ao-dai', 'ao-ba-ba'] : era('outfit').filter((id) => !SPECIAL.has(id)))
+  const hat = pool('hat', female ? ['khong', 'hoa-cai', 'tram-cai', 'khan-trum', 'non-la', 'khong', 'vong-la'] : era('hat').filter((id) => !SPECIAL.has(id)))
+  const [hatColor, hatTrim] = HAT_OWN[hat] ?? [pick(HATS_COLOR), pick(TRIM)]
+  const old = build === 'gia' || told('mark') === 'nep-nhan'
+  const beard = female || child ? 'khong' : pool('beard', ['khong', 'khong', 'khong', ...partIds('beard')])
+  const outfitColor = colorNear(text, GARMENT, 'ao|giap|vay') ?? pick(CLOTH)
+  const over = pool('over', ['khong', 'khong', 'khong', 'giap-vai', 'khan-quang', 'day-cheo', 'chuoi-hat'])
+  const back = pool('back', ['khong', 'khong', 'khong', 'khong', 'ao-choang', 'kiem-lung'])
+  const holds = matchPart(HELD, text)
+  const holdRight = holds ?? pick(['khong', 'khong', 'khong', ...Object.keys(HELD).filter((id) => modern || !HELD[id]!.modern)])
+  const trims = TRIM.filter((c) => c !== outfitColor)
+  return {
+    build, head: pool('head', female ? ['trai-xoan', 'tron', 'hat-dau', 'cam-nhon'] : partIds('head')), ears: pool('ears', ['thuong', 'thuong', 'to']), nose: pool('nose', female ? ['nho', 'cong', 'tet'] : partIds('nose').filter((id) => id !== 'do')),
+    eyes: pool('eyes', female ? ['long-mi', 'long-mi', 'to'] : partIds('eyes').filter((id) => id !== 'long-mi')), brows: pool('brows', female ? ['manh', 'thuong', 'cup-duoi'] : partIds('brows')),
+    beard, mark: pool('mark', ['khong', 'khong', 'ma-hong', 'tan-nhang', 'not-ruoi', 'seo'].slice(0, female ? 5 : 6)),
+    hair: pool('hair', female ? ['xoa-dai', 'bui-doi', 'bui-sau', 'mai-ngang', 'hai-bim'] : child ? ['hai-chom', 'mai-ngang', 'dau-xu'] : ['bui-cao', 'bui-cao', 'toc-ngan', 'dau-xu', 'hoi-dau', 'xoan', 'troc']),
+    hat, outfit, lower: matchPart(LOWERS, text) && !told('outfit') ? matchPart(LOWERS, text)! : OUTFITS[outfit]!.lower, over, back, shoes: pool('shoes', modern ? ['giay'] : { 'coi-tran': ['chan-tran'], 'ao-rach': ['chan-tran'], 'ao-ba-ba': ['dep', 'chan-tran'], 'ca-sa': ['dep'] }[outfit] ?? ['ung', 'hai', 'ung']),
+    armLeft: told('armLeft') ?? pick(['buong', 'chong-nanh', 'buong', 'om-bung', 'sau-lung', 'xoe-tay']), armRight: holdRight === 'khong' ? pick(['buong', 'chi-troi', 'chong-nanh', 'xoe-tay', 'chi-ngang']) : LONG.has(holdRight) ? 'cam-ngang' : pick(['cam-ngang', 'gio-cao', 'xoe-tay']),
+    holdLeft: 'khong', holdRight,
+    skin: female || child ? pick([SKINS.sang!, SKINS.vua!]) : pick([SKINS.sang!, SKINS.vua!, SKINS.vua!, SKINS['banh-mat']!, SKINS.ngam!]), hairColor: old ? '#c9ccd1' : pick(HAIRS),
+    hatColor: colorNear(text, HEADWEAR, 'mu|non|khan') ?? hatColor, hatTrim, outfitColor, outfitTrim: pick(trims), lowerColor: pick(['#4b4f5c', '#2b2628', '#7a4c2e', '#d9c39a', '#2c3f66', '#ecdcb4']),
+    overColor: OVER_OWN[over] ?? pick(CLOTH.filter((c) => c !== outfitColor)), backColor: BACK_OWN[back] ?? pick(['#7d1f26', '#2c3f66', '#2f5a4a', '#6b4a7d', '#4b4f5c']), shoesColor: pick(['#2b2628', '#4a3226', '#7a4c2e', '#7d1f26']), extras: [],
+  }
+}
+/** Món quá riêng để bốc ngẫu nhiên: chỉ dùng khi mô tả nói tới, hoặc khi tự chọn. */
+const SPECIAL = new Set(['hoa-cai', 'tram-cai', 'mu-bep', 'mu-sung', 'mien', 'vuong-mien', 'mu-ni', 'mu-chop-cao', 'mu-phot', 'luoi-trai', 'mu-bao-hiem', 'vong-la', 'long-bao', 'ca-sa', 'coi-tran', 'ao-rach', 'tu-than'])
+/** Vũ khí cán dài: cầm đưa ra bên thì mới chống xuống đất được. */
+const LONG = new Set(['giao', 'kich', 'co', 'gay', 'gay-phep', 'cheo', 'cuoc'])
+export const randomPerson = (seed: number) => suggestPerson('', seed)
+
+/** Số món và màu trùng nhau, để chọn phương án khác nhất. */
+export const likeness = (a: PersonRecipe, b: PersonRecipe) => ([...Object.keys(PERSON_PARTS), 'skin', 'hairColor', 'outfitTrim', 'outfitColor'] as (PersonPart | PersonColor)[]).filter((k) => a[k] === b[k]).length
+
+/** Những điểm nhìn từ xa đã thấy khác nhau. */
+const TELLING = ['build', 'head', 'hair', 'hat', 'outfit', 'beard', 'outfitColor'] as const
+/** Các điểm giống nhau nếu hai nhân vật dễ bị nhầm, không thì rỗng. */
+export function tooAlike(a: PersonRecipe, b: PersonRecipe): string[] {
+  const same = TELLING.filter((k) => a[k] === b[k] || (k === 'hair' && HATS[a.hat]!.covers && a.hat === b.hat))
+  return same.length >= 5 ? same : []
+}
