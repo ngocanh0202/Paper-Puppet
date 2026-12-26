@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const FX_GROUPS = { transition: 'Chuyển cảnh', overlay: 'Phủ lên cảnh', mark: 'Nhấn nhân vật' } as const
+export const FX_GROUPS = { transition: 'Chuyển cảnh', overlay: 'Phủ lên cảnh', past: 'Hồi tưởng', mark: 'Nhấn nhân vật' } as const
 export type FxGroup = keyof typeof FX_GROUPS
 interface Fx {
   name: string
@@ -18,10 +18,17 @@ export const FX = {
   'xe-giay': fx('transition', 'Xé giấy', 0.9, 'mo-thu', 'bất ngờ, kế hoạch đổ bể'),
   'man-giay': fx('transition', 'Màn giấy khép mở', 1.1, 'dong-cua', 'mở màn, hết một hồi'),
   'lo-tron': fx('transition', 'Khép lỗ tròn', 1.2, 'plop', 'kết một câu đùa, hết phần'),
+  'gon-song': fx('transition', 'Gợn sóng hồi tưởng', 1.3, 'chuong', 'vào hoặc ra khỏi hồi tưởng, giấc mơ'),
+  'lat-nam': fx('transition', 'Lật ngược năm', 1.5, 'mo-thu', 'nhảy về nhiều năm trước, hoặc trở lại'),
+  'chay-giay': fx('transition', 'Cháy thủng giấy', 1.3, 'gio', 'nhớ lại chuyện đau, chiến tranh, mất mát'),
   mua: fx('overlay', 'Mưa giấy', 0, 'mua', 'cảnh buồn, chờ đợi'),
   chop: fx('overlay', 'Tia chớp', 1.2, 'sam-1', 'tin dữ, câu nói quá đà'),
   khoi: fx('overlay', 'Khói bụi', 2.2, 'go-gay', 'va chạm, thuyền đâm vào cọc'),
   'la-roi': fx('overlay', 'Lá rơi', 0, 'gio', 'cảnh vắng, khoảng lặng ngượng ngùng'),
+  'giay-o': fx('past', 'Giấy ố vàng', 0, 'chuong', 'cảnh trong quá khứ, vẫn thấy rõ nét mặt'),
+  'trang-album': fx('past', 'Ảnh trong album', 0, 'mo-thu', 'kỷ niệm, chuyện xưa kể lại cho vui'),
+  'roi-bong': fx('past', 'Rối bóng', 0, 'gio', 'truyền thuyết, chuyện bí ẩn; không thấy nét mặt'),
+  'bang-gio': fx('past', 'Bảng thời gian', 2.9, 'go-keu-cot-ket', 'ghi mốc thời gian, như "3 năm trước", "5 phút trước"'),
   'cham-hoi': fx('mark', 'Dấu "!?" bật ra', 1.8, 'boing', 'nghe tin khó tin, giật mình'),
   'tia-sang': fx('mark', 'Tia giấy sau lưng', 3, 'cong-1', 'oai phong, hoặc oai giả'),
   'sao-choang': fx('mark', 'Sao quay choáng váng', 2.8, 'xoong-noi', 'bị đánh, tính sai, thua đau'),
@@ -31,11 +38,16 @@ export type FxName = keyof typeof FX
 export const FX_NAMES = Object.keys(FX) as [FxName, ...FxName[]]
 export const isFx = (name: string | undefined): name is FxName => name !== undefined && Object.hasOwn(FX, name)
 export const isTransition = (name: string | undefined) => isFx(name) && FX[name].group === 'transition'
+/** Đổi cả hình của cảnh sang kiểu quá khứ. */
+export const isPast = (name: string | undefined): name is FxName => isFx(name) && FX[name].group === 'past' && name !== 'bang-gio'
+/** Những hiệu ứng có chữ riêng, và chữ gợi ý. */
+export const FX_TEXT: Partial<Record<FxName, string>> = { 'bang-gio': '3 năm trước', 'lat-nam': '938-934' }
+export const SIGN_TEXT = 'Hồi đó'
 /** Kéo tới hết cảnh khi chưa ai đặt độ dài. */
 export const lastsScene = (name: string | undefined) => isFx(name) && FX[name].seconds === 0
 /** Những hiệu ứng có chỗ đứng riêng nên dời và phóng to được. */
 export const isPlaced = (name: string | undefined) => isFx(name) && (FX[name].group === 'mark' || name === 'khoi')
 
-/** Hiệu ứng của cảnh. Không có `lineId` là đầu cảnh; `at: 'end'` là ngay khi đọc xong câu; `who` là người được nhấn. */
-export const SceneFxSchema = z.object({ name: z.enum(FX_NAMES), lineId: z.string().optional(), at: z.enum(['start', 'end']).optional(), who: z.string().optional() })
+/** Hiệu ứng của cảnh. Không có `lineId` là đầu cảnh; `at: 'end'` là ngay khi đọc xong câu; `who` là người được nhấn; `text` là chữ trên bảng thời gian, hoặc hai năm của "lat-nam" như "938-934". */
+export const SceneFxSchema = z.object({ name: z.enum(FX_NAMES), lineId: z.string().optional(), at: z.enum(['start', 'end']).optional(), who: z.string().optional(), text: z.string().trim().min(1).max(40).optional() })
 export type SceneFx = z.infer<typeof SceneFxSchema>

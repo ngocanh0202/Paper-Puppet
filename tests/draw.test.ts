@@ -1,6 +1,6 @@
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { loadSprite, newCanvas } from '../src/server/canvas.ts'
+import { layers, loadSprite, newCanvas } from '../src/server/canvas.ts'
 import { boundsOf, captionPages, drawFrame, effectAt, wrapCaption, type FrameInput } from '../src/shared/draw.ts'
 import type { Sprite } from '../src/shared/sprite.ts'
 import type { Clip, Timeline, TimelineScene } from '../src/shared/timeline.ts'
@@ -31,7 +31,7 @@ beforeAll(async () => {
 function render(s: TimelineScene, t: number, { w = 640, h = 360, ...extra }: Partial<FrameInput> & { w?: number; h?: number } = {}) {
   const canvas = newCanvas(w, h)
   const timeline: Timeline = { rev: 1, basis: '', pause: 0, scenes: [s] }
-  drawFrame(canvas.getContext('2d') as any, { timeline, images: sprites, mouths: { line: '0'.repeat(30) }, names: {}, width: w, height: h, draft: false, ...extra }, t)
+  drawFrame(canvas.getContext('2d') as any, { timeline, images: sprites, mouths: { line: '0'.repeat(30) }, names: {}, width: w, height: h, draft: false, layer: layers(), ...extra }, t)
   const data = canvas.data()
   const at = (x: number, y: number) => [...data.subarray((y * w + x) * 4, (y * w + x) * 4 + 3)]
   /** Khung chữ nhật bao quanh mọi điểm thỏa điều kiện. */

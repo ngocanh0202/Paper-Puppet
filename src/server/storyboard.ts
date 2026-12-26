@@ -1,7 +1,7 @@
 import { approvedNow, stillToRedo } from '../shared/takes.ts'
 import type { ItemKind } from '../shared/schema.ts'
 import { StoryboardSchema, type BeatView, type BoardBeat, type BoardView, type Needs, type Scene, type SceneInput, type ScriptView, type Storyboard } from '../shared/episode.ts'
-import { isTransition } from '../shared/fx.ts'
+import { FX_TEXT, isTransition } from '../shared/fx.ts'
 import type { Sound } from '../shared/sound.ts'
 import { mutate } from './assets.ts'
 import type { CharacterService } from './characters.ts'
@@ -34,7 +34,8 @@ function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: Script
     }
     if (!free && fx.length > MAX_FX) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_FX} hiệu ứng`)
     if (fx.filter((f) => isTransition(f.name)).length > 1) throw new InvalidError('Mỗi cảnh chỉ có một hiệu ứng chuyển cảnh')
-    for (const { name, lineId, who } of fx) {
+    for (const { name, lineId, who, text } of fx) {
+      if (text !== undefined && !FX_TEXT[name]) throw new InvalidError(`Hiệu ứng "${name}" không có chữ. Chỉ ${Object.keys(FX_TEXT).join(', ')} mới dùng text`)
       if (lineId !== undefined && isTransition(name)) throw new InvalidError(`"${name}" là chuyển cảnh nên luôn ở đầu cảnh, đừng gắn vào câu`)
       if (lineId !== undefined && !lineIds.includes(lineId)) throw new InvalidError(`Hiệu ứng gắn vào câu "${lineId}" không thuộc cảnh đó`)
       if (who !== undefined && !actors.some((a) => a.character === who)) throw new InvalidError(`Hiệu ứng nhắm vào "${who}" nhưng người này không có trong cảnh`)

@@ -116,7 +116,7 @@ test('dấu và chuyển cảnh không cắt đôi được, chuyển cảnh kh�
 
 test('mọi hiệu ứng có tên, lời chỉ dẫn và tiếng đi kèm nằm trong bộ tiếng của app', async () => {
   const pack: { slug: string }[] = (await import('../assets/sounds/pack.json', { with: { type: 'json' } })).default
-  expect(FX_NAMES).toHaveLength(12)
+  expect(FX_NAMES).toHaveLength(19)
   for (const name of FX_NAMES) {
     expect(FX[name].when.length, name).toBeGreaterThan(15)
     expect(pack.some((p) => `pack-${p.slug}` === FX[name].sound), name).toBe(true)
@@ -174,4 +174,23 @@ test('chủ kênh dồn câu hoặc bỏ cảnh thì không bị chặn vì quá
 test('đổi kiểu ở gần cuối cảnh thì không dài quá phần còn lại', () => {
   expect(fxFields('tia-sang', 0.7)).toEqual({ ref: 'tia-sang', duration: 0.7 })
   expect(fxFields('tia-sang', 9)).toEqual({ ref: 'tia-sang', duration: 3 })
+})
+
+test('hồi tưởng: chữ trên bảng và các năm đi vào timeline, hình quá khứ phủ hết cảnh', async () => {
+  await propose(scene(ids, { fx: [{ name: 'lat-nam', text: '938-934' }, { name: 'giay-o' }, { name: 'bang-gio', text: ' 3 năm trước ' }] }))
+  const [years, look, sign] = fx((await build()).scenes[0]!)
+  expect(years).toMatchObject({ ref: 'lat-nam', start: 0, text: '938-934' })
+  expect(look!.duration).toBeCloseTo(sceneSeconds((await build()).scenes[0]!))
+  expect(look).not.toHaveProperty('text')
+  expect(sign).toMatchObject({ ref: 'bang-gio', text: '3 năm trước' })
+  await expect(propose(scene(ids, { fx: [{ name: 'mua', text: 'chữ' }] }))).rejects.toThrow('không có chữ')
+  expect(SceneInputSchema.safeParse(scene(ids, { fx: [{ name: 'bang-gio', text: 'x'.repeat(41) }] })).success).toBe(false)
+})
+
+test('tiếng nền dài đi kèm chuyển cảnh thì dừng cùng lúc, không kéo cả phút', async () => {
+  await propose(scene(ids))
+  const t = await build()
+  const wind = { id: FX['chay-giay'].sound, seconds: 30 } as never
+  const [, cue] = addFx(t, 'chay-giay', 0, [wind])
+  expect(cue!.set!.duration).toBeLessThan(4)
 })

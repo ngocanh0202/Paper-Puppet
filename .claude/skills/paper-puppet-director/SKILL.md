@@ -1,6 +1,6 @@
 ---
 name: paper-puppet-director
-description: Dùng khi chủ kênh muốn xem lại cốt truyện cả tập, hỏi tập này hay chưa, chùng chỗ nào, muốn đạo diễn phân cảnh, nhịp cắt, cỡ cảnh, khoảng lặng, hay đặt tiếng động, hiệu ứng chuyển cảnh, mưa, chớp, dấu "!?".
+description: Dùng khi chủ kênh muốn xem lại cốt truyện cả tập, hỏi tập này hay chưa, chùng chỗ nào, muốn đạo diễn phân cảnh, nhịp cắt, cỡ cảnh, khoảng lặng, hay đặt tiếng động, hiệu ứng chuyển cảnh, mưa, chớp, dấu "!?", hồi tưởng quá khứ.
 ---
 
 # Đạo diễn cho Paper Puppet
@@ -56,7 +56,7 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 - **Cái cười thường nằm ở mặt người nghe.** Sau câu ngớ ngẩn, cắt sang người đứng nghe với `tinh-bo` hoặc `nghi-ngo`.
 - **Giữ trái phải:** hai phe đối đầu thì mỗi phe một bên suốt cả tập, để người xem không lạc.
 - **Đứng yên cũng là một lựa chọn.** Mọi thứ đang nhún nhảy mà một người đứng im thì mắt nhìn vào người đó.
-- Hình là giấy cắt: chỉ trượt, nhún, rung, nghiêng, phóng to, và 12 hiệu ứng ở mục dưới. Đánh nhau thì kể bằng rung, tiếng va và cắt nhanh, đừng tả động tác tay chân.
+- Hình là giấy cắt: chỉ trượt, nhún, rung, nghiêng, phóng to, và các hiệu ứng ở mục dưới. Đánh nhau thì kể bằng rung, tiếng va và cắt nhanh, đừng tả động tác tay chân.
 
 Ghi ý đồ vào `motion` và `action` của cảnh để lúc dựng còn nhớ. Cỡ cảnh đặt bằng `edit_timeline` sau khi dựng nháp, xem lại bằng `view_frame`.
 
@@ -78,13 +78,28 @@ Ghi ý đồ vào `motion` và `action` của cảnh để lúc dựng còn nh�
 | | `lo-tron` | kết một câu đùa, hết phần |
 | Phủ lên cảnh | `mua`, `la-roi` (tới hết cảnh) | buồn, chờ đợi; vắng, ngượng ngùng |
 | | `chop`, `khoi` | tin dữ; va chạm, thuyền đâm cọc |
+| Hồi tưởng: chuyển cảnh vào và ra | `gon-song` | dễ hiểu nhất, dùng khi phân vân |
+| | `lat-nam` | nhảy nhiều năm; `text: "938-934"` là lật từ năm 938 về 934 |
+| | `chay-giay` | nhớ lại chiến tranh, chuyện đau |
+| Hồi tưởng: hình quá khứ (tới hết cảnh) | `giay-o` | mặc định, vẫn thấy nét mặt |
+| | `trang-album` | kỷ niệm, chuyện xưa kể cho vui |
+| | `roi-bong` | truyền thuyết; mất nét mặt nên đừng dùng khi câu đùa nằm ở mặt |
+| | `bang-gio` | bảng ghi mốc, chữ ở `text` |
 | Nhấn nhân vật | `cham-hoi`, `bong-den` | giật mình; nghĩ ra kế |
 | | `tia-sang`, `sao-choang` | oai phong hoặc oai giả; thua đau |
 
 - **Phần lớn các cảnh cắt thẳng.** Cả tập chọn một, hai kiểu chuyển cảnh: `lat-trang` cho đầu mỗi ý, `xe-giay` để dành cho cú bất ngờ lớn nhất.
 - Mỗi ý một, hai dấu nhấn thôi. Đang có dấu trên đầu thì đừng thêm mưa hay khói.
 - Dấu đặt `at: "end"` để không giành chỗ với câu đang đọc. Sau câu cuối cảnh thì tăng `tail` lên khoảng 1 giây cho kịp thấy.
-- Đoạn có người chết thật: chỉ dùng `mua`, `la-roi`, `lat-trang`.
+- Đoạn có người chết thật: chỉ dùng `mua`, `la-roi`, `lat-trang`, và nếu là hồi tưởng thì `chay-giay` với `giay-o`.
+
+**Một đoạn hồi tưởng** gồm:
+1. Cảnh đầu trong quá khứ: `gon-song` + `giay-o` + `{ "name": "bang-gio", "text": "3 năm trước" }`.
+2. Mỗi cảnh quá khứ tiếp theo: vẫn đặt `giay-o`, cảnh nào thiếu là cảnh đó hiện màu như hiện tại. Giữ một kiểu hình cho cả đoạn.
+3. Cảnh hiện tại đầu tiên sau đó: đặt lại đúng kiểu chuyển cảnh lúc vào, app tự cho nó chạy ngược.
+
+Mốc thời gian là sự kiện lịch sử thì phải đúng tư liệu; mốc để đùa ("5 phút trước") thì thoải mái. Mỗi tập một, hai đoạn thôi.
+
 - Tiếng đi kèm không tự có khi bạn đặt `fx`: thêm vào `sounds` cùng câu nếu cần. Tiếng hợp với từng cái ghi trong hướng dẫn của MCP.
 
 ## 3. Đạo diễn tiếng

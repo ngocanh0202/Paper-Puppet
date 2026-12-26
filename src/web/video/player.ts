@@ -1,9 +1,12 @@
 import { FONT, drawFrame, imageKeys } from '../../shared/draw.ts'
 import { soundKey, soundParts, type SoundPart } from '../../shared/mix.ts'
-import { cutoutSprite, flatSprite, type CanvasLike, type Context2D, type Sprite } from '../../shared/sprite.ts'
+import { cutoutSprite, flatSprite, layersOf, type CanvasLike, type Context2D, type Sprite } from '../../shared/sprite.ts'
 import { layoutTimes, totalSeconds, type Timeline } from '../../shared/timeline.ts'
 import type { VideoAssets } from '../../shared/voice.ts'
 import { media } from '../api.ts'
+
+const newPage = (width: number, height: number) => Object.assign(document.createElement('canvas'), { width, height }) as unknown as CanvasLike
+const layer = layersOf(newPage)
 
 const AHEAD = 30
 /** Chừa một chút để âm thanh kịp vào hàng trước khi phát. */
@@ -15,7 +18,7 @@ async function loadSprite(url: string, cut: boolean): Promise<Sprite> {
   const res = await fetch(url)
   if (!res.ok) throw new Error(`Không tải được ${url}`)
   const image = await createImageBitmap(await res.blob())
-  return cut ? cutoutSprite(image, (width, height) => Object.assign(document.createElement('canvas'), { width, height }) as unknown as CanvasLike) : flatSprite(image)
+  return cut ? cutoutSprite(image, newPage) : flatSprite(image)
 }
 
 /** Phát thử: giờ lấy từ đồng hồ âm thanh, hình vẽ theo giờ đó. */
@@ -170,7 +173,7 @@ export class Player {
     const t = this.time
     this.preload(input, t)
     const { timeline, assets, width, height } = input
-    drawFrame(this.canvas.getContext('2d') as unknown as Context2D, { timeline, images: this.images, mouths: assets.mouths, names: assets.names, width, height, draft: true }, t)
+    drawFrame(this.canvas.getContext('2d') as unknown as Context2D, { timeline, images: this.images, mouths: assets.mouths, names: assets.names, width, height, draft: true, layer }, t)
     for (const tick of this.ticks) tick(t, this.playing)
   }
 

@@ -1,9 +1,24 @@
 /** Phần chung của canvas trình duyệt và @napi-rs/canvas mà Paper Puppet dùng. */
 export type Context2D = Pick<CanvasRenderingContext2D,
   'save' | 'restore' | 'translate' | 'rotate' | 'scale' | 'drawImage' | 'fillRect' | 'fillText' | 'strokeText' | 'measureText' | 'beginPath' | 'closePath'
-  | 'arc' | 'ellipse' | 'moveTo' | 'lineTo' | 'quadraticCurveTo' | 'fill' | 'stroke' | 'clip' | 'createLinearGradient' | 'getImageData'
-  | 'fillStyle' | 'strokeStyle' | 'lineWidth' | 'lineJoin' | 'font' | 'textAlign' | 'textBaseline' | 'globalAlpha' | 'shadowColor' | 'shadowBlur' | 'shadowOffsetY'>
+  | 'arc' | 'ellipse' | 'moveTo' | 'lineTo' | 'quadraticCurveTo' | 'fill' | 'stroke' | 'clip' | 'createLinearGradient' | 'createRadialGradient' | 'clearRect' | 'getImageData'
+  | 'fillStyle' | 'strokeStyle' | 'lineWidth' | 'lineJoin' | 'font' | 'textAlign' | 'textBaseline' | 'globalAlpha' | 'globalCompositeOperation' | 'shadowColor' | 'shadowBlur' | 'shadowOffsetY'>
 export interface CanvasLike { width: number; height: number; getContext(kind: '2d'): Context2D | null }
+
+/** Mượn một tờ phụ cỡ `w` x `h`. Theo số thì mỗi lần mượn là tờ trắng; theo tên thì vẽ một lần bằng `paint` rồi giữ lại. */
+export type Layers = (key: number | string, w: number, h: number, paint?: (c: Context2D, w: number, h: number) => void) => CanvasLike
+export function layersOf(create: (w: number, h: number) => CanvasLike): Layers {
+  const kept = new Map<number | string, CanvasLike>()
+  return (key, w, h, paint) => {
+    let page = kept.get(key)
+    const fits = page?.width === w && page.height === h
+    if (!page || !fits) kept.set(key, (page = create(w, h)))
+    const c = page.getContext('2d')!
+    if (!paint && fits) c.clearRect(0, 0, w, h)
+    if (paint && !fits) paint(c, w, h)
+    return page
+  }
+}
 
 /** Hình đã nạp: `box` là phần có hình thật, không tính viền trong suốt. */
 export interface Sprite { source: CanvasImageSource; width: number; height: number; box: { x: number; y: number; w: number; h: number } }

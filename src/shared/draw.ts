@@ -1,8 +1,9 @@
 import { drawBehind, drawCover, drawMark, drawTurn, joltAt } from './drawFx.ts'
+import { drawPast, drawSign, yearPages } from './drawPast.ts'
 import { NARRATOR } from './episode.ts'
-import { FX, isFx, isPlaced, isTransition, type FxName } from './fx.ts'
+import { FX, SIGN_TEXT, isFx, isPast, isPlaced, isTransition, type FxName } from './fx.ts'
 import { nameKey } from './names.ts'
-import type { Context2D, Sprite } from './sprite.ts'
+import type { Context2D, Layers, Sprite } from './sprite.ts'
 import { clipEnd, layoutTimes, type Clip, type Effect, type Place, type Timeline, type TimelineScene } from './timeline.ts'
 import { MOUTH_FPS } from './voice.ts'
 
@@ -22,6 +23,8 @@ export interface FrameInput {
   width: number
   height: number
   draft: boolean
+  /** Tờ phụ cho những hiệu ứng cần ghép nhiều lớp. */
+  layer: Layers
 }
 
 export function imageKey(clip: Pick<Clip, 'track' | 'ref' | 'expression'>, mouth: 'open' | 'closed' = 'closed'): string | null {
@@ -334,6 +337,7 @@ type FxPass = 'behind' | 'cover' | 'mark'
 function drawFx(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, local: number, pass: FxPass): void {
   const { width, height } = input
   const name = clip.ref as FxName
+  if (FX[name].group === 'past') return
   const t = local - clip.start
   if (!isPlaced(name)) {
     if (pass === 'cover') drawCover(ctx, name, FX[name].seconds ? t : local, width, height)
@@ -357,6 +361,8 @@ function drawFx(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameIn
   ctx.restore()
 }
 
+const pastOf = (scene: TimelineScene, t: number) => scene.clips.find((c) => c.track === 'fx' && isPast(c.ref) && isShown(c, t))
+
 /** Vẽ một cảnh, chưa có chữ và chưa chuyển cảnh. */
 function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, local: number): void {
   const { width, height } = input
@@ -374,15 +380,27 @@ function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, loca
     ctx.scale(zoom, zoom)
     ctx.translate(-0.5 * width, -0.5 * height)
   }
-  const pass = (name: FxPass) => { for (const c of fx) drawFx(ctx, c, scene, input, local, name) }
-  for (const c of clips) if (c.track === 'background') drawBackground(ctx, c, scene, input, local - c.start)
-  pass('behind')
-  for (const c of clips.filter((x) => x.track === 'actor' || x.track === 'prop').sort((a, b) => layerOf(a) - layerOf(b))) {
-    drawPuppet(ctx, c, scene, input, local - c.start, local)
+  const pass = (on: Context2D, name: FxPass) => { for (const c of fx) drawFx(on, c, scene, input, local, name) }
+  const back = (on: Context2D) => {
+    for (const c of clips) if (c.track === 'background') drawBackground(on, c, scene, input, local - c.start)
+    pass(on, 'behind')
   }
-  pass('cover')
-  pass('mark')
+  const puppets = (on: Context2D) => {
+    for (const c of clips.filter((x) => x.track === 'actor' || x.track === 'prop').sort((a, b) => layerOf(a) - layerOf(b))) {
+      drawPuppet(on, c, scene, input, local - c.start, local)
+    }
+  }
+  const front = (on: Context2D) => {
+    pass(on, 'cover')
+    pass(on, 'mark')
+  }
+  const past = pastOf(scene, local)
+  if (past) drawPast(ctx, past.ref as FxName, local, width, height, { back, puppets, front }, input.layer)
+  else for (const draw of [back, puppets, front]) draw(ctx)
   ctx.restore()
+  // Bảng nằm trên cùng nên không bị ố theo hình.
+  const sign = fx.find((c) => c.ref === 'bang-gio')
+  if (sign) drawSign(ctx, sign.text?.trim() || SIGN_TEXT, local - sign.start, sign.duration, width, height, isTall(input) ? SAFE.tall.top : 0, FONT)
 }
 
 const turnOf = (scene: TimelineScene) => scene.clips.find((c) => c.track === 'fx' && isTransition(c.ref))
@@ -414,15 +432,21 @@ export function drawFrame(ctx: Context2D, input: FrameInput, t: number): void {
     if (turn && isShown(turn, local)) {
       const last = timeline.scenes[index - 1]
       const end = last && times[index - 1]!.seconds - 0.001
+      // Cảnh trước là quá khứ mà cảnh này thì không: đang trở về.
+      const back = Boolean(last && pastOf(last, end!) && !pastOf(scene, local))
+      const went = back ? timeline.scenes.slice(0, index).flatMap((s) => s.clips).findLast((c) => c.track === 'fx' && c.ref === 'lat-nam')?.text : undefined
       const face = last && targetOf(undefined, last, end!)
       const body = face && boundsOf(face, last, input)
       drawTurn(ctx, turn.ref as FxName, (local - turn.start) / turn.duration, {
         width, height, focus: body ? { x: body.x + body.w / 2, y: body.y + body.h * 0.22 } : { x: width / 2, y: height / 2 },
-        before: () => {
-          if (last) return drawScene(ctx, last, input, end!)
-          ctx.fillStyle = PAPER
-          ctx.fillRect(0, 0, width, height)
+        before: (on = ctx) => {
+          if (last) return drawScene(on, last, input, end!)
+          on.fillStyle = PAPER
+          on.fillRect(0, 0, width, height)
         },
+        now: (on = ctx) => drawScene(on, scene, input, local),
+        back, pages: turn.ref === 'lat-nam' ? yearPages(turn.text ?? went, back && turn.text === undefined) : [],
+        layer: input.layer, t: local - turn.start, font: FONT,
       })
     }
     for (const c of scene.clips) if (c.track === 'caption' && isShown(c, local)) drawCaption(ctx, c, input, local - c.start, effectAt(c.effects, local - c.start, c.duration).alpha)

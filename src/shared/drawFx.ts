@@ -1,74 +1,31 @@
+import { RIM, TAU, box, byHand, chance, clipped, cut, disc, easeBoth, easeOut, part, poly, spring, type Point, type Shape } from './cut.ts'
+import { drawBurn, drawWave, drawYears } from './drawPast.ts'
 import type { FxName } from './fx.ts'
-import type { Context2D } from './sprite.ts'
+import type { Context2D, Layers } from './sprite.ts'
 
 /** Các hiệu ứng cắt giấy, vẽ thẳng bằng nét nên không cần file hình. Cùng giờ luôn cho cùng hình. */
-type Shape = (c: Context2D) => void
-type Point = readonly [x: number, y: number]
-const TAU = Math.PI * 2
-const RIM = '#fffaf0'
-const clamp = (v: number) => Math.min(1, Math.max(0, v))
-const part = (t: number, from: number, to: number) => clamp((t - from) / (to - from))
-const easeOut = (p: number) => 1 - (1 - p) ** 3
-const easeBoth = (p: number) => (p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2)
-/** Bật quá một chút rồi về. */
-const spring = (p: number) => 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2
-/** Số "ngẫu nhiên" cố định theo `i`. */
-const chance = (i: number) => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x) }
-/** 12 hình một giây, cho giống xê dịch giấy bằng tay. */
-const byHand = (t: number) => Math.floor(t * 12 + 1e-6) / 12
-
-const poly = (points: readonly Point[]): Shape => (c) => {
-  points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)))
-  c.closePath()
-}
-const disc = (x: number, y: number, r: number): Shape => (c) => {
-  c.moveTo(x + r, y)
-  c.arc(x, y, r, 0, TAU)
-}
-const box = (x: number, y: number, w: number, h: number) => poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]])
-
-/** Một miếng giấy: bóng lệch, viền trắng, ruột màu. */
-function cut(c: Context2D, shape: Shape, color: string, rim = 3, shade = 4): void {
-  const paint = (fill: string, line: string) => {
-    c.beginPath()
-    shape(c)
-    if (rim) {
-      c.strokeStyle = line
-      c.stroke()
-    }
-    c.fillStyle = fill
-    c.fill()
-  }
-  c.save()
-  c.lineJoin = 'round'
-  c.lineWidth = rim * 2
-  if (shade) {
-    c.save()
-    c.translate(shade * 0.6, shade)
-    paint('rgba(0,0,0,0.2)', 'rgba(0,0,0,0.2)')
-    c.restore()
-  }
-  paint(color, RIM)
-  c.restore()
-}
-function clipped(c: Context2D, shape: Shape, draw: () => void): void {
-  c.save()
-  c.beginPath()
-  shape(c)
-  c.clip()
-  draw()
-  c.restore()
-}
-
 export interface Turn {
   width: number; height: number
-  /** Vẽ khung cuối của cảnh trước. */
-  before: () => void
+  /** Vẽ khung cuối của cảnh trước, hoặc cảnh mới, lên khung chính hay một tờ phụ. */
+  before: (on?: Context2D) => void
+  now: (on?: Context2D) => void
+  layer: Layers
+  /** Đang từ quá khứ trở về hiện tại: chạy ngược. */
+  back: boolean
+  /** Chữ trên các trang năm. */
+  pages: string[]
+  /** Giây tính từ đầu chuyển cảnh. */
+  t: number
+  font: string
   /** Chỗ lỗ tròn khép vào: khuôn mặt ở cảnh trước. */
   focus: { x: number; y: number }
 }
 /** Chuyển cảnh ở mức `p` (0-1). Cảnh mới đã được vẽ sẵn bên dưới. */
-export function drawTurn(c: Context2D, name: FxName, p: number, { width: w, height: h, before, focus }: Turn): void {
+export function drawTurn(c: Context2D, name: FxName, p: number, turn: Turn): void {
+  const { width: w, height: h, before, focus } = turn
+  if (name === 'gon-song') return drawWave(c, p, turn)
+  if (name === 'lat-nam') return drawYears(c, p, turn)
+  if (name === 'chay-giay') return drawBurn(c, p, turn)
   const u = Math.min(w, h) / 360
   if (name === 'lat-trang') {
     const slant = 46 * u

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { imageKey, placeOf } from '../../shared/draw.ts'
-import { FX, FX_GROUPS, FX_NAMES, isFx, isPlaced, isTransition, type FxGroup, type FxName } from '../../shared/fx.ts'
+import { FX, FX_GROUPS, FX_NAMES, FX_TEXT, isFx, isPlaced, isTransition, type FxGroup, type FxName } from '../../shared/fx.ts'
 import { EFFECTS, type EffectName } from '../../shared/motion.ts'
 import type { Sound, SoundsView } from '../../shared/sound.ts'
 import { clipEnd, sceneSeconds, type Clip, type ClipFields, type Overlap, type Place, type Timeline } from '../../shared/timeline.ts'
@@ -57,6 +57,8 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
           set(fxFields(name, sceneSeconds(scene) - (isTransition(name) ? 0 : clip.start)))
         }}><FxOptions /></select>)}
         <p className="dim">Hợp lúc {FX[clip.ref].when}.{isTransition(clip.ref) && ' Luôn nằm ở đầu cảnh, chuyển từ cảnh trước sang cảnh này.'}</p>
+        {FX_TEXT[clip.ref] && field('text', clip.ref === 'lat-nam' ? 'Từ năm nào về năm nào' : 'Chữ trên bảng', <TextInput value={clip.text ?? ''} save={(text) => set({ text })} />)}
+        {FX_TEXT[clip.ref] && <p className="dim">Ví dụ: {FX_TEXT[clip.ref]}</p>}
         {FX[clip.ref].group === 'mark' && people.length > 0 && field('who', 'Nhấn vào ai', <select value={clip.who ?? ''} onChange={(e) => set({ who: e.target.value })}>
           {!people.includes(clip.who ?? '') && <option value={clip.who ?? ''}>Người đứng trước nhất</option>}
           {people.map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}

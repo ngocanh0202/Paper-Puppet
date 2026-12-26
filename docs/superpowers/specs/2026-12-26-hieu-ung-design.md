@@ -15,4 +15,12 @@ Chuyển cảnh, thời tiết và dấu nhấn kiểu cắt giấy, dùng đư�
 - Thêm trên timeline thì kèm tiếng hợp với nó nếu kho có. AI đặt trong cảnh thì tự chọn tiếng, để không bị hai tiếng.
 
 ## Chưa làm
-Chỉnh màu, chữ trong dấu, và tự thêm hiệu ứng mới từ app.
+Chỉnh màu, và tự thêm hiệu ứng mới từ app.
+
+## Hồi tưởng (thêm 2026-12-26)
+Chủ kênh đã xem phác thảo và chọn cả 6 kiểu cùng bảng thời gian.
+- Ba chuyển cảnh `gon-song`, `lat-nam`, `chay-giay`; ba kiểu hình `giay-o`, `trang-album`, `roi-bong`; bảng `bang-gio`. Vẽ ở `src/shared/drawPast.ts`.
+- Cảnh trước có kiểu hình quá khứ mà cảnh này không có thì chuyển cảnh chạy ngược. Không có cờ nào phải đặt.
+- `text` của hiệu ứng là chữ trên bảng hoặc hai năm của `lat-nam`. Trở về mà không ghi năm thì lấy lại của lần vào.
+- Kiểu hình quá khứ đổi cả cảnh, kể cả mưa và dấu nhấn; bảng và chữ phụ đề nằm trên nên không bị ố.
+- Hiệu ứng cần ghép lớp thì mượn tờ phụ qua `layer` của `FrameInput`.

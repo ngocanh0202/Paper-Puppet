@@ -199,13 +199,13 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const { seconds } = found
     add('sound', sound, { duration: Math.max(FRAME, seconds), volume: volume ?? (seconds > BED_SECONDS ? VOLUME.bed : VOLUME.hit), anchor: { ...(lineId && { lineId }), at, seconds } }, `${sound}.${lineId ?? ''}.${at}`)
   }
-  for (const { name, lineId, at = 'start', who } of scene.fx ?? []) {
+  for (const { name, lineId, at = 'start', who, text } of scene.fx ?? []) {
     const line = lines.find((l) => l.lineId === lineId)
     if (lineId && !line) continue
     // Không nói rõ nhấn ai thì nhấn người đang nói, nếu họ có trong cảnh.
     const target = who ?? scene.actors.find((a) => a.character === line?.speaker)?.character
     const { seconds } = FX[name]
-    add('fx', name, { duration: Math.max(1, seconds), ...(target && { who: target }), anchor: { ...(lineId && { lineId }), at, seconds } }, `${name}.${lineId ?? ''}.${at}`)
+    add('fx', name, { duration: Math.max(1, seconds), ...(target && { who: target }), ...(text && { text }), anchor: { ...(lineId && { lineId }), at, seconds } }, `${name}.${lineId ?? ''}.${at}`)
   }
   return { id: scene.id, beatId, tail, clips, removed: [], locked: [], kept: [] }
 }

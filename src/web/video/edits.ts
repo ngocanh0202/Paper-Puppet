@@ -1,6 +1,6 @@
 import { FX, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
 import type { Sound } from '../../shared/sound.ts'
-import { FRAME, arrange, clipEnd, fillsScene, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
+import { BED_SECONDS, FRAME, arrange, clipEnd, fillsScene, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
 
 const SNAP_PX = 8
 /** Dời khối hình sát cuối cảnh thì vẫn chừa lại bấy nhiêu giây để còn nhìn thấy. */
@@ -136,9 +136,11 @@ export function addFx(t: Timeline, name: FxName, at: number, sounds: Sound[]): C
   const from = isTransition(name) ? 0 : start
   const sound = sounds.find((s) => s.id === FX[name].sound)
   const bed = lastsScene(name)
+  // Tiếng nền dài đi với hiệu ứng ngắn thì tắt dần ngay sau nó.
+  const long = !bed && sound && sound.seconds > BED_SECONDS ? Math.min(sound.seconds, FX[name].seconds + 1) : 0
   return [
     { ...patch!, set: { ...patch!.set, ...fxFields(name, start + duration - from), start: from } },
-    ...(sound ? [{ sceneId: patch!.sceneId, track: 'sound' as const, set: { ref: sound.id, start: from, duration: bed ? Math.min(sound.seconds, duration) : sound.seconds, volume: bed ? 0.2 : 0.6, effects: [] } }] : []),
+    ...(sound ? [{ sceneId: patch!.sceneId, track: 'sound' as const, set: { ref: sound.id, start: from, duration: bed ? Math.min(sound.seconds, duration) : long || sound.seconds, volume: bed ? 0.2 : 0.6, effects: long ? [{ name: 'fade-out' as const, start: long - 1, duration: 1 }] : [] } }] : []),
   ]
 }
 

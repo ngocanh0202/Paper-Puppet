@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { BeatView, BoardView, EpisodeDetail, Look, Scene, SceneActor, SceneSound, ScriptView } from '../../shared/episode.ts'
-import { FX, isTransition, type FxName, type SceneFx } from '../../shared/fx.ts'
+import { FX, FX_TEXT, isTransition, type FxName, type SceneFx } from '../../shared/fx.ts'
 import { FxOptions } from '../video/Inspector.tsx'
 import type { Act, Data } from '../App.tsx'
 import { SOUND_KINDS, type Sound, type SoundKind } from '../../shared/sound.ts'
@@ -137,7 +137,7 @@ export function Frame({ scene, beat, script, data, tall, only, sounds }: { sound
         })}
         {scene.actors.some((a) => a.action) && <small>{scene.actors.filter((a) => a.action).map((a) => `${nameOf(a.character)}: ${a.action}`).join('; ')}</small>}
         {scene.motion && <small>Chuyển động: {scene.motion}</small>}
-        {sounds && scene.fx?.map((f, i) => <small key={i}>Hiệu ứng: {FX[f.name].name}{f.who && ` (${nameOf(f.who)})`}{!isTransition(f.name) && `, ${cueText(f, beat).toLowerCase()}`}</small>)}
+        {sounds && scene.fx?.map((f, i) => <small key={i}>Hiệu ứng: {FX[f.name].name}{f.text && ` “${f.text}”`}{f.who && ` (${nameOf(f.who)})`}{!isTransition(f.name) && `, ${cueText(f, beat).toLowerCase()}`}</small>)}
         {sounds && scene.sounds?.map((cue, i) => <small key={i}>Tiếng: {soundName(sounds, cue.sound)}, {cueText(cue, beat).toLowerCase()}</small>)}
       </figcaption>
     </figure>
@@ -188,15 +188,20 @@ function WhenSelect({ label, cue: { lineId, at }, scene, beat, change }: { label
 
 /** Chọn hiệu ứng, lúc hiện và người được nhấn. Độ dài và chỗ đứng thì chỉnh ở tab Dựng video. */
 function FxRow({ item, scene, beat, script, change, remove }: { item: SceneFx; scene: Scene; beat: BeatView; script: ScriptView; change: (item: SceneFx) => void; remove: () => void }) {
-  const { name, who } = item
+  const { name, who, text } = item
   return (
     <div className="cue">
       <select aria-label="Hiệu ứng" title={`Hợp lúc ${FX[name].when}`} value={name} onChange={(e) => {
         const next = e.target.value as FxName
-        change(isTransition(next) ? { name: next } : { ...item, name: next })
+        const { text: _, ...rest } = item
+        change(isTransition(next) ? { name: next } : { ...rest, name: next })
       }}><FxOptions /></select>
       {isTransition(name) ? <span className="dim">Từ cảnh trước sang cảnh này</span>
-        : <WhenSelect label="Hiện lúc nào" cue={item} scene={scene} beat={beat} change={(when) => change({ name, ...(who && { who }), ...when })} />}
+        : <WhenSelect label="Hiện lúc nào" cue={item} scene={scene} beat={beat} change={(when) => change({ name, ...(who && { who }), ...(text && { text }), ...when })} />}
+      {FX_TEXT[name] && <input aria-label={name === 'lat-nam' ? 'Từ năm nào về năm nào' : 'Chữ trên bảng'} placeholder={FX_TEXT[name]} maxLength={40} value={text ?? ''} onChange={(e) => {
+        const { text: _, ...rest } = item
+        change(e.target.value ? { ...rest, text: e.target.value } : rest)
+      }} />}
       {FX[name].group === 'mark' && scene.actors.length > 1 && (
         <select aria-label="Nhấn vào ai" value={who ?? ''} onChange={(e) => {
           const { who: _, ...rest } = item

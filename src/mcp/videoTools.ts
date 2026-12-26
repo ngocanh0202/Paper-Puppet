@@ -18,7 +18,7 @@ Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu,
 - Chỉnh xong thì xem lại bằng view_frame ở đầu, giữa và cuối cảnh.
 - Đọc chỉ dẫn action, motion trong storyboard rồi chỉnh bằng edit_timeline. Trường trong locked là chủ kênh đã tự chỉnh, đừng đụng tới.
 - Chuyển động của từng khối, đặt trong effects: ${Object.entries(EFFECTS).map(([k, v]) => `${k} (${v})`).join(', ')}. duration 0 là tới hết khối.
-- Hiệu ứng cắt giấy là khối riêng ở track fx, ref là tên. Đặt trong fx của cảnh lúc propose_scenes, hoặc thêm bằng edit_timeline. Các tên: ${fxGuide}. who là slug người được nhấn. Chuyển cảnh luôn ở đầu cảnh, mỗi cảnh một cái. Tiếng đi kèm không tự có: thêm vào sounds nếu cần.
+- Hiệu ứng cắt giấy là khối riêng ở track fx, ref là tên. Đặt trong fx của cảnh lúc propose_scenes, hoặc thêm bằng edit_timeline. Các tên: ${fxGuide}. who là slug người được nhấn. text là chữ trên bang-gio, hoặc hai năm của lat-nam như "938-934". Hồi tưởng nhiều cảnh thì đặt cùng một kiểu hình quá khứ ở từng cảnh; cảnh hiện tại đầu tiên sau đó đặt lại chuyển cảnh lúc vào, nó tự chạy ngược. Chuyển cảnh luôn ở đầu cảnh, mỗi cảnh một cái. Tiếng đi kèm không tự có: thêm vào sounds nếu cần.
 - Xuất bản nháp cho chủ kênh xem trước; bản thật (draft: false) chỉ khi chủ kênh đã đồng ý với bản nháp.
 - Nhạc và tiếng động: chỉ dùng file được phép dùng cho video kiếm tiền, ghi đúng nguồn và giấy phép (add_sound). Nhạc nền dưới giọng để volume khoảng 0.2.
 - Bản thu của chủ kênh luôn được ưu tiên: file hay giọng AI bạn thêm sau không thay nó.`

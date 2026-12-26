@@ -3,9 +3,9 @@ import { drawFrame, imageKeys, scenesNear, type FrameInput } from '../shared/dra
 import type { Sprite } from '../shared/sprite.ts'
 import { FPS } from '../shared/timeline.ts'
 import { feedFfmpeg } from './audio.ts'
-import { contextOf, loadSprites, newCanvas } from './canvas.ts'
+import { contextOf, layers, loadSprites, newCanvas } from './canvas.ts'
 
-export interface WorkerInput extends Omit<FrameInput, 'images'> { files: Record<string, string> }
+export interface WorkerInput extends Omit<FrameInput, 'images' | 'layer'> { files: Record<string, string> }
 /** Đoạn khung hình [from, to) ghi ra `file`. */
 export interface Chunk { from: number; to: number; file: string }
 export type WorkerReply = { frames: number } | { done: true } | { error: string }
@@ -14,11 +14,12 @@ const input = workerData as WorkerInput
 const { width, height, timeline } = input
 const canvas = newCanvas(width, height)
 const ctx = contextOf(canvas)
+const layer = layers()
 let images = new Map<string, Sprite>()
 
 async function* frames({ from, to }: Chunk) {
   for (let i = from; i < to; i++) {
-    drawFrame(ctx, { ...input, images }, i / FPS)
+    drawFrame(ctx, { ...input, images, layer }, i / FPS)
     // data() trả về một bản riêng, nên vẽ khung kế tiếp không làm hỏng khung đang gửi.
     yield canvas.data()
     parentPort!.postMessage({ frames: 1 } satisfies WorkerReply)

@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { newCanvas } from '../src/server/canvas.ts'
+import { layers, newCanvas } from '../src/server/canvas.ts'
 import { boundsOf, drawFrame, scenesNear } from '../src/shared/draw.ts'
 import { FX, FX_NAMES, type FxName } from '../src/shared/fx.ts'
+import { yearPages } from '../src/shared/drawPast.ts'
 import type { Clip, Timeline, TimelineScene } from '../src/shared/timeline.ts'
 
 const clip = (id: string, track: Clip['track'], extra: Partial<Clip> = {}): Clip =>
@@ -11,10 +12,11 @@ const scene = (id: string, ...clips: Clip[]): TimelineScene => ({ id, beatId: 'b
 const fx = (ref: FxName, extra: Partial<Clip> = {}) => clip(`fx-${ref}`, 'fx', { ref, duration: FX[ref].seconds || 4, ...extra })
 const film = (...scenes: TimelineScene[]): Timeline => ({ rev: 1, basis: '', pause: 0, scenes })
 const none = { get: () => undefined }
+const layer = layers()
 
 function render(timeline: Timeline, t: number, w = 320, h = 180): Buffer {
   const canvas = newCanvas(w, h)
-  drawFrame(canvas.getContext('2d') as never, { timeline, images: none, mouths: {}, names: {}, width: w, height: h, draft: true }, t)
+  drawFrame(canvas.getContext('2d') as never, { timeline, images: none, mouths: {}, names: {}, width: w, height: h, draft: true, layer }, t)
   return Buffer.from(canvas.data())
 }
 /** Tỉ lệ điểm ảnh khác nhau. */
@@ -89,4 +91,47 @@ test('khung đang chuyển cảnh cần cả hình của cảnh trước', () =>
   expect(near(4.2, 4.2)).toEqual(['A', 'B'])
   expect(near(8.5, 9)).toEqual(['C'])
   expect(near(0, 12)).toEqual(['A', 'B', 'C'])
+})
+
+describe('hồi tưởng', () => {
+  /** Độ rực màu trung bình. */
+  const vivid = (d: Buffer) => { let sum = 0; for (let i = 0; i < d.length; i += 4) sum += Math.max(d[i]!, d[i + 1]!, d[i + 2]!) - Math.min(d[i]!, d[i + 1]!, d[i + 2]!); return sum / (d.length / 4) }
+  const red = (d: Buffer) => { let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i]! > 150 && d[i + 1]! < 95 && d[i + 2]! < 80) n++; return n }
+
+  test('rối bóng biến người thành bóng đen, nền vẫn sáng', () => {
+    const at = (d: Buffer, x: number, y: number) => d[(Math.round(y * 180) * 320 + Math.round(x * 320)) * 4]!
+    const d = render(film(scene('A', actor('a'), fx('roi-bong'))), 2)
+    expect(at(d, 0.5, 0.7)).toBeLessThan(60)
+    expect(at(d, 0.3, 0.45)).toBeGreaterThan(100)
+  })
+
+  test('giấy ố không làm phai bảng thời gian', () => {
+    const aged = render(film(scene('A', actor('a'), fx('giay-o'))), 1)
+    const both = render(film(scene('A', actor('a'), fx('giay-o'), fx('bang-gio', { text: '3 năm trước' }))), 1)
+    expect(red(both)).toBeGreaterThan(red(aged) + 300)
+    expect(vivid(aged)).toBeGreaterThan(5)
+  })
+
+  test('từ quá khứ về hiện tại thì lỗ cháy khép lại thay vì loang ra', () => {
+    const [then, now] = [scene('A', actor('a'), fx('roi-bong')), scene('B', actor('b'))]
+    const turned = film(then, { ...now, clips: [...now.clips, fx('chay-giay')] })
+    const [old, fresh] = [render(film(then, now), 3.99), render(film(then, now), 4.1)]
+    const early = render(turned, 4.1)
+    // Giữa khung còn là quá khứ khi mép khung đã về hiện tại.
+    const pixel = (d: Buffer, x: number, y: number) => [...d.subarray((y * 320 + x) * 4, (y * 320 + x) * 4 + 3)]
+    expect(pixel(early, 160, 60)).toEqual(pixel(old, 160, 60).map((v) => expect.closeTo(v, -1.5)))
+    expect(differ(render(turned, 4 + FX['chay-giay'].seconds - 0.02), render(film(then, now), 4 + FX['chay-giay'].seconds - 0.02))).toBeLessThan(0.06)
+    expect(pixel(render(turned, 4.7), 3, 175)).toEqual(pixel(render(film(then, now), 4.7), 3, 175))
+    expect(fresh).toBeDefined()
+  })
+
+  test('các trang ghi năm: đi từ năm này tới năm kia, trở về thì ngược lại', () => {
+    expect(yearPages('938-934')).toEqual(['938', '937', '936', '935', '934'])
+    expect(yearPages('1000 → 938')).toEqual(['1000', '985', '969', '954', '938'])
+    expect(yearPages('938-937')).toEqual(['938', '937'])
+    expect(yearPages('934')).toEqual(['938', '937', '936', '935', '934'])
+    expect(yearPages('938-934', true)).toEqual(['934', '935', '936', '937', '938'])
+    expect(yearPages(undefined)).toEqual(['−1', '−2', '−3', '−4', '−5'])
+    expect(yearPages('hồi nhỏ', true)).toEqual(['+1', '+2', '+3', '+4', '+5'])
+  })
 })

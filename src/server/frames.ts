@@ -2,7 +2,7 @@ import { drawFrame, imageKey, imageKeys, scenesNear } from '../shared/draw.ts'
 import { nameKey } from '../shared/names.ts'
 import { forShort, type Timeline } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
-import { contextOf, loadSprites, newCanvas } from './canvas.ts'
+import { contextOf, layers, loadSprites, newCanvas } from './canvas.ts'
 import type { CharacterService } from './characters.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import type { LibraryService } from './library.ts'
@@ -73,7 +73,7 @@ export class FrameService {
     const files = Object.fromEntries(Object.entries(assets.images).map(([k, f]) => [k, this.store.mediaPath(f)]))
     const images = await loadSprites(files, imageKeys({ scenes: scenesNear(timeline, at, at) }))
     const canvas = newCanvas(width, height)
-    drawFrame(contextOf(canvas), { timeline, images, mouths: assets.mouths, names: assets.names, width, height, draft: true }, at)
+    drawFrame(contextOf(canvas), { timeline, images, mouths: assets.mouths, names: assets.names, width, height, draft: true, layer: layers() }, at)
     return canvas.encode('png')
   }
 }
