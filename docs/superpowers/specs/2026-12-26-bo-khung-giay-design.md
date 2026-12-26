@@ -27,9 +27,11 @@ Model AI chỉ trả ra chữ (chủ kênh dùng Qwen 4) vẫn vẽ được nh�
 Chủ kênh bảo làm ngày 26/12/2026: "Sau đó làm Món của tôi đi".
 
 - **Vì sao:** món AI vẽ bằng `extras` hay `svg` chỉ sống trong một hình. Cất lại thì bộ khung lớn dần theo kênh.
-- **Chung danh sách:** id bắt đầu bằng `my-`, điền vào đúng trường của món có sẵn (`hat`, `mark`, `over`, `back`, `holdLeft`, `holdRight`, `things[].what`, `thing`). Tìm theo mô tả cũng dùng chung.
+- **Chung danh sách:** id bắt đầu bằng `my-`, điền vào đúng trường của món có sẵn (`hair`, `outfit`, `hat`, `mark`, `over`, `back`, `holdLeft`, `holdRight`, `things[].what`, `thing`). Tìm theo mô tả cũng dùng chung.
 - **Bản vẽ đi theo công thức** (`recipe.own`). Đã cân nhắc chỉ lưu id: gọn hơn, nhưng bỏ món là hỏng hình cũ, và mọi chỗ vẽ đều phải đọc kho trước.
 - **Server đo phần nhìn thấy** lúc thêm: đồ vật đứng đúng trên đất, món vẽ sai hệ tọa độ hoặc tràn khung bị báo ngay kèm cách sửa.
 - **Duyệt:** món agent thêm thì chờ chủ kênh. Chủ kênh tự bấm cất trên trang thì tính là đã duyệt.
 - **Không sửa được bản vẽ của món đã có**, chỉ đổi tên và từ khóa. Muốn khác hình thì thêm món mới.
-- **Chưa làm:** áo, quần, tóc, tay tự vẽ, vì các món này phải đổi theo dáng người và tư thế.
+- **Áo** (chủ kênh bảo: "làm luôn tóc và áo đi rồi release 0.7.0"): vẽ trên người cỡ thường, `warp.ts` đổi mọi hình thành chuỗi điểm rồi dời từng điểm theo vai, eo, gấu của dáng khác. Kéo giãn cả hình thì đơn giản hơn nhưng vai vừa thì eo lệch, và viền giấy bị méo. App lót vải theo dáng ở dưới nên không bao giờ hở. Tay áo vẫn do app vẽ vì phải cong theo tư thế.
+- **Tóc:** hai lớp. Lớp trước nằm trên mặt và bị mũ kín giấu; lớp sau nằm dưới cả thân.
+- **Chưa làm:** quần, váy tự vẽ (tạm chọn phần dưới có sẵn, hoặc vẽ áo dài phủ xuống) và tư thế tay tự đặt.

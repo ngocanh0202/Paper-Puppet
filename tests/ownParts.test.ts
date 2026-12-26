@@ -91,6 +91,43 @@ test('món đeo mặt, mặc ngoài, sau lưng, cầm tay đều hiện trên ng
   expect(partLook(mine['my-mon-mark']!, 200)).toContain('viewBox="20 -140 800 800"')
 })
 
+test('áo tự vẽ: có lót vải theo dáng, chọn kiểu tay áo và phần dưới, uốn theo người', async () => {
+  const { part } = await kit.parts.add({ kind: 'outfit', name: 'Áo trống đồng', words: ['bronze robe'], svg: '<rect x="280" y="600" width="280" height="200" fill="#123456"/><circle cx="420" cy="690" r="50" fill="trim"/>', colors: ['#2f5a4a', '#e0ab3f'], sleeve: 'rong', lower: 'quan-dai' })
+  expect(part).toMatchObject({ sleeve: 'rong', lower: 'quan-dai' })
+  await kit.parts.review(part.id, 'approved', (await kit.parts.view()).rev)
+  const mine = await kit.parts.approved()
+  const q = readPerson({ outfit: part.id, build: 'map' }, randomPerson(4), mine)
+  expect(q).toMatchObject({ outfit: part.id, lower: 'quan-dai', outfitColor: '#2f5a4a', outfitTrim: '#e0ab3f', own: { [part.id]: { sleeve: 'rong' } } })
+  const art = (r: typeof q) => /<path d="([^"]+)" fill="#123456"/.exec(personSvg(r, 200, 292))![1]!
+  const wide = (d: string) => { const xs = [...d.matchAll(/[ML](-?[\d.]+) /g)].map((m) => Number(m[1])); return Math.max(...xs) - Math.min(...xs) }
+  expect(wide(art(q))).toBeGreaterThan(wide(art({ ...q, build: 'gay' })) * 1.5)
+  expect(suggestPerson('a chief in a bronze robe', 1, mine)).toMatchObject({ outfit: part.id, lower: 'quan-dai' })
+  expect(paperCatalog(mine).person.parts.outfit!.options[part.id]).toBe('Áo trống đồng')
+  expect((await kit.parts.add({ kind: 'outfit', name: 'Áo trơn', svg: '<circle cx="420" cy="690" r="50" fill="trim"/>' })).part).toMatchObject({ sleeve: 'gon', lower: 'ta-ngan' })
+  await expect(kit.parts.add({ kind: 'outfit', name: 'Áo sai', svg: '<circle cx="420" cy="690" r="50" fill="trim"/>', lower: 'la' })).rejects.toThrow(/lower.*ta-ngan/)
+})
+
+test('tóc tự vẽ: lớp trước trên mặt và bị mũ kín giấu, lớp sau nằm dưới thân', async () => {
+  const front = '<path d="M240 390 Q230 200 420 196 Q610 200 600 390 Q560 300 420 300 Q280 300 240 390 Z" fill="main"/>'
+  const back = '<path d="M230 300 H610 L650 780 H190 Z" fill="#345678"/>'
+  const { part } = await kit.parts.add({ kind: 'hair', name: 'Tóc xõa thề', words: ['oath hair'], svg: front, back, colors: ['#123456', '#e0ab3f'] })
+  await kit.parts.review(part.id, 'approved', (await kit.parts.view()).rev)
+  const mine = await kit.parts.approved()
+  const q = readPerson({ hair: part.id, hat: 'khong', outfitColor: '#abcdef' }, randomPerson(4), mine)
+  expect(q).toMatchObject({ hair: part.id, hairColor: '#123456' })
+  const drawn = personSvg(q, 200, 292)
+  expect(drawn.indexOf('#345678')).toBeGreaterThan(0)
+  expect(drawn.indexOf('#345678')).toBeLessThan(drawn.indexOf('#abcdef'))
+  expect(drawn).toContain('Q230 200 420 196')
+  const covered = personSvg(readPerson({ hat: 'mu-tru' }, q), 200, 292)
+  expect(covered).not.toContain('Q230 200 420 196')
+  expect(covered).toContain('#345678')
+  // Chỉ có lớp sau cũng được, nhưng phải có ít nhất một lớp.
+  expect((await kit.parts.add({ kind: 'hair', name: 'Đuôi tóc', svg: '', back })).part.box[1]).toBeGreaterThan(250)
+  await expect(kit.parts.add({ kind: 'hair', name: 'Trống', svg: '' })).rejects.toThrow(/chưa có hình/)
+  await expect(kit.parts.add({ kind: 'hair', name: 'Hỏng', svg: front, back: '<script/>' })).rejects.toThrow(/không dùng được/)
+})
+
 test('đồ vật của tôi đứng được trong cảnh, làm đạo cụ, chân món chạm đúng chỗ đặt', async () => {
   const { id, box } = await approve(drum)
   // Đo phần nhìn thấy, không tính chỗ trống của khung vẽ.

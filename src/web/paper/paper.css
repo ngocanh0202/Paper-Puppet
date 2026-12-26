@@ -35,4 +35,7 @@
 .partcard label { display: grid; gap: 3px; min-width: 0; }
 .partcard input { min-width: 0; width: 100%; }
 .partcard .line { flex-wrap: wrap; }
-@media (max-width: 700px) { .pad { grid-template-columns: minmax(0, 1fr); width: 100%; } }
+.partlook.wide { width: 360px; }
+.partcard.wide { grid-column: span 2; }
+.partcard.wide img { aspect-ratio: auto; height: 100%; }
+@media (max-width: 700px) { .pad { grid-template-columns: minmax(0, 1fr); width: 100%; } .partcard.wide { grid-column: auto; } }

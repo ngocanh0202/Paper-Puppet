@@ -203,6 +203,8 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await seen('preview_my_part', horn)
   const mine = await seen('add_my_part', { ...horn, name: 'Mũ sừng', words: ['horned hat'] })
   await seen('preview_my_part', { id: mine.id })
+  await seen('preview_my_part', { kind: 'hair', svg: '', back: '<path d="M230 300 H610 L650 780 H190 Z" fill="main"/>' })
+  await seen('preview_my_part', { kind: 'outfit', svg: '<circle cx="420" cy="690" r="50" fill="trim"/>', sleeve: 'rong', lower: 'vay-dai' })
   const partRev = async () => (await json('list_my_parts')).rev
   expect((await call('preview_paper', { kind: 'person', recipe: { hat: mine.id } })).text).toContain('không có')
   await json('review_my_part', { id: mine.id, status: 'approved', rev: await partRev(), ownerSaid })

@@ -1,7 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import sharp from 'sharp'
 import { z } from 'zod'
-import { OWN_KINDS, type OwnKind, type OwnPartsView } from '../shared/paper/own.ts'
+import { LOWERS } from '../shared/paper/body.ts'
+import { OWN_KINDS, SLEEVES, type OwnKind, type OwnPartsView } from '../shared/paper/own.ts'
 import { ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, Tool } from './episodeTools.ts'
 
@@ -49,15 +50,18 @@ export function addPaperTools(server: McpServer, tool: Tool, { get, post }: Pick
     withArt: z.boolean().optional().describe('true để kèm mã SVG'),
   }, true, async ({ withArt }) => {
     const { rev, parts }: OwnPartsView = await get('/api/parts')
-    return { rev, parts: parts.map(({ box, createdAt, svg, ...p }) => ({ ...p, ...(withArt && { svg }) })) }
+    return { rev, parts: parts.map(({ box, createdAt, svg, back, ...p }) => ({ ...p, ...(withArt && { svg, back }) })) }
   })
   const Art = {
     kind: z.enum(Object.keys(OWN_KINDS) as [OwnKind, ...OwnKind[]]).describe(Object.entries(OWN_KINDS).map(([id, { name, guide }]) => `${id}: ${name}, ${guide}`).join('. ')),
     svg: z.string().describe('Theo luật svg của list_paper_parts, tối đa 12 tờ giấy. Chỗ muốn đổi màu được thì ghi fill="main" hoặc fill="trim"'),
     colors: z.array(z.string()).length(2).optional().describe('Màu ban đầu của main và trim'), covers: z.boolean().optional().describe('Chỉ cho hat: mũ trùm kín, giấu tóc trên đỉnh đầu'),
+    back: z.string().optional().describe('Chỉ cho hair: SVG của lớp sau đầu. Tóc chỉ có lớp sau thì để svg là chuỗi rỗng'),
+    sleeve: z.enum(Object.keys(SLEEVES) as [keyof typeof SLEEVES, ...(keyof typeof SLEEVES)[]]).optional().describe(`Chỉ cho outfit, kiểu tay áo: ${Object.entries(SLEEVES).map(([id, name]) => `${id} ${name.toLowerCase()}`).join(', ')}. Bỏ trống là gon`),
+    lower: z.enum(Object.keys(LOWERS) as [string, ...string[]]).optional().describe('Chỉ cho outfit, phần dưới đi kèm. Bỏ trống là ta-ngan'),
   }
-  look('preview_my_part', 'Xem hình một món trong Món của tôi (chỉ ghi id), hoặc vẽ thử món mới (kind và svg) mà không lưu. Món mặc được thì hiện trên người mẫu.', {
-    id: z.string().optional(), kind: Art.kind.optional(), svg: Art.svg.optional(), colors: Art.colors, covers: Art.covers,
+  look('preview_my_part', 'Xem hình một món trong Món của tôi (chỉ ghi id), hoặc vẽ thử món mới (kind và svg) mà không lưu. Món mặc được thì hiện trên người mẫu; áo hiện trên ba dáng người.', {
+    id: z.string().optional(), kind: Art.kind.optional(), svg: Art.svg.optional(), colors: Art.colors, covers: Art.covers, back: Art.back, sleeve: Art.sleeve, lower: Art.lower,
   }, true, async (args) => ({ about: { saved: false }, picture: Buffer.from((await post('/api/parts/preview', args)).image, 'base64') }))
   look('add_my_part', 'Cất một món tự vẽ vào Món của tôi để dùng lại ở mọi nhân vật, nền, đạo cụ. Vẽ thử bằng preview_my_part tới khi vừa ý rồi mới cất. Chủ kênh duyệt xong thì mới dùng được.', {
     name: z.string().describe('Tên tiếng Việt, ngắn'), words: z.array(z.string()).optional().describe('Từ khóa Việt và Anh, để app tự chọn món khi mô tả nói tới'), ...Art,

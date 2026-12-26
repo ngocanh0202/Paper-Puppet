@@ -1,15 +1,15 @@
 import { useMemo, useRef, useState, type PointerEvent } from 'react'
-import { MANNEQUIN } from '../../shared/paper/look.ts'
+import { modelFor } from '../../shared/paper/look.ts'
 import { MAX_OWN_SHEETS, OWN_KINDS, type OwnKind } from '../../shared/paper/own.ts'
 import { COLORS } from '../../shared/paper/paint.ts'
 import { personSvg } from '../../shared/paper/person.ts'
 import { addPiece, sheetsOf, type Piece, type Point } from './pieces.ts'
 import { picture } from './picture.ts'
 
-const MIDDLE: Record<OwnKind, number> = { hat: 420, mark: 420, over: 420, back: 420, hold: 0, thing: 400 }
+const MIDDLE: Record<OwnKind, number> = { hair: 420, outfit: 420, hat: 420, mark: 420, over: 420, back: 420, hold: 0, thing: 400 }
 
-/** Bảng cắt giấy: rê chuột một vòng là được một mảnh giấy. */
-export function Pad({ kind, colors, pieces, onPieces }: { kind: OwnKind; colors: [string, string]; pieces: Piece[]; onPieces: (all: Piece[]) => void }) {
+/** Bảng cắt giấy: rê chuột một vòng là được một mảnh giấy. Tóc có hai lớp: `layer` là lớp đang vẽ, `other` là hình của lớp kia, chỉ để nhìn. */
+export function Pad({ kind, colors, pieces, layer = 'front', other = [], onPieces }: { kind: OwnKind; colors: [string, string]; pieces: Piece[]; layer?: 'front' | 'back'; other?: Piece[]; onPieces: (all: Piece[]) => void }) {
   const [tool, setTool] = useState<Piece['tool']>('cut')
   const [ink, setInk] = useState('main')
   const [mirror, setMirror] = useState(false)
@@ -21,7 +21,7 @@ export function Pad({ kind, colors, pieces, onPieces }: { kind: OwnKind; colors:
   const { paper, look } = OWN_KINDS[kind]
   const worn = kind !== 'hold' && kind !== 'thing'
   const view = worn ? look : paper
-  const model = useMemo(() => picture(personSvg(MANNEQUIN, 500, 731, 'tinh-bo', 'closed', 0.2)), [])
+  const model = useMemo(() => picture(personSvg(modelFor(kind), 500, 731, 'tinh-bo', 'closed', 0.2)), [kind])
   const real = (c: string) => (c === 'main' ? colors[0] : c === 'trim' ? colors[1] : c)
   const at = (e: PointerEvent): Point => {
     const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(board.current!.getScreenCTM()!.inverse())
@@ -32,6 +32,9 @@ export function Pad({ kind, colors, pieces, onPieces }: { kind: OwnKind; colors:
     setPath([])
   }
   const drawn = path.length ? addPiece(pieces, { tool, color: ink, points: path, mirror: mirror ? MIDDLE[kind] : undefined }) : pieces
+  // Đang vẽ lớp sau đầu thì hình nằm dưới người mẫu, như lúc lên giấy.
+  const [under, over] = layer === 'back' ? [drawn, other] : [other, drawn]
+  const paint = (all: Piece[]) => all.map((s, i) => <path key={i} d={s.d} fill={s.tool === 'cut' ? real(s.color) : 'none'} stroke={s.tool === 'pen' ? real(s.color) : 'none'} strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />)
   const full = tool === 'cut' && sheetsOf(pieces) >= MAX_OWN_SHEETS
   return (
     <div className="pad">
@@ -39,9 +42,10 @@ export function Pad({ kind, colors, pieces, onPieces }: { kind: OwnKind; colors:
         onPointerDown={(e) => { if (e.button !== 0 || full) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setPath([at(e)]) }}
         onPointerMove={(e) => { if (points.current.length) setPath([...points.current, at(e)]) }}
         onPointerUp={finish} onPointerCancel={() => setPath([])}>
+        {paint(under)}
         {worn && <image href={model} x={paper.x} y={paper.y} width={paper.w} height={paper.h} opacity="0.55" />}
         {kind === 'hold' && <circle className="pad-grip" r="36" />}
-        {drawn.map((s, i) => <path key={i} d={s.d} fill={s.tool === 'cut' ? real(s.color) : 'none'} stroke={s.tool === 'pen' ? real(s.color) : 'none'} strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />)}
+        {paint(over)}
       </svg>
       <div className="pad-tools">
         <div className="line" role="group" aria-label="Dụng cụ">
@@ -62,7 +66,8 @@ export function Pad({ kind, colors, pieces, onPieces }: { kind: OwnKind; colors:
         </div>
         <p className="dim">{full ? `Đã đủ ${MAX_OWN_SHEETS} mảnh giấy. Vẫn vẽ thêm nét lên mảnh cuối được.`
           : kind === 'hold' ? 'Rê chuột một vòng để cắt một mảnh. Vòng tròn mờ là chỗ bàn tay nắm.'
-            : worn ? 'Rê chuột một vòng để cắt một mảnh, ngay trên người mẫu. Mảnh cắt sau nằm trên.' : 'Rê chuột một vòng để cắt một mảnh. Mảnh cắt sau nằm trên, đáy hình là chỗ chạm đất.'}</p>
+            : kind === 'outfit' ? 'Vẽ cổ áo, hoa văn, đai, tà. App tự lót vải màu chính, tự vẽ tay áo và nới cho từng dáng người.'
+              : worn ? 'Rê chuột một vòng để cắt một mảnh, ngay trên người mẫu. Mảnh cắt sau nằm trên.' : 'Rê chuột một vòng để cắt một mảnh. Mảnh cắt sau nằm trên, đáy hình là chỗ chạm đất.'}</p>
       </div>
     </div>
   )

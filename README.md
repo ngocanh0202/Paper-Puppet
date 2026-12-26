@@ -70,7 +70,10 @@ Bộ khung thiếu món nào thì thêm món đó, rồi dùng lại cho mọi n
 - **Nhờ agent:** *vẽ cho tôi cái mũ da sói rồi cất vào Món của tôi*. Món agent vẽ nằm chờ, bạn bấm *Duyệt* rồi mới dùng được.
 - **Cất món AI đã vẽ:** mở *Sửa từng món* ở một phương án, bấm *Cất ... AI vẽ vào Món của tôi*.
 
-Món đã duyệt nằm đầu danh sách ở mỗi ô chọn. App cũng tự lấy món khi mô tả nhân vật, nền hoặc đạo cụ có tên hay từ khóa của nó. Bỏ món khỏi kho thì hình đã vẽ vẫn còn nguyên và sửa tiếp được. Có sáu loại: mũ khăn, đồ đeo mặt, mặc thêm, đồ sau lưng, đồ cầm tay, và đồ vật.
+Món đã duyệt nằm đầu danh sách ở mỗi ô chọn. App cũng tự lấy món khi mô tả nhân vật, nền hoặc đạo cụ có tên hay từ khóa của nó. Bỏ món khỏi kho thì hình đã vẽ vẫn còn nguyên và sửa tiếp được. Có tám loại: tóc, áo, mũ khăn, đồ đeo mặt, mặc thêm, đồ sau lưng, đồ cầm tay, và đồ vật.
+
+- **Áo:** chỉ cần vẽ cổ áo, hoa văn, đai, tà. App lót vải, vẽ tay áo theo kiểu bạn chọn (gọn, rộng, ngắn, không tay) và nới áo cho từng dáng người. Hình xem thử mặc lên ba dáng để bạn thấy trước.
+- **Tóc:** vẽ trên đầu trọc, có *lớp trước mặt* và *lớp sau đầu* cho tóc xõa hay đuôi tóc. Đội mũ kín thì lớp trước tự ẩn.
 
 ### Làm nháp rồi đổi sang ComfyUI
 

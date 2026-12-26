@@ -8,7 +8,7 @@ export const CX = 420
 type Art = (c: string, d: string, w: number) => string
 const mirror = (s: string) => s + `<g transform="translate(840 0) scale(-1 1)">${s}</g>`
 /** Kéo hình vẽ cho đầu rộng 178 thành vừa với đầu này. */
-const fitW = (w: number, s: string) => `<g transform="translate(${CX} 0) scale(${((w + 2) / 178).toFixed(3)} 1) translate(${-CX} 0)">${s}</g>`
+export const fitW = (w: number, s: string) => `<g transform="translate(${CX} 0) scale(${((w + 2) / 178).toFixed(3)} 1) translate(${-CX} 0)">${s}</g>`
 
 export interface HeadShape extends Part { w: number; draw: (skin: string) => string }
 export const HEADS: Record<string, HeadShape> = {
@@ -96,7 +96,7 @@ export const MARKS: Record<string, Part & { under?: (skin: string) => string; ov
 export interface Hair extends Part { up?: true; back?: Art; front?: Art; side?: Art }
 const CAP = 'M242 372 Q232 214 420 206 Q610 214 598 372 Q566 296 420 290 Q276 296 242 372 Z'
 const cap: Art = (c, _, w) => fitW(w, p(CAP, c))
-const sideburns: Art = (c, _, w) => fitW(w, p('M242 366 Q238 316 286 300 L286 400 Q256 408 242 366 Z M598 366 Q602 316 554 300 L554 400 Q584 408 598 366 Z', c, 0))
+export const sideburns: Art = (c, _, w) => fitW(w, p('M242 366 Q238 316 286 300 L286 400 Q256 408 242 366 Z M598 366 Q602 316 554 300 L554 400 Q584 408 598 366 Z', c, 0))
 export const HAIR: Record<string, Hair> = {
   troc: { name: 'Trọc', words: 'trọc|bald|shaved|monk|nha su|su thay' },
   'bui-cao': { name: 'Búi cao', words: 'bui cao|topknot|top knot|samurai|vietnamese', up: true, back: (c, d) => p('M388 236 Q346 112 424 102 Q502 112 460 236 Z', c) + r(380, 190, 80, 30, d, 6), front: cap, side: sideburns },

@@ -16,7 +16,7 @@ export const BUILDS: Record<string, Build> = {
 }
 
 type Draw = (m: Build, c: string, d: string) => string
-const torso = (m: Build, grow = 0) => {
+export const torso = (m: Build, grow = 0) => {
   const s = m.sh + grow
   const w = m.w + grow
   const b = m.belly ?? 0

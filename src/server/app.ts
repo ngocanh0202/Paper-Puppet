@@ -36,7 +36,7 @@ const Rev = z.number().int()
 const Note = z.string().optional()
 const Recipe = z.record(z.string(), z.unknown()).optional()
 const Seed = z.number().int().min(0).max(1e9).optional()
-const PartDraft = OwnPartSchema.pick({ kind: true, svg: true, covers: true }).extend({ colors: OwnPartSchema.shape.colors.optional() })
+const PartDraft = OwnPartSchema.pick({ kind: true, svg: true, covers: true, back: true, sleeve: true, lower: true }).extend({ colors: OwnPartSchema.shape.colors.optional() })
 const Bodies = {
   paper: z.object({ recipe: Recipe, seed: Seed, from: z.string().optional() }),
   preview: z.object({ kind: z.enum(['person', 'scene', 'prop']), about: z.string().optional(), recipe: Recipe, seed: Seed, mood: z.string().optional(), mouth: z.enum(['closed', 'open']).optional() }),
