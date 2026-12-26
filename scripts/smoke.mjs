@@ -49,6 +49,17 @@ try {
     return content[0].text
   }
   const json = async (name, args) => JSON.parse(await call(name, args))
+  // Server chép bộ tiếng ở phía sau, nên chờ một lúc.
+  let sounds = []
+  for (let i = 0; i < 60 && sounds.length < 41; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 1000))
+    sounds = (await json('list_sounds')).sounds
+  }
+  if (sounds.length < 41) throw new Error(`Kho chỉ có ${sounds.length} tiếng`)
+  await call('add_sound', { path: join(server, 'assets', 'sounds', 'boing.ogg'), name: 'Tiếng tự thêm', description: 'Tiếng thử của bước kiểm tra', kind: 'comic', source: 'smoke', license: 'CC0' })
+  const added = (await json('list_sounds', { text: 'tieng tu them' })).sounds
+  if (added.length !== 1) throw new Error('Thêm tiếng vào kho không được')
+  ok(`kho có sẵn ${sounds.length} tiếng, thêm tiếng mới được`)
   const guide = await call('read_guide', { topic: 'script' })
   const [research, stage, board] = [...guide.matchAll(/```json\r?\n([\s\S]*?)```/g)].map((m) => m[1])
   ok('đọc được hướng dẫn viết kịch bản')

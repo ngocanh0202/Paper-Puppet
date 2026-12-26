@@ -96,7 +96,7 @@ Làm được cả khi chưa vẽ hình: chỗ thiếu có khung thế chỗ.
 3. **Tự chỉnh:** bấm vào hình để dời, kéo góc để phóng, kéo núm trên để xoay. Ở hàng dưới, kéo khối để đổi thời điểm, kéo mép để đổi độ dài.
    `S` cắt đôi, `Delete` xóa, `Ctrl+D` nhân bản, `Ctrl+Z` hoàn tác; bấm chuột phải lên khối cũng có các việc này. Chỗ bạn đã chỉnh có dấu *Đã chỉnh*: agent không đổi được, và thu lại giọng cũng không làm mất.
 4. **Khung dọc:** chọn một short ở đầu trang. Dời hình lúc này chỉ đổi khung dọc, video dài giữ nguyên.
-5. **Nhạc và tiếng động:** kho nằm ở tab **Kho**, phần *Âm thanh*. Kéo file vào đó để thêm, ghi tên, nguồn, giấy phép và **mô tả**: nghe thấy gì, hợp lúc nào. AI không nghe được nên nó chọn tiếng theo mô tả.
+5. **Nhạc và tiếng động:** kho nằm ở tab **Kho**, phần *Âm thanh*. Kéo file vào đó để thêm, ghi tên, nguồn, giấy phép và **mô tả**: nghe thấy gì, hợp lúc nào. AI không nghe được nên nó chọn tiếng theo mô tả. App có sẵn 41 tiếng CC0 (bước chân, quân đội, kiếm, sấm, mưa, sóng, tiếng gây cười…), dùng được cho video kiếm tiền.
    - Agent đặt tiếng ngay khi chia cảnh. Bạn đổi ở bước *Cảnh* → *Sửa cảnh* → *+ Tiếng động*. Dựng video thì tiếng tự vào đúng câu, nhỏ hơn giọng.
    - Muốn chỉnh kỹ hơn thì kéo, đổi độ to hay xóa khối tiếng trong *Dựng video*. Dựng lại không đụng tới chỗ bạn đã chỉnh.
 6. **Xuất video:** *Xuất nháp* lúc nào cũng được. *Xuất thật* cần đủ hình đã duyệt. Xong thì bấm *Mở thư mục* để lấy file.

@@ -113,6 +113,7 @@ test('chép bộ tiếng bị ngắt giữa chừng: lần sau chép tiếp; m�
 test('bộ tiếng đi kèm app: file nào cũng có, chỉ CC0, đủ mô tả và nguồn', async () => {
   const folder = new URL('../assets/sounds/', import.meta.url)
   const pack = PackSchema.parse(JSON.parse(await readFile(new URL('pack.json', folder), 'utf8')))
+  expect(pack.length).toBeGreaterThanOrEqual(41)
   expect(new Set(pack.map((p) => p.slug)).size).toBe(pack.length)
   for (const p of pack) {
     expect(p.license, p.slug).toBe('CC0')
