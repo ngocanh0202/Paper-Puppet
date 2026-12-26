@@ -137,20 +137,23 @@ function outline(name: string, get: (key: string) => string | undefined): string
 
 /** Uốn hình đã qua `cleanArt`: từng điểm được dời riêng, nên bóng, viền giấy và bề dày nét không bị kéo méo. */
 export function warpArt(clean: string, move: (x: number, y: number) => Point): string {
-  const nested: Matrix[] = [PLAIN]
+  // Bề dày nét được ghi thẳng vào từng hình, vì mỗi hình có thể phóng khác thẻ ngoài.
+  const nested: { m: Matrix; width: number; inked: boolean }[] = [{ m: PLAIN, width: 1, inked: false }]
   return clean.replace(/<(\/?)(\w+)([^>]*?)(\/?)>/g, (_, closing: string, name: string, attributes: string) => {
     if (closing) { nested.pop(); return `</${name}>` }
+    const outer = nested.at(-1)!
     const all = new Map([...attributes.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1]!, m[2]!]))
-    const m = times(nested.at(-1)!, transformOf(all.get('transform') ?? ''))
-    const width = all.get('stroke-width')
-    const keep = (keys: string[]) => keys.map((key) => (all.has(key) ? ` ${key}="${key === 'stroke-width' ? n(Number(width) * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))) : all.get(key)}"` : '')).join('')
+    const m = times(outer.m, transformOf(all.get('transform') ?? ''))
+    const width = Number(all.get('stroke-width') ?? outer.width)
+    const inked = outer.inked || all.has('stroke')
+    const keep = (keys: string[]) => keys.map((key) => (all.has(key) ? ` ${key}="${all.get(key)}"` : '')).join('')
     if (name === 'g') {
-      nested.push(m)
-      return `<g${keep(['filter', 'stroke-linecap', 'stroke-linejoin', 'fill', 'stroke', 'stroke-width', 'opacity'])}>`
+      nested.push({ m, width, inked })
+      return `<g${keep(['filter', 'stroke-linecap', 'stroke-linejoin', 'fill', 'stroke', 'opacity'])}>`
     }
     const d = trace(outline(name, (key) => all.get(key)), (p) => apply(m, p)).map(({ points, closed }) =>
       points.map((p, i) => { const [x, y] = move(...apply(m, p)); return `${i ? 'L' : 'M'}${n(x)} ${n(y)}` }).join('') + (closed ? 'Z' : '')).join('')
-    return d ? `<path d="${d}"${keep(['fill', 'stroke', 'stroke-width', 'opacity'])}/>` : ''
+    return d ? `<path d="${d}"${keep(['fill', 'stroke', 'opacity'])}${inked ? ` stroke-width="${n(width * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])))}"` : ''}/>` : ''
   })
 }
 

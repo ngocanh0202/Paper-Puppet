@@ -3,7 +3,7 @@ import { modelFor } from '../../shared/paper/look.ts'
 import { MAX_OWN_SHEETS, OWN_KINDS, type OwnKind } from '../../shared/paper/own.ts'
 import { COLORS } from '../../shared/paper/paint.ts'
 import { personSvg } from '../../shared/paper/person.ts'
-import { addPiece, sheetsOf, type Piece, type Point } from './pieces.ts'
+import { addPiece, roomFor, type Piece, type Point } from './pieces.ts'
 import { picture } from './picture.ts'
 
 const MIDDLE: Record<OwnKind, number> = { hair: 420, outfit: 420, hat: 420, mark: 420, over: 420, back: 420, hold: 0, thing: 400 }
@@ -35,7 +35,8 @@ export function Pad({ kind, colors, pieces, layer = 'front', other = [], onPiece
   // Đang vẽ lớp sau đầu thì hình nằm dưới người mẫu, như lúc lên giấy.
   const [under, over] = layer === 'back' ? [drawn, other] : [other, drawn]
   const paint = (all: Piece[]) => all.map((s, i) => <path key={i} d={s.d} fill={s.tool === 'cut' ? real(s.color) : 'none'} stroke={s.tool === 'pen' ? real(s.color) : 'none'} strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />)
-  const full = tool === 'cut' && sheetsOf(pieces) >= MAX_OWN_SHEETS
+  const room = roomFor(pieces, other)
+  const full = !room[tool]
   return (
     <div className="pad">
       <svg ref={board} className="pad-board" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} role="img" aria-label="Bảng cắt giấy"
@@ -64,7 +65,8 @@ export function Pad({ kind, colors, pieces, layer = 'front', other = [], onPiece
           <button type="button" disabled={!pieces.length} onClick={() => onPieces(pieces.slice(0, -1))}>Bỏ nét cuối</button>
           <button type="button" disabled={!pieces.length} onClick={() => onPieces([])}>Xóa hết</button>
         </div>
-        <p className="dim">{full ? `Đã đủ ${MAX_OWN_SHEETS} mảnh giấy. Vẫn vẽ thêm nét lên mảnh cuối được.`
+        <p className="dim">{full && room.pen ? `Đã đủ ${MAX_OWN_SHEETS} mảnh giấy${other.length ? ', tính cả lớp kia' : ''}. Vẫn vẽ thêm nét lên mảnh cuối được.`
+          : full ? (pieces.length ? 'Bản vẽ đã đầy. Cất được rồi, hoặc bỏ bớt nét cuối để vẽ tiếp.' : `Lớp kia đã dùng đủ ${MAX_OWN_SHEETS} mảnh giấy. Bỏ bớt ở đó để vẽ lớp này.`)
           : kind === 'hold' ? 'Rê chuột một vòng để cắt một mảnh. Vòng tròn mờ là chỗ bàn tay nắm.'
             : kind === 'outfit' ? 'Vẽ cổ áo, hoa văn, đai, tà. App tự lót vải màu chính, tự vẽ tay áo và nới cho từng dáng người.'
               : worn ? 'Rê chuột một vòng để cắt một mảnh, ngay trên người mẫu. Mảnh cắt sau nằm trên.' : 'Rê chuột một vòng để cắt một mảnh. Mảnh cắt sau nằm trên, đáy hình là chỗ chạm đất.'}</p>

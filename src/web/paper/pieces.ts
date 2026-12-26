@@ -1,10 +1,15 @@
+import { MAX_SHAPES, MAX_TEXT } from '../../shared/paper/art.ts'
+import { MAX_OWN_SHEETS } from '../../shared/paper/own.ts'
+
 export type Point = [x: number, y: number]
 /** Một lần rê chuột: `cut` là mảnh giấy, `pen` là nét vẽ lên mảnh vừa cắt. */
 export interface Piece { tool: 'cut' | 'pen'; color: string; d: string }
 interface Stroke { tool: Piece['tool']; color: string; points: Point[]; mirror?: number }
 
 const MIN_SIZE = 14
-const MAX_POINTS = 90
+const MAX_POINTS = 60
+/** Chừa chỗ cho một nét đối xứng dài nhất, và cho mã màu thay vào chữ main, trim. */
+const SPARE_TEXT = 4000
 
 /** Bỏ bớt điểm sát nhau cho nét gọn và mềm. */
 function thin(points: Point[]): Point[] {
@@ -16,13 +21,24 @@ function thin(points: Point[]): Point[] {
   if (kept.at(-1) !== last && Math.hypot(last[0] - kept.at(-1)![0], last[1] - kept.at(-1)![1]) > 3) kept.push(last)
   return kept
 }
-const mid = (a: Point, b: Point) => `${Math.round((a[0] + b[0]) / 2)} ${Math.round((a[1] + b[1]) / 2)}`
+const mid = (a: Point, b: Point): Point => [Math.round((a[0] + b[0]) / 2), Math.round((a[1] + b[1]) / 2)]
+const pair = (x: number, y: number) => `${x}${y < 0 ? '' : ' '}${y}`
+/** Nét cong nối tiếp, ghi theo khoảng cách từ điểm trước cho ngắn. */
+function curves(from: Point, steps: [bend: Point, to: Point][]): string {
+  let [x, y] = from
+  return steps.map(([bend, to]) => {
+    const step = `q${pair(bend[0] - x, bend[1] - y)} ${pair(to[0] - x, to[1] - y)}`
+    ;[x, y] = to
+    return step
+  }).join('')
+}
 /** Đường cong đi giữa các điểm, nên tay run cũng ra nét mềm. */
 function closed(points: Point[]): string {
   const next = (i: number) => points[(i + 1) % points.length]!
-  return `M${mid(points[0]!, next(0))} ${points.slice(1).map((p, i) => `Q${p[0]} ${p[1]} ${mid(p, next(i + 1))}`).join(' ')} Q${points[0]![0]} ${points[0]![1]} ${mid(points[0]!, next(0))} Z`
+  const start = mid(points[0]!, next(0))
+  return `M${pair(...start)}${curves(start, [...points.slice(1).map((p, i): [Point, Point] => [p, mid(p, next(i + 1))]), [points[0]!, start]])}Z`
 }
-const open = (points: Point[]) => `M${points[0]!.join(' ')} ${points.slice(1, -1).map((p, i) => `Q${p[0]} ${p[1]} ${mid(p, points[i + 2]!)}`).join(' ')} L${points.at(-1)!.join(' ')}`
+const open = (points: Point[]) => `M${pair(...points[0]!)}${curves(points[0]!, points.slice(1, -1).map((p, i) => [p, mid(p, points[i + 2]!)]))}L${pair(...points.at(-1)!)}`
 
 export function addPiece(pieces: Piece[], { tool, color, points, mirror }: Stroke): Piece[] {
   const kept = thin(points)
@@ -45,3 +61,10 @@ function sheets(pieces: Piece[]): Piece[][] {
 export const sheetsOf = (pieces: Piece[]) => sheets(pieces).length
 /** Bản vẽ gửi cho server: mỗi mảnh giấy là một `<g>`. */
 export const artOf = (pieces: Piece[]) => sheets(pieces).map((sheet) => `<g>${sheet.map(({ tool, color, d }) => (tool === 'cut' ? `<path d="${d}" fill="${color}"/>` : `<path d="${d}" fill="none" stroke="${color}" stroke-width="12"/>`)).join('')}</g>`).join('')
+
+/** Còn cắt thêm mảnh, còn vẽ thêm nét được không. `other` là lớp kia của tóc: hai lớp chung số tờ giấy, còn độ dài thì tính riêng. */
+export function roomFor(pieces: Piece[], other: Piece[]): { cut: boolean; pen: boolean } {
+  const ink = pieces.length <= MAX_SHAPES - 2 && artOf(pieces).length <= MAX_TEXT - SPARE_TEXT
+  const cut = ink && sheetsOf(pieces) + sheetsOf(other) < MAX_OWN_SHEETS
+  return { cut, pen: pieces.length ? ink : cut }
+}

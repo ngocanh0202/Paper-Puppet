@@ -112,14 +112,14 @@ export function personLayers(recipe: PersonRecipe): PersonLayers {
   const q = mendPerson(recipe)
   const m = BUILDS[q.build]!
   const head = HEADS[q.head]!
-  // Món của tôi thay cho món có sẵn ở đúng trường đó, và vẽ ở cùng chỗ.
+  // Món của tôi thay cho món có sẵn ở đúng trường đó, và vẽ ở cùng chỗ. Tóc, đồ mặc ngoài và sau lưng không có ô màu phụ riêng nên giữ màu phụ của món.
   const mine = (part: PersonPart, main?: string, trim?: string) => { const art = ownOf(q.own, q[part]); return art && { covers: art.covers, art: ownArt(art, main ?? art.colors[0], trim ?? art.colors[1]) } }
-  const [ownHat, ownMark, ownOver, backItem] = [mine('hat', q.hatColor, q.hatTrim), mine('mark'), mine('over', q.overColor, q.outfitTrim), mine('back', q.backColor, q.outfitTrim)]
+  const [ownHat, ownMark, ownOver, backItem] = [mine('hat', q.hatColor, q.hatTrim), mine('mark'), mine('over', q.overColor), mine('back', q.backColor)]
   const hat = ownHat ? { ...HATS.khong!, covers: ownHat.covers, draw: () => ownHat.art } : HATS[q.hat]!
   const hairArt = ownOf(q.own, q.hair)
   const layer = (art: string) => (art ? fitW(head.w, art) : '')
   const hair = hairArt ? { back: undefined, up: undefined, front: undefined, side: hat.covers ? sideburns : undefined } : HAIR[q.hair]!
-  const [hairFront, hairBack] = hairArt ? [layer(ownArt(hairArt, q.hairColor, q.hatTrim)), layer(ownBack(hairArt, q.hairColor, q.hatTrim))] : ['', '']
+  const [hairFront, hairBack] = hairArt ? [layer(ownArt(hairArt, q.hairColor, hairArt.colors[1])), layer(ownBack(hairArt, q.hairColor, hairArt.colors[1]))] : ['', '']
   const outfitArt = ownOf(q.own, q.outfit)
   const outfit = outfitArt ? {
     sleeve: outfitArt.sleeve ?? 'gon' as const,

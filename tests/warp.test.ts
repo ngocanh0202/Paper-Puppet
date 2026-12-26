@@ -43,3 +43,10 @@ test('áo nới theo từng dáng: vai chạm vai, eo chạm eo, gấu chạm g�
     for (const y of [560, 590, 700, 800, 900, 1070]) for (let x = 420; x < 700; x += 10) expect(fit(x + 10, y)[0], `${id} ${x} ${y}`).toBeGreaterThan(fit(x, y)[0])
   }
 })
+
+test('bề dày nét thừa hưởng từ thẻ ngoài, hoặc không ghi, cũng phóng theo hình', () => {
+  const widths = (svg: string) => [...warpArt(cleanArt(svg, { w: 840, h: 1200 }), same).matchAll(/<path[^>]* stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]))
+  expect(widths('<svg viewBox="0 0 84 120"><path d="M10 10 L50 50" fill="none" stroke="red"/></svg>')).toEqual([10])
+  expect(widths('<g stroke="red" stroke-width="4"><path transform="scale(5)" d="M1 1 L50 50"/><path d="M1 1 L50 50"/></g>')).toEqual([20, 4])
+  expect(widths('<path d="M1 1 L50 50 L9 9 Z" fill="red"/>')).toEqual([])
+})

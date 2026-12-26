@@ -84,7 +84,12 @@ export function checkOwn(art: Pick<OwnArt, 'kind' | 'svg' | 'colors' | 'back' | 
   }
   const drawn = ownArt(art, ...art.colors) + ownBack(art, ...art.colors)
   if (!drawn) throw new ArtError(`Món chưa có hình nào. Vẽ vào svg${art.kind === 'hair' ? ', hoặc back nếu chỉ có lớp sau đầu' : ''}`)
-  if (countSheets(drawn) > MAX_OWN_SHEETS) throw new ArtError(`Mỗi món có tối đa ${MAX_OWN_SHEETS} tờ giấy. Gom các hình cùng lớp vào một <g>`)
+  const sheets = countSheets(drawn)
+  if (sheets > MAX_OWN_SHEETS) throw new ArtError(`Mỗi món có tối đa ${MAX_OWN_SHEETS} tờ giấy, món này có ${sheets}. Gom các hình cùng lớp vào một <g>, hoặc nhờ AI gom giúp`)
+}
+/** Vì sao hình này chưa thành món dùng lại được; chuỗi rỗng là được. */
+export function whyNotKeep(kind: OwnKind, svg: string): string {
+  try { checkOwn({ kind, svg, colors: OWN_COLORS }); return '' } catch (error) { return (error as Error).message }
 }
 
 /** Chỉ phần cần để vẽ, bỏ từ khóa và trạng thái. */

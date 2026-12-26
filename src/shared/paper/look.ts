@@ -1,7 +1,8 @@
 import { svg } from './paint.ts'
-import { OWN_KINDS, type OwnArt, type OwnKind } from './own.ts'
+import { OWN_COLORS, OWN_KINDS, ownArt, type Box, type OwnArt, type OwnKind } from './own.ts'
 import { personLayers, randomPerson, readPerson, type PersonPart, type PersonRecipe } from './person.ts'
 import { propSvg } from './prop.ts'
+import { warpArt } from './warp.ts'
 
 const FIELD: Record<Exclude<OwnKind, 'thing'>, PersonPart> = { hair: 'hair', outfit: 'outfit', hat: 'hat', mark: 'mark', over: 'over', back: 'back', hold: 'holdRight' }
 /** Người mẫu cỡ thường, mặc đơn giản, để thử món. */
@@ -15,6 +16,21 @@ export const modelFor = (kind: OwnKind) => readPerson(kind === 'hair' ? { hair: 
 /** Áo thì mặc thử lên ba dáng khác hẳn nhau, vì app phải nới nó. */
 const FITTING = ['thuong', 'map', 'tre-em']
 const APART = 640
+
+/** Viền giấy thò ra ngoài hình chừng này. */
+const EDGE = 5
+/** Khung bao ước lượng để xem ngay lúc đang vẽ; lúc cất thì máy chủ đo lại từ hình thật. */
+export function roughBox({ kind, svg: art }: Pick<OwnArt, 'kind' | 'svg'>): Box {
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const [, d, rest] of warpArt(ownArt({ kind, svg: art }, ...OWN_COLORS), (x, y) => [x, y]).matchAll(/<path d="([^"]*)"([^>]*)/g)) {
+    const pad = EDGE + Number(/stroke-width="([\d.]+)"/.exec(rest!)?.[1] ?? 0) / 2
+    for (const [, x, y] of d!.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)) {
+      left = Math.min(left, Number(x) - pad); right = Math.max(right, Number(x) + pad)
+      top = Math.min(top, Number(y) - pad); bottom = Math.max(bottom, Number(y) + pad)
+    }
+  }
+  return right < left ? [0, 0, 800, 800] : [left, top, right - left, bottom - top]
+}
 
 /** Hình một món để xem và duyệt: mặc thử lên người mẫu, đồ vật thì đứng riêng. */
 export function partLook(art: OwnArt, width: number, grain?: number): string {

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import sharp from 'sharp'
 import { paperCatalog } from '../src/shared/paper/catalog.ts'
-import { partLook } from '../src/shared/paper/look.ts'
-import type { Owns } from '../src/shared/paper/own.ts'
+import { partLook, roughBox } from '../src/shared/paper/look.ts'
+import { keepPart } from '../src/web/paper/keep.ts'
+import { whyNotKeep, type Owns } from '../src/shared/paper/own.ts'
 import { mendPerson, personSvg, randomPerson, readPerson, suggestPerson } from '../src/shared/paper/person.ts'
 import { propSvg, readProp, suggestProp } from '../src/shared/paper/prop.ts'
 import { readScene, sceneSvg, suggestScene } from '../src/shared/paper/scene.ts'
@@ -187,4 +188,40 @@ test('API: agent thêm và xem thử được, duyệt sửa bỏ là việc c�
   expect((await post('/api/parts/my-mu-soi/review', { rev: 1, status: 'approved' })).statusCode).toBe(200)
   expect((await app.inject({ url: '/api/paper/parts', headers: { host: '127.0.0.1' } })).json().person.parts.hat.options['my-mu-soi']).toBe('Mũ sói')
   await app.close()
+})
+
+test('màu phụ của tóc, áo choàng và đồ sau lưng là màu đã chọn cho món, không lấy theo mũ hay áo', async () => {
+  const at = { hair: 260, over: 750, back: 700 } as const
+  for (const [kind, y] of Object.entries(at)) {
+    const { part } = await kit.parts.add({ kind: kind as 'hair', name: `Món ${kind}`, svg: `<circle cx="420" cy="${y}" r="77" fill="trim"/>`, colors: ['#4b4f5c', '#13579b'] })
+    expect(partLook(part, 200), kind).toContain('r="77" fill="#13579b"')
+  }
+})
+
+test('đồ vật nhỏ: trang ước lượng khung gần bằng máy chủ đo, viền giấy không phình theo khi phóng', async () => {
+  for (const svg of [DRUM, '<path d="M370 660 h60 v80 h-60 Z" fill="main"/>', '<g transform="translate(100 50) scale(2)"><path d="M50 50 L120 90" fill="none" stroke="red" stroke-width="12"/></g>']) {
+    const { part } = await kit.parts.add({ kind: 'thing', name: `Vật ${svg.length}`, svg })
+    const rough = roughBox({ kind: 'thing', svg })
+    part.box.forEach((v, i) => expect(Math.abs(v - rough[i]!), `${svg} ${i}`).toBeLessThan(8))
+    expect(partLook(part, 200)).toMatch(/<g filter="url\(#own\)"><g[^>]* transform="translate[^"]*scale/)
+    expect(partLook(part, 200)).not.toMatch(/scale\([^)]*\)"><g transform="[^"]*"><g filter/)
+  }
+})
+
+test('hình AI vẽ quá nhiều tờ thì nói trước là chưa cất được, thay vì để bấm rồi mới báo lỗi', () => {
+  const many = '<circle cx="420" cy="300" r="50" fill="red"/>'.repeat(14)
+  expect(whyNotKeep('hat', many)).toMatch(/12 tờ.*14.*AI/)
+  expect(whyNotKeep('hat', HAT)).toBe('')
+})
+
+test('tự cất một món trong lúc kho đang bị thay đổi vẫn duyệt xong', async () => {
+  let busy = true
+  const api = {
+    addPart: (p: typeof hat) => kit.parts.add(p),
+    parts: async () => { const seen = await kit.parts.view(); if (busy) { busy = false; await kit.parts.add(drum) } return seen },
+    reviewPart: (id: string, status: 'approved', rev: number) => kit.parts.review(id, status, rev),
+  }
+  const all = await keepPart(hat, api)
+  expect(all.parts.find((p) => p.name === 'Mũ sói')!.status).toBe('approved')
+  expect(all.parts.find((p) => p.name === 'Trống đồng')!.status).toBe('pending')
 })

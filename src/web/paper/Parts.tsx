@@ -1,11 +1,12 @@
 import { useDeferredValue, useMemo, useState } from 'react'
-import { partLook } from '../../shared/paper/look.ts'
+import { partLook, roughBox } from '../../shared/paper/look.ts'
 import { LOWERS } from '../../shared/paper/body.ts'
-import { OWN_COLORS, OWN_KINDS, SLEEVES, type OwnArt, type OwnKind, type OwnPart, type OwnPartsView } from '../../shared/paper/own.ts'
+import { OWN_COLORS, OWN_KINDS, SLEEVES, whyNotKeep, type OwnArt, type OwnKind, type OwnPart, type OwnPartsView } from '../../shared/paper/own.ts'
 import { toHex } from '../../shared/paper/paint.ts'
 import type { Act } from '../App.tsx'
 import { api } from '../api.ts'
 import { useLive } from '../useLive.ts'
+import { keepPart } from './keep.ts'
 import { Pad } from './Pad.tsx'
 import { SOFT, picture } from './picture.ts'
 import { artOf, type Piece } from './pieces.ts'
@@ -16,16 +17,10 @@ const STATUS = { pending: 'Chờ duyệt', approved: 'Đang dùng', rejected: '�
 const ORDER = { pending: 0, approved: 1, rejected: 2 }
 const split = (text: string) => text.split(',').map((w) => w.trim()).filter(Boolean)
 
-/** Chủ kênh tự bấm cất thì coi như đã duyệt. */
-export async function keepPart(part: Parameters<typeof api.addPart>[0]): Promise<OwnPartsView> {
-  const { part: made } = await api.addPart(part)
-  return api.reviewPart(made.id, 'approved', (await api.parts()).rev)
-}
-
-function Look({ art }: { art: OwnArt }) {
+function Look({ art }: { art: Omit<OwnArt, 'box'> & { box?: OwnArt['box'] } }) {
   const { kind, svg, colors, box, covers, back, sleeve, lower } = art
   const image = useMemo(() => {
-    try { return picture(partLook({ kind, name: '', svg, colors, box, covers, back, sleeve, lower }, kind === 'outfit' ? 460 : 300, SOFT)) } catch { return '' }
+    try { return picture(partLook({ kind, name: '', svg, colors, box: box ?? roughBox({ kind, svg }), covers, back, sleeve, lower }, kind === 'outfit' ? 460 : 300, SOFT)) } catch { return '' }
   }, [kind, svg, String(colors), String(box), covers, back, sleeve, lower])
   return image ? <img src={image} alt={`Hình của ${art.name || 'món đang vẽ'}`} loading="lazy" /> : <p className="warning">Bản vẽ chưa đọc được</p>
 }
@@ -56,7 +51,7 @@ function NewPart({ act, onParts }: { act: Act; onParts: (all: OwnPartsView) => v
       <form onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)
-        if (await act(async () => onParts(await keepPart({ kind, name, words: split(words), svg, colors, ...extras })))) {
+        if (await act(async () => onParts(await keepPart({ kind, name, words: split(words), svg, colors, ...extras }, api)))) {
           setName(''); setWords(''); clear(); setCode('')
         }
         setBusy(false)
@@ -81,7 +76,7 @@ function NewPart({ act, onParts }: { act: Act; onParts: (all: OwnPartsView) => v
           {!code.trim() && (layer === 'back'
             ? <Pad key="back" kind={kind} colors={colors} layer="back" pieces={backPieces} other={pieces} onPieces={setBackPieces} />
             : <Pad key="front" kind={kind} colors={colors} pieces={pieces} other={backPieces} onPieces={setPieces} />)}
-          {(shown || shownBack || kind === 'outfit') && <figure className={kind === 'outfit' ? 'partlook wide' : 'partlook'}><Look art={{ ...extras, kind, name, svg: shown, colors, back: shownBack, box: [0, 0, 800, 800] }} /><figcaption>Lên giấy sẽ như này</figcaption></figure>}
+          {(shown || shownBack || kind === 'outfit') && <figure className={kind === 'outfit' ? 'partlook wide' : 'partlook'}><Look art={{ ...extras, kind, name, svg: shown, colors, back: shownBack }} /><figcaption>Lên giấy sẽ như này</figcaption></figure>}
         </div>
         <details><summary>Đã có mã SVG</summary><textarea aria-label="Mã SVG" rows={4} value={code} placeholder={'<path d="M250 300 L420 90 L590 300 Z" fill="main"/>'} onChange={(e) => setCode(e.target.value)} /></details>
         <button className="main" disabled={busy || !name.trim() || !(svg || back)}>{busy ? 'Đang cất' : 'Cất vào Món của tôi'}</button>
@@ -144,12 +139,14 @@ export function KeepPart({ kind, svg, act }: { kind: OwnKind; svg: string; act: 
   const [name, setName] = useState<string | null>(null)
   const [done, setDone] = useState('')
   const label = OWN_KINDS[kind].name.toLowerCase()
+  const blocked = useMemo(() => whyNotKeep(kind, svg), [kind, svg])
   if (done) return <p className="dim" role="status">Đã cất "{done}" vào Món của tôi.</p>
+  if (blocked) return <p className="dim">Chưa cất {label} AI vẽ vào Món của tôi được. {blocked}</p>
   if (name === null) return <button type="button" onClick={() => setName('')}>Cất {label} AI vẽ vào Món của tôi</button>
   return (
     <div className="line">
       <input autoFocus aria-label={`Tên của ${label}`} placeholder="Đặt tên cho món" value={name} onChange={(e) => setName(e.target.value)} />
-      <button type="button" disabled={!name.trim()} onClick={async () => { if (await act(() => keepPart({ kind, name, svg }))) setDone(name.trim()) }}>Cất</button>
+      <button type="button" disabled={!name.trim()} onClick={async () => { if (await act(() => keepPart({ kind, name, svg }, api))) setDone(name.trim()) }}>Cất</button>
       <button type="button" onClick={() => setName(null)}>Thôi</button>
     </div>
   )

@@ -3,8 +3,8 @@ import { isKeyColor, n, toHex } from './paint.ts'
 /** Lỗi trong hình do người hoặc AI đưa vào; lời báo nói rõ phải sửa gì. */
 export class ArtError extends Error {}
 
-const MAX_TEXT = 40_000
-const MAX_SHAPES = 400
+export const MAX_TEXT = 100_000
+export const MAX_SHAPES = 400
 /** Mỗi tờ giấy là một lần vẽ bóng và viền, nên số tờ quyết định vẽ nhanh hay chậm. */
 export const MAX_SHEETS = 24
 const MAX_DEPTH = 8
@@ -132,4 +132,6 @@ export function cleanArt(text: string, frame: { w: number; h: number }): string 
 }
 
 /** Số tờ giấy của một hình đã lọc. */
+/** Dời và phóng hình đã lọc mà viền giấy với bóng vẫn dày như cũ. */
+export const placeArt = (clean: string, place: string) => clean.replace(/(<g filter="url\(#own\)"><g stroke-linecap="round" stroke-linejoin="round")(?: transform="([^"]*)")?>/g, (_, open, fit) => `${open} transform="${place}${fit ? ` ${fit}` : ''}">`)
 export const countSheets = (clean: string) => clean.split('url(#own)').length - 1

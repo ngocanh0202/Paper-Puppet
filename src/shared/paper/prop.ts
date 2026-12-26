@@ -1,6 +1,6 @@
-import { ArtError, cleanArt } from './art.ts'
+import { ArtError, cleanArt, placeArt } from './art.ts'
 import { matchPart } from './match.ts'
-import { gatherOwns, keepOwns, ownThings, type Owns } from './own.ts'
+import { gatherOwns, keepOwns, ownArt, ownOf, ownThings, type Owns } from './own.ts'
 import { n, svg } from './paint.ts'
 import { readColor } from './person.ts'
 import { THINGS } from './things.ts'
@@ -28,7 +28,10 @@ export function propSvg({ thing, color, trim, svg: art, own }: PropRecipe, size:
     const t = known[thing]!
     const [x, y, w, h] = t.box
     const k = 700 / Math.max(w, h)
-    body = `<g transform="translate(${n(400 - (x + w / 2) * k)} ${n(400 - (y + h / 2) * k)}) scale(${n(k)})">${t.draw(color ?? t.colors[0], trim ?? t.colors[1])}</g>`
+    const [main, second] = [color ?? t.colors[0], trim ?? t.colors[1]]
+    const place = ([left, top]: readonly number[]) => `translate(${n(400 - (left! + w / 2) * k)} ${n(400 - (top! + h / 2) * k)}) scale(${n(k)})`
+    const mine = ownOf(own, thing)
+    body = mine ? placeArt(ownArt(mine, main, second), place(mine.box)) : `<g transform="${place([x, y])}">${t.draw(main, second)}</g>`
   }
   return svg(PROP_VIEW, size, size, body + (art ? cleanArt(art, { w: SIZE, h: SIZE }) : ''), grain)
 }
