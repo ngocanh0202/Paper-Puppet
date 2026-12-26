@@ -35,6 +35,7 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 | đạo cụ xuất hiện giữa chừng | dời `start` của đạo cụ tới lúc câu nhắc tới nó |
 | đổi sắc mặt ở câu chốt | cắt khối nhân vật làm hai, nửa sau đổi `expression` |
 
+- Hiệu ứng cắt giấy (lật trang, mưa, dấu "!?"...) là khối riêng ở `track: "fx"`, `ref` là tên, `who` là người được nhấn. Cái đặt trong cảnh đã tự vào timeline. Cách chọn ở skill `paper-puppet-director`.
 - `effects` ghi đè cả danh sách: đọc khối bằng `get_timeline` có `sceneId`, chép lại hiệu ứng muốn giữ rồi mới thêm.
 - Câu chốt cần khoảng lặng: tăng `tail` của cảnh lên 0.6-1 giây. Hài hay hỏng vì cắt quá sớm.
 - Mỗi cảnh tối đa hai thứ chuyển động cùng lúc.

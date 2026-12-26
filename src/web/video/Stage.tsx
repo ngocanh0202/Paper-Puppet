@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { boundsOf, placeOf } from '../../shared/draw.ts'
+import { isPlaced } from '../../shared/fx.ts'
 import { layoutTimes, type Clip, type Place, type Timeline } from '../../shared/timeline.ts'
 import { findClip, placeClip, type Make } from './edits.ts'
 import type { Player } from './player.ts'
@@ -23,7 +24,7 @@ export function Stage({ timeline, player, selected, select, preview, save, width
     const i = Math.max(0, times.findLastIndex((x) => x.start <= player.time + 1e-6))
     const scene = timeline.scenes[i]
     const t = player.time - (times[i]?.start ?? 0)
-    const clips = (scene?.clips ?? []).filter((c) => (c.track === 'actor' || c.track === 'prop') && t >= c.start - 1e-6 && t < c.start + c.duration)
+    const clips = (scene?.clips ?? []).filter((c) => (c.track === 'actor' || c.track === 'prop' || (c.track === 'fx' && c.id === selected && isPlaced(c.ref))) && t >= c.start - 1e-6 && t < c.start + c.duration)
     return { scene, clips: clips.sort((a, b) => layer(a) - layer(b)) }
   }
   const [, redraw] = useState('')
@@ -86,4 +87,4 @@ export function Stage({ timeline, player, selected, select, preview, save, width
     </svg>
   )
 }
-const layer = (c: Clip) => c.layer ?? (c.track === 'actor' ? 20 : 10)
+const layer = (c: Clip) => (c.track === 'fx' ? Infinity : c.layer ?? (c.track === 'actor' ? 20 : 10))

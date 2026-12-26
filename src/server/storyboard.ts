@@ -1,4 +1,5 @@
 import { StoryboardSchema, type BeatView, type BoardBeat, type BoardView, type Needs, type Scene, type SceneInput, type ScriptView, type Storyboard } from '../shared/episode.ts'
+import { isTransition } from '../shared/fx.ts'
 import type { Sound } from '../shared/sound.ts'
 import { mutate } from './assets.ts'
 import type { CharacterService } from './characters.ts'
@@ -13,19 +14,27 @@ import { ConflictError, type Store } from './store.ts'
 const MAX_SCENES = 12
 const MAX_ACTORS = 4
 const MAX_SOUNDS = 6
+const MAX_FX = 4
 const linesBasis = (beat: BeatView) => hash(beat.lines)
 const approvalBasis = ({ basis, current }: BoardBeat) => hash([basis, current?.scenes])
 const empty = (): Storyboard => ({ rev: 0, beats: {} })
 
 function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: ScriptView, sounds: { id: string }[]): void {
   if (!scenes.length || scenes.length > MAX_SCENES) throw new InvalidError(`Mỗi ý cần từ 1 đến ${MAX_SCENES} cảnh`)
-  for (const { background, actors, lineIds, sounds: cues = [] } of scenes) {
+  for (const { background, actors, lineIds, sounds: cues = [], fx = [] } of scenes) {
     if (!background.trim()) throw new InvalidError('Mỗi cảnh cần mô tả nền')
     if (actors.length > MAX_ACTORS) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_ACTORS} nhân vật`)
     if (cues.length > MAX_SOUNDS) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_SOUNDS} tiếng động`)
     for (const { sound, lineId } of cues) {
       if (!sounds.some((s) => s.id === sound)) throw new InvalidError(`Kho không có âm thanh "${sound}". Lấy id ở list_sounds`)
       if (lineId !== undefined && !lineIds.includes(lineId)) throw new InvalidError(`Tiếng động gắn vào câu "${lineId}" không thuộc cảnh đó`)
+    }
+    if (fx.length > MAX_FX) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_FX} hiệu ứng`)
+    if (fx.filter((f) => isTransition(f.name)).length > 1) throw new InvalidError('Mỗi cảnh chỉ có một hiệu ứng chuyển cảnh')
+    for (const { name, lineId, who } of fx) {
+      if (lineId !== undefined && isTransition(name)) throw new InvalidError(`"${name}" là chuyển cảnh nên luôn ở đầu cảnh, đừng gắn vào câu`)
+      if (lineId !== undefined && !lineIds.includes(lineId)) throw new InvalidError(`Hiệu ứng gắn vào câu "${lineId}" không thuộc cảnh đó`)
+      if (who !== undefined && !actors.some((a) => a.character === who)) throw new InvalidError(`Hiệu ứng nhắm vào "${who}" nhưng người này không có trong cảnh`)
     }
     for (const { character, expression } of actors) {
       if (!cast.some((c) => c.slug === character)) throw new InvalidError(`"${character}" chưa có trong danh sách nhân vật (cast) của tập`)

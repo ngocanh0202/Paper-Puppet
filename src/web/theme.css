@@ -19,6 +19,6 @@
 }
 /* Màu của hình */ :root {
   --paper: #f5ecd6; --paper-hover: #fff7e2; --ink: #222222; --ink-dim: #6b6250; --figure: #cfc4a8;
-  --clip-ink: #16191b; --clip-background: #8fb7a0; --clip-prop: #d3b878; --clip-actor: #d99a83; --clip-caption: #d9d5c8; --clip-voice: #91abd0; --clip-sound: #b79ccb;
+  --clip-ink: #16191b; --clip-background: #8fb7a0; --clip-prop: #d3b878; --clip-actor: #d99a83; --clip-caption: #d9d5c8; --clip-voice: #91abd0; --clip-sound: #b79ccb; --clip-fx: #e6c35c;
   --wrong: #c0271b; --screen: #000000; --knob: #ffffff; --halo: #ffffff88;
 }

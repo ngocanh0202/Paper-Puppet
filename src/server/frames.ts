@@ -1,6 +1,6 @@
-import { drawFrame, imageKey, imageKeys } from '../shared/draw.ts'
+import { drawFrame, imageKey, imageKeys, scenesNear } from '../shared/draw.ts'
 import { nameKey } from '../shared/names.ts'
-import { forShort, layoutTimes, type Timeline } from '../shared/timeline.ts'
+import { forShort, type Timeline } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
 import { contextOf, loadSprites, newCanvas } from './canvas.ts'
 import type { CharacterService } from './characters.ts'
@@ -70,9 +70,8 @@ export class FrameService {
     const assets = await this.assets(slug, timeline)
     const width = Math.round((wanted ?? (shortId ? 540 : 960)) / 2) * 2
     const height = Math.round((shortId ? (width * 16) / 9 : (width * 9) / 16) / 2) * 2
-    const index = Math.max(0, layoutTimes(timeline).findLastIndex((x) => x.start <= at + 1e-6))
     const files = Object.fromEntries(Object.entries(assets.images).map(([k, f]) => [k, this.store.mediaPath(f)]))
-    const images = await loadSprites(files, imageKeys({ scenes: timeline.scenes.slice(index, index + 1) }))
+    const images = await loadSprites(files, imageKeys({ scenes: scenesNear(timeline, at, at) }))
     const canvas = newCanvas(width, height)
     drawFrame(contextOf(canvas), { timeline, images, mouths: assets.mouths, names: assets.names, width, height, draft: true }, at)
     return canvas.encode('png')

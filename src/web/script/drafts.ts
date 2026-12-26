@@ -124,33 +124,42 @@ export function fitLines(scenes: Scene[], lineIds: string[]): Scene[] {
   return followLines(scenes.map((s, i) => ({ ...s, lineIds: groups[i]! })))
 }
 
-/** Tiếng động theo câu của nó sang cảnh khác; câu không còn thì tiếng về đầu cảnh. */
+/** Tiếng động và hiệu ứng theo câu của nó sang cảnh khác; câu không còn thì về đầu cảnh. */
 function followLines(scenes: Scene[]): Scene[] {
-  const cues = scenes.flatMap((s) => (s.sounds ?? []).map(({ lineId, at, ...cue }) => {
-    const home = lineId === undefined ? undefined : scenes.find((x) => x.lineIds.includes(lineId))
-    return { sceneId: home?.id ?? s.id, cue: home ? { ...cue, lineId, ...(at && { at }) } : cue }
-  }))
-  return scenes.map(({ sounds, ...s }) => {
-    const mine = cues.filter((c) => c.sceneId === s.id).map((c) => c.cue)
-    return mine.length ? { ...s, sounds: mine } : s
+  /** Xếp lại mọi mục của một loại, trả về phần của từng cảnh. */
+  const share = <T extends { lineId?: string; at?: 'start' | 'end' }>(of: (s: Scene) => T[] | undefined) => {
+    const all = scenes.flatMap((s) => (of(s) ?? []).map(({ lineId, at, ...item }) => {
+      const home = lineId === undefined ? undefined : scenes.find((x) => x.lineIds.includes(lineId))
+      return { sceneId: home?.id ?? s.id, item: (home ? { ...item, lineId, ...(at && { at }) } : item) as unknown as T }
+    }))
+    return (id: string) => all.filter((x) => x.sceneId === id).map((x) => x.item)
+  }
+  const soundsOf = share((s) => s.sounds)
+  const fxOf = share((s) => s.fx)
+  return scenes.map(({ sounds: _, fx: __, ...s }) => {
+    const sounds = soundsOf(s.id)
+    // Người được nhấn không có ở cảnh này thì để máy tự chọn người.
+    const fx = fxOf(s.id).map(({ who, ...f }) => (who && s.actors.some((a) => a.character === who) ? { ...f, who } : f))
+    return { ...s, ...(sounds.length && { sounds }), ...(fx.length && { fx }) }
   })
 }
 
-/** Thêm một cảnh trống lời ở cuối, giống cảnh trước nhưng không chép tiếng động. */
+/** Thêm một cảnh trống lời ở cuối, giống cảnh trước nhưng không chép tiếng động và hiệu ứng. */
 export function newScene(scenes: Scene[], id: string): Scene[] {
-  const { sounds, ...last } = scenes.at(-1)!
+  const { sounds, fx, ...last } = scenes.at(-1)!
   return [...scenes, { ...last, id, lineIds: [] }]
 }
 
-/** Bỏ một cảnh; câu của nó, kèm tiếng gắn vào câu, sang cảnh ngay trước, hoặc ngay sau nếu nó đứng đầu. */
+/** Bỏ một cảnh; câu của nó, kèm tiếng và hiệu ứng gắn vào câu, sang cảnh ngay trước, hoặc ngay sau nếu nó đứng đầu. */
 export function dropScene(scenes: Scene[], id: string): Scene[] {
   const at = scenes.findIndex((s) => s.id === id)
   const gone = scenes[at]
   if (!gone || scenes.length === 1) return scenes
   const home = scenes[at - 1] ?? scenes[at + 1]!
   const cues = [...(home.sounds ?? []), ...(gone.sounds ?? []).filter((c) => c.lineId !== undefined)]
+  const fx = [...(home.fx ?? []), ...(gone.fx ?? []).filter((c) => c.lineId !== undefined)]
   const lineIds = at ? [...home.lineIds, ...gone.lineIds] : [...gone.lineIds, ...home.lineIds]
-  return scenes.filter((s) => s !== gone).map((s) => (s === home ? { ...s, lineIds, ...(cues.length && { sounds: cues }) } : s))
+  return scenes.filter((s) => s !== gone).map((s) => (s === home ? { ...s, lineIds, ...(cues.length && { sounds: cues }), ...(fx.length && { fx }) } : s))
 }
 
 /** Những trường khác với lúc mở mẫu sửa. */

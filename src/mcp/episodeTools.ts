@@ -83,7 +83,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     const { beats } = await post(beatAt(slug, beat, 'stagings'), batch)
     return { ...saved, stagings: beats.find((b: { id: string }) => b.id === beat).stagings.map((s: { id: string }) => s.id) }
   })
-  tool('propose_scenes', 'Đề xuất cảnh cho một ý đã duyệt lời. lineIds của các cảnh phải đủ và đúng thứ tự các câu của ý. sounds là tiếng động: id ở list_sounds, lineId là câu nó đi kèm (bỏ trống là đầu cảnh), at end là ngay khi đọc xong câu.', {
+  tool('propose_scenes', 'Đề xuất cảnh cho một ý đã duyệt lời. lineIds của các cảnh phải đủ và đúng thứ tự các câu của ý. sounds là tiếng động: id ở list_sounds, lineId là câu nó đi kèm (bỏ trống là đầu cảnh), at end là ngay khi đọc xong câu. fx là hiệu ứng cắt giấy (lật trang, xé giấy, mưa, chớp, dấu "!?"...), gắn vào câu giống sounds; who là người được nhấn.', {
     slug: Slug, beat: Beat, scenes: z.array(SceneInputSchema), answeredNote: AnsweredNote,
   }, false, async ({ slug, beat, ...batch }) => {
     await post(beatAt(slug, beat, 'scenes'), batch)

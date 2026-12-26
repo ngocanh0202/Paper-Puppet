@@ -1,6 +1,6 @@
 ---
 name: paper-puppet-director
-description: Dùng khi chủ kênh muốn xem lại cốt truyện cả tập, hỏi tập này hay chưa, chùng chỗ nào, muốn đạo diễn phân cảnh, nhịp cắt, cỡ cảnh, khoảng lặng, hay đặt tiếng động.
+description: Dùng khi chủ kênh muốn xem lại cốt truyện cả tập, hỏi tập này hay chưa, chùng chỗ nào, muốn đạo diễn phân cảnh, nhịp cắt, cỡ cảnh, khoảng lặng, hay đặt tiếng động, hiệu ứng chuyển cảnh, mưa, chớp, dấu "!?".
 ---
 
 # Đạo diễn cho Paper Puppet
@@ -56,9 +56,36 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 - **Cái cười thường nằm ở mặt người nghe.** Sau câu ngớ ngẩn, cắt sang người đứng nghe với `tinh-bo` hoặc `nghi-ngo`.
 - **Giữ trái phải:** hai phe đối đầu thì mỗi phe một bên suốt cả tập, để người xem không lạc.
 - **Đứng yên cũng là một lựa chọn.** Mọi thứ đang nhún nhảy mà một người đứng im thì mắt nhìn vào người đó.
-- Hình là giấy cắt: chỉ trượt, nhún, rung, nghiêng, phóng to. Đánh nhau thì kể bằng rung, tiếng va và cắt nhanh, đừng tả động tác tay chân.
+- Hình là giấy cắt: chỉ trượt, nhún, rung, nghiêng, phóng to, và 12 hiệu ứng ở mục dưới. Đánh nhau thì kể bằng rung, tiếng va và cắt nhanh, đừng tả động tác tay chân.
 
 Ghi ý đồ vào `motion` và `action` của cảnh để lúc dựng còn nhớ. Cỡ cảnh đặt bằng `edit_timeline` sau khi dựng nháp, xem lại bằng `view_frame`.
+
+### Hiệu ứng cắt giấy
+Đặt trong `fx` của cảnh ngay khi chia cảnh, tối đa 4 cái mỗi cảnh:
+
+```json
+{ "fx": [
+  { "name": "lat-trang" },
+  { "name": "cham-hoi", "lineId": "<id của câu>", "at": "end", "who": "<slug nhân vật>" }
+] }
+```
+
+| Nhóm | `name` | Hợp lúc |
+|---|---|---|
+| Chuyển cảnh (từ cảnh trước sang cảnh này) | `lat-trang` | sang ý mới |
+| | `xe-giay` | bất ngờ, kế hoạch đổ bể |
+| | `man-giay` | mở màn, hết một hồi |
+| | `lo-tron` | kết một câu đùa, hết phần |
+| Phủ lên cảnh | `mua`, `la-roi` (tới hết cảnh) | buồn, chờ đợi; vắng, ngượng ngùng |
+| | `chop`, `khoi` | tin dữ; va chạm, thuyền đâm cọc |
+| Nhấn nhân vật | `cham-hoi`, `bong-den` | giật mình; nghĩ ra kế |
+| | `tia-sang`, `sao-choang` | oai phong hoặc oai giả; thua đau |
+
+- **Phần lớn các cảnh cắt thẳng.** Cả tập chọn một, hai kiểu chuyển cảnh: `lat-trang` cho đầu mỗi ý, `xe-giay` để dành cho cú bất ngờ lớn nhất.
+- Mỗi ý một, hai dấu nhấn thôi. Đang có dấu trên đầu thì đừng thêm mưa hay khói.
+- Dấu đặt `at: "end"` để không giành chỗ với câu đang đọc. Sau câu cuối cảnh thì tăng `tail` lên khoảng 1 giây cho kịp thấy.
+- Đoạn có người chết thật: chỉ dùng `mua`, `la-roi`, `lat-trang`.
+- Tiếng đi kèm không tự có khi bạn đặt `fx`: thêm vào `sounds` cùng câu nếu cần. Tiếng hợp với từng cái ghi trong hướng dẫn của MCP.
 
 ## 3. Đạo diễn tiếng
 1. `list_sounds`, tìm bằng `text` hoặc `kind`. Bạn **không nghe được**: chỉ chọn theo tên và mô tả. Mô tả trống hoặc mơ hồ thì hỏi chủ kênh, đừng đoán theo tên file.

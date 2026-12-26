@@ -1,3 +1,5 @@
+import { FX, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
+import type { Sound } from '../../shared/sound.ts'
 import { FRAME, arrange, clipEnd, fillsScene, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
 
 const SNAP_PX = 8
@@ -73,6 +75,7 @@ function effectsIn(effects: Effect[], from: number, to: number, end: number): Ef
 /** Cắt đôi ở giây `at` của cảnh. */
 export function splitClip(t: Timeline, id: string, at: number): ClipPatch[] {
   const { scene, clip } = need(t, id)
+  if (clip.track === 'fx' && !lastsScene(clip.ref)) throw new Error('Hiệu ứng này không cắt đôi được. Kéo mép khối để đổi độ dài')
   const cut = at - clip.start
   if (cut < FRAME || cut > clip.duration - FRAME) throw new Error('Đưa đầu phát vào giữa khối rồi mới cắt được')
   const fields = fieldsOf(clip)
@@ -87,8 +90,9 @@ export function splitClip(t: Timeline, id: string, at: number): ClipPatch[] {
 /** Tiếng và chữ thì nối phía sau; hình thì nằm lệch sang bên cho dễ thấy. */
 export function duplicateClip(t: Timeline, id: string): ClipPatch[] {
   const { scene, clip } = need(t, id)
+  if (clip.track === 'fx' && isTransition(clip.ref)) throw new Error('Mỗi cảnh chỉ có một hiệu ứng chuyển cảnh')
   const fields = fieldsOf(clip)
-  const change = isSounding(clip) || clip.track === 'caption' ? { start: clipEnd(clip) }
+  const change = isSounding(clip) || clip.track === 'caption' || clip.track === 'fx' ? { start: clipEnd(clip) }
     : clip.place ? { place: { ...clip.place, x: clip.place.x + 0.08 } } : {}
   return [{ sceneId: scene.id, track: clip.track, after: id, set: { ...fields, ...change } }]
 }
@@ -113,6 +117,23 @@ export function addClip(t: Timeline, track: Track, at: number, set: Partial<Clip
   const rest = Math.max(LEAST, times[i]!.seconds - start)
   const look = track === 'prop' ? { place: { ...NEW_PLACE, y: 0.6, scale: 0.32 }, layer: 10 } : track === 'actor' ? { place: { ...NEW_PLACE, scale: 0.72 }, layer: 30 } : {}
   return [{ sceneId: scene.id, track, set: { start, duration: rest, effects: [], ...look, ...set } }]
+}
+
+/** Tên và độ dài của một hiệu ứng khi mới chọn nó. */
+export const fxFields = (name: FxName, duration = 1): Partial<ClipFields> => (lastsScene(name) ? { ref: name, duration, fill: true } : { ref: name, duration: FX[name].seconds })
+
+/** Hiệu ứng mới ở giây `at` của cả video, kèm tiếng hợp với nó nếu kho đang có. */
+export function addFx(t: Timeline, name: FxName, at: number, sounds: Sound[]): ClipPatch[] {
+  const [patch] = addClip(t, 'fx', at, {})
+  const { start, duration } = patch!.set as ClipFields
+  const from = isTransition(name) ? 0 : start
+  const mine = fxFields(name, duration)
+  const sound = sounds.find((s) => s.id === FX[name].sound)
+  const bed = lastsScene(name)
+  return [
+    { ...patch!, set: { ...patch!.set, ...mine, start: from, duration: Math.max(FRAME, Math.min(mine.duration!, start + duration - from)) } },
+    ...(sound ? [{ sceneId: patch!.sceneId, track: 'sound' as const, set: { ref: sound.id, start: from, duration: bed ? Math.min(sound.seconds, duration) : sound.seconds, volume: bed ? 0.2 : 0.6, effects: [] } }] : []),
+  ]
 }
 
 /** Trả về điểm gần `t` nhất trong 8 px, không có thì giữ nguyên. */

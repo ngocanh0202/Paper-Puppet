@@ -1,4 +1,6 @@
+import { drawBehind, drawCover, drawMark, drawTurn, joltAt } from './drawFx.ts'
 import { NARRATOR } from './episode.ts'
+import { FX, isFx, isPlaced, isTransition, type FxName } from './fx.ts'
 import { nameKey } from './names.ts'
 import type { Context2D, Sprite } from './sprite.ts'
 import { clipEnd, layoutTimes, type Clip, type Effect, type Place, type Timeline, type TimelineScene } from './timeline.ts'
@@ -73,6 +75,7 @@ const aspect = (clip: Clip, images: Images) => {
 
 /** Vị trí thật của một hình trong khung đang vẽ. Khung dọc tự xếp lại cho vừa bề ngang, trừ những gì đã chỉnh trong `tall`. */
 export function placeOf(clip: Clip, scene: TimelineScene, input: Pick<FrameInput, 'images' | 'width' | 'height'>): Place {
+  if (clip.track === 'fx') return fxPlace(clip, scene, input)
   const base = clip.place ?? (clip.track === 'background' || clip.track === 'caption'
     ? { x: 0.5, y: 0.5, scale: 1, rotate: 0, flip: false } : { x: 0.5, y: 0.95, scale: 0.5, rotate: 0, flip: false })
   if (!isTall(input)) return base
@@ -92,6 +95,45 @@ export function placeOf(clip: Clip, scene: TimelineScene, input: Pick<FrameInput
   const want = clip.track === 'actor' ? Math.min(base.scale * 0.92, mixed ? TALL_SPLIT.actor : 1) : Math.min(base.scale * 0.6, TALL_SPLIT.prop)
   const widest = (slot * 0.9 * input.width) / (aspect(clip, input.images) * input.height)
   return { ...base, x: (row.findIndex((spot) => spot.includes(clip)) + 0.5) * slot, y: mixed && clip.track === 'prop' ? TALL_SPLIT.propY : SAFE.tall.bottom, scale: Math.min(want, widest), ...clip.tall }
+}
+
+type Sizes = Pick<FrameInput, 'images' | 'width' | 'height'>
+const layerOf = (c: Clip) => c.layer ?? (c.track === 'actor' ? 20 : 10)
+const isShown = (c: Clip, t: number) => t >= c.start - 1e-6 && t < clipEnd(c)
+/** Người mà hiệu ứng nhấn vào lúc `t`: đúng người được chỉ, không có thì người đứng trước nhất. */
+function targetOf(who: string | undefined, scene: TimelineScene, t: number): Clip | undefined {
+  const actors = scene.clips.filter((c) => c.track === 'actor' && isShown(c, t)).sort((a, b) => layerOf(b) - layerOf(a))
+  return actors.find((c) => c.ref === who) ?? actors[0]
+}
+/** Chỗ mặc định của hiệu ứng, tính theo người nó nhấn vào. */
+function fxPlace(clip: Clip, scene: TimelineScene, input: Sizes): Place {
+  const { width, height } = input
+  const safe = isTall(input) ? SAFE.tall : SAFE.wide
+  const target = targetOf(clip.who, scene, clip.start)
+  const body = target ? boundsOf(target, scene, input) : { x: width * 0.4, y: height * 0.35, w: width * 0.2, h: height * 0.6 }
+  const h = body.h / height
+  const top = body.y / height
+  const x = (body.x + body.w / 2) / width
+  const auto = { x, y: 0.5, scale: 1, rotate: 0, flip: false }
+  if (clip.ref === 'cham-hoi' || clip.ref === 'bong-den') {
+    auto.scale = Math.max(0.12, Math.min(0.42 * h, 0.36, (0.34 * width) / height))
+    const half = (auto.scale * height) / width / 2
+    const aside = (0.4 * body.h) / width
+    const room = top + 0.02 - safe.top
+    auto.y = Math.max(safe.top + auto.scale, top + 0.2 * h)
+    const others = scene.clips.filter((c) => c.track === 'actor' && c.ref !== target?.ref && isShown(c, clip.start)).map((c) => placeOf(c, scene, input).x)
+    if (x + aside + half <= 1 - safe.side && !others.some((o) => o > x && o - x < aside * 2.8)) auto.x = x + aside
+    else if (room >= 0.12) {
+      // Bên cạnh hết chỗ hoặc sát người khác thì nằm ngay trên đầu, để khỏi lẫn sang người kia.
+      auto.scale = Math.min(auto.scale, room)
+      auto.y = top + 0.02
+    } else auto.x = x - aside
+    const edge = (auto.scale * height) / width / 2 + safe.side
+    auto.x = Math.max(edge, Math.min(1 - edge, auto.x))
+  } else if (clip.ref === 'sao-choang') Object.assign(auto, { scale: 0.84 * h, y: top + 0.52 * h })
+  else if (clip.ref === 'tia-sang') auto.y = top + 0.35 * h + 0.5
+  else Object.assign(auto, { x: clip.who && target ? x : 0.5, y: safe.bottom, scale: (0.45 * Math.min(width, height)) / height })
+  return { ...auto, ...(isTall(input) ? clip.tall : clip.place) }
 }
 
 /** Khung chữ nhật (điểm ảnh) mà hình chiếm, chưa tính xoay. Trang dùng để bắt chuột. */
@@ -288,6 +330,73 @@ function drawPuppet(ctx: Context2D, clip: Clip, scene: TimelineScene, input: Fra
   ctx.restore()
 }
 
+type FxPass = 'behind' | 'cover' | 'mark'
+function drawFx(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, local: number, pass: FxPass): void {
+  const { width, height } = input
+  const name = clip.ref as FxName
+  const t = local - clip.start
+  if (!isPlaced(name)) {
+    if (pass === 'cover') drawCover(ctx, name, FX[name].seconds ? t : local, width, height)
+    return
+  }
+  if (pass === 'cover') return
+  const place = placeOf(clip, scene, input)
+  const size = place.scale * height
+  const target = targetOf(clip.who, scene, local)
+  // Chưa ai đặt chỗ thì đi theo người đó khi họ trượt hoặc nhún.
+  const follow = target && !(isTall(input) ? clip.tall : clip.place) && (name !== 'khoi' || clip.who) ? effectAt(target.effects, local - target.start, target.duration) : { dx: 0, dy: 0 }
+  ctx.save()
+  ctx.translate((place.x + follow.dx) * width, (place.y + follow.dy) * height)
+  ctx.rotate((place.rotate * Math.PI) / 180)
+  if (pass === 'behind') drawBehind(ctx, name, t, clip.duration, size, Math.max(width, height) * 1.3 * place.scale)
+  else {
+    // Dấu "!?" lật ngược thì không đọc được.
+    if (place.flip && name !== 'cham-hoi') ctx.scale(-1, 1)
+    drawMark(ctx, name, t, clip.duration, size, FONT)
+  }
+  ctx.restore()
+}
+
+/** Vẽ một cảnh, chưa có chữ và chưa chuyển cảnh. */
+function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, local: number): void {
+  const { width, height } = input
+  const clips = scene.clips.filter((c) => isShown(c, local))
+  const fx = clips.filter((c) => c.track === 'fx' && isFx(c.ref) && !isTransition(c.ref))
+  ctx.save()
+  ctx.globalAlpha = 1
+  ctx.fillStyle = PAPER
+  ctx.fillRect(0, 0, width, height)
+  const jolt = fx.reduce((sum, c) => sum + (c.ref === 'khoi' ? joltAt(local - c.start) : 0), 0)
+  if (jolt) {
+    // Rung thì phóng thêm một chút để không lộ mép.
+    const zoom = 1 + 2.2 * Math.abs(jolt)
+    ctx.translate((0.5 + jolt) * width, 0.5 * height)
+    ctx.scale(zoom, zoom)
+    ctx.translate(-0.5 * width, -0.5 * height)
+  }
+  const pass = (name: FxPass) => { for (const c of fx) drawFx(ctx, c, scene, input, local, name) }
+  for (const c of clips) if (c.track === 'background') drawBackground(ctx, c, scene, input, local - c.start)
+  pass('behind')
+  for (const c of clips.filter((x) => x.track === 'actor' || x.track === 'prop').sort((a, b) => layerOf(a) - layerOf(b))) {
+    drawPuppet(ctx, c, scene, input, local - c.start, local)
+  }
+  pass('cover')
+  pass('mark')
+  ctx.restore()
+}
+
+const turnOf = (scene: TimelineScene) => scene.clips.find((c) => c.track === 'fx' && isTransition(c.ref))
+/** Các cảnh cần có hình để vẽ khoảng từ giây `from` tới `to`: đang chuyển cảnh thì cần cả cảnh trước. */
+export function scenesNear(timeline: Timeline, from: number, to: number): TimelineScene[] {
+  const times = layoutTimes(timeline)
+  const seen = timeline.scenes.map((_, i) => times[i]!.start <= to + 1e-6 && times[i]!.start + times[i]!.seconds > from - 0.01)
+  return timeline.scenes.filter((_, i) => {
+    const next = timeline.scenes[i + 1]
+    const turn = next && seen[i + 1] && turnOf(next)
+    return seen[i] || (turn && times[i + 1]!.start + clipEnd(turn) > from - 0.01)
+  })
+}
+
 /** Vẽ một khung hình ở giây `t`. Cùng đầu vào luôn cho cùng hình: không dùng đồng hồ hay số ngẫu nhiên. */
 export function drawFrame(ctx: Context2D, input: FrameInput, t: number): void {
   const { timeline, width, height, draft } = input
@@ -300,13 +409,23 @@ export function drawFrame(ctx: Context2D, input: FrameInput, t: number): void {
   if (scene) {
     const { start, seconds } = times[index]!
     const local = Math.max(0, Math.min(t - start, seconds - 0.001))
-    const shown = scene.clips.filter((c) => local >= c.start - 1e-6 && local < c.start + c.duration)
-    const layer = (c: Clip) => c.layer ?? (c.track === 'actor' ? 20 : 10)
-    for (const c of shown) if (c.track === 'background') drawBackground(ctx, c, scene, input, local - c.start)
-    for (const c of shown.filter((x) => x.track === 'actor' || x.track === 'prop').sort((a, b) => layer(a) - layer(b))) {
-      drawPuppet(ctx, c, scene, input, local - c.start, local)
+    drawScene(ctx, scene, input, local)
+    const turn = turnOf(scene)
+    if (turn && isShown(turn, local)) {
+      const last = timeline.scenes[index - 1]
+      const end = last && times[index - 1]!.seconds - 0.001
+      const face = last && targetOf(undefined, last, end!)
+      const body = face && boundsOf(face, last, input)
+      drawTurn(ctx, turn.ref as FxName, (local - turn.start) / turn.duration, {
+        width, height, focus: body ? { x: body.x + body.w / 2, y: body.y + body.h * 0.22 } : { x: width / 2, y: height / 2 },
+        before: () => {
+          if (last) return drawScene(ctx, last, input, end!)
+          ctx.fillStyle = PAPER
+          ctx.fillRect(0, 0, width, height)
+        },
+      })
     }
-    for (const c of shown) if (c.track === 'caption') drawCaption(ctx, c, input, local - c.start, effectAt(c.effects, local - c.start, c.duration).alpha)
+    for (const c of scene.clips) if (c.track === 'caption' && isShown(c, local)) drawCaption(ctx, c, input, local - c.start, effectAt(c.effects, local - c.start, c.duration).alpha)
   }
   if (draft) {
     const px = Math.round(Math.min(width, height) * 0.04)

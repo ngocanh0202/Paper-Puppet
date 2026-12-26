@@ -79,7 +79,10 @@ try {
   now = await read()
   await call('approve', { slug, part: 'script', id: beat, approved: true, researchRev: now.researchRev, rev: now.rev, ownerSaid })
   const lines = now.beats[0].lines
-  await call('propose_scenes', { slug, beat, ...JSON.parse(board.replace(/<id câu (\d+)>/g, (_, n) => lines[Number(n) - 1].id)) })
+  const drawn = JSON.parse(board.replace(/<id câu (\d+)>/g, (_, n) => lines[Number(n) - 1].id))
+  // Mỗi cảnh một chuyển cảnh và một dấu, để bản xuất vẽ cả hai loại.
+  for (const s of drawn.scenes) s.fx = [{ name: 'lat-trang' }, { name: 'cham-hoi' }]
+  await call('propose_scenes', { slug, beat, ...drawn })
   await call('build_timeline', { slug })
   await call('start_render', { slug, draft: true })
   const video = await until('chưa xuất xong', async () => {

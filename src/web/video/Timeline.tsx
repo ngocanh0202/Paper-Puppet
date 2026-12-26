@@ -8,6 +8,7 @@ const ROWS: { track: Track; name: string; height: number }[] = [
   { track: 'background', name: 'Cảnh nền', height: 22 },
   { track: 'prop', name: 'Đạo cụ', height: 20 },
   { track: 'actor', name: 'Nhân vật', height: 22 },
+  { track: 'fx', name: 'Hiệu ứng', height: 22 },
   { track: 'caption', name: 'Chữ thoại', height: 24 },
   { track: 'voice', name: 'Giọng kể', height: 24 },
   { track: 'sound', name: 'Tiếng động, nhạc', height: 22 },

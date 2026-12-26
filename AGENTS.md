@@ -16,6 +16,7 @@ Trả lời chủ kênh bằng **tiếng Việt**, dễ hiểu, ít thuật ng�
 | Đọc giọng, dựng và xuất video | `.claude/skills/paper-puppet-video/SKILL.md` |
 | Cài đặt, chạy, MCP | `README.md` |
 | Kho âm thanh, tiếng theo cảnh | `docs/superpowers/specs/2026-12-26-am-thanh-va-dao-dien-design.md` |
+| Hiệu ứng cắt giấy | `docs/superpowers/specs/2026-12-26-hieu-ung-design.md` |
 | Vỏ app Windows, bộ cài | `docs/superpowers/specs/2026-12-25-desktop-app-design.md` |
 
 **Tiến độ:** mốc 1 (style, nhân vật) đã có code, đang chờ chạy thử trên ComfyUI thật. Mốc 2 (kịch bản, storyboard, short) đã có code, tập đầu Bạch Đằng 938 đã có lời, cảnh và short chờ chủ kênh duyệt. Mốc 3 (giọng, dựng video) đã có code; chưa nghe giọng VieNeu thật và chưa xuất với hình thật. App Windows (WinUI 3) và bộ cài đã có. Mốc 4-5: ghim cho AI, hoàn thiện tập đầu.
@@ -42,7 +43,7 @@ Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm,
 - Giọng và video: `voice.ts` (bản thu), `tts.ts` (VieNeu), `sounds.ts` (nhạc, tiếng động; bộ có sẵn ở `assets/sounds/`, chỉ nhận CC0 mà chủ kênh đã nghe và chọn), `library.ts` (nền, đạo cụ), `timeline.ts` (dựng, chỉnh, hoàn tác), `frames.ts` (hình và giọng để vẽ một khung), `render.ts` + `renderWorker.ts` (MP4), `videoRoutes.ts` (API).
 - App: `settings.ts` (cấu hình, nơi để dữ liệu), `backup.ts`, `agents.ts` (nối MCP với agent khác), `guides.ts` (đưa SKILL.md qua MCP), `updates.ts` (tìm và tải bản mới), `secret.ts` (mã hóa token GitHub), `settingsRoutes.ts` (API). Mã thoát 75, 76, 77 trong `main.ts` là lời nhắn cho vỏ.
 - `src/server/comfy/`: gọi ComfyUI, điền tham số vào `workflows/*.api.json` theo `workflows/manifest.json`.
-- `src/shared/`: schema Zod dùng chung cho server và web. `draw.ts` vẽ một khung hình, `mix.ts` xếp tiếng: trang xem thử và bản xuất dùng chung, nên đừng viết cách vẽ riêng cho bên nào.
+- `src/shared/`: schema Zod dùng chung cho server và web. `draw.ts` vẽ một khung hình, `fx.ts` là danh sách hiệu ứng cắt giấy và `drawFx.ts` vẽ chúng, `mix.ts` xếp tiếng: trang xem thử và bản xuất dùng chung, nên đừng viết cách vẽ riêng cho bên nào.
 - `src/web/`: trang duyệt (React). `video/edits.ts` là các phép chỉnh timeline, thuần và có test. `theme.css` giữ mọi màu, `motion.css` giữ mọi chuyển động, `shell.ts` là tin nhắn giữa trang và vỏ. `src/cli/`: lệnh `pup`. `src/mcp/`: MCP server cho Codex, opencode, Strata; `ownerTools.ts` là các việc làm thay chủ kênh.
 - `desktop/`: `PaperPuppet/` là vỏ WinUI 3 (cửa sổ, cột trái, WebView2, thông báo), `Core/` là phần không dính giao diện và có test (`ServerHost` bật và dừng server), `installer.iss` là bộ cài. `scripts/pack.mjs` đóng gói, `.github/workflows/` kiểm tra và phát hành.
 - `tests/kit.ts`: dựng cả hệ thống thật trên thư mục tạm, chỉ giả ComfyUI (`tests/fakeComfy.ts`).

@@ -1,7 +1,7 @@
 /** Phần chung của canvas trình duyệt và @napi-rs/canvas mà Paper Puppet dùng. */
 export type Context2D = Pick<CanvasRenderingContext2D,
   'save' | 'restore' | 'translate' | 'rotate' | 'scale' | 'drawImage' | 'fillRect' | 'fillText' | 'strokeText' | 'measureText' | 'beginPath' | 'closePath'
-  | 'arc' | 'ellipse' | 'moveTo' | 'lineTo' | 'quadraticCurveTo' | 'fill' | 'stroke' | 'getImageData'
+  | 'arc' | 'ellipse' | 'moveTo' | 'lineTo' | 'quadraticCurveTo' | 'fill' | 'stroke' | 'clip' | 'createLinearGradient' | 'getImageData'
   | 'fillStyle' | 'strokeStyle' | 'lineWidth' | 'lineJoin' | 'font' | 'textAlign' | 'textBaseline' | 'globalAlpha' | 'shadowColor' | 'shadowBlur' | 'shadowOffsetY'>
 export interface CanvasLike { width: number; height: number; getContext(kind: '2d'): Context2D | null }
 

@@ -3,9 +3,12 @@ import { readFile } from 'node:fs/promises'
 import { extname, isAbsolute } from 'node:path'
 import { z } from 'zod'
 import type { VoiceLineView, VoiceView } from '../shared/voice.ts'
+import { FX, FX_GROUPS, type FxGroup, type FxName } from '../shared/fx.ts'
 import { EFFECTS } from '../shared/motion.ts'
 import { ClipPatchSchema, layoutTimes, type TimelineView } from '../shared/timeline.ts'
 import type { Api, Tool } from './episodeTools.ts'
+
+const fxGuide = (Object.keys(FX_GROUPS) as FxGroup[]).map((g) => `${FX_GROUPS[g]}: ${(Object.keys(FX) as FxName[]).filter((n) => FX[n].group === g).map((n) => `${n} (${FX[n].name}; ${FX[n].when}; tiếng ${FX[n].sound})`).join(', ')}`).join('. ')
 
 export const VIDEO_INSTRUCTIONS = `
 Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu, kể cả lời thoại.
@@ -14,7 +17,8 @@ Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu,
 - build_timeline dựng nháp từ cảnh và giọng, gọi lại được bất cứ lúc nào: mọi chỗ đã chỉnh vẫn giữ. Chưa có giọng thì dùng độ dài ước tính.
 - Chỉnh xong thì xem lại bằng view_frame ở đầu, giữa và cuối cảnh.
 - Đọc chỉ dẫn action, motion trong storyboard rồi chỉnh bằng edit_timeline. Trường trong locked là chủ kênh đã tự chỉnh, đừng đụng tới.
-- Hiệu ứng: ${Object.entries(EFFECTS).map(([k, v]) => `${k} (${v})`).join(', ')}. duration 0 là tới hết khối.
+- Chuyển động của từng khối, đặt trong effects: ${Object.entries(EFFECTS).map(([k, v]) => `${k} (${v})`).join(', ')}. duration 0 là tới hết khối.
+- Hiệu ứng cắt giấy là khối riêng ở track fx, ref là tên. Đặt trong fx của cảnh lúc propose_scenes, hoặc thêm bằng edit_timeline. Các tên: ${fxGuide}. who là slug người được nhấn. Chuyển cảnh luôn ở đầu cảnh, mỗi cảnh một cái. Tiếng đi kèm không tự có: thêm vào sounds nếu cần.
 - Xuất bản nháp cho chủ kênh xem trước; bản thật (draft: false) chỉ khi chủ kênh đã đồng ý với bản nháp.
 - Nhạc và tiếng động: chỉ dùng file được phép dùng cho video kiếm tiền, ghi đúng nguồn và giấy phép (add_sound). Nhạc nền dưới giọng để volume khoảng 0.2.
 - Bản thu của chủ kênh luôn được ưu tiên: file hay giọng AI bạn thêm sau không thay nó.`
@@ -69,7 +73,7 @@ export function addVideoTools(tool: Tool, { get, post, upload }: Api): void {
     return { missing, images, voices }
   })
   tool('build_timeline', 'Dựng timeline nháp, hoặc cập nhật theo giọng, lời và cảnh mới. Không đè chỗ đã chỉnh.', { slug: Slug }, false, async ({ slug }) => timelineView(await post(at(slug, 'timeline/build'))))
-  tool('edit_timeline', 'Chỉnh khối trên timeline: thời điểm, vị trí, biểu cảm, hiệu ứng, chữ, âm lượng. Trường chủ kênh đã khóa thì cả lô bị từ chối.', {
+  tool('edit_timeline', 'Chỉnh khối trên timeline: thời điểm, vị trí, biểu cảm, hiệu ứng (track fx), chữ, âm lượng. Trường chủ kênh đã khóa thì cả lô bị từ chối.', {
     slug: Slug, patches: Patches, rev: z.number().int().describe('rev trong get_timeline'),
   }, false, async ({ slug, ...body }) => {
     const { timeline, overlaps }: TimelineView = await post(at(slug, 'timeline/edit'), body)

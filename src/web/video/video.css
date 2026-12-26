@@ -49,6 +49,7 @@
 .clip.background { background: var(--clip-background); }
 .clip.prop { background: var(--clip-prop); }
 .clip.actor { background: var(--clip-actor); }
+.clip.fx { background: var(--clip-fx); }
 .clip.caption { background: var(--clip-caption); }
 .clip.voice { background: var(--clip-voice); }
 .clip.sound { background: var(--clip-sound); }

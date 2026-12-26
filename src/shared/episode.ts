@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { SceneFxSchema } from './fx.ts'
 
 export const NARRATOR = 'nguoi-dan-chuyen'
 
@@ -103,6 +104,7 @@ export const SceneSchema = z.object({
   lineIds: z.array(z.string()),
   motion: z.string().optional(),
   sounds: z.array(SceneSoundSchema).optional(),
+  fx: z.array(SceneFxSchema).optional(),
 })
 export type Scene = z.infer<typeof SceneSchema>
 export const SceneInputSchema = SceneSchema.omit({ id: true })

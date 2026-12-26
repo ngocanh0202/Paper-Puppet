@@ -4,6 +4,7 @@ import {
   BED_SECONDS, FRAME, TimelineSceneSchema, TimelineSchema, arrange, findOverlaps, totalSeconds, withFill,
   type Clip, type ClipFields, type ClipPatch, type Effect, type Overlap, type Place, type Timeline, type TimelineScene, type TimelineView, type Track,
 } from '../shared/timeline.ts'
+import { FX, FX_NAMES, isFx } from '../shared/fx.ts'
 import type { Sound } from '../shared/sound.ts'
 import type { VoiceView } from '../shared/voice.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
@@ -198,6 +199,14 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const { seconds } = found
     add('sound', sound, { duration: Math.max(FRAME, seconds), volume: volume ?? (seconds > BED_SECONDS ? VOLUME.bed : VOLUME.hit), anchor: { ...(lineId && { lineId }), at, seconds } }, `${sound}.${lineId ?? ''}.${at}`)
   }
+  for (const { name, lineId, at = 'start', who } of scene.fx ?? []) {
+    const line = lines.find((l) => l.lineId === lineId)
+    if (lineId && !line) continue
+    // Không nói rõ nhấn ai thì nhấn người đang nói, nếu họ có trong cảnh.
+    const target = who ?? scene.actors.find((a) => a.character === line?.speaker)?.character
+    const { seconds } = FX[name]
+    add('fx', name, { duration: Math.max(1, seconds), ...(target && { who: target }), anchor: { ...(lineId && { lineId }), at, seconds } }, `${name}.${lineId ?? ''}.${at}`)
+  }
   return { id: scene.id, beatId, tail, clips, removed: [], locked: [], kept: [] }
 }
 
@@ -251,9 +260,13 @@ function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy, takes: Draft['ta
     scene.tail = patch.tail
     mark(scene, ['tail'])
   }
+  const known = (track: Track | undefined, ref: string | undefined) => {
+    if (track === 'fx' && !isFx(ref)) throw new InvalidError(`Không có hiệu ứng "${ref ?? ''}". Đặt ref là một trong: ${FX_NAMES.join(', ')}`)
+  }
   if (patch.id === undefined) {
     if (!patch.set && patch.tail !== undefined) return
     if (!patch.track || patch.set?.start === undefined || patch.set.duration === undefined) throw new InvalidError('Khối mới cần có track, start và duration')
+    known(patch.track, patch.set.ref)
     const clip: Clip = { effects: [], ...patch.set, start: patch.set.start, duration: patch.set.duration, id: newId(), track: patch.track, auto: false, locked: [], kept: [], ...(patch.track === 'voice' && { take: takes.get(patch.set.ref ?? '') }) }
     mark(clip, Object.keys(patch.set))
     const after = scene.clips.findIndex((c) => c.id === patch.after)
@@ -271,6 +284,7 @@ function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy, takes: Draft['ta
   const fields = Object.keys(patch.set ?? {})
   const locked = [...fields, ...(patch.unlock ?? [])].find((f) => clip.locked.includes(f))
   if (locked) refuse(label(clip), locked)
+  if (patch.set && 'ref' in patch.set) known(clip.track, patch.set.ref)
   Object.assign(clip, withFill(patch.set ?? {}))
   if (clip.track === 'voice' && fields.some((f) => f === 'duration' || f === 'offset')) clip.take = takes.get(clip.ref ?? '')
   mark(clip, fields)

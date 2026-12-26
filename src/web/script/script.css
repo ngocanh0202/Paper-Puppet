@@ -111,5 +111,6 @@
 .point.skip > :not(.line) { opacity: .55; }
 .point p { margin: 6px 0; }
 .point blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--edge); }
-.cue { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-top: 6px; }
+.cue { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.cue > :not(button) { flex: 1 1 0; }
 .cue select { min-width: 0; width: 100%; }

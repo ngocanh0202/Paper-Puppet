@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { BeatView, BoardView, EpisodeDetail, Scene, SceneActor, SceneSound, ScriptView } from '../../shared/episode.ts'
+import { FX, isTransition, type FxName, type SceneFx } from '../../shared/fx.ts'
+import { FxOptions } from '../video/Inspector.tsx'
 import type { Act, Data } from '../App.tsx'
 import { SOUND_KINDS, type Sound, type SoundKind } from '../../shared/sound.ts'
 import { useLive } from '../useLive.ts'
@@ -133,6 +135,7 @@ export function Frame({ scene, beat, script, data, tall, only, sounds }: { sound
         })}
         {scene.actors.some((a) => a.action) && <small>{scene.actors.filter((a) => a.action).map((a) => `${nameOf(a.character)}: ${a.action}`).join('; ')}</small>}
         {scene.motion && <small>Chuyển động: {scene.motion}</small>}
+        {sounds && scene.fx?.map((f, i) => <small key={i}>Hiệu ứng: {FX[f.name].name}{f.who && ` (${nameOf(f.who)})`}{!isTransition(f.name) && `, ${cueText(f, beat).toLowerCase()}`}</small>)}
         {sounds && scene.sounds?.map((cue, i) => <small key={i}>Tiếng: {soundName(sounds, cue.sound)}, {cueText(cue, beat).toLowerCase()}</small>)}
       </figcaption>
     </figure>
@@ -147,7 +150,8 @@ function Puppet({ actor, name, data }: { actor: SceneActor; name: string; data: 
 
 const soundName = (sounds: Sound[], id: string) => sounds.find((s) => s.id === id)?.name ?? 'tiếng đã bỏ khỏi kho'
 const cut = (text: string) => (text.length > 40 ? `${text.slice(0, 40)}…` : text)
-const cueText = ({ lineId, at }: SceneSound, { lines }: BeatView) =>
+type When = Pick<SceneSound, 'lineId' | 'at'>
+const cueText = ({ lineId, at }: When, { lines }: BeatView) =>
   lineId ? `${at === 'end' ? 'Sau câu' : 'Cùng câu'} “${cut(lines.find((l) => l.id === lineId)?.text ?? '')}”` : 'Đầu cảnh'
 
 /** Chọn tiếng và lúc nó vang lên. Độ to và vị trí chính xác thì chỉnh ở tab Dựng video. */
@@ -161,14 +165,45 @@ function CueRow({ cue, scene, beat, sounds, change, remove }: { cue: SceneSound;
           <optgroup key={kind} label={SOUND_KINDS[kind]}>{sounds.filter((s) => s.kind === kind).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>
         ))}
       </select>
-      <select aria-label="Vang lên lúc nào" value={lineId ? `${at ?? 'start'}:${lineId}` : ''} onChange={(e) => {
-        const [when, ...id] = e.target.value.split(':')
-        change(e.target.value ? { ...rest, lineId: id.join(':'), at: when as 'start' | 'end' } : rest)
-      }}>
-        <option value="">Đầu cảnh</option>
-        {scene.lineIds.flatMap((id) => (['start', 'end'] as const).map((when) => <option key={when + id} value={`${when}:${id}`}>{cueText({ sound: '', lineId: id, at: when }, beat)}</option>))}
-      </select>
+      <WhenSelect label="Vang lên lúc nào" cue={{ lineId, at }} scene={scene} beat={beat} change={(when) => change({ ...rest, ...when })} />
       <button aria-label="Bỏ tiếng này" onClick={remove}>✕</button>
+    </div>
+  )
+}
+
+function WhenSelect({ label, cue: { lineId, at }, scene, beat, change }: { label: string; cue: When; scene: Scene; beat: BeatView; change: (when: When) => void }) {
+  return (
+    <select aria-label={label} value={lineId ? `${at ?? 'start'}:${lineId}` : ''} onChange={(e) => {
+      const [when, ...id] = e.target.value.split(':')
+      change(e.target.value ? { lineId: id.join(':'), at: when as 'start' | 'end' } : {})
+    }}>
+      <option value="">Đầu cảnh</option>
+      {scene.lineIds.flatMap((id) => (['start', 'end'] as const).map((when) => <option key={when + id} value={`${when}:${id}`}>{cueText({ lineId: id, at: when }, beat)}</option>))}
+    </select>
+  )
+}
+
+/** Chọn hiệu ứng, lúc hiện và người được nhấn. Độ dài và chỗ đứng thì chỉnh ở tab Dựng video. */
+function FxRow({ item, scene, beat, script, change, remove }: { item: SceneFx; scene: Scene; beat: BeatView; script: ScriptView; change: (item: SceneFx) => void; remove: () => void }) {
+  const { name, who } = item
+  return (
+    <div className="cue">
+      <select aria-label="Hiệu ứng" title={`Hợp lúc ${FX[name].when}`} value={name} onChange={(e) => {
+        const next = e.target.value as FxName
+        change(isTransition(next) ? { name: next } : { ...item, name: next })
+      }}><FxOptions /></select>
+      {isTransition(name) ? <span className="dim">Từ cảnh trước sang cảnh này</span>
+        : <WhenSelect label="Hiện lúc nào" cue={item} scene={scene} beat={beat} change={(when) => change({ name, ...(who && { who }), ...when })} />}
+      {FX[name].group === 'mark' && scene.actors.length > 1 && (
+        <select aria-label="Nhấn vào ai" value={who ?? ''} onChange={(e) => {
+          const { who: _, ...rest } = item
+          change(e.target.value ? { ...rest, who: e.target.value } : rest)
+        }}>
+          <option value="">Người đang nói</option>
+          {scene.actors.map((a) => <option key={a.character} value={a.character}>{script.cast.find((c) => c.slug === a.character)?.name ?? a.character}</option>)}
+        </select>
+      )}
+      <button aria-label="Bỏ hiệu ứng này" onClick={remove}>✕</button>
     </div>
   )
 }
@@ -199,7 +234,12 @@ function SceneEditor({ group, scene, index, count, beat, sounds, script, data, s
         <CueRow key={i} cue={cue} scene={scene} beat={beat} sounds={sounds} change={(next) => patch((s) => ({ sounds: s.sounds?.map((x, k) => (k === i ? next : x)) }))}
           remove={() => patch((s) => ({ sounds: s.sounds?.filter((x, k) => k !== i || x.sound !== cue.sound || x.lineId !== cue.lineId || x.at !== cue.at) }))} />
       ))}
+      {scene.fx?.map((item, i) => (
+        <FxRow key={i} item={item} scene={scene} beat={beat} script={script} change={(next) => patch((s) => ({ fx: s.fx?.map((x, k) => (k === i ? next : x)) }))}
+          remove={() => patch((s) => ({ fx: s.fx?.filter((x, k) => k !== i || x.name !== item.name || x.lineId !== item.lineId || x.at !== item.at) }))} />
+      ))}
       <div className="line">
+        <button disabled={(scene.fx?.length ?? 0) >= 4} onClick={() => patch((s) => ({ fx: [...(s.fx ?? []), { name: 'cham-hoi' }] }))}>+ Hiệu ứng</button>
         <button disabled={!sounds.length || (scene.sounds?.length ?? 0) >= 6} title={sounds.length ? undefined : 'Kho chưa có âm thanh. Thêm ở tab Kho'} onClick={() => patch((s) => ({ sounds: [...(s.sounds ?? []), { sound: sounds[0]!.id }] }))}>+ Tiếng động</button>
         <button disabled={scene.actors.length >= 4} onClick={() => patch((s) => ({ actors: [...s.actors, { character: script.cast.at(-1)!.slug, expression: 'tinh-bo', position: 'center' }] }))}>+ Nhân vật</button>
         <button disabled={index === 0 || !scene.lineIds.length} onClick={() => save((scenes) => moveLine(scenes, scenes.findIndex((s) => s.id === scene.id), -1))}>Câu đầu ← cảnh trước</button>

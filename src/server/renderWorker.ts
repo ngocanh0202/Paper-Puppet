@@ -1,7 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads'
-import { drawFrame, imageKeys, type FrameInput } from '../shared/draw.ts'
+import { drawFrame, imageKeys, scenesNear, type FrameInput } from '../shared/draw.ts'
 import type { Sprite } from '../shared/sprite.ts'
-import { FPS, layoutTimes } from '../shared/timeline.ts'
+import { FPS } from '../shared/timeline.ts'
 import { feedFfmpeg } from './audio.ts'
 import { contextOf, loadSprites, newCanvas } from './canvas.ts'
 
@@ -12,7 +12,6 @@ export type WorkerReply = { frames: number } | { done: true } | { error: string 
 
 const input = workerData as WorkerInput
 const { width, height, timeline } = input
-const times = layoutTimes(timeline)
 const canvas = newCanvas(width, height)
 const ctx = contextOf(canvas)
 let images = new Map<string, Sprite>()
@@ -39,8 +38,7 @@ parentPort!.on('message', async (message: Chunk | 'stop') => {
 
 async function draw(chunk: Chunk): Promise<void> {
   try {
-    const scenes = timeline.scenes.filter((_, i) => times[i]!.start < chunk.to / FPS && times[i]!.start + times[i]!.seconds > chunk.from / FPS - 0.01)
-    images = await loadSprites(input.files, imageKeys({ scenes }), images)
+    images = await loadSprites(input.files, imageKeys({ scenes: scenesNear(timeline, chunk.from / FPS, chunk.to / FPS) }), images)
     await feedFfmpeg([
       '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-r', String(FPS), '-i', '-',
       '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
