@@ -1,9 +1,19 @@
 import type { ZodType } from 'zod'
 import type { ImageAsset } from '../shared/schema.ts'
-import { NotFoundError } from './errors.ts'
+import { SIZE_LIMIT } from '../shared/size.ts'
+import { InvalidError, NotFoundError } from './errors.ts'
 import { BadBackgroundError, cutout } from './images.ts'
 import type { Job } from './jobs.ts'
 import { ConflictError, type Store } from './store.ts'
+
+/** Đặt cỡ so với người lớn; `null` là trả về cho app đoán. */
+export function applySize(x: { size?: number; sizeBy?: 'owner' | 'agent' }, size: number | null, by: 'owner' | 'agent'): void {
+  if (by === 'agent' && x.sizeBy === 'owner') throw new InvalidError('Chủ kênh đã tự đặt cỡ này. Chỉ đổi khi chủ kênh bảo, và gửi kèm ownerSaid')
+  if (size !== null && !(size >= SIZE_LIMIT.min && size <= SIZE_LIMIT.max)) throw new InvalidError(`Cỡ phải từ ${SIZE_LIMIT.min} đến ${SIZE_LIMIT.max} lần người lớn`)
+  delete x.size
+  delete x.sizeBy
+  if (size !== null) Object.assign(x, { size, sizeBy: by })
+}
 
 /** Lưu hình của một job. Dùng `job.id` làm tên nên nhận lại cùng job không tạo hình thứ hai. */
 export async function saveAsset(store: Store, dir: string, job: Job, image: Buffer, extra: Pick<ImageAsset, 'styleVersion' | 'warning'>, cut = true): Promise<ImageAsset> {

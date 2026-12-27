@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
 import { CharacterSchema, type AssetStatus, type Character, type Expression, type FaceBox, type ImageAsset, type StyleSet } from '../shared/schema.ts'
-import { mutate, saveAsset } from './assets.ts'
+import { applySize, mutate, saveAsset } from './assets.ts'
 import { partName, tooAlike, type PersonRecipe } from '../shared/paper/person.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { compositeFace, validateFaceBox } from './images.ts'
@@ -161,6 +161,10 @@ export class CharacterService {
       // Bộ khung biết sẵn mặt nằm ở đâu nên không cần khoanh.
       if (chosen.recipe) c.faceBox = (await drawPerson(chosen.recipe as unknown as PersonRecipe)).faceBox
     })
+  }
+
+  setSize(slug: string, size: number | null, by: 'owner' | 'agent', rev: number): Promise<Character> {
+    return this.change(slug, rev, (c) => applySize(c, size, by))
   }
 
   setFaceBox(slug: string, box: FaceBox, rev: number): Promise<Character> {

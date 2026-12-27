@@ -5,12 +5,13 @@ import sharp from 'sharp'
 import { z } from 'zod'
 import { coreExpressions, request, requestBinary, requestImage } from '../client/request.ts'
 import { ITEM_KINDS } from '../shared/schema.ts'
+import { SIZE_LIMIT, sizeOfCharacter, sizeOfProp } from '../shared/size.ts'
 import { approvedInUse, stillToRedo } from '../shared/takes.ts'
 import { EPISODE_INSTRUCTIONS, addEpisodeTools } from './episodeTools.ts'
 import { VIDEO_INSTRUCTIONS, addVideoTools } from './videoTools.ts'
 import { addPrompts } from './prompts.ts'
 import { addPaperTools } from './paperTools.ts'
-import { OWNER_INSTRUCTIONS, addOwnerTools } from './ownerTools.ts'
+import { OWNER_INSTRUCTIONS, OwnerSaid, addOwnerTools } from './ownerTools.ts'
 
 const MAX_VIEW = 1024
 const INSTRUCTIONS = `Paper Puppet giúp làm video YouTube cắt giấy: viết kịch bản, thiết kế style và nhân vật đồng nhất, vẽ bằng ComfyUI, đọc giọng, dựng và xuất video dài lẫn short.
@@ -95,7 +96,7 @@ export function createMcpServer(baseUrl: string): McpServer {
       const { slug, name, description, baseId, faceBox, previous } = c
       return {
         slug, name, description, hasBase: Boolean(baseId), hasFaceBox: Boolean(faceBox),
-        approved: Object.keys(approvedInUse(c)),
+        approved: Object.keys(approvedInUse(c)), size: sizeOfCharacter(c), ...(c.sizeBy && { sizeBy: c.sizeBy }),
         ...(previous && { changingStyle: true, stillToRedo: stillToRedo(c) }),
       }
     })
@@ -122,10 +123,22 @@ export function createMcpServer(baseUrl: string): McpServer {
   })
 
   const Kind = z.enum(ITEM_KINDS)
-  tool('list_library', 'Kho nền (background) hoặc đạo cụ (prop), kèm mọi hình đã vẽ và trạng thái duyệt.', { kind: Kind }, true, ({ kind }) => get(`/api/library/${kind}`))
+  tool('list_library', 'Kho nền (background) hoặc đạo cụ (prop), kèm mọi hình đã vẽ và trạng thái duyệt.', { kind: Kind }, true, async ({ kind }) => {
+    const all: any[] = await get(`/api/library/${kind}`)
+    return kind === 'prop' ? all.map((x) => ({ ...x, size: sizeOfProp(x.name, x) })) : all
+  })
   tool('create_library_item', 'Thêm một nền hoặc đạo cụ vào kho, theo style đã khóa. name phải đúng chữ trong storyboard (xem get_drawing_needs).', {
     kind: Kind, name: Id, description: Id.describe('Tả cảnh hoặc đồ vật bằng tiếng Anh, không tả người'),
   }, false, ({ kind, ...item }) => post(`/api/library/${kind}`, item))
+  tool('set_size', 'Đặt chiều cao của nhân vật hoặc đạo cụ so với một người lớn (người lớn là 1, trẻ 3 tuổi 0.55, gà 0.25, ngựa 1.1). null là để app tự đoán. Đặt xong thì build_timeline để video đổi theo. Chủ kênh đã tự đặt thì chỉ đổi khi họ bảo, kèm ownerSaid.', {
+    kind: z.enum(['character', 'prop']), slug: Id, size: z.number().min(SIZE_LIMIT.min).max(SIZE_LIMIT.max).nullable(), ownerSaid: OwnerSaid.optional(),
+  }, false, async ({ kind, slug, size, ownerSaid }) => {
+    const path = kind === 'character' ? at('characters', slug) : `/api/library/prop/${encodeURIComponent(slug)}`
+    const now = kind === 'character' ? await get(path) : (await get('/api/library/prop')).find((x: any) => x.slug === slug)
+    if (!now) throw new Error(`Trong kho không có đạo cụ "${slug}". Xem slug ở list_library`)
+    const saved = await post(`${path}/size`, { size, rev: now.rev }, ownerSaid)
+    return { slug, size: kind === 'character' ? sizeOfCharacter(saved) : sizeOfProp(saved.name, saved), sizeBy: saved.sizeBy ?? 'app đoán' }
+  })
   tool('add_library_image', 'Thêm một hình có sẵn trên máy này làm phương án cho nền hoặc đạo cụ (PNG, JPEG, WebP, tối đa 30 MB). Đạo cụ cần nền trong suốt hoặc nền hồng #FF00FF. Chủ kênh vẫn phải duyệt.', {
     kind: Kind, slug: Id, path: Id.describe('Đường dẫn tuyệt đối tới file'),
   }, false, async ({ kind, slug, path }) => {

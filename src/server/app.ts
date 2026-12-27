@@ -10,7 +10,7 @@ import { paperCatalog } from '../shared/paper/catalog.ts'
 import { AssetStatusSchema, FaceBoxSchema, ITEM_KINDS } from '../shared/schema.ts'
 import { ComfyOfflineError } from './comfy/client.ts'
 import { doctor } from './comfy/workflow.ts'
-import { OWNER_ONLY, episodeRoutes } from './episodeRoutes.ts'
+import { OWNER_MAY, OWNER_ONLY, episodeRoutes } from './episodeRoutes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { previewPaper } from './paper.ts'
 import { EXPRESSIONS, SAMPLES } from './prompts.ts'
@@ -61,6 +61,7 @@ const Bodies = {
   options: z.object({ note: Note, count: z.number().optional() }),
   base: z.object({ assetId: z.string(), rev: Rev }),
   faceBox: z.object({ box: FaceBoxSchema, rev: Rev }),
+  size: z.object({ size: z.number().nullable(), rev: Rev }),
   item: z.object({ name: z.string(), description: z.string() }),
   reviewItem: z.object({ assetId: z.string(), status: AssetStatusSchema, rev: Rev }),
   expression: z.object({ note: Note }),
@@ -200,6 +201,11 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
     const { box, rev } = Bodies.faceBox.parse(req.body)
     return characters.setFaceBox(req.params.slug, box, rev)
   })
+  const sizedBy = (req: FastifyRequest) => (isAgent(req) && !ownerSaid(req.headers) ? 'agent' as const : 'owner' as const)
+  app.post<Slug>('/api/characters/:slug/size', OWNER_MAY, (req) => {
+    const { size, rev } = Bodies.size.parse(req.body)
+    return characters.setSize(req.params.slug, size, sizedBy(req), rev)
+  })
   app.post<{ Params: { slug: string; name: string } }>('/api/characters/:slug/expressions/:name', (req) =>
     characters.generateExpression(req.params.slug, req.params.name, Bodies.expression.parse(req.body ?? {})))
   app.post<Slug>('/api/characters/:slug/review', OWNER_ONLY, (req) => {
@@ -220,6 +226,11 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   app.post<Item>('/api/library/:kind/:slug/review', OWNER_ONLY, (req) => {
     const { assetId, status, rev } = Bodies.reviewItem.parse(req.body)
     return library.review(kindOf(req.params.kind), req.params.slug, assetId, status, rev)
+  })
+
+  app.post<Item>('/api/library/:kind/:slug/size', OWNER_MAY, (req) => {
+    const { size, rev } = Bodies.size.parse(req.body)
+    return library.setSize(kindOf(req.params.kind), req.params.slug, size, sizedBy(req), rev)
   })
 
   episodeRoutes(app, services)

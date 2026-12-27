@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto'
 import { LibraryItemSchema, type AssetStatus, type ImageAsset, type ItemKind, type LibraryItem } from '../shared/schema.ts'
 import { sameName } from '../shared/names.ts'
 import type { SceneRecipe } from '../shared/paper/scene.ts'
-import { cutInto, mutate, saveAsset } from './assets.ts'
+import { applySize, cutInto, mutate, saveAsset } from './assets.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { importImage } from './images.ts'
 import type { Job, JobQueue } from './jobs.ts'
@@ -135,6 +135,14 @@ export class LibraryService {
       if (chosen.styleVersion === item.styleVersion || chosen.workflow === 'import') delete item.previousStyle
     }
     chosen.status = status
+    return this.store.write(this.path(kind, slug), item, rev)
+  }
+
+  async setSize(kind: ItemKind, slug: string, size: number | null, by: 'owner' | 'agent', rev: number): Promise<LibraryItem> {
+    if (kind !== 'prop') throw new InvalidError('Nền luôn phủ hết khung nên không có cỡ. Chỉ đặt cỡ cho đạo cụ và nhân vật')
+    const item = await this.get(kind, slug)
+    if (item.rev !== rev) throw new ConflictError()
+    applySize(item, size, by)
     return this.store.write(this.path(kind, slug), item, rev)
   }
 

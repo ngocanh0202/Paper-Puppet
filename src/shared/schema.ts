@@ -71,7 +71,11 @@ export const ExpressionSchema = z.object({
 })
 export type Expression = z.infer<typeof ExpressionSchema>
 
+/** Cỡ do người đặt; không có thì app đoán (`size.ts`). Chủ kênh đã đặt thì agent chỉ đổi khi được bảo. */
+const Sized = { size: z.number().optional(), sizeBy: z.enum(['owner', 'agent']).optional() }
+
 export const CharacterSchema = z.object({
+  ...Sized,
   rev: z.number(),
   channel: z.string(),
   slug: z.string(),
@@ -92,6 +96,7 @@ export const ITEM_KINDS = ['background', 'prop'] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
 /** Một nền hoặc đạo cụ trong kho. `name` là đúng chữ dùng trong storyboard. */
 export const LibraryItemSchema = z.object({
+  ...Sized,
   rev: z.number(),
   channel: z.string(),
   kind: z.enum(ITEM_KINDS),

@@ -216,7 +216,7 @@ const OVER_OWN: Record<string, string> = { 'giap-vai': '#8a4a30', 'chuoi-hat': '
 const FEMALE = 'woman|girl|lady|princess|queen|empress|mother|wife|bride|goddess|fairy|grandmother|phụ nữ|cô gái|thiếu nữ|công chúa|hoàng hậu|thái hậu|cung nữ|tiên nữ|nữ tướng|cô dâu|bà lão|bà già|bà cụ|bé gái|người mẹ|bà mẹ|người vợ|người chị|mụ già|ni cô|bà trưng|bà triệu|!nữ'
 /** "Mẹ Ngô Quyền", "Bà hàng nước": chỉ khi đứng đầu tên hoặc đầu câu, vì "sợ vợ" thì người đó không phải nữ. */
 const SHE_LEADS = /(?:^|[.,;:]\s*)(?:mẹ|vợ|chị|bà|cô|mụ)\s/
-const CHILD = 'child|kid|boy|little girl|cậu bé|chú bé|bé trai|bé gái|trẻ em'
+export const CHILD = 'child|kid|boy|little girl|cậu bé|chú bé|bé trai|bé gái|trẻ em'
 const MODERN = 'modern|office|student|boss|hiện đại|văn phòng|sinh viên|giám đốc'
 /** "Hầu cận vua", "advisor to the king": nói tới vua nhưng người này không phải vua. */
 const NEAR_KING = /(?<![\p{L}])(?:(?:hầu cận|hầu|cận|của|cho|giúp|phò|theo|bên|cạnh|lừa|sợ|gặp|với|hau can|cua|giup|theo hau)\s+(?:nhà\s+)?vua|(?:to|of|for|by|the)\s+(?:the\s+)?(?:king|emperor|queen)(?:'s)?\s+\p{L}+|(?:to|of|for)\s+(?:the\s+)?(?:king|emperor|queen))(?![\p{L}])/gu
