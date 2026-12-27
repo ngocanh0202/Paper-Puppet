@@ -142,3 +142,11 @@ test('phụ đề không phóng theo camera', () => {
   const white = ({ data }: { data: Buffer }) => { let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i]! > 240 && data[i + 1]! > 240 && data[i + 2]! > 240) n++; return n }
   expect(white(words('can'))).toBe(white(words('toan')))
 })
+
+describe('lúc chỉnh khung camera', () => {
+  test('hiện cả cảnh, và màn chuyển cảnh không che lên hình', () => {
+    const s = scene(actor('a', 0.5), camera('can'), clip('fx', 'fx', { ref: 'man-giay', duration: 1 }))
+    expect(render(s, 0).at(5, 180)).not.toEqual([0, 0, 255])
+    expect(render(s, 0, wide, { whole: 's' }).at(5, 180)).toEqual([0, 0, 255])
+  })
+})

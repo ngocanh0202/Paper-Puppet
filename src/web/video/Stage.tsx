@@ -50,9 +50,12 @@ export function Stage({ timeline, player, selected, select, preview, save, width
   const world = useRef<SVGGElement>(null)
   const lenses = camera && !player.playing ? lensesOf(camera, viewOf(camera, scene!, size, camera.start), viewOf(camera, scene!, size, camera.start + camera.duration), tall) : []
   const clip = clips.find((c) => c.id === selected)
-  const point = (e: PointerEvent) => new DOMPoint(e.clientX, e.clientY).matrixTransform(world.current!.getScreenCTM()!.inverse())
+  /** Camera có thể đuổi theo chính hình đang kéo, nên cả lần kéo dùng góc nhìn lúc đặt tay xuống. */
+  const grip = useRef<DOMMatrix | null>(null)
+  const point = (e: PointerEvent) => new DOMPoint(e.clientX, e.clientY).matrixTransform(grip.current!)
   const down = (e: PointerEvent) => {
     if (e.button !== 0 || !scene) return
+    grip.current = world.current!.getScreenCTM()!.inverse()
     const { x, y } = point(e)
     const mode = (e.target as SVGElement).dataset.mode as Mode | undefined
     const lens = lenses.find((l) => l.end === (e.target as SVGElement).dataset.lens)

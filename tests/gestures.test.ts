@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import sharp from 'sharp'
+import { cameraAt } from '../src/shared/camera.ts'
 import { imageKeys, puppetKey } from '../src/shared/draw.ts'
 import { forShort, type Clip } from '../src/shared/timeline.ts'
 import { createApp } from '../src/server/app.ts'
@@ -101,7 +102,11 @@ test('bộ rối vẽ khi cần và dùng lại; tay giơ lên trong khung hình
   // Chưa cử động: con rối ráp lại gần như trùng với hình liền, chỉ khác nét tay.
   const puppet = await shot(1.2)
   expect(changed(still, puppet)).toBeLessThan(0.02)
-  const up = await kit.timeline.edit(kit.slug, [{ sceneId: 's1', id: clip.id, set: { gestures: [{ id: 'vo', start: 0, duration: 0 }] } }], rest.timeline.rev, 'owner')
+  // Đang hiện dần thì ráp trên tờ phụ rồi mới dán: camera đang phóng gần mà vẫn đúng chỗ.
+  expect(cameraAt(rest.timeline.scenes[0]!, { images: new Map(), width: 640, height: 360 }, 1.2).zoom).toBeGreaterThan(1.2)
+  const fading = await kit.timeline.edit(kit.slug, [{ sceneId: 's1', id: clip.id, set: { effects: [{ name: 'fade-in', start: 0, duration: 1.3 }] } }], rest.timeline.rev, 'owner')
+  expect(changed(puppet, await shot(1.2))).toBeLessThan(0.01)
+  const up = await kit.timeline.edit(kit.slug, [{ sceneId: 's1', id: clip.id, set: { gestures: [{ id: 'vo', start: 0, duration: 0 }], effects: [] } }], fading.timeline.rev, 'owner')
   expect(up.overlaps).toEqual([])
   expect(changed(still, await shot(1.35))).toBeGreaterThan(changed(still, puppet) + 0.01)
 })

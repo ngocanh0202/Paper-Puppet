@@ -65,7 +65,7 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
   const names = clip.track === 'background' || clip.track === 'prop' ? [...new Set([clip.ref!, ...data.library[clip.track].map((x) => x.name)])] : []
   return (
     <>
-      <h2>{TITLE[clip.track]}: {clip.track === 'actor' ? assets.names[clip.ref!] ?? clip.ref : clip.track === 'sound' ? sounds.find((s) => s.id === clip.ref)?.name : clip.track === 'fx' ? isFx(clip.ref) && FX[clip.ref].name : names.length ? clip.ref : ''}</h2>
+      <h2>{TITLE[clip.track]}{clip.track !== 'camera' && ': '}{clip.track === 'actor' ? assets.names[clip.ref!] ?? clip.ref : clip.track === 'sound' ? sounds.find((s) => s.id === clip.ref)?.name : clip.track === 'fx' ? isFx(clip.ref) && FX[clip.ref].name : names.length ? clip.ref : ''}</h2>
       {names.length > 1 && field('ref', 'Hình', <select value={clip.ref} onChange={(e) => set({ ref: e.target.value })}>{names.map((n) => <option key={n}>{n}</option>)}</select>)}
       {clip.track === 'fx' && isFx(clip.ref) && <>
         {field('ref', 'Kiểu', <select value={clip.ref} onChange={(e) => {

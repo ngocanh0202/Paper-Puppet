@@ -21,7 +21,7 @@
 .screen svg rect { fill: none; stroke: var(--red); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .screen svg .lens { cursor: move; pointer-events: all; }
 .screen svg .lens.end { stroke-dasharray: 6 5; }
-.screen svg text { fill: var(--red); font-weight: 700; pointer-events: none; }
+.screen svg text { fill: var(--red); font-weight: 700; pointer-events: none; user-select: none; }
 .screen svg line { stroke: var(--red); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .screen svg circle { fill: var(--knob); stroke: var(--red); stroke-width: 2px; vector-effect: non-scaling-stroke; cursor: grab; }
 .inspector { overflow-y: auto; background: var(--panel); border-radius: 8px; padding: 12px; }

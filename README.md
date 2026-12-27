@@ -99,7 +99,7 @@ Nhân vật vẽ bằng ComfyUI có tay dính liền trong ảnh nên không c�
 
 ### Cỡ thật, cỡ cảnh và camera
 
-- **Cỡ thật:** người lớn, trẻ em, con gà, con ngựa đứng cạnh nhau đúng tỉ lệ. App tự đoán; thấy sai thì kéo thanh *Chiều cao* ở tab **Nhân vật** hoặc tab **Kho**, một lần cho mọi cảnh.
+- **Cỡ thật:** người lớn, trẻ em, con gà, con ngựa đứng cạnh nhau đúng tỉ lệ. App tự đoán; thấy sai thì kéo thanh ở mục *Cỡ thật* trong tab **Nhân vật** hoặc tab **Kho**, một lần cho mọi cảnh.
 - **Cỡ cảnh:** ở bước *Cảnh* (*Sửa cảnh*), chọn *Toàn cảnh*, *Trung cảnh* hay *Cận cảnh*, và camera đứng yên, đẩy vào, lùi ra, lia hay chạy theo người.
 - **Cho người chạy:** cũng ở *Sửa cảnh*, chọn nơi người đó đi tới. Chân chưa bước, người lướt đi như con rối trên que.
 - **Chỉnh tay:** tab **Dựng video**, hàng *Camera*. Bấm vào khối rồi kéo khung đầu và khung cuối ngay trên hình.

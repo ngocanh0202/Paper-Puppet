@@ -100,6 +100,9 @@ export function TimelineBoard({ timeline, player, selected, select, preview, sav
     select(id)
     const found = findClip(timeline, id)
     if (readOnly || !found) return
+    // Khung camera chỉ kéo được trên hình của đúng cảnh đó, nên đầu phát phải ở trong khối.
+    const from = times[timeline.scenes.indexOf(found.scene)]!.start + found.clip.start
+    if (found.clip.track === 'camera' && player && (player.time < from || player.time >= from + found.clip.duration)) player.seek(at(e))
     e.currentTarget.setPointerCapture(e.pointerId)
     const points = timeline.scenes.flatMap((s, i) => [times[i]!.start, ...s.clips.filter((c) => c.id !== id).flatMap((c) => [times[i]!.start + c.start, times[i]!.start + clipEnd(c)])])
     drag.current = {

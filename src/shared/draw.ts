@@ -512,7 +512,7 @@ export function drawFrame(ctx: Context2D, input: FrameInput, t: number): void {
     const local = Math.max(0, Math.min(t - start, seconds - 0.001))
     drawScene(ctx, scene, input, local)
     const turn = turnOf(scene)
-    if (turn && isShown(turn, local)) {
+    if (turn && isShown(turn, local) && input.whole !== scene.id) {
       const last = timeline.scenes[index - 1]
       const end = last && times[index - 1]!.seconds - 0.001
       // Cảnh trước là quá khứ mà cảnh này thì không: đang trở về.
