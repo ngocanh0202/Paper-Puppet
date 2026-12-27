@@ -8,6 +8,7 @@ const COMMANDS: Record<string, { topic: string; title: string; description: stri
   'kich-ban': { topic: 'script', title: 'Kịch bản', description: 'Tìm tư liệu, viết lời, chia cảnh, cắt short cho một tập', first: 'xem get_channel_profile và list_episodes' },
   'dao-dien': { topic: 'director', title: 'Đạo diễn', description: 'Xem lại cốt truyện cả tập, nhịp cắt, tiếng động, hiệu ứng', first: 'xem list_episodes rồi đọc cả tập bằng read_episode' },
   'dung-video': { topic: 'video', title: 'Dựng video', description: 'Đọc giọng, dựng, chỉnh timeline và xuất MP4', first: 'xem list_episodes và get_timeline của tập' },
+  'tu-dong': { topic: 'auto', title: 'Làm tự động', description: 'Làm nguyên một tập từ tư liệu tới video, không chờ duyệt từng bước', first: 'xem list_episodes và get_auto_mode của tập đang làm' },
 }
 const Work = z.string().optional().describe('Việc cần làm, đặt trong dấu ngoặc kép. Bỏ trống thì agent sẽ hỏi')
 

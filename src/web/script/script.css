@@ -5,7 +5,9 @@
 .step > p.dim { margin: 10px 16px; }
 .step.scroll { display: block; padding: 16px; }
 .step > button { align-self: flex-start; margin: 0 16px; }
-.sheet { position: absolute; z-index: 3; top: 56px; left: 16px; max-height: calc(100% - 72px); overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 8px 24px var(--shade); width: min(620px, calc(100% - 32px)); }
+/* Khung mở ra luôn nằm ngay dưới thanh trên, kể cả khi thanh xuống dòng. */
+.under { position: relative; flex: none; height: 0; z-index: 3; }
+.sheet { position: absolute; top: 4px; left: 16px; max-height: calc(100vh - 170px); overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 8px 24px var(--shade); width: min(620px, calc(100% - 32px)); }
 .sheet.profile { left: auto; right: 16px; }
 .sheet .panel { margin: 0; }
 .review { flex: 1; min-height: 0; display: grid; grid-template-columns: 270px minmax(0, 1fr); }
@@ -117,3 +119,17 @@
 .restyle { margin: 14px 0 18px; }
 .cue { flex-wrap: wrap; }
 .cue input { order: 1; flex-basis: 100%; }
+.sheet.automode { left: auto; right: 16px; }
+.auto { display: grid; gap: 10px; }
+.auto p, .auto ul { margin: 0; }
+.auto ul { padding-left: 18px; }
+.auto .line { flex-wrap: wrap; }
+.auto .long { white-space: pre-wrap; }
+.autoreport { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--inset); }
+.autolog { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.autolog li { display: grid; grid-template-columns: 92px 76px minmax(0, 1fr); gap: 8px; }
+.autolog time { color: var(--dim); }
+.autolog b { font-weight: 600; color: var(--dim); }
+.autolog .unsure b { color: var(--warn); }
+.autolog .ask b { color: var(--alert); }
+.bar button.running { color: var(--ok); border-color: var(--ok); }

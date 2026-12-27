@@ -10,7 +10,9 @@ import { paperCatalog } from '../shared/paper/catalog.ts'
 import { AssetStatusSchema, FaceBoxSchema, ITEM_KINDS } from '../shared/schema.ts'
 import { ComfyOfflineError } from './comfy/client.ts'
 import { doctor } from './comfy/workflow.ts'
-import { OWNER_MAY, OWNER_ONLY, episodeRoutes } from './episodeRoutes.ts'
+import { isAgent, ownerSaid } from './actor.ts'
+import type { AutoKind } from './auto.ts'
+import { AUTO, OWNER_MAY, OWNER_ONLY, episodeRoutes } from './episodeRoutes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { previewPaper } from './paper.ts'
 import { EXPRESSIONS, SAMPLES } from './prompts.ts'
@@ -19,7 +21,7 @@ import { settingsRoutes } from './settingsRoutes.ts'
 import { share } from './share.ts'
 import { ConflictError } from './store.ts'
 import { TtsOfflineError } from './tts.ts'
-import { isAgent, ownerSaid, videoRoutes } from './videoRoutes.ts'
+import { videoRoutes } from './videoRoutes.ts'
 
 const DIST = fileURLToPath(new URL('../../dist/', import.meta.url))
 const MEDIA = new Set(['.png', '.wav', '.mp4'])
@@ -27,7 +29,9 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
 const isLocal = (url: string) => URL.canParse(url) && LOCAL_HOSTS.has(new URL(url).hostname)
 
 declare module 'fastify' {
-  interface FastifyContextConfig { ownerOnly?: boolean; ownerMay?: boolean }
+  interface FastifyContextConfig { ownerOnly?: boolean; ownerMay?: boolean; auto?: AutoKind }
+  /** Có khi agent làm việc này theo chế độ tự động của tập `slug`. `done` ghi lại phần vừa viết. */
+  interface FastifyRequest { auto?: { slug: string; done?: () => Promise<void> } }
   /** Mọi đường dẫn API, để test đối chiếu với công cụ MCP. */
   interface FastifyInstance { apiRoutes: string[] }
 }
@@ -80,7 +84,7 @@ function statusOf(error: unknown): number {
 }
 
 export function createApp(services: Omit<Services, 'start'>, resultsDir?: string): FastifyInstance {
-  const { client, queue, styles, characters, library, parts, turns, gestures, store, ownerActions } = services
+  const { client, queue, styles, characters, library, parts, turns, gestures, store, ownerActions, auto } = services
   const app = Fastify()
   app.decorate('apiRoutes', [])
   app.addHook('onRoute', ({ method, url }) => {
@@ -96,13 +100,27 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
     const { host, origin } = req.headers
     if (!isLocal(`http://${host}`) || (origin && !isLocal(origin))) return reply.code(403).send({ error: 'Chỉ dùng được từ máy này' })
     // Rào chống agent làm nhầm việc của chủ kênh, không phải bảo mật.
-    if (byAgent(req) && !ownerSaid(req.headers)) {
-      return reply.code(403).send({ error: 'Việc này của chủ kênh: chủ kênh làm trên trang, hoặc bảo agent làm thay qua MCP' })
+    const kind = req.routeOptions.config.auto
+    if (kind && isAgent(req) && !ownerSaid(req.headers)) {
+      const slug = req.routeOptions.url?.startsWith('/api/episodes/') ? (req.params as { slug: string }).slug : String(req.headers['x-paper-puppet-auto'] ?? '')
+      if (await auto.isOn(slug)) req.auto = { slug }
     }
+    if (byAgent(req) && !ownerSaid(req.headers) && !req.auto) {
+      return reply.code(403).send({ error: 'Việc này của chủ kênh: chủ kênh làm trên trang, bảo agent làm thay qua MCP, hoặc bật chế độ tự động cho tập' })
+    }
+  })
+  app.addHook('preHandler', async (req) => {
+    const { auto: kind } = req.routeOptions.config
+    if (kind && req.auto) req.auto.done = await auto.guard(req.auto.slug, kind, req.params as never, req.body)
   })
   app.addHook('onSend', async (req, reply) => {
     const forOwner = byAgent(req) || (isAgent(req) && req.routeOptions.config.ownerMay && ownerSaid(req.headers))
-    if (forOwner && reply.statusCode < 400) await ownerActions.add(req.url, ownerSaid(req.headers))
+    if (reply.statusCode >= 400) return
+    if (forOwner) await ownerActions.add(req.url, ownerSaid(req.headers), req.auto?.slug)
+    const { auto: kind } = req.routeOptions.config
+    if (req.auto) await req.auto.done?.()
+    // Việc của agent không kèm lời chủ kênh (gửi đề xuất) thì không phải là chủ kênh làm.
+    else if (kind && (!isAgent(req) || ownerSaid(req.headers))) await auto.claim(kind, req.params as never, req.body)
   })
   app.setErrorHandler((error, _req, reply) => {
     const code = statusOf(error)
@@ -193,7 +211,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   app.get<Slug>('/api/characters/:slug', (req) => characters.get(req.params.slug))
   app.post<Slug>('/api/characters/:slug/options', (req) => characters.generateOptions(req.params.slug, Bodies.options.parse(req.body ?? {})))
   app.post<Slug>('/api/characters/:slug/paper', (req) => characters.addPaper(req.params.slug, Bodies.paper.parse(req.body ?? {})))
-  app.post<Slug>('/api/characters/:slug/base', OWNER_ONLY, (req) => {
+  app.post<Slug>('/api/characters/:slug/base', AUTO('base'), (req) => {
     const { assetId, rev } = Bodies.base.parse(req.body)
     return characters.chooseBase(req.params.slug, assetId, rev)
   })
@@ -208,7 +226,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   })
   app.post<{ Params: { slug: string; name: string } }>('/api/characters/:slug/expressions/:name', (req) =>
     characters.generateExpression(req.params.slug, req.params.name, Bodies.expression.parse(req.body ?? {})))
-  app.post<Slug>('/api/characters/:slug/review', OWNER_ONLY, (req) => {
+  app.post<Slug>('/api/characters/:slug/review', AUTO('character'), (req) => {
     const { target, status, note, rev } = Bodies.review.parse(req.body)
     return characters.review(req.params.slug, target, status, note, rev)
   })
@@ -223,7 +241,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
     if (!Buffer.isBuffer(req.body)) throw new InvalidError('Hãy gửi nguyên file hình')
     return library.addImage(kindOf(req.params.kind), req.params.slug, req.body)
   })
-  app.post<Item>('/api/library/:kind/:slug/review', OWNER_ONLY, (req) => {
+  app.post<Item>('/api/library/:kind/:slug/review', AUTO('item'), (req) => {
     const { assetId, status, rev } = Bodies.reviewItem.parse(req.body)
     return library.review(kindOf(req.params.kind), req.params.slug, assetId, status, rev)
   })

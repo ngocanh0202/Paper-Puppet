@@ -74,15 +74,20 @@ test('view_image trả hình thu nhỏ kèm kích thước gốc để đặt kh
 
 test('mọi công cụ làm việc của chủ kênh đều bắt buộc có ownerSaid', async () => {
   const { tools } = await client.listTools()
-  // Hai việc của agent; ownerSaid chỉ cần khi đổi cỡ chủ kênh đã đặt hoặc tải model, server chặn nếu thiếu.
-  const owner = tools.filter((t) => 'ownerSaid' in (t.inputSchema.properties ?? {}) && !['set_size', 'start_voice'].includes(t.name))
+  // Ba việc của agent; ownerSaid chỉ cần khi đổi cỡ chủ kênh đã đặt, tải model hoặc bật chế độ tự động, server chặn nếu thiếu.
+  const owner = tools.filter((t) => 'ownerSaid' in (t.inputSchema.properties ?? {}) && !['set_size', 'start_voice', 'set_auto_mode'].includes(t.name))
   expect(owner.map((t) => t.name).sort()).toEqual(['answer_scene_proposal', 'approve', 'back_up', 'change_settings', 'choose_angle', 'choose_base', 'choose_staging', 'choose_take', 'connect_agent', 'decide_story_point', 'edit_gesture', 'edit_lines', 'edit_my_part', 'edit_scenes', 'edit_short', 'edit_sound', 'edit_timeline_as_owner', 'edit_turn', 'install_update', 'pick_style_image', 'redo_timeline', 'remove_gesture', 'remove_my_part', 'remove_short', 'remove_sound', 'remove_turn', 'review_gesture', 'review_image', 'review_library_item', 'review_my_part', 'review_turn', 'set_beats', 'set_update_token', 'switch_episode_style', 'undo_lines', 'undo_timeline', 'update_profile', 'use_data_folder', 'write_note'])
-  for (const t of owner) expect(t.inputSchema.required, t.name).toContain('ownerSaid')
+  // Các bước của tập bỏ trống được khi tập đang bật chế độ tự động; ngoài lúc đó server từ chối.
+  const auto = ['choose_angle', 'set_beats', 'choose_staging', 'edit_lines', 'approve', 'answer_scene_proposal', 'edit_scenes', 'edit_short', 'decide_story_point', 'choose_base', 'review_image', 'review_library_item']
+  for (const t of owner) {
+    if (auto.includes(t.name)) expect(t.inputSchema.required, t.name).not.toContain('ownerSaid')
+    else expect(t.inputSchema.required, t.name).toContain('ownerSaid')
+  }
 })
 
 test('công cụ chỉ đọc được đánh dấu để agent không hỏi phép thừa', async () => {
   const readOnly = (await client.listTools()).tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort()
-  expect(readOnly).toEqual(['check_comfyui', 'check_render', 'check_voice', 'get_channel_profile', 'get_character', 'get_drawing_needs', 'get_episode', 'get_settings', 'get_status', 'get_timeline', 'get_update', 'get_video_assets', 'get_voice', 'list_agents', 'list_characters', 'list_episodes', 'list_gestures', 'list_jobs', 'list_library', 'list_my_parts', 'list_owner_actions', 'list_paper_parts', 'list_renders', 'list_sounds', 'list_styles', 'list_turns', 'preview_gesture', 'preview_my_part', 'preview_paper', 'preview_turn', 'read_episode', 'read_guide', 'view_frame', 'view_image'])
+  expect(readOnly).toEqual(['check_comfyui', 'check_render', 'check_voice', 'get_auto_mode', 'get_channel_profile', 'get_character', 'get_drawing_needs', 'get_episode', 'get_settings', 'get_status', 'get_timeline', 'get_update', 'get_video_assets', 'get_voice', 'list_agents', 'list_characters', 'list_episodes', 'list_gestures', 'list_jobs', 'list_library', 'list_my_parts', 'list_owner_actions', 'list_paper_parts', 'list_renders', 'list_sounds', 'list_styles', 'list_turns', 'preview_gesture', 'preview_my_part', 'preview_paper', 'preview_turn', 'read_episode', 'read_guide', 'view_frame', 'view_image'])
 })
 
 test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớt kết nối', async () => {
@@ -97,14 +102,14 @@ test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớ
 test('chạy thật qua stdio từ thư mục khác', async () => {
   const c = new Client({ name: 'test', version: '1' })
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../scripts/mcp.mjs', import.meta.url))], cwd: tmpdir() }))
-  expect((await c.listTools()).tools).toHaveLength(115)
+  expect((await c.listTools()).tools).toHaveLength(119)
   expect(c.getInstructions()).toContain('chủ kênh')
   await c.close()
 })
 
-test('bốn lệnh gọi sẵn: có tên, mô tả tiếng Việt, và mang theo cả hướng dẫn nên agent không phải tự nhớ đọc', async () => {
+test('các lệnh gọi sẵn: có tên, mô tả tiếng Việt, và mang theo cả hướng dẫn nên agent không phải tự nhớ đọc', async () => {
   const { prompts } = await client.listPrompts()
-  expect(prompts.map((p) => p.name)).toEqual(['nhan-vat', 'kich-ban', 'dao-dien', 'dung-video'])
+  expect(prompts.map((p) => p.name)).toEqual(['nhan-vat', 'kich-ban', 'dao-dien', 'dung-video', 'tu-dong'])
   // opencode đổi ký tự lạ trong tên lệnh thành "_", nên tên chỉ dùng chữ thường và gạch nối.
   for (const p of prompts) {
     expect(p.name).toMatch(/^[a-z-]+$/)
@@ -117,7 +122,7 @@ test('bốn lệnh gọi sẵn: có tên, mô tả tiếng Việt, và mang theo
     expect(messages[0]!.role).toBe('user')
     return (messages[0]!.content as { text: string }).text
   }
-  for (const [name, topic] of [['nhan-vat', 'style'], ['kich-ban', 'script'], ['dao-dien', 'director'], ['dung-video', 'video']] as const) {
+  for (const [name, topic] of [['nhan-vat', 'style'], ['kich-ban', 'script'], ['dao-dien', 'director'], ['dung-video', 'video'], ['tu-dong', 'auto']] as const) {
     expect(await read(name)).toContain((await call('read_guide', { topic })).text)
   }
   expect(await read('kich-ban', { viec: 'viết tập Chi Lăng 1427' })).toContain('Việc chủ kênh giao: "viết tập Chi Lăng 1427"')
@@ -129,7 +134,7 @@ test('bốn lệnh gọi sẵn: có tên, mô tả tiếng Việt, và mang theo
 
 test('Paper Puppet đang tắt thì lệnh gọi sẵn báo phải mở app', async () => {
   const off = await connect('http://127.0.0.1:9')
-  expect((await off.listPrompts()).prompts).toHaveLength(4)
+  expect((await off.listPrompts()).prompts).toHaveLength(5)
   await expect(off.getPrompt({ name: 'kich-ban' })).rejects.toThrow(/Paper Puppet/)
   await off.close()
 })

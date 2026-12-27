@@ -7,7 +7,7 @@ description: Dùng khi chủ kênh muốn đọc giọng cho một tập, dựng
 
 Dùng công cụ MCP `paper-puppet` nếu có. Không có thì lệnh `npx tsx src/cli/main.ts` (viết tắt `pup`) làm được phần đọc giọng và xuất; phần chỉnh timeline chỉ có ở MCP và trên trang. Server phải đang chạy (`npm start`). Trang: http://127.0.0.1:4310, bước **5. Giọng** của tab Kịch bản và tab **Dựng video**.
 
-Bạn dựng nháp và chỉnh. Chọn bản thu, đè lên chỗ chủ kênh đã tự chỉnh, hoàn tác và quyết định xuất bản thật là việc của chủ kênh; chỉ làm thay khi họ đã bảo, kèm `ownerSaid` nguyên văn.
+Bạn dựng nháp và chỉnh. Chọn bản thu, đè lên chỗ chủ kênh đã tự chỉnh, hoàn tác và quyết định xuất bản thật là việc của chủ kênh; chỉ làm thay khi họ đã bảo, kèm `ownerSaid` nguyên văn. Tập đang bật chế độ tự động thì theo `read_guide auto` (skill `paper-puppet-auto`): bạn tự chọn, tự duyệt.
 
 ## 1. Giọng
 1. `get_voice` với `missingOnly: true`: câu nào chưa có giọng hoặc giọng đã cũ.

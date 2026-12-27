@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { AutoView } from './auto.ts'
 import { SceneFxSchema } from './fx.ts'
 import { GoSchema, SceneShotSchema } from './shot.ts'
 
@@ -177,7 +178,7 @@ export interface StoryReviewsView { rev: number; reviews: (Omit<z.infer<typeof S
 
 /** Kiểu vẽ của tập so với style kênh đang chốt. `behind`: số thứ còn theo style khác; `changing`: số thứ đang đổi dở, video còn dùng hình cũ. */
 export interface Look { style: string | null; paper: boolean; behind: number; changing: number }
-export interface EpisodeDetail { look: Look; episode: Episode; research: Research; script: ScriptView | null; board: BoardView; needs: Needs; shorts: ShortsView; review: StoryReviewsView }
+export interface EpisodeDetail { look: Look; episode: Episode; research: Research; script: ScriptView | null; board: BoardView; needs: Needs; shorts: ShortsView; review: StoryReviewsView; auto: AutoView }
 
 export function lineSeconds(text: string, { secondsPerWord, pauseSeconds }: Pick<Profile, 'secondsPerWord' | 'pauseSeconds'>): number {
   const words = text.split(/\s+/).filter(Boolean).length

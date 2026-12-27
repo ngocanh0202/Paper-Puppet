@@ -8,7 +8,7 @@ description: Dùng khi chủ kênh muốn chọn, trộn hoặc chốt style v�
 Mọi thao tác đi qua `npx tsx src/cli/main.ts <lệnh>`, dưới đây viết tắt là `pup <lệnh>`. Server phải đang chạy (`npm start`). Trang duyệt: http://127.0.0.1:4310
 
 ## Luật
-- Không tự duyệt, không tự chọn hình gốc. Chủ kênh làm trên trang, hoặc bảo bạn làm thay: khi đó dùng công cụ MCP `choose_base`, `review_image` với `ownerSaid` là nguyên văn câu họ nói. Lệnh `pup` không có việc này.
+- Không tự duyệt, không tự chọn hình gốc. Chủ kênh làm trên trang, hoặc bảo bạn làm thay: khi đó dùng công cụ MCP `choose_base`, `review_image` với `ownerSaid` là nguyên văn câu họ nói. Lệnh `pup` không có việc này. Tập đang bật chế độ tự động thì theo `read_guide auto` (skill `paper-puppet-auto`): bạn tự chọn, tự duyệt.
 - Không sửa file trong `data/`. Chỉ đọc hình ở đó.
 - Chỉ `style lock` khi chủ kênh đã nói rõ chọn style nào. Khóa rồi không sửa được, chỉ tạo phiên bản mới.
 - Chưa có sự đồng ý thì không tải model hay cài node.

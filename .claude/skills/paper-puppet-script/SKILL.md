@@ -7,7 +7,7 @@ description: Dùng khi chủ kênh muốn làm một tập phim, tìm tư liệu
 
 Mọi thao tác đi qua `npx tsx src/cli/main.ts <lệnh>`, dưới đây viết tắt là `pup <lệnh>`. Server phải đang chạy (`npm start`). Trang duyệt: http://127.0.0.1:4310, tab **Kịch bản**. Bước này không cần ComfyUI.
 
-Bạn chỉ **đề xuất**. Chọn góc kể, chọn cách diễn, sửa lời và duyệt là việc của chủ kênh trên trang. Chủ kênh bảo làm thay thì dùng công cụ MCP có `ownerSaid`, chép nguyên văn câu họ nói; chưa bảo thì dừng và mời họ. Lệnh `pup` không có việc này.
+Bạn chỉ **đề xuất**. Chọn góc kể, chọn cách diễn, sửa lời và duyệt là việc của chủ kênh trên trang. Chủ kênh bảo làm thay thì dùng công cụ MCP có `ownerSaid`, chép nguyên văn câu họ nói; chưa bảo thì dừng và mời họ. Lệnh `pup` không có việc này. Tập đang bật chế độ tự động thì theo `read_guide auto` (skill `paper-puppet-auto`): bạn tự chọn, tự duyệt.
 
 ## 1. Tư liệu và góc kể
 1. `pup ep profile`: đọc giọng kể, kiểu hài, điều cần tránh và luật tư liệu. Mọi thứ viết ra phải theo hồ sơ này.

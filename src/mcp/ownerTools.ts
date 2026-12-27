@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { LineSchema, ProfileSchema, SceneSchema, StoryPointSchema } from '../shared/episode.ts'
+import { AutoNoteSchema } from '../shared/auto.ts'
 import { SoundAboutSchema } from '../shared/sound.ts'
 import { AssetStatusSchema, ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, Tool } from './episodeTools.ts'
@@ -11,7 +12,8 @@ Làm thay chủ kênh. Bạn có đủ công cụ để làm mọi việc trên 
 - Công cụ có tham số ownerSaid là việc của chủ kênh. Chỉ gọi khi chủ kênh đã bảo làm đúng việc đó, và chép nguyên văn câu họ nói vào ownerSaid. Không tự nghĩ ra câu đó, không suy từ im lặng.
 - Chủ kênh nói "duyệt hết" thì được duyệt mọi phần họ đang nói tới. Phần nào họ chưa chọn thì hỏi, đừng chọn hộ.
 - Trước khi gọi, đọc bản mới nhất để lấy rev. Báo dữ liệu vừa thay đổi thì đọc lại, xem khác gì rồi mới làm tiếp.
-- Làm xong thì kể lại đã duyệt hay sửa những gì.`
+- Làm xong thì kể lại đã duyệt hay sửa những gì.
+- Chế độ tự động: chủ kênh giao làm nguyên một tập không cần chờ duyệt thì đọc read_guide auto, rồi set_auto_mode. Khi tập đang bật, các công cụ của tập đó bỏ trống ownerSaid được; bạn tự kiểm thay chủ kênh, ghi lại bằng log_auto_step và kết thúc bằng finish_auto_mode. Phần chủ kênh đã sửa thì giữ nguyên.`
 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập')
@@ -19,17 +21,20 @@ const Beat = Id.describe('id của ý')
 const Rev = z.number().int().describe('rev của bản bạn vừa đọc: get_episode đúng phần đang sửa, get_character, list_styles, get_voice, get_timeline, list_sounds, list_my_parts, list_turns, list_gestures hoặc get_settings')
 export const OwnerSaid = z.string().trim().min(1).describe('Chép nguyên văn câu chủ kênh đã nói để giao đúng việc này')
 
+const AutoSaid = OwnerSaid.optional().describe('Chép nguyên văn câu chủ kênh đã nói để giao đúng việc này. Chỉ bỏ trống khi tập đang bật chế độ tự động (get_auto_mode)')
+const ForEpisode = Id.optional().describe('slug của tập đang bật chế độ tự động, khi bỏ trống ownerSaid')
+
 /** Công cụ cho đường dẫn OWNER_ONLY: `to` trả về đường dẫn và nội dung gửi đi. */
-export type Owner = <S extends z.ZodRawShape>(name: string, description: string, shape: S, to: (args: any) => [string, object]) => void
+export type Owner = <S extends z.ZodRawShape>(name: string, description: string, shape: S, to: (args: any) => [string, object], auto?: 'episode' | 'image') => void
 
 export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void {
   const { get, post } = api
   const id = encodeURIComponent
   const at = (slug: string, rest: string) => `/api/episodes/${id(slug)}/${rest}`
-  const owner: Owner = (name, description, shape, to) =>
-    tool(name, description, { ...shape, rev: Rev, ownerSaid: OwnerSaid }, false, async ({ ownerSaid, ...args }: any) => {
+  const owner: Owner = (name, description, shape, to, auto) =>
+    tool(name, description, { ...shape, rev: Rev, ownerSaid: auto ? AutoSaid : OwnerSaid, ...(auto === 'image' && { episode: ForEpisode }) }, false, async ({ ownerSaid, episode, ...args }: any) => {
       const [path, body] = to(args)
-      const result = await post(path, { ...body, rev: args.rev }, ownerSaid)
+      const result = await post(path, { ...body, rev: args.rev }, ownerSaid, episode)
       return { saved: true, rev: result.rev ?? result.timeline?.rev }
     })
 
@@ -40,16 +45,16 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void 
     ({ rev, ...patch }) => ['/api/profile', patch])
   owner('choose_angle', 'Chọn góc kể, mở kịch bản với các ý của góc đó. rev lấy ở phần research. Đã có kịch bản thì cần replace: true; bản cũ được cất lại.', {
     slug: Slug, angleId: Id, replace: z.boolean().optional(),
-  }, ({ slug, angleId, replace }) => [at(slug, 'angle'), { angleId, replace }])
+  }, ({ slug, angleId, replace }) => [at(slug, 'angle'), { angleId, replace }], 'episode')
   owner('set_beats', 'Đặt lại danh sách ý: thêm, bỏ, đổi thứ tự, sửa nội dung, gắn sự kiện. Gửi đủ mọi ý muốn giữ, kèm id; ý mới thì bỏ id.', {
     slug: Slug, beats: z.array(z.object({ id: Id.optional(), idea: z.string(), factIds: z.array(z.string()) })),
-  }, ({ slug, beats }) => [at(slug, 'beats'), { beats }])
+  }, ({ slug, beats }) => [at(slug, 'beats'), { beats }], 'episode')
   owner('choose_staging', 'Chọn cách diễn cho một ý. Lời của ý đã bị sửa tay thì cần discardEdits: true; bản sửa lấy lại được bằng undo_lines.', {
     slug: Slug, beat: Beat, stagingId: Id, discardEdits: z.boolean().optional(),
-  }, ({ slug, beat, stagingId, discardEdits }) => [at(slug, `beats/${id(beat)}/choose`), { stagingId, discardEdits }])
+  }, ({ slug, beat, stagingId, discardEdits }) => [at(slug, `beats/${id(beat)}/choose`), { stagingId, discardEdits }], 'episode')
   owner('edit_lines', 'Sửa lời đang dùng của một ý. Gửi đủ mọi câu theo thứ tự, giữ nguyên id câu cũ; câu mới tự đặt id chưa trùng.', {
     slug: Slug, beat: Beat, lines: z.array(LineSchema),
-  }, ({ slug, beat, lines }) => [at(slug, `beats/${id(beat)}/lines`), { lines }])
+  }, ({ slug, beat, lines }) => [at(slug, `beats/${id(beat)}/lines`), { lines }], 'episode')
   owner('undo_lines', 'Lấy lại bản lời đã sửa trước đó của một ý.', { slug: Slug, beat: Beat }, ({ slug, beat }) => [at(slug, `beats/${id(beat)}/undo`), {}])
   owner('write_note', 'Ghi nhận xét của chủ kênh vào lời hoặc cảnh của một ý. Để trống là xóa nhận xét.', {
     slug: Slug, part: z.enum(['script', 'storyboard']), beat: Beat, note: z.string(),
@@ -58,22 +63,22 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void 
     slug: Slug, part: z.enum(['script', 'storyboard', 'shorts']), id: Id.describe('id của ý, hoặc id của bản short'), approved: z.boolean(),
     researchRev: z.number().int().optional().describe('Bắt buộc khi duyệt lời: researchRev trong phần script'),
   }, ({ slug, part, id: item, approved, researchRev }) =>
-    [at(slug, `${{ script: 'beats', storyboard: 'board', shorts: 'shorts' }[part as 'script']}/${id(item)}/approve`), { approved, researchRev }])
+    [at(slug, `${{ script: 'beats', storyboard: 'board', shorts: 'shorts' }[part as 'script']}/${id(item)}/approve`), { approved, researchRev }], 'episode')
   owner('answer_scene_proposal', 'Nhận hoặc từ chối đề xuất cảnh mới của một ý. Nhận thì thay cảnh đang dùng. Từ chối có thể kèm nhận xét.', {
     slug: Slug, beat: Beat, proposalId: Id, accept: z.boolean(), note: z.string().optional(),
-  }, ({ slug, beat, proposalId, accept, note }) => [at(slug, `board/${id(beat)}/${accept ? 'accept' : 'decline'}`), accept ? { proposalId } : { proposalId, note }])
+  }, ({ slug, beat, proposalId, accept, note }) => [at(slug, `board/${id(beat)}/${accept ? 'accept' : 'decline'}`), accept ? { proposalId } : { proposalId, note }], 'episode')
   owner('edit_scenes', 'Sửa cảnh đang dùng của một ý. Gửi đủ mọi cảnh, giữ nguyên id cảnh cũ.', {
     slug: Slug, beat: Beat, scenes: z.array(SceneSchema),
-  }, ({ slug, beat, scenes }) => [at(slug, `board/${id(beat)}/scenes`), { scenes }])
+  }, ({ slug, beat, scenes }) => [at(slug, `board/${id(beat)}/scenes`), { scenes }], 'episode')
   owner('edit_short', 'Đổi tên hoặc đổi danh sách câu của một bản short.', {
     slug: Slug, id: Id, title: z.string().optional(), lineIds: z.array(Id).optional(),
-  }, ({ slug, id: short, title, lineIds }) => [at(slug, `shorts/${id(short)}/edit`), { title, lineIds }])
+  }, ({ slug, id: short, title, lineIds }) => [at(slug, `shorts/${id(short)}/edit`), { title, lineIds }], 'episode')
   owner('remove_short', 'Xóa một bản short. Không lấy lại được; video dài không bị ảnh hưởng.', { slug: Slug, id: Id },
     ({ slug, id: short }) => [at(slug, `shorts/${id(short)}/remove`), {}])
 
   owner('decide_story_point', 'Chọn sửa (fix), bỏ qua (skip) hoặc để lại sau (open) một góp ý cho cả tập. rev lấy ở phần review.', {
     slug: Slug, id: Id.describe('id của góp ý'), decision: StoryPointSchema.shape.decision,
-  }, ({ slug, id: point, decision }) => [at(slug, `review/${id(point)}/decide`), { decision }])
+  }, ({ slug, id: point, decision }) => [at(slug, `review/${id(point)}/decide`), { decision }], 'episode')
   owner('edit_sound', 'Sửa tên, mô tả, nhóm, nguồn hoặc giấy phép của một âm thanh trong kho. Chỉ gửi trường cần đổi.', {
     id: Id, ...SoundAboutSchema.partial().shape,
   }, ({ id: sound, rev, ...change }) => [`/api/sounds/${id(sound)}/edit`, change])
@@ -107,14 +112,14 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void 
     id: Id.describe('id của style'), sample: Id, assetId: Id,
   }, ({ id: style, sample, assetId }) => [`/api/styles/${id(style)}/pick`, { sample, assetId }])
   owner('choose_base', 'Chọn hình gốc của nhân vật trong các phương án đã vẽ. Xem hình bằng view_image trước.', { slug: Id, assetId: Id },
-    ({ slug, assetId }) => [`/api/characters/${id(slug)}/base`, { assetId }])
+    ({ slug, assetId }) => [`/api/characters/${id(slug)}/base`, { assetId }], 'image')
   owner('review_image', 'Duyệt, loại, hoặc đưa về chờ duyệt một phương án (assetId) hay một lượt vẽ biểu cảm (expression và index). Có thể kèm nhận xét.', {
     slug: Id, target: z.union([z.object({ assetId: Id }), z.object({ expression: Id, index: z.number().int() })]), status: AssetStatusSchema, note: z.string().optional(),
-  }, ({ slug, target, status, note }) => [`/api/characters/${id(slug)}/review`, { target, status, note }])
+  }, ({ slug, target, status, note }) => [`/api/characters/${id(slug)}/review`, { target, status, note }], 'image')
 
   owner('review_library_item', 'Duyệt, loại, hoặc đưa về chờ duyệt một hình nền hay đạo cụ. Mỗi thứ chỉ có một hình được duyệt; duyệt hình khác thì hình cũ về chờ duyệt.', {
     kind: z.enum(ITEM_KINDS), slug: Id, assetId: Id, status: AssetStatusSchema,
-  }, ({ kind, slug, assetId, status }) => [`/api/library/${kind}/${id(slug)}/review`, { assetId, status }])
+  }, ({ kind, slug, assetId, status }) => [`/api/library/${kind}/${id(slug)}/review`, { assetId, status }], 'image')
 
   owner('choose_take', 'Chọn bản thu dùng cho một câu. rev lấy ở get_voice.', { slug: Slug, lineId: Id, takeId: Id },
     ({ slug, lineId, takeId }) => [at(slug, `voice/${id(lineId)}/choose`), { takeId }])
@@ -124,6 +129,17 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void 
   }, ({ slug, patches }) => [at(slug, 'timeline/edit'), { patches }])
   owner('undo_timeline', 'Hoàn tác lần chỉnh timeline gần nhất, của chủ kênh hay của agent.', { slug: Slug }, ({ slug }) => [at(slug, 'timeline/undo'), {}])
   owner('redo_timeline', 'Làm lại lần chỉnh timeline vừa hoàn tác.', { slug: Slug }, ({ slug }) => [at(slug, 'timeline/redo'), {}])
+
+  tool('set_auto_mode', 'Bật hoặc tắt chế độ tự động cho một tập: đang bật thì bạn tự chọn, tự duyệt các bước của tập đó. Bật cần ownerSaid là câu chủ kênh giao làm tự động; tắt thì không cần. Đọc read_guide auto trước.', {
+    slug: Slug, on: z.boolean(), ownerSaid: OwnerSaid.optional(),
+  }, false, ({ slug, on, ownerSaid }) => post(at(slug, 'auto'), { on }, ownerSaid))
+  tool('get_auto_mode', 'Chế độ tự động của tập: đang bật không, setup (thứ chủ kênh phải chọn trước), todo (còn thiếu gì thì tập mới xong), nhật ký và báo cáo.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'auto')))
+  tool('log_auto_step', 'Ghi một dòng nhật ký khi chạy tự động để chủ kênh đọc trên trang. kind: did (xong một bước), decided (tự quyết, kèm lý do), unsure (chưa chắc), ask (cần chủ kênh).', {
+    slug: Slug, kind: AutoNoteSchema.shape.kind, text: Id,
+  }, false, async ({ slug, kind, text }) => { const { todo } = await post(at(slug, 'auto/log'), { kind, text }); return { saved: true, todo } })
+  tool('finish_auto_mode', 'Báo tập chạy tự động đã xong và tắt chế độ này. Còn thiếu gì thì bị từ chối kèm danh sách; không làm tiếp được thì ghi lý do vào unfinished.', {
+    slug: Slug, summary: Id.describe('Video ở đâu, đã tự quyết gì, chưa chắc gì'), unfinished: z.string().optional(),
+  }, false, ({ slug, summary, unfinished }) => post(at(slug, 'auto/finish'), { summary, unfinished }))
 
   addSettingsTools(tool, owner, api)
 

@@ -3,6 +3,7 @@ import type { Episode, Profile } from '../../shared/episode.ts'
 import type { Act, Data } from '../App.tsx'
 import { api } from '../api.ts'
 import { useKept } from '../useKept.ts'
+import { AutoPanel } from './AutoPanel.tsx'
 import { ScriptStep } from './BeatCard.tsx'
 import { ResearchStep } from './ResearchStep.tsx'
 import { ShortStep } from './ShortStep.tsx'
@@ -16,7 +17,7 @@ const REMEMBERED = 'paper-puppet-episode'
 export function ScriptTab({ data, act, at }: { data: Data; act: Act; at?: number }) {
   const [episodes, setEpisodes] = useState<Episode[] | null>(null)
   const [slug, setSlug] = useState(() => localStorage.getItem(REMEMBERED))
-  const [panel, setPanel] = useState<'new' | 'profile' | null>(null)
+  const [panel, setPanel] = useState<'new' | 'profile' | 'auto' | null>(null)
   const load = useCallback(() => api.episodes().then(setEpisodes, () => {}), [])
   useEffect(() => {
     void load()
@@ -33,7 +34,7 @@ export function ScriptTab({ data, act, at }: { data: Data; act: Act; at?: number
     if (current) open(current.slug)
   }, [current?.slug])
   if (!episodes) return null
-  const toggle = (name: 'new' | 'profile') => setPanel(panel === name ? null : name)
+  const toggle = (name: 'new' | 'profile' | 'auto') => setPanel(panel === name ? null : name)
   const picker = (
     <>
       {current && <label>Tập <select value={current.slug} onChange={(e) => open(e.target.value)}>{episodes.map((e) => <option key={e.slug} value={e.slug}>{e.title}</option>)}</select></label>}
@@ -41,30 +42,31 @@ export function ScriptTab({ data, act, at }: { data: Data; act: Act; at?: number
     </>
   )
   const profile = <button aria-pressed={panel === 'profile'} onClick={() => toggle('profile')}>Hồ sơ kênh</button>
+  const sheet = panel && panel !== 'auto' && (
+    <div className={`sheet pop ${panel}`} onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
+      {panel === 'new' ? <NewEpisode act={act} onCreated={async (s) => { await load(); open(s); setPanel(null) }} /> : <ProfileForm act={act} onDone={() => setPanel(null)} />}
+    </div>
+  )
   return (
     <main className="script">
       {current
-        ? <EpisodePage key={current.slug} episode={current} data={data} act={act} at={at} picker={picker} end={profile} />
+        ? <EpisodePage key={current.slug} episode={current} data={data} act={act} at={at} picker={picker} end={profile} sheet={sheet} auto={panel === 'auto'} onAuto={() => toggle('auto')} />
         : <>
             <div className="bar">{picker}<span className="end">{profile}</span></div>
+            <div className="under">{sheet}</div>
             <div className="empty"><p>Chưa có tập nào. Nhắn agent: <code>làm tập về trận Bạch Đằng</code></p><p className="dim">hoặc bấm <i>+ Tập mới</i> để tạo tập trống.</p></div>
           </>}
-      {panel && (
-        <div className={`sheet pop ${panel}`} onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
-          {panel === 'new' ? <NewEpisode act={act} onCreated={async (s) => { await load(); open(s); setPanel(null) }} /> : <ProfileForm act={act} onDone={() => setPanel(null)} />}
-        </div>
-      )}
     </main>
   )
 }
 
 type Step = 1 | 2 | 3 | 4 | 5
-function EpisodePage({ episode, data, act, at, picker, end }: { episode: Episode; data: Data; act: Act; at?: number; picker: ReactNode; end: ReactNode }) {
+function EpisodePage({ episode, data, act, at, picker, end, sheet, auto, onAuto }: { episode: Episode; data: Data; act: Act; at?: number; picker: ReactNode; end: ReactNode; sheet: ReactNode; auto: boolean; onAuto: () => void }) {
   const { detail, run } = useEpisode(episode.slug, act)
   const [picked, setStep] = useKept<Step | null>(`${episode.slug}/step`, () => null)
   // Nơi khác trong trang bảo mở đúng một bước.
   useEffect(() => { if (at) setStep(at as Step) }, [at])
-  if (!detail) return <div className="bar">{picker}<span className="dim">Đang mở {episode.title}</span></div>
+  if (!detail) return <><div className="bar">{picker}<span className="dim">Đang mở {episode.title}</span></div><div className="under">{sheet}</div></>
   const { script, board, shorts } = detail
   const step = picked ?? (!script ? 1 : board.beats.some((b) => b.current) ? 3 : 2)
   const count = (list: { approved: boolean }[]) => `${list.filter((x) => x.approved).length}/${list.length}`
@@ -75,7 +77,13 @@ function EpisodePage({ episode, data, act, at, picker, end }: { episode: Episode
         {picker}
         <nav>{steps.map(([n, name]) => <button key={n} aria-current={step === n} onClick={() => setStep(n)}>{name}</button>)}</nav>
         {script && <span className={script.tooShort ? 'busy' : 'online'}>Ước tính {minutes(script.seconds)}{script.tooShort && ', đang ngắn (dưới 10 phút)'}</span>}
-        <span className="end">{end}</span>
+        <span className="end">
+          <button className={detail.auto.on ? 'running' : ''} aria-pressed={auto} onClick={onAuto}>{detail.auto.on ? 'AI đang tự làm' : 'Tự động'}</button> {end}
+        </span>
+      </div>
+      <div className="under">
+        {sheet}
+        {auto && <div className="sheet pop automode" onKeyDown={(e) => { if (e.key === 'Escape') onAuto() }}><AutoPanel detail={detail} run={run} /></div>}
       </div>
       <div key={step} className={step === 1 ? 'step enter scroll' : 'step enter'}>
       {step === 1 ? <ResearchStep detail={detail} run={run} onChosen={() => setStep(2)} />

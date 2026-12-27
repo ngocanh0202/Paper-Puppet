@@ -275,6 +275,10 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('connect_agent', { agent: 'opencode', connected: true, ownerSaid })
   expect((await json('list_agents')).find((a: any) => a.id === 'opencode').state).toBe('connected')
   // Cập nhật: token đi qua file, không đi qua khung chat
+  await json('set_auto_mode', { slug, on: true, ownerSaid })
+  await json('log_auto_step', { slug, kind: 'did', text: 'Xong lời' })
+  await json('get_auto_mode', { slug })
+  await json('finish_auto_mode', { slug, summary: 'Tạm dừng', unfinished: 'Để thử' })
   const secret = join(await mkdtemp(join(tmpdir(), 'pup-token-')), 'token.txt')
   await writeFile(secret, 'github_pat_dung\n')
   expect(await json('set_update_token', { file: secret, ownerSaid })).toMatchObject({ token: true, available: { version: '9.9.9' } })
@@ -283,7 +287,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await expect.poll(async () => (await json('get_update')).install).toMatchObject({ file: expect.stringContaining('9.9.9') })
   expect(await json('set_update_token', { remove: true, ownerSaid })).toMatchObject({ token: false })
   // Văn bản tới agent nguyên dạng, không bọc thành chuỗi JSON đầy dấu gạch chéo.
-  for (const topic of ['style', 'script', 'director', 'video']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
+  for (const topic of ['style', 'script', 'director', 'video', 'auto']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
   settings.rev = (await json('get_settings')).rev - 1
   await json('use_data_folder', { dataDir: join(tmpdir(), `pup-moved-${Date.now()}`), rev: settings.rev + 1, ownerSaid })
   expect(await json('get_settings')).toMatchObject({ theme: 'light', nextDataDir: expect.stringContaining('pup-moved-') })
@@ -296,6 +300,20 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect(missing, 'Đường dẫn API chưa có công cụ MCP. Thêm công cụ rồi gọi nó trong test này').toEqual([])
   expect(app.apiRoutes.length).toBeGreaterThan(40)
 }, 180_000)
+
+test('chế độ tự động qua MCP: bật bằng lời chủ kênh, tự duyệt không cần ownerSaid, rồi báo cáo', async () => {
+  const { slug } = await json('create_episode', { title: 'Chi Lăng', topic: '1427' })
+  await json('add_research', { slug, ...research() })
+  const { rev } = await json('get_episode', { slug, part: 'research' })
+  expect((await call('choose_angle', { slug, angleId: 'g1', rev })).isError).toBe(true)
+  expect((await call('set_auto_mode', { slug, on: true })).isError).toBe(true)
+  await json('set_auto_mode', { slug, on: true, ownerSaid: 'làm tự động nhé' })
+  await json('choose_angle', { slug, angleId: 'g1', rev })
+  expect(await json('log_auto_step', { slug, kind: 'decided', text: 'Chọn góc g1' })).toMatchObject({ saved: true, todo: expect.any(Array) })
+  expect((await call('finish_auto_mode', { slug, summary: 'Xong' })).text).toMatch(/Còn thiếu/)
+  await json('finish_auto_mode', { slug, summary: 'Mới chọn góc', unfinished: 'Dừng để thử' })
+  expect(await json('get_auto_mode', { slug })).toMatchObject({ on: false, notes: [{ text: 'Chọn góc g1' }] })
+})
 
 test('việc của chủ kênh phải kèm lời chủ kênh đã nói; thiếu hoặc để trống thì bị từ chối', async () => {
   const { slug } = await kit.episodes.create(CHANNEL, { title: 'A', topic: 'b' })

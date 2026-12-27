@@ -7,7 +7,7 @@ description: Dùng khi chủ kênh muốn xem lại cốt truyện cả tập, h
 
 Skill `paper-puppet-script` viết từng ý, `paper-puppet-video` dựng. Skill này nhìn **cả tập một lượt**: chuyện có kéo người xem đi tới cuối không, rồi hình và tiếng nên kể chuyện đó ra sao.
 
-Lệnh `npx tsx src/cli/main.ts` viết tắt là `pup`. Công cụ MCP `paper-puppet` làm được mọi việc dưới đây. Bạn **góp ý**, chủ kênh chọn. Làm thay họ thì dùng công cụ có `ownerSaid`, chép nguyên văn câu họ nói.
+Lệnh `npx tsx src/cli/main.ts` viết tắt là `pup`. Công cụ MCP `paper-puppet` làm được mọi việc dưới đây. Bạn **góp ý**, chủ kênh chọn. Làm thay họ thì dùng công cụ có `ownerSaid`, chép nguyên văn câu họ nói. Tập đang bật chế độ tự động thì theo `read_guide auto` (skill `paper-puppet-auto`): bạn tự chọn, tự duyệt.
 
 ## 1. Xem lại cốt truyện
 Làm khi mọi ý đã có lời, trước khi chia cảnh. Sửa lời lúc này rẻ; sửa sau khi đã thu giọng thì phải thu lại.

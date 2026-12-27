@@ -40,7 +40,7 @@ interface JobView { id: string; state: string; error?: string; target: object }
 export function createMcpServer(baseUrl: string): McpServer {
   const server = new McpServer({ name: 'paper-puppet', version: '0.1.0' }, { instructions: INSTRUCTIONS })
   const get = (path: string) => request(baseUrl, path)
-  const post = (path: string, body: object = {}, ownerSaid?: string) => request(baseUrl, path, body, ownerSaid)
+  const post = (path: string, body: object = {}, ownerSaid?: string, auto?: string) => request(baseUrl, path, body, ownerSaid, auto)
   const at = (kind: 'styles' | 'characters', id: string, rest = '') => `/api/${kind}/${encodeURIComponent(id)}${rest}`
   const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value) }] })
 

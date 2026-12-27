@@ -8,7 +8,7 @@ Bạn duyệt và chỉnh trong app; agent (Claude Code, Codex, opencode, Strata
 *Hình trong ảnh là hình giữ chỗ, chưa phải nhân vật vẽ thật.*
 
 - [Cài app](#cài-app) · [Lần mở đầu tiên](#lần-mở-đầu-tiên) · [Nối ComfyUI](#nối-comfyui) · [Vẽ bằng bộ khung giấy](#vẽ-bằng-bộ-khung-giấy) · [Nối agent](#nối-agent-mcp)
-- [Chọn style và nhân vật](#chọn-style-và-nhân-vật) · [Làm một tập](#làm-một-tập) · [Dựng video](#dựng-video) · [Giọng AI](#giọng-ai-không-bắt-buộc)
+- [Chọn style và nhân vật](#chọn-style-và-nhân-vật) · [Làm một tập](#làm-một-tập) · [Để AI tự làm nguyên tập](#để-ai-tự-làm-nguyên-tập) · [Dựng video](#dựng-video) · [Giọng AI](#giọng-ai-không-bắt-buộc)
 - [Cài đặt, sao lưu, cập nhật](#cài-đặt-sao-lưu-cập-nhật) · [Khi gặp lỗi](#khi-gặp-lỗi) · [Cho người viết code](#cho-người-viết-code)
 
 ## Cài app
@@ -134,6 +134,7 @@ Agent chỉ điều khiển được khi app đang mở. Nối xong, thử nhắ
 | `/paper-puppet:nhan-vat` | Chọn style, vẽ nhân vật, tạo cử chỉ |
 | `/paper-puppet:dao-dien` | Xem lại cốt truyện, nhịp cắt, tiếng động |
 | `/paper-puppet:dung-video` | Đọc giọng, dựng và xuất video |
+| `/paper-puppet:tu-dong` | Làm nguyên một tập, không chờ duyệt từng bước |
 
 Muốn giao việc ngay thì viết thêm phía sau, trong dấu ngoặc kép: `/paper-puppet:kich-ban "viết tập trận Chi Lăng"`. Để trống thì agent hỏi bạn muốn làm gì. Trong Claude Code, tên lệnh là `/mcp__paper-puppet__kich-ban`. Agent nào không hiện các lệnh này thì nhắn: *đọc read_guide script rồi viết kịch bản tập mới*.
 
@@ -164,6 +165,18 @@ Video dài dưới 10 phút thì trang nhắc là đang ngắn. Không có mức
 
 Nhãn **Đã cũ** nghĩa là lời hoặc sự kiện đã đổi sau khi bạn duyệt: xem lại rồi bấm *Duyệt lại*. Nút *Hồ sơ kênh* giữ giọng kể, kiểu hài và
 điều cần tránh; muốn đổi thể loại kênh thì sửa ở đó.
+
+## Để AI tự làm nguyên tập
+
+1. Làm một lần cho cả kênh: chốt style và chọn giọng đọc.
+2. Mở tập ở tab **Kịch bản**, bấm **Tự động** → *Bật cho tập này*, chép câu có sẵn và nhắn cho agent. Hoặc nhắn thẳng: *làm tự động tập về trận Chi Lăng*.
+3. Để app và agent mở. Agent đi từ tư liệu tới video dài và short, tự xem lại từng bước và ghi nhật ký trong khung *Tự động*.
+4. Xong thì có báo cáo: đã tự quyết gì, chưa chắc gì, chỗ nào nên xem lại. Chế độ này tự tắt.
+
+- Bạn sửa hay tự duyệt phần nào thì agent giữ nguyên phần đó. Muốn agent sửa lại thì viết nhận xét vào đó.
+- Agent vẫn hỏi bạn trước khi tải model, xóa, đổi style, hồ sơ kênh hay cài đặt.
+- App không đăng video. Xem hết trước khi đăng, nhất là câu đùa và giọng đọc: agent không nghe được.
+- App không có AI bên trong. Một tập dài tốn nhiều lượt dùng của agent; agent dừng giữa chừng thì nhắn lại câu cũ, nó làm tiếp phần còn thiếu.
 
 ## Dựng video
 

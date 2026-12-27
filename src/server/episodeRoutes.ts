@@ -4,6 +4,10 @@ import {
   AngleSchema, CastMemberSchema, CitationSchema, FactSchema, LineSchema, PointInputSchema, ProfileSchema, SceneInputSchema, SceneSchema, SourceSchema, StagingInputSchema, StoryPointSchema,
   type EpisodeDetail,
 } from '../shared/episode.ts'
+import { AutoNoteSchema } from '../shared/auto.ts'
+import type { AutoKind } from './auto.ts'
+import { InvalidError } from './errors.ts'
+import { isAgent, ownerSaid } from './actor.ts'
 import { episodeMarkdown } from './episodeExport.ts'
 import { DEFAULT_CHANNEL, type Services } from './services.ts'
 
@@ -31,6 +35,9 @@ const Bodies = {
   drawMissing: z.object({ source: z.enum(['paper', 'comfy']) }),
   short: z.object({ title: z.string(), reason: z.string().optional(), lineIds: z.array(z.string()) }),
   editShort: z.object({ title: z.string().optional(), lineIds: z.array(z.string()).optional(), rev: Rev }),
+  auto: z.object({ on: z.boolean() }),
+  autoLog: AutoNoteSchema.pick({ kind: true, text: true }),
+  autoFinish: z.object({ summary: z.string(), unfinished: z.string().optional() }),
   approve: z.object({ approved: z.boolean(), rev: Rev }),
   approveBeat: z.object({ approved: z.boolean(), researchRev: Rev.optional(), rev: Rev })
     .refine((b) => !b.approved || b.researchRev !== undefined, { path: ['researchRev'] }),
@@ -39,11 +46,16 @@ const Bodies = {
 /** Đánh dấu việc của chủ kênh; ở các đường dẫn này `app.ts` chỉ nhận agent khi có kèm lời chủ kênh đã nói. */
 export const OWNER_ONLY = { config: { ownerOnly: true } }
 
+/** Việc của chủ kênh mà agent tự làm được khi tập đang bật chế độ tự động. */
+export const AUTO = (auto: AutoKind) => ({ config: { ownerOnly: true, auto } })
+/** Việc của agent; tập đang bật chế độ tự động thì ghi nhận phần vừa viết là của agent. */
+const WROTE = (auto: AutoKind) => ({ config: { auto } })
+
 /** Việc agent làm được, nhưng khi kèm lời chủ kênh thì tính là chủ kênh làm và được ghi nhật ký. */
 export const OWNER_MAY = { config: { ownerMay: true } }
 
 export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { episodes, profiles, research, script, review, board, fill, shorts } = services
+  const { episodes, profiles, research, script, review, board, fill, shorts, auto } = services
   const channel = DEFAULT_CHANNEL.slug
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
@@ -57,23 +69,37 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
   app.get('/api/episodes', () => episodes.list())
   app.post('/api/episodes', (req) => episodes.create(channel, Bodies.create.parse(req.body)))
   app.get<Slug>('/api/episodes/:slug', async ({ params: { slug } }): Promise<EpisodeDetail> => {
-    const [e, r, s, b, needs, cuts, notes, look] = await Promise.all([episodes.get(slug), research.get(slug), script.get(slug), board.get(slug), board.needs(slug), shorts.get(slug), review.get(slug), fill.look(slug)])
-    return { episode: e, research: r, script: s, board: b, needs, look, shorts: cuts, review: notes }
+    const [e, r, s, b, needs, cuts, notes, look, running] = await Promise.all([episodes.get(slug), research.get(slug), script.get(slug), board.get(slug), board.needs(slug), shorts.get(slug), review.get(slug), fill.look(slug), auto.view(slug)])
+    return { episode: e, research: r, script: s, board: b, needs, look, shorts: cuts, review: notes, auto: running }
   })
   app.get<Slug>('/api/episodes/:slug/markdown', async (req) => ({ markdown: await episodeMarkdown(services, req.params.slug) }))
+  app.get<Slug>('/api/episodes/:slug/auto', (req) => auto.status(req.params.slug))
+  app.post<Slug>('/api/episodes/:slug/auto', OWNER_MAY, (req) => {
+    const { on } = Bodies.auto.parse(req.body)
+    if (on && isAgent(req) && !ownerSaid(req.headers)) throw new InvalidError('Bật chế độ tự động cần chủ kênh đồng ý: chủ kênh bật trên trang, hoặc bảo bạn làm rồi gửi kèm ownerSaid')
+    return auto.set(req.params.slug, on)
+  })
+  app.post<Slug>('/api/episodes/:slug/auto/log', (req) => {
+    const { kind, text } = Bodies.autoLog.parse(req.body)
+    return auto.log(req.params.slug, kind, text)
+  })
+  app.post<Slug>('/api/episodes/:slug/auto/finish', (req) => {
+    const { summary, unfinished } = Bodies.autoFinish.parse(req.body)
+    return auto.finish(req.params.slug, summary, unfinished)
+  })
   app.post<Slug>('/api/episodes/:slug/research', (req) => research.add(req.params.slug, Bodies.research.parse(req.body)))
   app.post<Item>('/api/episodes/:slug/facts/:id', (req) => research.correctFact(req.params.slug, req.params.id, Bodies.fact.parse(req.body)))
-  app.post<Slug>('/api/episodes/:slug/angle', OWNER_ONLY, (req) => {
+  app.post<Slug>('/api/episodes/:slug/angle', AUTO('angle'), (req) => {
     const { angleId, replace, rev } = Bodies.angle.parse(req.body)
     return script.start(req.params.slug, angleId, { replace }, rev)
   })
-  app.post<Slug>('/api/episodes/:slug/beats', OWNER_ONLY, (req) => {
+  app.post<Slug>('/api/episodes/:slug/beats', AUTO('beats'), (req) => {
     const { beats, rev } = Bodies.beats.parse(req.body)
     return script.setBeats(req.params.slug, beats, rev)
   })
 
   app.post<Slug>('/api/episodes/:slug/review', (req) => review.propose(req.params.slug, Bodies.review.parse(req.body)))
-  app.post<Item>('/api/episodes/:slug/review/:id/decide', OWNER_ONLY, (req) => {
+  app.post<Item>('/api/episodes/:slug/review/:id/decide', AUTO('point'), (req) => {
     const { decision, rev } = Bodies.decide.parse(req.body)
     return review.decide(req.params.slug, req.params.id, decision, rev)
   })
@@ -82,29 +108,29 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
   app.post<Slug>('/api/episodes/:slug/draw-missing', (req) => fill.all(req.params.slug, Bodies.drawMissing.parse(req.body).source))
   app.post<Slug>('/api/episodes/:slug/restyle', OWNER_ONLY, (req) =>
     Bodies.restyle.parse(req.body ?? {}).keepDraft ? fill.keepDraft(req.params.slug) : fill.restyle(req.params.slug))
-  app.post<Slug>('/api/episodes/:slug/shorts', (req) => shorts.propose(req.params.slug, Bodies.short.parse(req.body)))
+  app.post<Slug>('/api/episodes/:slug/shorts', WROTE('shortNew'), (req) => shorts.propose(req.params.slug, Bodies.short.parse(req.body)))
   const short = '/api/episodes/:slug/shorts/:id'
-  app.post<Item>(`${short}/edit`, OWNER_ONLY, (req) => {
+  app.post<Item>(`${short}/edit`, AUTO('short'), (req) => {
     const { rev, ...change } = Bodies.editShort.parse(req.body)
     return shorts.edit(req.params.slug, req.params.id, change, rev)
   })
-  app.post<Item>(`${short}/approve`, OWNER_ONLY, (req) => {
+  app.post<Item>(`${short}/approve`, AUTO('shortOk'), (req) => {
     const { approved, rev } = Bodies.approve.parse(req.body)
     return shorts.approve(req.params.slug, req.params.id, approved, rev)
   })
   app.post<Item>(`${short}/remove`, OWNER_ONLY, (req) => shorts.remove(req.params.slug, req.params.id, Bodies.rev.parse(req.body).rev))
 
   const beat = '/api/episodes/:slug/beats/:id'
-  app.post<Item>(`${beat}/stagings`, (req) => script.propose(req.params.slug, req.params.id, Bodies.stagings.parse(req.body)))
-  app.post<Item>(`${beat}/scenes`, (req) => {
+  app.post<Item>(`${beat}/stagings`, WROTE('stagings'), (req) => script.propose(req.params.slug, req.params.id, Bodies.stagings.parse(req.body)))
+  app.post<Item>(`${beat}/scenes`, WROTE('scenesNew'), (req) => {
     const { scenes, answeredNote } = Bodies.sceneProposal.parse(req.body)
     return board.propose(req.params.slug, req.params.id, scenes, answeredNote)
   })
-  app.post<Item>(`${beat}/choose`, OWNER_ONLY, (req) => {
+  app.post<Item>(`${beat}/choose`, AUTO('lines'), (req) => {
     const { stagingId, discardEdits, rev } = Bodies.choose.parse(req.body)
     return script.choose(req.params.slug, req.params.id, stagingId, { discardEdits }, rev)
   })
-  app.post<Item>(`${beat}/lines`, OWNER_ONLY, (req) => {
+  app.post<Item>(`${beat}/lines`, AUTO('lines'), (req) => {
     const { lines, rev } = Bodies.lines.parse(req.body)
     return script.editLines(req.params.slug, req.params.id, lines, rev)
   })
@@ -113,13 +139,13 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     const { note, rev } = Bodies.note.parse(req.body)
     return script.setNote(req.params.slug, req.params.id, note, rev)
   })
-  app.post<Item>(`${beat}/approve`, OWNER_ONLY, (req) => {
+  app.post<Item>(`${beat}/approve`, AUTO('linesOk'), (req) => {
     const { approved, researchRev, rev } = Bodies.approveBeat.parse(req.body)
     return script.approve(req.params.slug, req.params.id, approved, rev, researchRev)
   })
 
   const scenesOf = '/api/episodes/:slug/board/:id'
-  app.post<Item>(`${scenesOf}/accept`, OWNER_ONLY, (req) => {
+  app.post<Item>(`${scenesOf}/accept`, AUTO('scenes'), (req) => {
     const { proposalId, rev } = Bodies.accept.parse(req.body)
     return board.acceptProposal(req.params.slug, req.params.id, rev, proposalId)
   })
@@ -127,7 +153,7 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     const { proposalId, note, rev } = Bodies.decline.parse(req.body)
     return board.declineProposal(req.params.slug, req.params.id, note, rev, proposalId)
   })
-  app.post<Item>(`${scenesOf}/scenes`, OWNER_ONLY, (req) => {
+  app.post<Item>(`${scenesOf}/scenes`, AUTO('scenes'), (req) => {
     const { scenes, rev } = Bodies.scenes.parse(req.body)
     return board.editScenes(req.params.slug, req.params.id, scenes, rev)
   })
@@ -135,7 +161,7 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     const { note, rev } = Bodies.note.parse(req.body)
     return board.setNote(req.params.slug, req.params.id, note, rev)
   })
-  app.post<Item>(`${scenesOf}/approve`, OWNER_ONLY, (req) => {
+  app.post<Item>(`${scenesOf}/approve`, AUTO('scenesOk'), (req) => {
     const { approved, rev } = Bodies.approve.parse(req.body)
     return board.approve(req.params.slug, req.params.id, approved, rev)
   })

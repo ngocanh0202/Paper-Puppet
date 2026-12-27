@@ -1,0 +1,49 @@
+---
+name: paper-puppet-auto
+description: Dùng khi chủ kênh muốn làm tự động nguyên một tập, từ tư liệu tới video xuất xong, không phải chờ duyệt từng bước.
+---
+
+# Chế độ tự động: làm nguyên một tập không chờ duyệt
+
+Chủ kênh bật cho **từng tập**. Khi đang bật, bạn tự chọn và tự duyệt các bước của tập đó, và tự kiểm tra thay cho chủ kênh. Làm qua MCP; lệnh `pup` không có các bước duyệt.
+
+## Bắt đầu
+1. Chưa có tập thì `create_episode`. Rồi `set_auto_mode` với `on: true` và `ownerSaid` là nguyên văn câu chủ kênh giao làm tự động. Chủ kênh đã bật trên trang thì bỏ qua bước này. Chủ kênh chưa nói muốn tự động thì đừng bật.
+2. `get_auto_mode`: xem `setup` (thứ chủ kênh phải chọn một lần cho cả kênh: style, giọng), `todo` (còn thiếu gì) và `notes` (đã làm gì ở lần trước). Đang làm dở thì làm tiếp từ `todo`, đừng làm lại.
+3. Còn `setup` thì hỏi chủ kênh **ngay bây giờ, một lần**, rồi làm những phần không cần tới nó trong lúc chờ.
+4. Đọc `read_guide` của bốn phần `script`, `style`, `director`, `video`. Chỗ nào ghi ✋ hay "mời chủ kênh" thì bạn tự kiểm theo bảng dưới rồi tự chọn, tự duyệt.
+
+Các công cụ của chủ kênh trong những bước này bỏ trống `ownerSaid`. Duyệt hình (`choose_base`, `review_image`, `review_library_item`) thì điền `episode` là slug của tập. Đừng bịa câu cho `ownerSaid`.
+
+## Các bước và cách tự kiểm
+
+| Bước | Tự kiểm trước khi duyệt |
+|---|---|
+| Tư liệu, góc kể | Mở nguồn ra đọc thật, `quote` chép nguyên văn. Đưa 3 góc, chọn góc có mâu thuẫn rõ và đủ chuyện cho hơn 10 phút. Ghi lý do chọn |
+| Lời | Mỗi ý gửi 2-3 cách diễn, đọc lại rồi chọn. Câu dẫn nào là sự thật phải khớp với sự kiện đã gắn; chi tiết đùa có `invented: true`. Xong hết các ý thì `read_episode` đọc một mạch, `propose_story_review`, chọn `fix` những điểm đáng sửa, sửa, rồi `finish_story_point`. Tập dưới 10 phút thì thêm ý, đừng kéo dài câu |
+| Cảnh | Đổi cỡ cảnh, đừng ba cảnh liền giống nhau. Tiếng và hiệu ứng ít mà đúng chỗ |
+| Hình | `draw_missing` với `paper`, trừ khi kênh đang dùng ComfyUI. `view_image` từng hình rồi mới duyệt: đúng nhân vật, không lỗi, các nhân vật phân biệt được với nhau |
+| Giọng | `check_voice`, tắt thì `start_voice`, rồi `speak_lines`. Chờ xong, không còn câu lỗi. Bạn không nghe được, nên ghi `unsure` là cần nghe lại |
+| Dựng | `build_timeline`, rồi `view_frame` ở giữa **mọi cảnh**, và thêm đầu, cuối ở cảnh có người đi hay camera chạy. Tìm: người bị cắt mất mặt, đè lên nhau, đứng lơ lửng, sai cỡ, nhìn sai phía, chữ bị che. Sửa bằng `edit_timeline` |
+| Short | 2-4 bản, mỗi bản tự đứng được. Xem khung dọc bằng `view_frame` có `short` |
+| Xuất | `check_render` không còn `blockers`, xử lý hết `warnings` sửa được, rồi xuất bản thật (`draft: false`) video dài và mọi short |
+
+**Mỗi bước sửa nhiều nhất 3 vòng.** Vẫn chưa vừa ý thì giữ bản tốt nhất và ghi `unsure`. App chặn khi một phần đổi quá 5 lần.
+
+## Ghi lại trong lúc làm
+`log_auto_step` để chủ kênh mở trang là thấy: `did` khi xong một bước, `decided` khi tự quyết điều đáng kể kèm lý do, `unsure` khi chưa chắc, `ask` khi cần chủ kênh. Mỗi dòng một câu, viết cho người không biết kỹ thuật.
+
+## Phần của chủ kênh
+Bị từ chối vì phần đó là của chủ kênh thì giữ nguyên và làm phần khác, không tìm đường vòng. Phần nào có `note` thì chủ kênh đang nhờ sửa: sửa đúng theo note và gửi kèm `answeredNote`.
+
+## Vẫn phải hỏi, dù đang tự động
+- Tải model, cài phần mềm, hay dùng thứ chưa rõ giấy phép thương mại.
+- Xóa bất cứ thứ gì, đổi style đã khóa, hồ sơ kênh, cài đặt.
+- Duyệt món, kiểu quay, cử chỉ tự tạo vào danh sách chung. Dùng món có sẵn, hoặc `extras`, `svg` cho riêng hình đó.
+
+Ghi `ask`, nói với chủ kênh, và làm tiếp phần khác. Hết việc làm được thì dừng ở đó.
+
+## Kết thúc
+`finish_auto_mode` với `summary`: video ở đâu, đã tự quyết gì, chưa chắc gì. App từ chối và nói còn thiếu gì nếu chưa xong; làm nốt. Không làm được vì chờ chủ kênh thì ghi lý do vào `unfinished`. Xong là chế độ tự động tắt.
+
+Rồi kể lại cho chủ kênh: file nằm ở đâu, những quyết định lớn, mục `check` trong báo cáo, và khuyên xem hết video trước khi đăng. Câu đùa là chỗ bạn dễ sai nhất, nên chỉ rõ những câu nên nghe lại. App không đăng video; đừng nói là đã đăng.

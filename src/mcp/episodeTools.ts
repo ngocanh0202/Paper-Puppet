@@ -12,11 +12,11 @@ Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn
 - Cả tập đã có lời thì đọc read_guide director, đọc một mạch rồi góp ý bằng propose_story_review. Chỉ sửa góp ý chủ kênh đã chọn (decision: fix), xong thì finish_story_point.
 - Chia cảnh thì đặt luôn tiếng động trong sounds, chọn theo mô tả ở list_sounds. Ít mà đúng chỗ.
 - Mỗi cảnh ghi shot: size toan, trung hoặc can; move bỏ trống là camera đứng yên. Người di chuyển thì đặt go, máy không đọc action và motion. Đọc read_guide director để chọn.
-- Dừng lại ở ba chỗ: chọn góc kể, duyệt lời, duyệt cảnh. Chỉ chia cảnh cho ý đã duyệt lời.
+- Dừng lại ở ba chỗ: chọn góc kể, duyệt lời, duyệt cảnh; trừ tập đang bật chế độ tự động. Chỉ chia cảnh cho ý đã duyệt lời.
 - Video dài nằm ngang, từ 10 phút trở lên. Bản short dọc cắt từ chính video đó: chọn 2-4 đoạn tự đứng được, có câu mở gây tò mò và câu chốt.`
 
 export type Tool = <S extends z.ZodRawShape>(name: string, description: string, inputSchema: S, readOnlyHint: boolean, run: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) => void
-export interface Api { get: (path: string) => Promise<any>; post: (path: string, body?: object, ownerSaid?: string) => Promise<any>; upload: (path: string, data: Buffer) => Promise<any> }
+export interface Api { get: (path: string) => Promise<any>; post: (path: string, body?: object, ownerSaid?: string, auto?: string) => Promise<any>; upload: (path: string, data: Buffer) => Promise<any> }
 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập, xem list_episodes')

@@ -1,7 +1,8 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { SoundAboutSchema } from '../shared/sound.ts'
 import { ClipPatchSchema } from '../shared/timeline.ts'
+import { isAgent, ownerSaid } from './actor.ts'
 import { OWNER_MAY, OWNER_ONLY } from './episodeRoutes.ts'
 import { InvalidError } from './errors.ts'
 import type { Services } from './services.ts'
@@ -23,16 +24,6 @@ const Bodies = {
   choose: z.object({ takeId: z.string(), rev: Rev }),
 }
 
-/** Lời chủ kênh đã nói, do agent chép lại khi làm thay. */
-export function ownerSaid(headers: Record<string, unknown>): string {
-  try {
-    return decodeURIComponent(String(headers['x-paper-puppet-owner-said'] ?? '')).trim()
-  } catch {
-    return ''
-  }
-}
-
-export const isAgent = (req: FastifyRequest) => req.headers['x-paper-puppet-actor'] === 'agent'
 
 export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
   const { voice, tts, speech, voiceHost, timeline, frames, renders, sounds } = services
