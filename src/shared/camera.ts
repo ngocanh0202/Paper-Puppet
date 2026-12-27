@@ -99,6 +99,8 @@ export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number
   const close = size === 'can' && start
   const roams = move === 'theo' || move === 'lia-trai' || move === 'lia-phai'
   const grow = move === 'day-vao' ? lerp(1, PUSH, p) : move === 'lui-ra' ? lerp(PUSH, 1, p) : 1
+  /** Độ phóng đặt bằng tay là của khung đầu, nên lúc bắt đầu chưa nhân gì. */
+  const since = move === 'lui-ra' ? grow / PUSH : grow
 
   const zoomOf = () => {
     if (close) return clamp(1 / (BUST * start.scale), CLOSE.min, tall ? CLOSE.tall : Math.min(CLOSE.max, CLOSE.tallest / start.scale))
@@ -108,7 +110,7 @@ export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number
     return Math.max(roams ? 1.1 : 1, Math.min(MEDIUM, 0.9 / Math.max(0.01, tallest)))
   }
   const placed = tall ? undefined : clip.place
-  const zoom = (placed?.scale ?? zoomOf()) * grow
+  const zoom = placed ? placed.scale * since : zoomOf() * grow
   const top = tall ? 0.16 : 0.08
   let view: View = placed ? { x: placed.x, y: placed.y, zoom }
     : close ? { x: start.x, y: start.y - start.scale + (0.5 - top) / zoom, zoom }
@@ -118,7 +120,7 @@ export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number
     const lean = move === 'day-vao' ? lerp(0.35, 0.6, p) : move === 'lui-ra' ? lerp(0.6, 0.35, p) : 0.35
     view.x = lerp(0.5, start.x, lean)
   }
-  if (tall && clip.tall) view = { x: clip.tall.x ?? view.x, y: clip.tall.y ?? view.y, zoom: clip.tall.scale === undefined ? view.zoom : clip.tall.scale * grow }
+  if (tall && clip.tall) view = { x: clip.tall.x ?? view.x, y: clip.tall.y ?? view.y, zoom: clip.tall.scale === undefined ? view.zoom : clip.tall.scale * since }
   const half = backdropWidth(scene, input) / 2
   if (move === 'theo' && who !== undefined) return within({ ...view, x: stand(Math.max(clip.start, t - LAG)).x }, Math.max(half, 1.5))
   const still = within(view, half)

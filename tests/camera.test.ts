@@ -150,3 +150,14 @@ describe('lúc chỉnh khung camera', () => {
     expect(render(s, 0, wide, { whole: 's' }).at(5, 180)).toEqual([0, 0, 255])
   })
 })
+
+test('khung đầu đặt bằng tay hiện ra đúng như đã đặt, dù camera đang lùi ra hay đẩy vào', () => {
+  const place = { x: 0.5, y: 0.5, scale: 1.5, rotate: 0, flip: false }
+  for (const move of ['yen', 'day-vao', 'lui-ra'] as const) {
+    const s = scene(actor('a', 0.5), camera('trung', move, { place }))
+    expect(cameraAt(s, wide, 0), move).toEqual({ x: 0.5, y: 0.5, zoom: expect.closeTo(1.5) })
+    expect(Math.sign(Math.round((cameraAt(s, wide, 3.99).zoom - 1.5) * 100)), move).toBe({ yen: 0, 'day-vao': 1, 'lui-ra': -1 }[move])
+    const t = scene(actor('a', 0.5), camera('trung', move, { tall: { scale: 1.5 } }))
+    expect(cameraAt(t, tall, 0).zoom, move).toBeCloseTo(1.5)
+  }
+})
