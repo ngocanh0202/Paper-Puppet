@@ -12,6 +12,7 @@ export function addSettingsTools(tool: Tool, owner: Owner, { get, post }: Pick<A
   tool('get_settings', 'Cài đặt: giao diện, địa chỉ ComfyUI và giọng AI, thư mục dữ liệu và kết quả, lần sao lưu gần nhất.', {}, true, () => get('/api/settings'))
   owner('change_settings', 'Đổi cài đặt. Chỉ gửi trường cần đổi. rev lấy ở get_settings. Địa chỉ mới có tác dụng ngay.', {
     theme: ThemeSchema.optional().describe('system là theo Windows'), comfyUrl: z.string().optional(), voiceUrl: z.string().optional().describe('Chỉ nhận máy này hoặc máy trong mạng nhà'),
+    voiceDir: Folder.optional().describe('Thư mục VieNeu-TTS tải từ GitHub và đã chạy uv sync, để start_voice bật được'),
     resultsDir: Folder.optional().describe('Nơi share_results ghi kết quả'),
   }, ({ rev, ...patch }) => ['/api/settings', patch])
   owner('use_data_folder', 'Dùng thư mục dữ liệu khác rồi tự bật lại server. Không chép hay dời dữ liệu cũ. Chỉ có trong app desktop, và khi không vẽ, đọc hay xuất.', { dataDir: Folder },

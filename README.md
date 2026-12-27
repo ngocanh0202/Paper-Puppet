@@ -198,17 +198,31 @@ Nhờ agent thì nhắn: *dựng video tập Bạch Đằng*, *cảnh 3 cho rung
 Bạn có thể tự thu từng câu trên trang mà không cài gì. Muốn máy đọc thì chạy [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS)
 ngay trên máy, bằng CPU, không cần card đồ họa. Giấy phép Apache 2.0, giọng mẫu dùng được cho video kiếm tiền.
 
+### Cài một lần
+
 Cần [Git](https://git-scm.com) và [uv](https://docs.astral.sh/uv/). Lần chạy đầu tải model khoảng 0,5 GB, chưa kể thư viện Python.
 
 ```
 git clone https://github.com/pnnbao97/VieNeu-TTS.git
 cd VieNeu-TTS
 uv sync
-$env:PORT = "8100"; $env:VIENEU_BACKEND = "onnx"; uv run python -m apps.openai_speech
 ```
 
-Phải đổi cổng thành 8100 như trên, vì cổng mặc định 8000 trùng với ComfyUI Desktop. Chạy ở cổng hay máy khác trong nhà thì sửa
-địa chỉ *Giọng AI* trong Cài đặt. Lời kịch bản không bao giờ được gửi ra ngoài mạng nhà bạn.
+Rồi vào **Cài đặt** của Paper Puppet, bấm *Chọn thư mục VieNeu* và chọn thư mục `VieNeu-TTS` vừa có. App hỏi trước khi tải model.
+
+### Mỗi lần dùng
+
+Bấm **Bật giọng AI** ở bước *Giọng* hoặc trong *Cài đặt*, chờ chừng 15 giây, chọn giọng, *Nghe thử* rồi bấm *Đọc các câu còn thiếu*. Đóng app thì giọng tắt theo.
+
+- **App VieNeu cài bằng file .exe** và **trang dùng thử ở cổng 7860** là hai thứ khác, Paper Puppet không nối vào được.
+- **Báo "đang là chương trình khác":** bấm *Dùng cổng 8100*. Đừng dùng cổng 8000 vì trùng với ComfyUI Desktop.
+- **Chạy ở máy khác trong nhà:** tự bật ở máy đó bằng lệnh dưới, rồi sửa *Địa chỉ giọng AI* trong Cài đặt. Lệnh này mở cổng cho cả mạng nhà.
+
+```
+$env:HOST = "0.0.0.0"; $env:PORT = "8100"; $env:VIENEU_BACKEND = "onnx"; uv run python -m apps.openai_speech
+```
+
+Lời kịch bản không bao giờ được gửi ra ngoài mạng nhà bạn.
 
 Chỉ nhân bản giọng của chính bạn hoặc giọng bạn được phép dùng.
 

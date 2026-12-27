@@ -85,7 +85,7 @@ test('dịch vụ tắt: trạng thái ghi rõ, gửi đọc thì 503 và chỉ 
   const app = createApp(kit)
   expect((await app.inject('/api/tts')).json()).toMatchObject({ online: false, voices: [] })
   const res = await app.inject({ method: 'POST', url: `/api/episodes/${kit.slug}/voice/speak`, payload: { voice: 'Mai Anh' } })
-  expect([res.statusCode, res.json().error]).toEqual([503, expect.stringContaining('README')])
+  expect([res.statusCode, res.json().error]).toEqual([503, expect.stringContaining('Bật giọng AI')])
   await app.close()
 })
 

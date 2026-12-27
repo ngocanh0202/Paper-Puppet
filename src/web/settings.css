@@ -1,5 +1,4 @@
 .settings { padding: 22px 40px 40px; }
-.settings > * { max-width: 920px; }
 .settings h1 { font-size: 26px; font-weight: 600; margin: 0 0 16px; }
 .settings h2 { margin: 22px 0 8px; }
 .settings > p { margin: 0 0 8px; }
@@ -16,6 +15,7 @@
 .choices button:first-child { border-radius: 6px 0 0 6px; }
 .choices button:last-child { border-radius: 0 6px 6px 0; }
 .choices button[aria-pressed='true'], .choices button[aria-pressed='true']:hover:not(:disabled) { position: relative; background: var(--red); border-color: var(--red); color: var(--on-red); }
+.card .where { display: block; color: var(--dim); }
 .card .wrong { display: block; color: var(--alert); }
 .card.news { display: block; }
 .news summary { cursor: pointer; font-weight: 600; }

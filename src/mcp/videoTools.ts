@@ -1,9 +1,11 @@
 import { SOUND_KINDS, SoundKindSchema, findSounds, type SoundsView } from '../shared/sound.ts'
-import { readFile } from 'node:fs/promises'
-import { extname, isAbsolute } from 'node:path'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { extname, isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 import { CAMERA_MOVES, SHOT_SIZES } from '../shared/shot.ts'
-import type { VoiceLineView, VoiceView } from '../shared/voice.ts'
+import { SAMPLE_TEXT, type VoiceLineView, type VoiceView } from '../shared/voice.ts'
+import { OwnerSaid } from './ownerTools.ts'
 import { FX, FX_GROUPS, type FxGroup, type FxName } from '../shared/fx.ts'
 import { EFFECTS } from '../shared/motion.ts'
 import { ClipPatchSchema, layoutTimes, type TimelineView } from '../shared/timeline.ts'
@@ -14,6 +16,7 @@ const fxGuide = (Object.keys(FX_GROUPS) as FxGroup[]).map((g) => `${FX_GROUPS[g]
 const list = (names: Record<string, string>) => Object.entries(names).map(([k, v]) => `${k} (${v.toLowerCase()})`).join(', ')
 export const VIDEO_INSTRUCTIONS = `
 Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu, kể cả lời thoại.
+- Trước khi đọc bằng giọng AI, gọi check_voice; đang tắt thì start_voice. Chủ kênh chưa chọn giọng thì cho nghe vài giọng bằng preview_voice rồi hỏi.
 - Chỉ dùng giọng của chính chủ kênh hoặc giọng được phép dùng. Không nhân bản giọng người khác.
 - Giọng AI chạy trên máy này: gọi check_voice trước speak_lines. Đọc chạy nền, xem tiến độ bằng check_voice. Tắt thì báo chủ kênh cách bật, không tự cài hay tải model.
 - build_timeline dựng nháp từ cảnh và giọng, gọi lại được bất cứ lúc nào: mọi chỗ đã chỉnh vẫn giữ. Chưa có giọng thì dùng độ dài ước tính.
@@ -57,7 +60,7 @@ const lineView = ({ lineId, beatId, speaker, text, takes, chosen, stale, seconds
   takes: takes.map(({ id, file, source, voice, nonCommercial }) => ({ id, file, source, voice, nonCommercial })),
 })
 
-export function addVideoTools(tool: Tool, { get, post, upload }: Api): void {
+export function addVideoTools(tool: Tool, { get, post, upload, download }: Api & { download: (path: string) => Promise<Buffer> }): void {
   const at = (slug: string, rest: string) => `/api/episodes/${encodeURIComponent(slug)}/${rest}`
 
   tool('get_voice', 'Giọng của từng câu: bản thu, bản đang dùng, câu nào chưa có giọng hoặc giọng đã cũ. missingOnly để chỉ xem câu cần đọc.', {
@@ -66,7 +69,19 @@ export function addVideoTools(tool: Tool, { get, post, upload }: Api): void {
     const { rev, seconds, recorded, lines }: VoiceView = await get(at(slug, 'voice'))
     return { rev, seconds: Math.round(seconds), recorded, total: lines.length, lines: lines.filter((l) => !missingOnly || !l.chosen || l.stale).map(lineView) }
   })
-  tool('check_voice', 'Dịch vụ giọng AI có đang chạy không, các giọng có sẵn, còn bao nhiêu câu đang chờ đọc, câu nào bị lỗi.', {}, true, () => get('/api/tts'))
+  tool('check_voice', 'Dịch vụ giọng AI có đang chạy không, các giọng có sẵn, còn bao nhiêu câu đang chờ đọc, câu nào bị lỗi. service.state: off (gọi start_voice), starting (chờ chừng 15 giây), on, wrong (địa chỉ trỏ nhầm chương trình khác, đổi voiceUrl), failed (xem error).', {}, true, () => get('/api/tts'))
+  tool('start_voice', 'Bật VieNeu đã cài trên máy này. Trả lời ngay, xem check_voice tới khi state là on. Chưa có thư mục thì hỏi chủ kênh rồi đặt voiceDir bằng change_settings. needsModel nghĩa là phải tải khoảng 0,5 GB: hỏi chủ kênh trước, đồng ý thì gọi lại với download: true và ownerSaid.', {
+    download: z.boolean().optional(), ownerSaid: OwnerSaid.optional(),
+  }, false, ({ download, ownerSaid }) => post('/api/tts/start', { download }, ownerSaid))
+  tool('stop_voice', 'Tắt giọng AI do app bật, và bỏ mọi câu đang chờ đọc. Dịch vụ bật từ ngoài app thì vẫn chạy.', {}, false, () => post('/api/tts/stop'))
+  tool('preview_voice', 'Đọc thử một câu cố định bằng một giọng, lưu ra file tạm để chủ kênh mở nghe. Dùng khi chọn giọng. Bạn không nghe được, đừng tự nhận xét giọng hay dở.', {
+    voice: Id.describe('Tên giọng trong check_voice'),
+  }, false, async ({ voice }) => {
+    const audio = await download(`/api/tts/sample?voice=${encodeURIComponent(voice)}`)
+    const file = join(await mkdtemp(join(tmpdir(), 'paper-puppet-')), 'nghe-thu.wav')
+    await writeFile(file, audio)
+    return { voice, text: SAMPLE_TEXT, file }
+  })
   tool('speak_lines', 'Đọc bằng giọng AI. Bỏ lineIds là mọi câu chưa có giọng hoặc giọng đã cũ. Bỏ voice là giọng trong hồ sơ kênh (narratorVoice).', {
     slug: Slug, lineIds: z.array(Id).min(1).optional(), voice: z.string().optional().describe('Tên giọng trong check_voice'),
   }, false, ({ slug, ...body }) => post(at(slug, 'voice/speak'), body))

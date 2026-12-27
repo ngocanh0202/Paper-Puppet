@@ -5,6 +5,7 @@ import { SettingsSchema, type Settings, type SettingsView } from '../shared/sett
 import { InvalidError } from './errors.ts'
 import { ConflictError, Store } from './store.ts'
 import { checkVoiceUrl } from './tts.ts'
+import { checkVoiceDir } from './voiceHost.ts'
 
 /** Không mở được thư mục dữ liệu. Phải dừng và hỏi, không tự tạo kho mới thay chỗ cũ. */
 export class DataDirError extends Error {}
@@ -70,7 +71,7 @@ const folder = (path: string, name: string) => {
   return resolve(path)
 }
 
-export type SettingsPatch = Partial<Pick<Settings, 'theme' | 'comfyUrl' | 'voiceUrl' | 'resultsDir'>>
+export type SettingsPatch = Partial<Pick<Settings, 'theme' | 'comfyUrl' | 'voiceUrl' | 'voiceDir' | 'resultsDir'>>
 
 export class SettingsService {
   /** Thư mục server này đang dùng; đổi xong phải bật lại mới có hiệu lực. */
@@ -85,9 +86,9 @@ export class SettingsService {
   get resultsDir(): string { return this.saved.resultsDir ?? this.opts.resultsDir }
 
   view(): SettingsView {
-    const { rev, theme, comfyUrl, voiceUrl, dataDir, backupDir, lastBackup } = this.saved
+    const { rev, theme, comfyUrl, voiceUrl, voiceDir, dataDir, backupDir, lastBackup } = this.saved
     return {
-      rev, theme, comfyUrl, voiceUrl, dataDir: this.dataDir, canMoveData: this.opts.app, resultsDir: this.resultsDir, backupDir, lastBackup, version: VERSION,
+      rev, theme, comfyUrl, voiceUrl, voiceDir, dataDir: this.dataDir, canMoveData: this.opts.app, resultsDir: this.resultsDir, backupDir, lastBackup, version: VERSION,
       ...(this.opts.app && dataDir !== this.dataDir && { nextDataDir: dataDir }),
     }
   }
@@ -99,6 +100,7 @@ export class SettingsService {
       next.voiceUrl = webUrl(patch.voiceUrl, 'giọng AI')
       checkVoiceUrl(next.voiceUrl)
     }
+    if (patch.voiceDir !== undefined) next.voiceDir = checkVoiceDir(patch.voiceDir)
     if (patch.resultsDir !== undefined) next.resultsDir = folder(patch.resultsDir, 'Thư mục kết quả')
     return this.save(next, rev)
   }

@@ -51,6 +51,12 @@ export interface VideoAssets { puppets: Record<string, Puppet>; gestures: Record
 
 export interface TtsVoice { name: string; description: string }
 export interface TtsStatus { online: boolean; voices: TtsVoice[]; waiting: number; failed: { slug: string; lineId: string; error: string }[] }
+/** `wrong`: ở địa chỉ đó là chương trình khác. `mine`: do app bật, nên app tắt được. */
+export interface VoiceHostView { state: 'off' | 'starting' | 'on' | 'wrong' | 'failed'; mine: boolean; folder?: string; error?: string; needsModel?: boolean; downloading?: boolean }
+export interface TtsView extends TtsStatus { service: VoiceHostView }
+export const VOICE_URL = 'http://127.0.0.1:8100'
+/** Câu nghe thử, có số năm và tên riêng vì đó là chỗ giọng máy hay vấp. */
+export const SAMPLE_TEXT = 'Năm 938, quân Nam Hán kéo thuyền sang, và họ rất tự tin.'
 
 export const plainText = (text: string) => text.trim().replace(/\s+/g, ' ')
 export const chosenTake = ({ takes, chosen }: Pick<VoiceLine, 'takes' | 'chosen'>) => takes.find((t) => t.id === chosen)

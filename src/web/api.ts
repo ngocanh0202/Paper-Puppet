@@ -8,7 +8,7 @@ import type { AgentName, AgentView } from '../shared/agents.ts'
 import type { SettingsView, UpdateView } from '../shared/settings.ts'
 import type { SoundAbout, SoundsView } from '../shared/sound.ts'
 import type { ClipPatch, TimelineView } from '../shared/timeline.ts'
-import type { TtsStatus, VideoAssets, VoiceView } from '../shared/voice.ts'
+import type { TtsView, VoiceHostView, VideoAssets, VoiceView } from '../shared/voice.ts'
 import type { Filled, DrawSource } from '../server/fill.ts'
 import type { Job } from '../server/jobs.ts'
 
@@ -48,7 +48,7 @@ const onScenes = (d: EpisodeDetail, id: string, action: string, body: object = {
 export type GestureInput = Pick<OwnGesture, 'name' | 'frames' | 'loop' | 'item' | 'empty'>
 export const api = {
   settings: () => call<SettingsView>('/api/settings'),
-  saveSettings: (s: SettingsView, patch: Partial<Pick<SettingsView, 'theme' | 'comfyUrl' | 'voiceUrl' | 'resultsDir'>>) => call<SettingsView>('/api/settings', { ...patch, rev: s.rev }),
+  saveSettings: (s: SettingsView, patch: Partial<Pick<SettingsView, 'theme' | 'comfyUrl' | 'voiceUrl' | 'voiceDir' | 'resultsDir'>>) => call<SettingsView>('/api/settings', { ...patch, rev: s.rev }),
   useDataDir: (s: SettingsView, dataDir: string) => call<SettingsView>('/api/settings/data-dir', { dataDir, rev: s.rev }),
   update: () => call<UpdateView>('/api/update'),
   checkUpdate: () => call<UpdateView>('/api/update/check', {}),
@@ -103,7 +103,14 @@ export const api = {
   addTake: (slug: string, lineId: string, audio: Blob, source: 'record' | 'upload', text: string) =>
     call<VoiceView>(episode(slug, `/voice/${encodeURIComponent(lineId)}/takes?${new URLSearchParams({ source, text })}`), audio),
   chooseTake: (slug: string, lineId: string, takeId: string, rev: number) => call<VoiceView>(episode(slug, `/voice/${encodeURIComponent(lineId)}/choose`), { takeId, rev }),
-  tts: () => call<TtsStatus>('/api/tts'),
+  tts: () => call<TtsView>('/api/tts'),
+  startVoice: (download = false) => call<VoiceHostView>('/api/tts/start', { download }),
+  stopVoice: () => call<VoiceHostView>('/api/tts/stop', {}),
+  voiceSample: async (voice: string) => {
+    const res = await fetch(`/api/tts/sample?voice=${encodeURIComponent(voice)}`)
+    if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Chưa nghe thử được. Thử lại')
+    return res.blob()
+  },
   speak: (slug: string, lineIds?: string[]) => call<{ queued: number }>(episode(slug, '/voice/speak'), { lineIds }),
   cancelSpeaking: () => call<{ cancelled: number }>('/api/tts/cancel', {}),
 

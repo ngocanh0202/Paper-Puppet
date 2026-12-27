@@ -150,7 +150,7 @@ export function createMcpServer(baseUrl: string): McpServer {
 
   addPaperTools(server, tool, { get, post }, (file) => requestImage(baseUrl, file))
   addEpisodeTools(tool, { get, post })
-  addVideoTools(tool, { get, post, upload: post })
+  addVideoTools(tool, { get, post, upload: post, download: (path) => requestBinary(baseUrl + path) })
   addOwnerTools(tool, { get, post })
 
   server.registerTool('view_frame', {

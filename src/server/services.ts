@@ -29,11 +29,12 @@ import type { SettingsService } from './settings.ts'
 import { TtsClient, TtsQueue } from './tts.ts'
 import { UpdateService, type UpdateOptions } from './updates.ts'
 import { VoiceService } from './voice.ts'
+import { VoiceHost } from './voiceHost.ts'
 
 export { DEFAULT_CHANNEL }
 
 /** `restart`: bật lại server, sau khi đổi thư mục dữ liệu. */
-export function createServices(opts: { settings: SettingsService; restart?: () => void; agents?: AgentOptions; updates?: UpdateOptions; pollMs?: number }) {
+export function createServices(opts: { settings: SettingsService; restart?: () => void; agents?: AgentOptions; updates?: UpdateOptions; pollMs?: number; voiceCommand?: string[] }) {
   const { settings } = opts
   const store = new Store(settings.dataDir)
   const client = new ComfyClient(settings.get().comfyUrl, 'paper-puppet')
@@ -59,6 +60,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const voice = new VoiceService(store, script)
   const tts = new TtsClient(settings.get().voiceUrl)
   const speech = new TtsQueue(tts, voice, episodes, profiles, opts.pollMs)
+  const voiceHost = new VoiceHost(settings, tts, opts.voiceCommand)
   const timeline = new TimelineService(store, script, board, voice, sounds, turns, gestures, characters, library)
   const frames = new FrameService(store, script, characters, library, voice, timeline, shorts, sounds, turns, gestures, backdrops)
   const renders = new RenderService(store, script, board, voice, timeline, shorts, frames, sounds)
@@ -71,17 +73,19 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const applySettings = () => {
     client.connect(settings.get().comfyUrl)
     tts.connect(settings.get().voiceUrl)
+    voiceHost.follow()
   }
   /** Dừng gọn: bản xuất dở được đánh dấu hủy, lượt vẽ dở được nhớ để lần sau vẽ tiếp. */
   const stop = async () => {
     updates.stop()
     speech.cancel()
+    await voiceHost.stop()
     await renders.stop()
     await queue.stop()
   }
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
   const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
-  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, research, script, review, board, fill, shorts, voice, speech, timeline, sounds, frames, renders, ownerActions, start }
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, ownerActions, start }
 }
 export type Services = ReturnType<typeof createServices>

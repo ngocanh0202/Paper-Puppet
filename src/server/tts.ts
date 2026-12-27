@@ -1,4 +1,4 @@
-import { plainText, type TtsStatus, type TtsVoice } from '../shared/voice.ts'
+import { SAMPLE_TEXT, plainText, type TtsStatus, type TtsVoice } from '../shared/voice.ts'
 import { InvalidError } from './errors.ts'
 import type { EpisodeService } from './episodes.ts'
 import type { ProfileService } from './profile.ts'
@@ -8,7 +8,7 @@ const SPEAK_TIMEOUT = 5 * 60_000
 
 export class TtsOfflineError extends Error {
   constructor(url: string) {
-    super(`Dịch vụ giọng AI chưa chạy ở ${url}. Xem cách bật ở mục "Giọng AI" trong README, hoặc tự thu giọng`)
+    super(`Dịch vụ giọng AI chưa chạy ở ${url}. Bấm Bật giọng AI ở bước Giọng hoặc trong Cài đặt, hoặc tự thu giọng`)
   }
 }
 class BusyError extends Error {}
@@ -30,6 +30,7 @@ export function checkVoiceUrl(url: string): void {
 /** Gọi server giọng nói kiểu OpenAI của VieNeu-TTS (`apps/openai_speech.py`). */
 export class TtsClient {
   private baseUrl = ''
+  private samples = new Map<string, Promise<Buffer>>()
 
   constructor(baseUrl: string) {
     this.connect(baseUrl)
@@ -38,12 +39,35 @@ export class TtsClient {
   /** Đổi địa chỉ khi đang chạy. */
   connect(baseUrl: string): void {
     checkVoiceUrl(baseUrl)
+    if (baseUrl !== this.baseUrl) this.samples.clear()
     this.baseUrl = baseUrl
   }
 
   async voices(): Promise<TtsVoice[]> {
     const { data } = (await (await this.call('/v1/voices', { signal: AbortSignal.timeout(3000) })).json()) as { data: { id: string; description?: string }[] }
     return data.map(({ id, description }) => ({ name: id, description: description ?? '' }))
+  }
+
+  /** Có dịch vụ giọng ở địa chỉ đó không. `wrong`: có chương trình trả lời nhưng không phải VieNeu. */
+  async probe(): Promise<{ voices: TtsVoice[] | null; wrong: boolean }> {
+    try {
+      return { voices: await this.voices(), wrong: false }
+    } catch (e) {
+      return { voices: null, wrong: !(e instanceof TtsOfflineError) }
+    }
+  }
+
+  /** Câu nghe thử của một giọng. Đọc một lần rồi nhớ tới khi tắt app hoặc đổi địa chỉ. */
+  async sample(voice: string): Promise<Buffer> {
+    if (!(await this.voices()).some((v) => v.name === voice)) throw new InvalidError(`Không có giọng "${voice}"`)
+    const kept = this.samples.get(voice)
+    if (kept) return kept
+    const made = this.speak(SAMPLE_TEXT, voice, AbortSignal.timeout(60_000)).then(sized, (e) => {
+      throw e instanceof BusyError ? new InvalidError('Giọng AI đang bận đọc. Đợi đọc xong rồi nghe thử') : e
+    })
+    this.samples.set(voice, made)
+    made.catch(() => this.samples.delete(voice))
+    return made
   }
 
   async speak(text: string, voice: string, signal: AbortSignal): Promise<Buffer> {
@@ -68,6 +92,15 @@ export class TtsClient {
     }
     return res
   }
+}
+
+/** VieNeu phát tới đâu ghi tới đó nên WAV không có độ dài; trình duyệt cần độ dài đúng. */
+function sized(wav: Buffer): Buffer {
+  const data = wav.indexOf('data', 12, 'latin1')
+  if (data < 0) return wav
+  wav.writeUInt32LE(wav.length - 8, 4)
+  wav.writeUInt32LE(wav.length - data - 8, data + 4)
+  return wav
 }
 
 interface Item { slug: string; lineId: string; voice: string }
@@ -102,7 +135,7 @@ export class TtsQueue {
   }
 
   async status(): Promise<TtsStatus> {
-    const voices = await this.client.voices().catch(() => null)
+    const { voices } = await this.client.probe()
     return {
       online: voices !== null, voices: voices ?? [], waiting: this.items.length,
       failed: this.failed.map(({ slug, lineId, error }) => ({ slug, lineId, error })),

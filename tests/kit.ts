@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openSettings } from '../src/server/settings.ts'
 import { createServices } from '../src/server/services.ts'
+import { fileURLToPath } from 'node:url'
 import { startFakeComfy } from './fakeComfy.ts'
 import { objectInfo } from './objectInfo.ts'
 import { puppet } from './drawing.ts'
@@ -17,7 +18,7 @@ export async function startKit({ voiceUrl, app = false, restart, github = 'http:
   const home = await mkdtemp(join(tmpdir(), 'pup-home-'))
   await writeFile(join(home, 'settings.json'), JSON.stringify({ comfyUrl: comfy.url, voiceUrl }))
   const settings = await openSettings({ file: join(home, 'settings.json'), app, dataDir: await mkdtemp(join(tmpdir(), 'pup-kit-')), resultsDir: join(home, 'results') })
-  const services = createServices({ settings, restart, agents: { home, path: '' }, updates: { api: github }, pollMs: 5 })
+  const services = createServices({ settings, restart, agents: { home, path: '' }, updates: { api: github }, pollMs: 5, voiceCommand: [process.execPath, fileURLToPath(new URL('./fakeVieneu.mjs', import.meta.url))] })
   await services.start()
   const lockedStyle = async () => {
     const [style] = await services.styles.seed(CHANNEL)
@@ -34,7 +35,7 @@ export async function startKit({ voiceUrl, app = false, restart, github = 'http:
   }
   return {
     comfy, ...services, lockedStyle, readyCharacter,
-    close: async () => { await services.renders.stop(); await services.queue.stop(); await comfy.close() },
+    close: async () => { await services.renders.stop(); await services.queue.stop(); await services.voiceHost.stop(); await comfy.close() },
   }
 }
 export type Kit = Awaited<ReturnType<typeof startKit>>

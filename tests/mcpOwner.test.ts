@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { FastifyInstance } from 'fastify'
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
@@ -120,6 +120,10 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('add_voice_file', { slug, lineId: ids[0], path: file })
   const spoken = await json('add_voice_file', { slug, lineId: ids[0], path: file })
   expect((await json('check_voice')).voices).toHaveLength(2)
+  const heard = await json('preview_voice', { voice: 'Mai Anh' })
+  expect((await readFile(heard.file)).subarray(0, 4).toString()).toBe('RIFF')
+  expect(await json('start_voice', {})).toMatchObject({ state: 'on', mine: false })
+  expect(await json('stop_voice', {})).toMatchObject({ state: 'on', mine: false })
   expect(await json('speak_lines', { slug, voice: 'Mai Anh' })).toEqual({ queued: s.beats[0].lines.length - 1 })
   await kit.speech.idle()
   await json('cancel_speaking')

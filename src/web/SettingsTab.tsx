@@ -5,6 +5,7 @@ import type { Act } from './App.tsx'
 import { api, type Doctor } from './api.ts'
 import { inShell, pickFolder, tellShell } from './shell.ts'
 import { useLive } from './useLive.ts'
+import { VoiceGuide, VoicePower, voiceState } from './voice/VoicePower.tsx'
 import './settings.css'
 
 const STATE: Record<AgentView['state'], string> = { connected: 'Đã kết nối', other: 'Đang nối tới bản Paper Puppet khác', off: 'Chưa kết nối', missing: 'Không tìm thấy trên máy này', manual: 'Chạy lệnh này một lần' }
@@ -13,7 +14,7 @@ const day = (iso: string) => new Date(iso).toLocaleString('vi', { hour: '2-digit
 
 export function SettingsTab({ settings, put, doctor, act }: { settings: SettingsView; put: (s: SettingsView) => void; doctor: Doctor | string | null; act: Act }) {
   const { value: agents, put: putAgents } = useLive(() => api.agents(), 10_000, [])
-  const { value: tts, reload: reloadTts } = useLive(() => api.tts(), 5000, [])
+  const { value: tts, reload: reloadTts } = useLive(() => api.tts(), 2000, [])
   const [busy, setBusy] = useState('')
   const [saved, setSaved] = useState('')
   const save = (patch: Parameters<typeof api.saveSettings>[1]) => act(async () => put(await api.saveSettings(settings, patch)))
@@ -52,7 +53,11 @@ export function SettingsTab({ settings, put, doctor, act }: { settings: Settings
       <h2>Kết nối</h2>
       <Address title="ComfyUI" value={settings.comfyUrl} save={(comfyUrl) => save({ comfyUrl })}
         state={doctor === null ? 'Đang kiểm tra' : typeof doctor === 'string' ? 'Chưa nối được' : `Đã nối: ${doctor.device}`} ok={doctor !== null && typeof doctor !== 'string'} />
-      <Address title="Giọng AI (VieNeu)" value={settings.voiceUrl} save={async (voiceUrl) => { const ok = await save({ voiceUrl }); await reloadTts(); return ok }} state={!tts ? 'Đang kiểm tra' : tts.online ? 'Đang chạy' : 'Chưa chạy'} ok={Boolean(tts?.online)} />
+      <Address title="Địa chỉ giọng AI (VieNeu)" value={settings.voiceUrl} save={async (voiceUrl) => { const ok = await save({ voiceUrl }); await reloadTts(); return ok }} state="" ok={false} />
+      {tts && <Card title="Bật tắt giọng AI" ok={tts.online} about={<>{voiceState(tts, settings.voiceUrl)}{tts.service.folder && <span className="where">Thư mục: {tts.service.folder}</span>}</>}>
+        <VoicePower tts={tts} act={act} reload={async () => { put(await api.settings()); await reloadTts() }} />
+      </Card>}
+      {tts && !tts.online && <VoiceGuide />}
 
       <h2>Agent điều khiển qua MCP</h2>
       <p className="dim">Paper Puppet phải đang mở thì agent mới điều khiển được. Nối xong thì mở lại agent đó, gõ <b>/</b> và chọn lệnh có sẵn của Paper Puppet: kich-ban, nhan-vat, dao-dien, dung-video.</p>
@@ -131,7 +136,7 @@ function Address({ title, value, save, state, ok }: { title: string; value: stri
   return (
     <Card title={title} about={editing ? 'Địa chỉ, ví dụ http://127.0.0.1:8000' : value}>
       {editing ? <Edit value={value} label={`Địa chỉ ${title}`} save={save} close={() => setEditing(false)} />
-        : <><span className={ok ? 'online' : 'dim'}>{state}</span><button onClick={() => setEditing(true)}>Sửa</button></>}
+        : <>{state && <span className={ok ? 'online' : 'dim'}>{state}</span>}<button onClick={() => setEditing(true)}>Sửa</button></>}
     </Card>
   )
 }

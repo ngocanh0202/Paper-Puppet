@@ -3,11 +3,14 @@ import { z } from 'zod'
 import { SoundAboutSchema } from '../shared/sound.ts'
 import { ClipPatchSchema } from '../shared/timeline.ts'
 import { OWNER_MAY, OWNER_ONLY } from './episodeRoutes.ts'
+import { InvalidError } from './errors.ts'
 import type { Services } from './services.ts'
 
 export const MAX_AUDIO_BYTES = 20_000_000
 const Rev = z.number().int()
 const Bodies = {
+  startVoice: z.object({ download: z.boolean().optional() }),
+  sample: z.object({ voice: z.string().min(1) }),
   take: z.object({ source: z.enum(['record', 'upload']).default('upload'), text: z.string().optional() }),
   speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), voice: z.string().optional() }),
   edit: z.object({ patches: z.array(ClipPatchSchema).min(1), rev: Rev }),
@@ -32,13 +35,28 @@ export function ownerSaid(headers: Record<string, unknown>): string {
 export const isAgent = (req: FastifyRequest) => req.headers['x-paper-puppet-actor'] === 'agent'
 
 export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { voice, speech, timeline, frames, renders, sounds } = services
+  const { voice, tts, speech, voiceHost, timeline, frames, renders, sounds } = services
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
 
   app.get<Slug>('/api/episodes/:slug/voice', (req) => voice.get(req.params.slug))
-  app.get('/api/tts', () => speech.status())
+  app.get('/api/tts', async () => {
+    const [status, service] = await Promise.all([speech.status(), voiceHost.view()])
+    return { ...status, service }
+  })
+  app.post('/api/tts/start', OWNER_MAY, (req) => {
+    const { download } = Bodies.startVoice.parse(req.body ?? {})
+    if (download && isAgent(req) && !ownerSaid(req.headers)) throw new InvalidError('Tải model giọng khoảng 0,5 GB: hỏi chủ kênh trước, rồi gửi kèm ownerSaid')
+    return voiceHost.start({ download })
+  })
+  app.post('/api/tts/stop', async () => {
+    // Đang đọc dở mà tắt thì câu còn chờ chỉ báo lỗi hàng loạt.
+    speech.cancel()
+    await voiceHost.stop()
+    return voiceHost.view()
+  })
+  app.get('/api/tts/sample', async (req, reply) => reply.type('audio/wav').send(await tts.sample(Bodies.sample.parse(req.query).voice)))
   app.post('/api/tts/cancel', () => ({ cancelled: speech.cancel() }))
   app.post<Slug>('/api/episodes/:slug/voice/speak', (req) => speech.add(req.params.slug, Bodies.speak.parse(req.body ?? {})))
   const line = '/api/episodes/:slug/voice/:id'

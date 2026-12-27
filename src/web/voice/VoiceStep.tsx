@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NARRATOR, type EpisodeDetail } from '../../shared/episode.ts'
-import { plainText, type Take, type TtsStatus, type VoiceLineView, type VoiceView } from '../../shared/voice.ts'
+import { Sample, VoiceGuide, VoicePower, voiceState } from './VoicePower.tsx'
+import { plainText, type Take, type TtsView, type VoiceLineView, type VoiceView } from '../../shared/voice.ts'
 import type { Act } from '../App.tsx'
 import { api, media } from '../api.ts'
 import { inShell } from '../shell.ts'
@@ -88,7 +89,7 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
         <span className="online">{minutes(voice.seconds)}</span>
         <button className="main" onClick={() => setStudio(Math.max(0, speakable.findIndex(needsVoice)))}>Thu liên tục</button>
       </div>
-      <Narrator tts={tts} act={act} missing={missing.length} onSpeak={() => act(() => api.speak(slug)).then(reloadTts)} onCancel={() => act(api.cancelSpeaking).then(reloadTts)} lines={lines} slug={slug} />
+      <Narrator tts={tts} reload={reloadTts} act={act} missing={missing.length} onSpeak={() => act(() => api.speak(slug)).then(reloadTts)} onCancel={() => act(api.cancelSpeaking).then(reloadTts)} lines={lines} slug={slug} />
       {recorder.state === 'denied' && <MicHelp />}
       <div className="takes" {...drop.target}>
         {detail.script.beats.map((beat, i) => (
@@ -133,13 +134,19 @@ function MicHelp() {
   )
 }
 
-function Narrator({ tts, act, missing, lines, slug, onSpeak, onCancel }: {
-  tts: TtsStatus | null; act: Act; missing: number; lines: VoiceView['lines']; slug: string; onSpeak: () => void; onCancel: () => void
+function Narrator({ tts, reload: reloadTts, act, missing, lines, slug, onSpeak, onCancel }: {
+  tts: TtsView | null; reload: () => Promise<unknown>; act: Act; missing: number; lines: VoiceView['lines']; slug: string; onSpeak: () => void; onCancel: () => void
 }) {
   const { value: profile, reload } = useLive(() => api.profile(), 5000, [])
   if (!tts || !profile) return null
   if (!tts.online) {
-    return <details className="dim"><summary>Muốn máy đọc thay?</summary>Bật dịch vụ giọng AI theo mục "Giọng AI" trong README. Nó chạy ngay trên máy bạn, không gửi lời đi đâu.</details>
+    const { state } = tts.service
+    return (
+      <>
+        <div className="bar"><span><b>Để máy đọc thay</b> <span className={state === 'failed' || state === 'wrong' ? 'warning' : 'dim'} role="status">{voiceState(tts, 'địa chỉ giọng AI')}</span></span><VoicePower tts={tts} act={act} reload={reloadTts} /></div>
+        {!tts.service.folder && <VoiceGuide />}
+      </>
+    )
   }
   const failed = tts.failed.filter((f) => f.slug === slug)
   return (
@@ -149,6 +156,8 @@ function Narrator({ tts, act, missing, lines, slug, onSpeak, onCancel }: {
           <option value="" disabled>Chọn giọng</option>
           {tts.voices.map((v) => <option key={v.name} value={v.name}>{v.name}{v.description && ` (${v.description})`}</option>)}
         </select></label>
+        <Sample voice={profile.narratorVoice ?? ''} act={act} />
+        <VoicePower tts={tts} act={act} reload={reloadTts} />
         {tts.waiting > 0
           ? <span className="busy">Đang đọc, còn {tts.waiting} câu <button onClick={onCancel}>Dừng</button></span>
           : missing > 0 && <button disabled={!profile.narratorVoice} onClick={onSpeak}>Đọc {missing} câu còn thiếu</button>}

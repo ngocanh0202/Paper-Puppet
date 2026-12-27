@@ -10,6 +10,8 @@ export const SettingsSchema = z.looseObject({
   theme: ThemeSchema.default('system'),
   comfyUrl: z.string().default('http://127.0.0.1:8000'),
   voiceUrl: z.string().default('http://127.0.0.1:8100'),
+  /** Thư mục VieNeu-TTS đã cài, để app tự bật giọng AI. */
+  voiceDir: z.string().optional(),
   /** Chỉ app dùng. Bản mã nguồn lấy từ PAPER_PUPPET_DATA hoặc `data/`. */
   dataDir: z.string().optional(),
   resultsDir: z.string().optional(),
@@ -23,6 +25,7 @@ export interface SettingsView {
   theme: Theme
   comfyUrl: string
   voiceUrl: string
+  voiceDir?: string
   /** Thư mục server đang dùng. */
   dataDir: string
   /** Thư mục sẽ dùng sau khi bật lại, nếu vừa đổi. */
