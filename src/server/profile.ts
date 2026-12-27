@@ -1,5 +1,6 @@
-import { ProfileSchema, type Profile } from '../shared/episode.ts'
+import { NARRATOR, ProfileSchema, type Host, type Profile } from '../shared/episode.ts'
 import { InvalidError } from './errors.ts'
+import { slugify } from './slug.ts'
 import { ConflictError, type Store } from './store.ts'
 
 const DEFAULT_PROFILE: Profile = {
@@ -10,6 +11,20 @@ const DEFAULT_PROFILE: Profile = {
   research: ['Mỗi sự kiện có ít nhất một nguồn đã mở ra đọc', 'Số liệu và ngày tháng nên có hai nguồn độc lập', 'Chỗ sử gia còn tranh cãi phải đánh dấu'],
   secondsPerWord: 0.28,
   pauseSeconds: 0.4,
+  host: {
+    slug: 'linh-quen',
+    name: 'Lính Quèn',
+    description: 'a scrawny lowly Vietnamese foot soldier, ragged straw hat, big ears, droopy eyebrows, bandage on cheek, tattered brown tunic, sandals, rattan basket on back, holding a spear',
+    personality: 'Thằng lính quèn thấp cổ bé họng, luôn bị sai việc vặt ngay giữa chuyện lớn. Xưng "tôi". Nhát, hay than, tỉnh bơ, nói thật những điều người khác không dám nói. Chỉ mong hết ca về ăn cơm.',
+  },
+}
+
+function checkHost({ name, description, personality }: Host): Host {
+  if (!name.trim()) throw new InvalidError('Nhân vật của kênh cần có tên')
+  if (!description.trim()) throw new InvalidError('Hãy tả ngoại hình của nhân vật kênh để còn vẽ')
+  const slug = slugify(name)
+  if (slug === NARRATOR) throw new InvalidError('Tên này trùng với giọng dẫn chuyện của app. Hãy đặt tên khác, ví dụ "Lính Quèn"')
+  return { slug, name: name.trim(), description: description.trim(), personality: personality.trim() }
 }
 
 /** Hồ sơ kênh là phần duy nhất phụ thuộc thể loại. */
@@ -17,13 +32,17 @@ export class ProfileService {
   constructor(private readonly store: Store) {}
 
   async get(channel: string): Promise<Profile> {
-    return (await this.store.read(this.path(channel), ProfileSchema)) ?? structuredClone(DEFAULT_PROFILE)
+    const saved = await this.store.read(this.path(channel), ProfileSchema)
+    if (!saved) return structuredClone(DEFAULT_PROFILE)
+    // Hồ sơ lưu từ bản cũ chưa có nhân vật của kênh; `null` mới là chủ kênh đã tắt.
+    return saved.host === undefined ? { ...saved, host: structuredClone(DEFAULT_PROFILE.host) } : saved
   }
 
   async save(channel: string, patch: Partial<Omit<Profile, 'rev'>>, rev: number): Promise<Profile> {
     const profile = { ...(await this.get(channel)), ...patch }
     if (profile.rev !== rev) throw new ConflictError()
     if (!(profile.secondsPerWord > 0) || !(profile.pauseSeconds >= 0)) throw new InvalidError('Tốc độ đọc phải lớn hơn 0')
+    if (profile.host) profile.host = checkHost(profile.host)
     return this.store.write(this.path(channel), profile, rev)
   }
 

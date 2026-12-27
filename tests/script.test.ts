@@ -27,7 +27,7 @@ const approveBeat = async (beat: number) => {
 test('chọn góc kể dựng đủ ý theo thứ tự, chưa có lời, có sẵn người dẫn chuyện', async () => {
   expect(s.beats.map((b) => b.idea)).toEqual(angle().outline.map((o) => o.idea))
   expect(s.beats.every((b) => !b.lines.length && !b.stale && !b.approved && b.seconds === 0)).toBe(true)
-  expect(s.cast).toEqual([{ slug: NARRATOR, name: 'Người dẫn chuyện' }])
+  expect(s.cast).toMatchObject([{ slug: NARRATOR, name: 'Người dẫn chuyện' }, { slug: 'linh-quen' }])
   expect((await kit.research.get(kit.slug)).chosenAngle).toBe('g1')
   expect(await load()).toEqual(s)
 })
@@ -140,7 +140,7 @@ test('cast: slug phải khớp tên, thêm lại thì giữ tên cũ và bù mô
   s = await propose(0, [staging()], { cast: [{ slug: 'linh-nam-han', name: 'Lính Nam Hán' }] })
   s = await propose(0, [staging()], { cast: [soldier] })
   s = await propose(0, [staging()], { cast: [{ ...soldier, description: 'khác' }] })
-  expect(s.cast.slice(1)).toEqual([soldier])
+  expect(s.cast.filter((c) => c.slug === soldier.slug)).toEqual([soldier])
 })
 
 test('câu dẫn khẳng định sự thật trong ý không có sự kiện → không đề xuất và không duyệt được', async () => {

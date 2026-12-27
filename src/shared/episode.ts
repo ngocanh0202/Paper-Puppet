@@ -5,6 +5,18 @@ import { GoSchema, SceneShotSchema } from './shot.ts'
 
 export const NARRATOR = 'nguoi-dan-chuyen'
 
+/** Nhân vật cố định của kênh: vừa dẫn chuyện vừa là một người trong truyện, dù truyện gốc không có. */
+export const HostSchema = z.object({
+  /** Tính từ tên; dùng chung cho kho nhân vật nên mọi tập cùng một hình. */
+  slug: z.string().optional(),
+  name: z.string(),
+  /** Ngoại hình, để vẽ. */
+  description: z.string(),
+  /** Tính cách, cách xưng hô, câu cửa miệng. */
+  personality: z.string(),
+})
+export type Host = z.infer<typeof HostSchema>
+
 export const ProfileSchema = z.object({
   rev: z.number(),
   voice: z.string(),
@@ -16,6 +28,8 @@ export const ProfileSchema = z.object({
   pauseSeconds: z.number(),
   /** Giọng AI đọc mặc định của kênh. */
   narratorVoice: z.string().optional(),
+  /** `null` là kênh không dùng nhân vật cố định. */
+  host: HostSchema.nullable().optional(),
 })
 export type Profile = z.infer<typeof ProfileSchema>
 
@@ -35,7 +49,9 @@ export const CitationSchema = z.object({ sourceId: z.string(), quote: z.string()
 export const FactSchema = z.object({ id: z.string(), text: z.string(), citations: z.array(CitationSchema), disputed: z.boolean().default(false) })
 export type Fact = z.infer<typeof FactSchema>
 export const OutlineSchema = z.object({ id: z.string(), idea: z.string(), factIds: z.array(z.string()) })
-export const AngleSchema = z.object({ id: z.string(), title: z.string(), hook: z.string(), summary: z.string(), outline: z.array(OutlineSchema) })
+export const AngleSchema = z.object({ id: z.string(), title: z.string(), hook: z.string(), summary: z.string(), outline: z.array(OutlineSchema),
+  /** Nhân vật của kênh vào truyện với tư cách gì, muốn gì, bị ai cản. */
+  role: z.string().optional() })
 export type Angle = z.infer<typeof AngleSchema>
 export const ResearchSchema = z.object({
   rev: z.number(),
@@ -80,7 +96,15 @@ export type Beat = z.infer<typeof BeatSchema>
 export const ScriptSchema = z.object({ rev: z.number(), angleId: z.string(), cast: z.array(CastMemberSchema), beats: z.array(BeatSchema) })
 export type Script = z.infer<typeof ScriptSchema>
 export interface BeatView extends Beat { stale: boolean; approved: boolean; seconds: number; lineSeconds: Record<string, number> }
-export interface ScriptView extends Omit<Script, 'beats'> { beats: BeatView[]; seconds: number; pauseSeconds: number; tooShort: boolean }
+export interface ScriptView extends Omit<Script, 'beats'> { beats: BeatView[]; seconds: number; pauseSeconds: number; tooShort: boolean
+  /** slug nhân vật của kênh, nếu có trong tập. */
+  host?: string
+  /** Phần thời lượng là lời kể, 0-1. */
+  narrated: number }
+/** Lời kể nhiều hơn mức này là đang thuật lại, chưa phải diễn. */
+export const MAX_NARRATED = 0.6
+/** Nhân vật của kênh nên có mặt ở ít nhất chừng này cảnh. */
+export const MIN_HOST_SCENES = 0.5
 
 export const LOOKS = ['trai', 'thang', 'phai'] as const
 export const SceneActorSchema = z.object({
@@ -137,6 +161,10 @@ export type BoardBeat = z.infer<typeof BoardBeatSchema>
 export const StoryboardSchema = z.object({ rev: z.number(), beats: z.record(z.string(), BoardBeatSchema) })
 export type Storyboard = z.infer<typeof StoryboardSchema>
 export interface BoardView { rev: number; beats: (BoardBeat & { beatId: string; stale: boolean; approved: boolean })[] }
+export function hostScenes({ beats }: BoardView, host: string): { with: number; all: number } {
+  const scenes = beats.flatMap((b) => b.current?.scenes ?? [])
+  return { with: scenes.filter((s) => s.actors.some((a) => a.character === host)).length, all: scenes.length }
+}
 export interface Needs {
   /** Nhân vật chưa có trong kho. */
   characters: CastMember[]

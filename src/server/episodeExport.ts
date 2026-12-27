@@ -8,9 +8,12 @@ const clock = (seconds: number) => `${Math.floor(Math.round(seconds) / 60)}:${St
 
 /** Bản để đọc một mạch từ đầu tới cuối, kèm nguồn để đối chiếu. */
 export async function episodeMarkdown({ episodes, research, script, board }: Pick<Services, 'episodes' | 'research' | 'script' | 'board'>, slug: string): Promise<string> {
-  const [episode, { sources, facts }, s, b] = await Promise.all([episodes.get(slug), research.get(slug), script.get(slug), board.get(slug)])
+  const [episode, { sources, facts, angles }, s, b] = await Promise.all([episodes.get(slug), research.get(slug), script.get(slug), board.get(slug)])
   const out = [`# ${escape(episode.title)}`, `Chủ đề: ${escape(episode.topic)}`]
   if (s) out.push(`Ước tính ${clock(s.seconds)}${s.tooShort ? ', đang ngắn (dưới 10 phút)' : ''}.`)
+  const role = angles.find((a) => a.id === s?.angleId)?.role
+  if (s?.host && role) out.push(`${nameOf(s, s.host)} trong tập này: ${escape(role)}`)
+  if (s?.host) out.push(`Lời kể chiếm ${Math.round(s.narrated * 100)}% thời lượng.`)
   for (const [i, beat] of (s?.beats ?? []).entries()) {
     const state = beat.stale ? 'đã cũ' : beat.approved ? 'đã duyệt' : 'chưa duyệt'
     out.push(`## ${i + 1}. ${escape(beat.idea)} (${state})`)

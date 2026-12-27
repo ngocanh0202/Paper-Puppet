@@ -9,11 +9,26 @@ Mọi thao tác đi qua `npx tsx src/cli/main.ts <lệnh>`, dưới đây viết
 
 Bạn chỉ **đề xuất**. Chọn góc kể, chọn cách diễn, sửa lời và duyệt là việc của chủ kênh trên trang. Chủ kênh bảo làm thay thì dùng công cụ MCP có `ownerSaid`, chép nguyên văn câu họ nói; chưa bảo thì dừng và mời họ. Lệnh `pup` không có việc này. Tập đang bật chế độ tự động thì theo `read_guide auto` (skill `paper-puppet-auto`): bạn tự chọn, tự duyệt.
 
+## Nhân vật của kênh: diễn, đừng thuật lại
+Trường `host` trong hồ sơ kênh là nhân vật đại diện chủ kênh. Họ **không có trong truyện gốc**, nhưng tập nào cũng bước vào truyện và kể lại từ bên trong. `host` là null thì bỏ qua mục này.
+
+- **Có việc phải làm.** Host không đứng bình luận. Trong mỗi tập họ có một chân nhỏ trong truyện (gác cổng, khiêng gạo, đưa thư), muốn một điều nhỏ và rất người (về ăn cơm, khỏi bị phạt), và chuyện lớn cứ cản họ.
+- **Hai kiểu nói.** `narration` (speaker `nguoi-dan-chuyen`) là host kể với khán giả: có host trong cảnh thì app cho chính họ mở miệng nói. `dialogue` với speaker là slug của host là nói với người trong truyện. Hai kiểu đan nhau: bị quát xong quay ra than một câu.
+- **Lời kể là của người trong cuộc.** "Tôi vác bao gạo thứ bảy mươi" chứ không phải "Dân làng góp gạo". Câu sự thật vẫn `invented: false` và đúng sự kiện; phần của host thì `invented: true`.
+- **Diễn được thì đừng kể.** Tin tức, mệnh lệnh, cãi cọ thì để nhân vật nói thẳng với nhau. Lời kể chỉ nối đoạn, nói sự kiện, hoặc than. `narrated` dưới 0,6 cho cả tập; mỗi ý có ít nhất một lần host nói chuyện với nhân vật khác.
+- **Không đổi lịch sử.** Host được sợ, đoán sai, đến muộn, làm hỏng việc vặt. Không được là lý do thắng thua, không giành công hay lời nói có thật của nhân vật thật, không làm người xem tưởng có người này trong sử.
+- **Biết lùi.** Lúc mất mát hay lúc hoành tráng thì host im hoặc vắng mặt.
+- Đùa về chính cái thân phận của host thì giữ một, hai trò chạy suốt tập rồi đảo ngược ở cuối.
+
+Cùng một sự kiện:
+- Thuật: "Dân làng góp gạo nuôi Gióng. Gióng ăn mãi không no."
+- Diễn: Host: "Bẩm, nồi thứ chín mươi ạ." Gióng: "Khai vị xong rồi hả chú?" Host quay ra khán giả: "Tôi đi lính để tránh việc bếp núc."
+
 ## 1. Tư liệu và góc kể
 1. `pup ep profile`: đọc giọng kể, kiểu hài, điều cần tránh và luật tư liệu. Mọi thứ viết ra phải theo hồ sơ này.
 2. `pup ep new --name "<tên>" --topic "<chủ đề>"`, hoặc `pup ep list` nếu tập đã có.
 3. Tìm nguồn và **mở ra đọc**. `quote` chép nguyên văn từ trang đã mở, tối đa 300 ký tự. Trang không mở được thì không dùng làm nguồn. Tìm không ra thì nói với chủ kênh là không tìm ra; không ghi theo trí nhớ. Chỗ các nguồn nói khác nhau thì `disputed: true`.
-4. Đưa 3 góc kể khác nhau thật sự: khác người kể, khác câu hỏi, hoặc khác mâu thuẫn. Đổi tên cho cùng một cách kể thì không tính. Mỗi góc có 3-15 ý, mỗi ý dẫn ít nhất một sự kiện.
+4. Đưa 3 góc kể khác nhau thật sự: khác người kể, khác câu hỏi, hoặc khác mâu thuẫn. Đổi tên cho cùng một cách kể thì không tính. Mỗi góc có 3-15 ý, mỗi ý dẫn ít nhất một sự kiện. `role` nói host vào truyện với tư cách gì, muốn gì, bị ai cản; ba góc thì ba vai khác nhau.
 5. Ghi ra file JSON rồi `pup ep research <tập> --file <file>`. `id` tự đặt, chữ thường không dấu. Gửi nhiều lần được, mỗi lần chỉ thêm mục mới.
 6. ✋ Dừng. Mời chủ kênh chọn góc kể trên trang.
 
@@ -22,7 +37,7 @@ Bạn chỉ **đề xuất**. Chọn góc kể, chọn cách diễn, sửa lời
   "sources": [{ "id": "nguon-1", "title": "Tên trang hoặc tên sách", "url": "https://example.org/bai-viet" }],
   "facts": [{ "id": "dong-coc", "text": "Ngô Quyền cho đóng cọc nhọn xuống lòng sông.", "citations": [{ "sourceId": "nguon-1", "quote": "Câu chép nguyên văn từ nguồn." }], "disputed": false }],
   "angles": [{
-    "id": "thuy-trieu", "title": "Dòng sông có giờ tan ca", "hook": "Có người mang cả hạm đội đi mà quên hỏi giờ nước rút.", "summary": "Kể theo con nước, từ lúc nước lên tới lúc nước rút.",
+    "id": "thuy-trieu", "title": "Dòng sông có giờ tan ca", "hook": "Có người mang cả hạm đội đi mà quên hỏi giờ nước rút.", "summary": "Kể theo con nước, từ lúc nước lên tới lúc nước rút.", "role": "Lính gác cọc, chỉ mong hết ca về ăn cơm, mà tướng bắt đợi tới khi nước rút.",
     "outline": [
       { "id": "nuoc-len", "idea": "Nước lên, thuyền địch vào sông", "factIds": ["dong-coc"] },
       { "id": "nuoc-dung", "idea": "Hai bên nhìn nhau", "factIds": ["dong-coc"] },
@@ -51,7 +66,9 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
     "situation": "Lính canh báo tin nước rút như báo hết giờ làm", "conflict": "Sếp muốn họp tiếp, dòng sông muốn tan ca", "punchline": "Dòng sông không làm thêm giờ",
     "lines": [
       { "kind": "narration", "speaker": "nguoi-dan-chuyen", "text": "Dưới lòng sông đã có sẵn một bãi cọc.", "invented": false },
-      { "kind": "dialogue", "speaker": "linh-canh", "text": "Sếp ơi, sông xin về sớm ạ.", "invented": true }
+      { "kind": "narration", "speaker": "nguoi-dan-chuyen", "text": "Tôi biết, vì tôi vác từng cây.", "invented": true },
+      { "kind": "dialogue", "speaker": "linh-quen", "text": "Nước rút rồi, cho em tan ca nhé?", "invented": true },
+      { "kind": "dialogue", "speaker": "linh-canh", "text": "Sông về trước, chú ở lại.", "invented": true }
     ]
   }]
 }
@@ -61,8 +78,8 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
 
 ## 3. Cảnh
 1. Chỉ chia cảnh cho ý có `approved: true`.
-2. Mỗi ý 1-12 cảnh, mỗi cảnh tối đa 4 nhân vật. `lineIds` lấy từ `beats[].lines[].id`: đủ mọi câu, không lặp, đúng thứ tự.
-3. Biểu cảm: `tinh-bo`, `venh-vao`, `so`, `tuc`, `vui`, `buon`, `ngac-nhien`, `nghi-ngo`. `position`: `left`, `center`, `right`. Nhân vật là hình giấy cắt: trượt, nhún, rung, nghiêng người, xoay, phóng to. Tay cử động được: người đang nói tự khua tay, muốn động tác riêng thì đặt `gesture` là id ở `list_gestures`, mỗi người một cử chỉ một cảnh, `khong` là đứng yên tay. Người đi ngang được bằng `go` (`left`, `center`, `right`, `out-left`, `out-right`) và `goAt` là câu bắt đầu đi, nhưng chân chưa bước; người không gập lưng, nhân vật ComfyUI không cử động tay: đừng viết động tác cần những thứ đó. Người trong cảnh tự quay mặt vào nhau, người dẫn chuyện nhìn khán giả. Muốn khác thì thêm `look`: `trai`, `thang`, `phai` (theo người xem) và `turn` là kiểu quay, xem `list_turns`.
+2. Mỗi ý 1-12 cảnh, mỗi cảnh tối đa 4 nhân vật. Host có mặt ở quá nửa số cảnh (`hostScenes`), thường đứng bên lề, đang dở tay làm việc của mình. `lineIds` lấy từ `beats[].lines[].id`: đủ mọi câu, không lặp, đúng thứ tự.
+3. Biểu cảm: `tinh-bo`, `venh-vao`, `so`, `tuc`, `vui`, `buon`, `ngac-nhien`, `nghi-ngo`. `position`: `left`, `center`, `right`. Nhân vật là hình giấy cắt: trượt, nhún, rung, nghiêng người, xoay, phóng to. Tay cử động được: người đang nói tự khua tay, muốn động tác riêng thì đặt `gesture` là id ở `list_gestures`, mỗi người một cử chỉ một cảnh, `khong` là đứng yên tay. Người đi ngang được bằng `go` (`left`, `center`, `right`, `out-left`, `out-right`) và `goAt` là câu bắt đầu đi, nhưng chân chưa bước; người không gập lưng, nhân vật ComfyUI không cử động tay: đừng viết động tác cần những thứ đó. Người trong cảnh tự quay mặt vào nhau, host nhìn khán giả khi cảnh có lời kể của họ, còn chỉ có đối thoại thì quay sang người kia. Muốn khác thì thêm `look`: `trai`, `thang`, `phai` (theo người xem) và `turn` là kiểu quay, xem `list_turns`.
    **Cảnh nào cũng ghi `shot`:** `size` là `toan` (thấy hết nền), `trung` (đối thoại), `can` (cận mặt); `move` là `yen`, `day-vao`, `lui-ra`, `lia-trai`, `lia-phai`, `theo`, bỏ trống là đứng yên; `who` là người camera nhìn vào. Ai di chuyển trong cảnh thì phải có `go`: chữ trong `action` và `motion` chỉ để người đọc, máy không làm theo. Cách chọn ở skill `paper-puppet-director`.
 4. Dùng lại nền và đạo cụ giữa các cảnh, viết y hệt nhau, để ít phải vẽ.
 5. Tiếng động đặt luôn trong `sounds` của cảnh, chọn theo mô tả ở `list_sounds`; cách chọn ở skill `paper-puppet-director`. Hiệu ứng cắt giấy đặt trong `fx`, cũng ở skill đó. Không cần thì bỏ trống.
@@ -73,8 +90,8 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
 {
   "scenes": [{
     "background": "Cửa sông lúc chiều, nước đang rút", "props": ["Bãi cọc gỗ"],
-    "actors": [{ "character": "linh-canh", "expression": "so", "position": "left", "action": "nhún liên tục" }],
-    "lineIds": ["<id câu 1>", "<id câu 2>"], "shot": { "size": "toan", "move": "day-vao" }, "motion": "Zoom chậm vào bãi cọc"
+    "actors": [{ "character": "linh-canh", "expression": "so", "position": "left", "action": "nhún liên tục" }, { "character": "linh-quen", "expression": "buon", "position": "right" }],
+    "lineIds": ["<id câu 1>", "<id câu 2>", "<id câu 3>", "<id câu 4>"], "shot": { "size": "toan", "move": "day-vao" }, "motion": "Zoom chậm vào bãi cọc"
   }]
 }
 ```

@@ -22,6 +22,7 @@ export function ResearchStep({ detail: { episode, research, script }, run, onCho
               <h3>{a.title}</h3>
               <p className="hook">{a.hook}</p>
               <p className="dim">{a.summary}</p>
+              {a.role && <p><b>{script?.cast.find((c) => c.slug === script.host)?.name ?? 'Nhân vật của kênh'}:</b> {a.role}</p>}
               <ol>{a.outline.map((o) => <li key={o.id}>{o.idea} <Facts ids={o.factIds} research={research} /></li>)}</ol>
               {chosen ? <span className="tag done">Đang dùng</span>
                 : asking === a.id ? (

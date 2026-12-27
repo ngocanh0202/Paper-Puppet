@@ -2,6 +2,7 @@ import { ResearchSchema, type Angle, type Fact, type Research, type Source } fro
 import { mutate } from './assets.ts'
 import type { EpisodeService } from './episodes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
+import type { ProfileService } from './profile.ts'
 import { ConflictError, type Store } from './store.ts'
 
 const MAX_QUOTE = 300
@@ -46,7 +47,7 @@ function checkIds(items: { id: string }[]): void {
 }
 
 export class ResearchService {
-  constructor(private readonly store: Store, private readonly episodes: EpisodeService) {}
+  constructor(private readonly store: Store, private readonly episodes: EpisodeService, private readonly profiles: ProfileService) {}
 
   async get(slug: string): Promise<Research> {
     await this.episodes.get(slug)
@@ -58,7 +59,9 @@ export class ResearchService {
   /** Chỉ thêm, không sửa mục đã có. Sai một mục thì cả lô không được ghi. */
   async add(slug: string, batch: { sources?: Source[]; facts?: Fact[]; angles?: Angle[] }): Promise<Research> {
     const { sources = [], facts = [], angles = [] } = batch
-    await this.episodes.get(slug)
+    const { host } = await this.profiles.get((await this.episodes.get(slug)).channel)
+    const idle = host && angles.find((a) => !a.role?.trim())
+    if (idle) throw new InvalidError(`Góc kể "${idle.id}" chưa nói ${host.name} đóng vai gì. Ghi vào role: vào truyện với tư cách gì, muốn gì, bị ai cản`)
     return mutate(this.store, this.path(slug), ResearchSchema, (r) => {
       r.sources.push(...sources)
       r.facts.push(...facts)

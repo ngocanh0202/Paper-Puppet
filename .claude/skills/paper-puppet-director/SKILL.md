@@ -22,6 +22,7 @@ Làm khi mọi ý đã có lời, trước khi chia cảnh. Sửa lời lúc nà
 | `conflict` | Rắc rối ở ý sau có lớn hơn ý trước không? Ai đang muốn gì, và vì sao chưa có được? |
 | `pace` | Chỗ nào quá 30 giây chỉ có giải thích? Hai ý dài liền nhau cùng một kiểu? |
 | `repeat` | Cùng một kiểu đùa, một câu cửa miệng, một thông tin xuất hiện lần thứ ba mà không có gì mới? Lặp lần cuối để đảo ngược thì được |
+| `other` | Nhân vật của kênh (`host`) có việc để làm, muốn gì, bị cản gì ở **từng ý** không, hay chỉ đứng kể? Bỏ họ ra mà tập không đổi gì là chưa vào truyện. `narrated` trên 0,6 là đang thuật lại |
 | `punchline` | Câu chốt có nằm cuối không, có câu nào giải thích sau nó không, người xem có đoán trước được không? |
 | `history` | Câu `invented: false` có đúng với sự kiện và câu trích không? Câu đùa có làm hiểu sai ai thắng, vì sao thắng không? Chỗ `disputed` có nói là còn tranh cãi không? |
 | `picture` | Có câu nào chỉ nghe mà không hình dung ra cảnh nào không? |
@@ -57,6 +58,7 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 - **Không quá ba cảnh liền cùng một cỡ.** Mắt người xem mỏi vì khung hình không đổi trước khi mỏi vì chuyện.
 - **Camera mặc định đứng yên, và phần lớn cảnh nên đứng yên.** `day-vao` khi căng dần hoặc sắp tới câu chốt; `lui-ra` để lộ ra điều nằm ngoài khung; `lia-trai`, `lia-phai` để đi qua một dãy người, một quang cảnh; `theo` chỉ khi có người chạy.
 - **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Đạo cụ đứng yên và bị bỏ lại phía sau, nên chưa cưỡi ngựa chạy được. Cảnh dài 3-6 giây là vừa.
+- **Host là cầu nối với khán giả.** Lúc họ quay ra than thì `trung` hoặc `can` với `who` là host, người khác vẫn làm việc phía sau. Lúc chuyện lớn diễn ra thì họ nhỏ ở góc `toan`.
 - **Cái cười thường nằm ở mặt người nghe.** Sau câu ngớ ngẩn, cắt sang người đứng nghe với `tinh-bo` hoặc `nghi-ngo`.
 - **Giữ trái phải:** hai phe đối đầu thì mỗi phe một bên suốt cả tập, để người xem không lạc.
 - **Hướng mặt kể ai đang nghe ai.** Mặc định mọi người nhìn vào nhau. Cho một người `look: "thang"` khi họ nói với khán giả hay đơ ra vì câu vừa nghe; quay lưng về phía người kia khi giận hoặc giấu chuyện. Quay phắt (`spin`) đúng một lần, ngay chữ gây sốc.

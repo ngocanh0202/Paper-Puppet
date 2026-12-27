@@ -133,3 +133,6 @@
 .autolog .unsure b { color: var(--warn); }
 .autolog .ask b { color: var(--alert); }
 .bar button.running { color: var(--ok); border-color: var(--ok); }
+.host { display: grid; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.sheet .panel label.check { display: flex; align-items: center; gap: 8px; }
+.sheet .panel label.check input { width: auto; margin: 0; flex: none; }

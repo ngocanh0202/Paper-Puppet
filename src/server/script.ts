@@ -67,6 +67,9 @@ function addCast(cast: CastMember[], added: CastMember[]): void {
   }
 }
 
+/** Nhân vật của kênh luôn có trong tập, kể cả tập viết từ trước khi có nhân vật đó. */
+const withHost = (cast: CastMember[], host?: CastMember): CastMember[] => (!host || cast.some((c) => c.slug === host.slug) ? cast : [...cast, host])
+
 /** Lời thoại của nhân vật luôn là hư cấu. */
 const settle = <T extends Omit<Line, 'id'>>(line: T): T => ({ ...line, invented: line.invented || line.kind === 'dialogue' })
 const withNewIds = (lines: Omit<Line, 'id'>[]): Line[] => lines.map((l) => ({ ...l, id: newId() }))
@@ -82,9 +85,10 @@ export class ScriptService {
     if (old && !replace) throw new InvalidError('Tập này đã có kịch bản. Đổi góc kể sẽ bắt đầu kịch bản mới, bản hiện tại được cất lại.')
     const { angles } = await this.research.chooseAngle(slug, angleId, researchRev)
     if (old) await this.archive(slug, old)
+    const host = await this.host(slug)
     const { outline } = angles.find((a) => a.id === angleId)!
     await this.store.write<Script>(this.path(slug), {
-      rev: 0, angleId, cast: old?.cast ?? [{ slug: NARRATOR, name: 'Người dẫn chuyện' }],
+      rev: 0, angleId, cast: withHost(old?.cast ?? [{ slug: NARRATOR, name: 'Người dẫn chuyện' }], host),
       beats: outline.map(({ idea, factIds }) => this.newBeat(idea, factIds)),
     }, old?.rev ?? 0)
     return this.view(slug)
@@ -99,8 +103,10 @@ export class ScriptService {
     const { stagings, cast = [], answeredNote } = batch
     if (!stagings.length || stagings.length > MAX_STAGINGS) throw new InvalidError(`Mỗi lần gửi từ 1 đến ${MAX_STAGINGS} cách diễn`)
     await this.existing(slug)
+    const host = await this.host(slug)
     await mutate(this.store, this.path(slug), ScriptSchema, (s) => {
       const beat = this.beat(s, beatId)
+      s.cast = withHost(s.cast, host)
       addCast(s.cast, cast)
       for (const { lines, reply, ...staging } of stagings) {
         if (!lines.length || lines.length > MAX_LINES) throw new InvalidError(`Mỗi cách diễn cần từ 1 đến ${MAX_LINES} câu`)
@@ -193,7 +199,9 @@ export class ScriptService {
       }
     })
     const seconds = beats.reduce((sum, b) => sum + b.seconds, 0)
-    return { ...script, beats, seconds, pauseSeconds: profile.pauseSeconds, tooShort: seconds < SHORT_SECONDS }
+    const told = script.beats.flatMap((b) => b.lines).reduce((sum, l) => sum + (l.kind === 'narration' ? lineSeconds(l.text, profile) : 0), 0)
+    const host = profile.host?.slug
+    return { ...script, beats, seconds, narrated: seconds ? told / seconds : 0, ...(host && script.cast.some((c) => c.slug === host) && { host }), pauseSeconds: profile.pauseSeconds, tooShort: seconds < SHORT_SECONDS }
   }
 
   private changeBeat(slug: string, beatId: string, rev: number, edit: (beat: Beat, script: Script, research: Research) => void): Promise<ScriptView> {
@@ -212,6 +220,11 @@ export class ScriptService {
     const beat = beats.find((b) => b.id === id)
     if (!beat) throw new NotFoundError(`Không có ý "${id}" trong kịch bản`)
     return beat
+  }
+
+  private async host(slug: string): Promise<CastMember | undefined> {
+    const { host } = await this.profiles.get((await this.episodes.get(slug)).channel)
+    return host ? { slug: host.slug ?? slugify(host.name), name: host.name, description: host.description } : undefined
   }
 
   private newBeat = (idea: string, factIds: string[]): Beat => ({ id: newId(), idea, factIds, stagings: [], lines: [], edited: false })

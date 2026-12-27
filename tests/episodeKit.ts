@@ -6,7 +6,7 @@ export const fact = (id = 'f1', extra: Partial<Fact> = {}): Fact => ({
   id, text: 'Ngô Quyền cho đóng cọc nhọn xuống lòng sông.', citations: [{ sourceId: 's1', quote: 'bèn sai người đem cọc lớn vạt nhọn' }], disputed: false, ...extra,
 })
 export const angle = (id = 'g1', extra: Partial<Angle> = {}): Angle => ({
-  id, title: 'Dòng sông có giờ tan ca', hook: 'Hoằng Tháo quên xem lịch thủy triều.', summary: 'Kể theo con nước.',
+  id, title: 'Dòng sông có giờ tan ca', hook: 'Hoằng Tháo quên xem lịch thủy triều.', summary: 'Kể theo con nước.', role: 'Người canh cọc, chỉ muốn hết ca, mà nước mãi chưa rút.',
   outline: [
     { id: 'o1', idea: 'Vua Nam Hán giao quân cho con trai', factIds: ['f2'] },
     { id: 'o2', idea: 'Ngô Quyền cho đóng cọc', factIds: ['f1'] },

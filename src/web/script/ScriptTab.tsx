@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import type { Episode, Profile } from '../../shared/episode.ts'
+import { MAX_NARRATED, type Episode, type Host, type Profile } from '../../shared/episode.ts'
 import type { Act, Data } from '../App.tsx'
 import { api } from '../api.ts'
 import { useKept } from '../useKept.ts'
@@ -77,6 +77,7 @@ function EpisodePage({ episode, data, act, at, picker, end, sheet, auto, onAuto 
         {picker}
         <nav>{steps.map(([n, name]) => <button key={n} aria-current={step === n} onClick={() => setStep(n)}>{name}</button>)}</nav>
         {script && <span className={script.tooShort ? 'busy' : 'online'}>Ước tính {minutes(script.seconds)}{script.tooShort && ', đang ngắn (dưới 10 phút)'}</span>}
+        {!!script?.host && script.narrated > MAX_NARRATED && <span className="busy" title="Nhắn AI: cho nhân vật diễn và nói qua lại nhiều hơn">{Math.round(script.narrated * 100)}% là lời kể</span>}
         <span className="end">
           <button className={detail.auto.on ? 'running' : ''} aria-pressed={auto} onClick={onAuto}>{detail.auto.on ? 'AI đang tự làm' : 'Tự động'}</button> {end}
         </span>
@@ -111,11 +112,13 @@ function NewEpisode({ act, onCreated }: { act: Act; onCreated: (slug: string) =>
   )
 }
 
+const NEW_HOST: Host = { name: '', description: '', personality: '' }
 function ProfileForm({ act, onDone }: { act: Act; onDone: () => void }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   useEffect(() => void act(async () => setProfile(await api.profile())), [])
   if (!profile) return null
   const set = (patch: Partial<Profile>) => setProfile({ ...profile, ...patch })
+  const host = (patch: Partial<Host>) => set({ host: { ...profile.host!, ...patch } })
   const clean = (list: string[]) => list.map((x) => x.trim()).filter(Boolean)
   return (
     <form className="panel" onSubmit={async (e) => {
@@ -123,6 +126,16 @@ function ProfileForm({ act, onDone }: { act: Act; onDone: () => void }) {
       if (await act(() => api.saveProfile({ ...profile, avoid: clean(profile.avoid), research: clean(profile.research) }))) onDone()
     }}>
       <p className="dim">Agent đọc hồ sơ này trước khi viết. Muốn đổi thể loại kênh thì sửa ở đây.</p>
+      <label className="check"><input type="checkbox" checked={Boolean(profile.host)} onChange={(e) => set({ host: e.target.checked ? NEW_HOST : null })} /> Có một nhân vật là tôi, tập nào cũng tham gia vào truyện</label>
+      {profile.host && (
+        <fieldset className="host">
+          <legend>Nhân vật của tôi</legend>
+          <label>Tên<input required value={profile.host.name} onChange={(e) => host({ name: e.target.value })} /></label>
+          <label>Ngoại hình, để vẽ<textarea required rows={2} value={profile.host.description} onChange={(e) => host({ description: e.target.value })} /></label>
+          <label>Tính cách, cách nói<textarea rows={3} value={profile.host.personality} onChange={(e) => host({ personality: e.target.value })} /></label>
+          <p className="dim">Đổi tên là thành người mới và phải vẽ lại. Đã có hình thì đổi ngoại hình ở tab Nhân vật.</p>
+        </fieldset>
+      )}
       <label>Giọng kể<textarea rows={2} value={profile.voice} onChange={(e) => set({ voice: e.target.value })} /></label>
       <label>Kiểu hài<textarea rows={2} value={profile.humor} onChange={(e) => set({ humor: e.target.value })} /></label>
       <label>Điều cần tránh, mỗi dòng một điều<textarea rows={4} value={profile.avoid.join('\n')} onChange={(e) => set({ avoid: e.target.value.split('\n') })} /></label>

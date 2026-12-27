@@ -1,9 +1,10 @@
 import { z } from 'zod'
-import { AngleSchema, CastMemberSchema, CitationSchema, FactSchema, POINT_KINDS, PointInputSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail } from '../shared/episode.ts'
+import { hostScenes, AngleSchema, CastMemberSchema, CitationSchema, FactSchema, POINT_KINDS, PointInputSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail } from '../shared/episode.ts'
 
 export const EPISODE_INSTRUCTIONS = `
 Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn, sửa và duyệt ở tab Kịch bản, hoặc bảo bạn làm thay.
-- Đọc get_channel_profile trước: giọng kể, kiểu hài, điều cần tránh.
+- Đọc get_channel_profile trước: giọng kể, kiểu hài, điều cần tránh, và host.
+- host là nhân vật cố định của kênh, đại diện chủ kênh: vừa dẫn chuyện vừa là một người TRONG truyện, dù truyện gốc không có. Họ muốn một điều, bị cản, nói chuyện với nhân vật khác, rồi quay ra than với khán giả. Không được đổi kết quả hay giành công của nhân vật thật. Diễn chứ đừng thuật: narrated trong phần script dưới 0,6, host có mặt ở quá nửa số cảnh.
 - Mở nguồn ra đọc rồi mới ghi sự kiện; quote chép nguyên văn từ nguồn. Không mở được thì không dùng, không tìm ra thì nói là không tìm ra.
 - Đưa 3 góc kể khác nhau thật sự (khác người kể, câu hỏi hoặc mâu thuẫn), rồi mời chủ kênh chọn.
 - Mỗi ý 2-3 cách diễn khác nhau về tình huống: ai muốn gì, ai cản, câu chốt bất ngờ nằm ở cuối, đọc to không gượng.
@@ -27,9 +28,10 @@ function part({ episode, research, script, board, shorts, review }: EpisodeDetai
   if (name === 'research') return { episode, ...research }
   if (name === 'review') return { episode, ...review }
   if (!script) return { episode, message: 'Chưa có kịch bản: chủ kênh cần chọn góc kể trên trang, hoặc bảo bạn chọn thay (choose_angle).' }
-  if (name === 'script') return { episode, researchRev: research.rev, ...script, beats: script.beats.map(({ approvedBasis, previousLines, lineSeconds, ...beat }) => beat) }
+  const role = research.angles.find((a) => a.id === script.angleId)?.role
+  if (name === 'script') return { episode, researchRev: research.rev, ...(role && { role }), ...script, beats: script.beats.map(({ approvedBasis, previousLines, lineSeconds, ...beat }) => beat) }
   if (name === 'shorts') return { episode, rev: shorts.rev, shorts: shorts.shorts.map(({ approvedBasis, ...short }) => short) }
-  return { episode, rev: board.rev, cast: script.cast, beats: board.beats.map(({ basis, approvedBasis, ...beat }) => beat) }
+  return { episode, rev: board.rev, cast: script.cast, ...(script.host && { host: script.host, hostScenes: hostScenes(board, script.host) }), beats: board.beats.map(({ basis, approvedBasis, ...beat }) => beat) }
 }
 
 export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post'>): void {
@@ -69,7 +71,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
   })
   tool('add_research', 'Thêm nguồn, sự kiện và góc kể. Chỉ thêm, không sửa mục cũ. Sai một mục thì cả lô không được ghi.', {
     slug: Slug, sources: z.array(SourceSchema).optional(), facts: z.array(FactSchema).optional().describe('Mỗi sự kiện cần trích dẫn: sourceId và quote nguyên văn, tối đa 300 ký tự'),
-    angles: z.array(AngleSchema).optional().describe('Mỗi góc kể 3-15 ý, mỗi ý dẫn ít nhất một sự kiện'),
+    angles: z.array(AngleSchema).optional().describe('Mỗi góc kể 3-15 ý, mỗi ý dẫn ít nhất một sự kiện. role: host của kênh vào truyện với tư cách gì, muốn gì, bị ai cản (bắt buộc khi hồ sơ kênh có host)'),
   }, false, async ({ slug, ...batch }) => {
     const { sources, facts, angles } = await post(at(slug, '/research'), batch)
     return { ...saved, total: { sources: sources.length, facts: facts.length, angles: angles.length } }
