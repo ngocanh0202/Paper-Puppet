@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { cameraAt, toScreen } from '../src/shared/camera.ts'
+import { newScene, tidy } from '../src/web/script/drafts.ts'
+import { addClip, duplicateClip, previewEdit, splitClip } from '../src/web/video/edits.ts'
+import { cameraAt, pathAt, toScreen } from '../src/shared/camera.ts'
 import { InvalidError } from '../src/server/errors.ts'
 import type { SceneActor, SceneInput } from '../src/shared/episode.ts'
 import { forShort, type Clip, type ClipPatch, type Timeline, type TimelineScene } from '../src/shared/timeline.ts'
@@ -118,4 +120,43 @@ describe('tập dựng từ bản cũ', () => {
     const t = await makeOld()
     await expect(edit({ sceneId: t.scenes[0]!.id, track: 'camera', set: { start: 0, duration: 1, shot: { size: 'can', move: 'yen' } } })).rejects.toThrow(InvalidError)
   })
+})
+
+describe('chỉnh trên trang', () => {
+  const t = (...clips: Clip[]): Timeline => ({ rev: 1, basis: '', pause: 0, scenes: [{ id: 's', beatId: 'b', tail: 0, framed: true, clips: [clip('v', 'voice'), ...clips], removed: [], locked: [], kept: [] }] })
+  const clip = (id: string, track: Clip['track'], extra: Partial<Clip> = {}): Clip => ({ id, track, ref: id, start: 0, duration: 4, effects: [], auto: true, locked: [], kept: [], ...extra })
+  const cam = clip('cam', 'camera', { shot: { size: 'toan', move: 'yen' } })
+  test('thêm camera ở giữa cảnh thì khung đổi từ đúng chỗ đó; người và đạo cụ thêm vào đúng cỡ', () => {
+    const before = t(cam, clip('a', 'actor', { place: { ...place(0.4, 0.5), rotate: 0 } }))
+    const after = previewEdit(before, addClip(before, 'camera', 2, {})).scenes[0]!
+    expect(cameraAt(after, WIDE, 1).zoom).toBe(1)
+    expect(cameraAt(after, WIDE, 3).zoom).toBeGreaterThan(1.5)
+    expect(addClip(before, 'actor', 0, {}, 0.55)[0]!.set!.place!.scale).toBeCloseTo(0.275)
+    expect(() => addClip({ ...before, scenes: [{ ...before.scenes[0]!, framed: undefined }] }, 'camera', 0, {})).toThrow('Cập nhật')
+    expect(() => duplicateClip(before, 'cam')).toThrow('Cắt đôi')
+  })
+  test('cắt đôi khối camera, và cắt đôi người đang chạy: người vẫn đi đúng nhịp cũ', () => {
+    const runner = clip('a', 'actor', { place: { ...place(0.3, 0.5), rotate: 0 }, path: { x: 1.2, start: 0.5, duration: 0 }, going: { x: 1.2, run: true } })
+    const before = t(cam, runner)
+    const at = (tl: Timeline, sec: number) => { const c = tl.scenes[0]!.clips.find((x) => x.track === 'actor' && sec >= x.start && sec < x.start + x.duration)!; return pathAt(c, sec - c.start).dx }
+    const after = previewEdit(before, splitClip(before, 'a', 2))
+    for (const sec of [0.2, 1, 1.9, 2.1, 3, 3.9]) expect(at(after, sec)).toBeCloseTo(at(before, sec))
+    expect(previewEdit(before, splitClip(before, 'cam', 2)).scenes[0]!.clips.filter((c) => c.track === 'camera').map((c) => c.start)).toEqual([0, 2])
+  })
+  test('sửa cảnh: bỏ người đang được nhìn, chuyển câu đi chỗ khác thì camera và đường đi về mặc định', () => {
+    const s = { id: 's', background: 'x', props: [], lineIds: ['1'], actors: [man({ go: 'right', goAt: '1' })], shot: { size: 'can' as const, move: 'theo' as const, who } }
+    expect(tidy(s)).toEqual(s)
+    expect(tidy({ ...s, actors: [] }).shot).toEqual({ size: 'can', move: 'yen', who: undefined })
+    expect(tidy({ ...s, lineIds: [] }).actors[0]).toMatchObject({ go: 'right', goAt: undefined })
+    expect(newScene([s], 'n').at(-1)).toEqual({ id: 'n', background: 'x', props: [], lineIds: [], actors: [man()] })
+  })
+})
+test('khối camera tự thêm: bỏ khung đã kéo thì theo lại cỡ cảnh', async () => {
+  await propose({})
+  const t = await build()
+  const sceneId = t.scenes[0]!.id
+  let now = await edit({ sceneId, track: 'camera', set: { start: 0.5, duration: 1, shot: { size: 'can', move: 'yen' }, place: { ...place(0.5, 2), rotate: 0 } } })
+  const { id } = now.scenes[0]!.clips.find((c) => !c.auto)!
+  now = await edit({ sceneId, id, unlock: ['place'] })
+  expect(now.scenes[0]!.clips.find((c) => c.id === id)!.place).toBeUndefined()
 })

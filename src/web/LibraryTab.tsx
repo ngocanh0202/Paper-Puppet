@@ -8,6 +8,8 @@ import { ItemKit } from './paper/Kit.tsx'
 import { OwnPartsLibrary } from './paper/Parts.tsx'
 import { GestureLibrary } from './paper/Gestures.tsx'
 import { TurnLibrary } from './paper/Turns.tsx'
+import { sizeOfProp } from '../shared/size.ts'
+import { SizeField } from './SizeField.tsx'
 import { useArrivals } from './useArrivals.ts'
 import { useKept } from './useKept.ts'
 
@@ -86,6 +88,7 @@ function Detail({ item, act, drawing }: { item: LibraryItem; act: Act; drawing: 
   const arrived = useArrivals(item.options.map((o) => o.id))
   const add = (file: File) => void act(() => api.addItemImage(item, file))
   const drop = useDrop(isPicture, add)
+  const shown = item.options.find((o) => o.status === 'approved') ?? item.options.at(-1)
   const review = (o: ImageAsset, status: 'approved' | 'rejected') => act(() => api.reviewItem(item, o.id, status))
   return (
     <div className={drop.over ? 'page over' : 'page'} {...drop.target}>
@@ -118,6 +121,7 @@ function Detail({ item, act, drawing }: { item: LibraryItem; act: Act; drawing: 
         </div>
         {kit && <ItemKit key={kit.key} kind={item.kind} item={item} from={kit.from} act={act} save={(recipe) => api.paperItem(item, recipe)} onClose={() => setKit((open) => (open?.key === kit.key ? null : open))} />}
       </section>
+      {item.kind === 'prop' && shown && <SizeField name={item.name} picture={media(shown.cutoutFile ?? shown.file)} size={sizeOfProp(item.name, item)} by={item.sizeBy} save={(size) => act(() => api.sizeItem(item, size))} />}
     </div>
   )
 }

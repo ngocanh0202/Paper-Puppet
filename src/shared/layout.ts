@@ -24,8 +24,8 @@ export const isCutout = (key: string) => !key.startsWith('bg:') && !key.startsWi
 export const isFlipped = (clip: Pick<Clip, 'track' | 'turn' | 'face'>, { flip }: Pick<Place, 'flip'>) => (isTurned(clip) ? clip.face === 'trai' : flip)
 /** Hình nhìn thẳng của cùng biểu cảm, dùng tạm khi hình quay chưa có. */
 export const frontKey = (key: string) => (key.startsWith('actor:') ? key.replace(/@[^:]*/, '') : key)
-/** Tờ xa và tờ gần của nền vẽ từ bộ khung giấy. Chưa có thì dùng hình liền. */
-export const sheetKeys = (clip: Pick<Clip, 'ref'>) => ({ far: `bg:${nameKey(clip.ref ?? '')}#xa`, near: `bg:${nameKey(clip.ref ?? '')}#gan` })
+/** Các tờ vẽ to của nền làm từ bộ khung giấy: tờ xa và tờ gần, hoặc một tờ liền. Chưa có thì dùng hình đã duyệt. */
+export const sheetKeys = (clip: Pick<Clip, 'ref'>) => { const key = `bg:${nameKey(clip.ref ?? '')}`; return { far: `${key}#xa`, near: `${key}#gan`, whole: `${key}#lien` } }
 export const imageKeys = ({ scenes }: Pick<Timeline, 'scenes'>): string[] => [...new Set(scenes.flatMap((s) =>
   s.clips.flatMap((c) => (c.track === 'background' && s.framed ? [imageKey(c)!, ...Object.values(sheetKeys(c))] : c.track === 'actor' ? [imageKey(c)!, imageKey(c, 'open')!, ...(puppetKey(c) ? [puppetKey(c)!] : [])] : imageKey(c) ?? []))))]
 

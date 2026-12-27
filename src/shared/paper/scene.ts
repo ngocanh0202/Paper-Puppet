@@ -217,7 +217,10 @@ export function readScene(input: SceneInput, base: SceneRecipe, mine: Owns = {})
 }
 
 const mix = (a: string, b: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`
-export function sceneSvg(recipe: SceneRecipe, width: number, height: number, grain: number | null = GRAIN.scene): string {
+/** Tách nền ngoài trời làm hai tờ: `far` là trời, mây, núi; `near` là mặt đất và mọi thứ bày trên đó. Trong nhà thì không tách được. */
+export type SceneLayer = 'far' | 'near'
+export const isIndoors = (recipe: SceneRecipe) => mendScene(recipe).room !== 'khong'
+export function sceneSvg(recipe: SceneRecipe, width: number, height: number, grain: number | null = GRAIN.scene, only?: SceneLayer): string {
   const q = mendScene(recipe)
   const next = randomFrom(q.seed)
   const sky = SKIES[q.sky]!
@@ -228,9 +231,11 @@ export function sceneSvg(recipe: SceneRecipe, width: number, height: number, gra
   const near = (color: string) => mix(color, a, dim)
   const cloud = (x: number, y: number, k: number) => at(x, y, k, p('M0 0 q34 -44 78 -18 q30 -40 74 -8 q44 -6 48 34 q-104 16 -206 10 Z', mix('#fffaf0', a, sky.night ? 0.6 : q.sky === 'bao' ? 0.4 : 0.08), 0))
   const stars = sky.night ? L(...Array.from({ length: 34 }, () => e(Math.round(next() * W), Math.round(next() * 330), 3 + next() * 3, 3 + next() * 3, '#f6ecca'))) : ''
-  const outdoors = () => `<rect x="-60" y="-60" width="${W + 120}" height="${H + 120}" fill="${a}"/>` + L(p(`M-40 150 Q200 110 420 150 T900 140 T${W + 40} 160 V${H + 40} H-40 Z`, b, 5)) + L(p(`M-40 270 Q240 226 520 262 T${W + 40} 250 V${H + 40} H-40 Z`, c, 5)) + stars
+  const sight = () => `<rect x="-60" y="-60" width="${W + 120}" height="${H + 120}" fill="${a}"/>` + L(p(`M-40 150 Q200 110 420 150 T900 140 T${W + 40} 160 V${H + 40} H-40 Z`, b, 5)) + L(p(`M-40 270 Q240 226 520 262 T${W + 40} 250 V${H + 40} H-40 Z`, c, 5)) + stars
     + LIGHTS[q.light]!.draw(Math.round(W * (0.2 + next() * 0.6)), 190) + (q.clouds ? L(...Array.from({ length: q.clouds }, (_, i) => cloud(Math.round(((i + 0.15 + next() * 0.5) / q.clouds) * W), Math.round(80 + next() * 110), 0.8 + next() * 0.7))) : '')
-    + FARS[q.far]!.draw(far, next) + GROUNDS[q.ground]!.draw(near, next)
+    + FARS[q.far]!.draw(far, next)
+  // Tờ nào cũng tính đủ cả hai, để số ngẫu nhiên không lệch so với hình liền.
+  const outdoors = () => { const [back, ground] = [sight(), GROUNDS[q.ground]!.draw(near, next)]; return only === 'far' ? back : only === 'near' ? ground : back + ground }
   const own = ownThings(q.own)
   const things = [...q.things].sort((u, v) => u.y - v.y).map(({ what, x, y, size, flip, color }) => {
     const t = own[what] ?? THINGS[what]!
@@ -239,7 +244,7 @@ export function sceneSvg(recipe: SceneRecipe, width: number, height: number, gra
     const art = own[what] ? t.draw(color ?? t.colors[0], t.colors[1]).replace(/#[0-9a-f]{6}/g, tone) : t.draw(tone(color ?? t.colors[0]), tone(t.colors[1]))
     return at((x / 100) * W, (y / 100) * H, size * 0.55, art, 0, flip)
   }).join('')
-  return svg(SCENE_VIEW, width, height, (indoors ? drawRoom(q.room, sky, next) : outdoors()) + things + (q.svg ? cleanArt(q.svg, { w: W, h: H }) : ''), grain)
+  return svg(SCENE_VIEW, width, height, (indoors ? drawRoom(q.room, sky, next) : outdoors()) + (only === 'far' ? '' : things + (q.svg ? cleanArt(q.svg, { w: W, h: H }) : '')), grain)
 }
 
 /** Món hay đi cùng từng loại cảnh, đặt hai bên để chừa giữa cho nhân vật. */

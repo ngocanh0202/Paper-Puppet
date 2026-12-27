@@ -1,6 +1,7 @@
 import { DEFAULT_TURN } from '../../shared/paper/turn.ts'
 import type { Gesture } from '../../shared/paper/gesture.ts'
 import { isTurned } from '../../shared/draw.ts'
+import { ADULT } from '../../shared/camera.ts'
 import { FX, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
 import type { Sound } from '../../shared/sound.ts'
 import { BED_SECONDS, FRAME, FRONT, arrange, clipEnd, fillsScene, isFree, isLoop, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
@@ -28,7 +29,7 @@ function need(t: Timeline, id: string) {
   if (!found) throw new Error('Khối này không còn trong timeline. Có thể nó vừa bị xóa hoặc cảnh vừa đổi')
   return found
 }
-const fieldsOf = ({ id, track, auto, locked, kept, take, anchor, acting, ...fields }: Clip): ClipFields => structuredClone(fields)
+const fieldsOf = ({ id, track, auto, locked, kept, take, anchor, acting, going, ...fields }: Clip): ClipFields => structuredClone(fields)
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v))
 
 /** Dời khối tới giây `start` của cảnh chứa nó. Khối tự thêm kéo quá mép cảnh thì sang cảnh bên cạnh. */
@@ -91,6 +92,8 @@ export function splitClip(t: Timeline, id: string, at: number, own?: Record<stri
   const cut = at - clip.start
   if (cut < FRAME || cut > clip.duration - FRAME) throw new Error('Đưa đầu phát vào giữa khối rồi mới cắt được')
   const fields = fieldsOf(clip)
+  // Ghi rõ đi hết bao lâu, để cả hai nửa cùng nhịp với lúc chưa cắt.
+  const path = clip.path && { ...clip.path, duration: clip.path.duration || Math.max(FRAME, clip.duration - clip.path.start) }
   const half = (from: number, to: number) => effectsIn(clip.effects, from, to, clip.duration)
   // Đã quay phắt ở nửa đầu thì nửa sau bắt đầu từ phía mới.
   if (clip.effects.filter((e) => e.name === 'spin' && e.start < cut).length % 2) {
@@ -101,9 +104,9 @@ export function splitClip(t: Timeline, id: string, at: number, own?: Record<stri
     }
   }
   return [
-    { sceneId: scene.id, id, set: { duration: cut, ...(clip.effects.length > 0 && { effects: half(0, cut) }), ...(clip.gestures && { gestures: gesturesIn(clip, 0, cut, own) }) } },
+    { sceneId: scene.id, id, set: { duration: cut, ...(path && { path }), ...(clip.effects.length > 0 && { effects: half(0, cut) }), ...(clip.gestures && { gestures: gesturesIn(clip, 0, cut, own) }) } },
     { sceneId: scene.id, track: clip.track, after: id, set: {
-      ...fields, start: at, duration: clip.duration - cut, effects: half(cut, clip.duration), ...(clip.gestures && { gestures: gesturesIn(clip, cut, clip.duration, own) }), ...(fillsScene(clip) && { fill: true }), ...(isSounding(clip) && { offset: (clip.offset ?? 0) + cut }) } },
+      ...fields, start: at, duration: clip.duration - cut, ...(path && { path: { ...path, start: path.start - cut } }), effects: half(cut, clip.duration), ...(clip.gestures && { gestures: gesturesIn(clip, cut, clip.duration, own) }), ...(fillsScene(clip) && { fill: true }), ...(isSounding(clip) && { offset: (clip.offset ?? 0) + cut }) } },
   ]
 }
 
@@ -111,6 +114,7 @@ export function splitClip(t: Timeline, id: string, at: number, own?: Record<stri
 export function duplicateClip(t: Timeline, id: string): ClipPatch[] {
   const { scene, clip } = need(t, id)
   if (clip.track === 'fx' && isTransition(clip.ref)) throw new Error('Mỗi cảnh chỉ có một hiệu ứng chuyển cảnh')
+  if (clip.track === 'camera') throw new Error('Muốn đổi cỡ cảnh giữa chừng thì bấm Cắt đôi khối camera')
   const fields = fieldsOf(clip)
   if (clip.track === 'fx') {
     const rest = sceneSeconds(scene) - clipEnd(clip)
@@ -143,15 +147,18 @@ export function turnPatches(t: Timeline, id: string, look: LookTo, style?: strin
   return setClip(t, id, { turn: style ?? now ?? DEFAULT_TURN, face: look })
 }
 
-/** Khối mới từ kho, đặt vào giây `at` của cả video. */
-export function addClip(t: Timeline, track: Track, at: number, set: Partial<ClipFields>): ClipPatch[] {
-  const times = layoutTimes(t)
-  const i = Math.max(0, times.findLastIndex((x) => x.start <= at + 1e-6))
+/** Khối mới từ kho, đặt vào giây `at` của cả video. `times`: cao bằng bao nhiêu lần người lớn. */
+export function addClip(t: Timeline, track: Track, at: number, set: Partial<ClipFields>, times = track === 'prop' ? 0.44 : 1): ClipPatch[] {
+  const layout = layoutTimes(t)
+  const i = Math.max(0, layout.findLastIndex((x) => x.start <= at + 1e-6))
   const scene = t.scenes[i]
   if (!scene) throw new Error('Timeline đang trống')
-  const start = Math.max(0, at - times[i]!.start)
-  const rest = Math.max(LEAST, times[i]!.seconds - start)
-  const look = track === 'prop' ? { place: { ...NEW_PLACE, y: 0.6, scale: 0.32 }, layer: 10 } : track === 'actor' ? { place: { ...NEW_PLACE, scale: 0.72 }, layer: 30 } : {}
+  const start = Math.max(0, at - layout[i]!.start)
+  const rest = Math.max(LEAST, layout[i]!.seconds - start)
+  if (track === 'camera' && !scene.framed) throw new Error('Cảnh này dựng từ bản chưa có camera. Bấm Cập nhật rồi thêm lại')
+  const scale = clamp((scene.framed ? ADULT : 0.72) * times, 0.02, 0.95)
+  const look = track === 'prop' ? { place: { ...NEW_PLACE, y: 0.7, scale }, layer: 10 } : track === 'actor' ? { place: { ...NEW_PLACE, scale }, layer: 30 }
+    : track === 'camera' ? { shot: { size: 'can' as const, move: 'yen' as const }, fill: true } : {}
   return [{ sceneId: scene.id, track, set: { start, duration: rest, effects: [], ...look, ...set } }]
 }
 

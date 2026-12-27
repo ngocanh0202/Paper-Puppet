@@ -9,6 +9,7 @@ const newPage = (width: number, height: number) => Object.assign(document.create
 const layer = layersOf(newPage)
 
 const AHEAD = 30
+const MAX_SHEETS = 16
 /** Chừa một chút để âm thanh kịp vào hàng trước khi phát. */
 const LEAD = 0.06
 
@@ -38,6 +39,14 @@ export class Player {
   private timer = 0
   private ticks = new Set<(t: number, playing: boolean) => void>()
   private closed = false
+  private whole?: string
+
+  /** Đang chỉnh camera của cảnh này thì hiện nguyên cảnh; lúc phát vẫn nhìn qua camera. */
+  showWhole(sceneId?: string): void {
+    if (this.whole === sceneId) return
+    this.whole = sceneId
+    this.draw()
+  }
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     // Chữ được vẽ bằng font của bản xuất, nên phải đợi font.
@@ -175,8 +184,18 @@ export class Player {
     const t = this.time
     this.preload(input, t)
     const { timeline, assets, width, height } = input
-    drawFrame(this.canvas.getContext('2d') as unknown as Context2D, { timeline, images: this.images, mouths: assets.mouths, names: assets.names, puppets: assets.puppets, gestures: assets.gestures, width, height, draft: true, layer }, t)
+    drawFrame(this.canvas.getContext('2d') as unknown as Context2D, { timeline, images: this.images, mouths: assets.mouths, names: assets.names, puppets: assets.puppets, gestures: assets.gestures, width, height, draft: true, layer, ...(!this.playing && this.whole && { whole: this.whole }) }, t)
     for (const tick of this.ticks) tick(t, this.playing)
+  }
+
+  /** Tờ nền vẽ to tốn bộ nhớ nên chỉ giữ của các cảnh gần chỗ đang xem. */
+  private forget(): void {
+    const { timeline, assets } = this.input!
+    const sheets = Object.entries(assets.images).filter(([key, file]) => key.includes('#') && this.sprites.has(file))
+    if (sheets.length <= MAX_SHEETS) return
+    const times = layoutTimes(timeline)
+    const near = new Set(imageKeys({ scenes: timeline.scenes.filter((_, i) => times[i]!.start + times[i]!.seconds > this.time - 10 && times[i]!.start < this.time + 25) }))
+    for (const [key, file] of sheets) if (!near.has(key)) this.sprites.delete(file)
   }
 
   /** Nạp hình của cảnh đang xem và các cảnh trong 20 giây tới; nạp xong thì vẽ lại. */
@@ -189,6 +208,7 @@ export class Player {
       this.loading.add(file)
       loadSprite(media(file), isCutout(key)).then((sprite) => {
         this.sprites.set(file, sprite)
+        if (key.includes('#')) this.forget()
         if (!this.playing) this.draw()
       }, () => {}).finally(() => this.loading.delete(file))
     }

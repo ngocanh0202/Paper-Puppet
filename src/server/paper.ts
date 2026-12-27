@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { hasMood, likeness, readPerson, suggestPerson, tooAlike, type PersonInput, type PersonLayers, type PersonRecipe } from '../shared/paper/person.ts'
 import { MOODS } from '../shared/paper/face.ts'
 import { PROP_VIEW, propSvg, readProp, suggestProp, type PropRecipe } from '../shared/paper/prop.ts'
-import { SCENE_VIEW, readScene, sceneSvg, suggestScene, type SceneInput, type SceneRecipe } from '../shared/paper/scene.ts'
+import { SCENE_VIEW, isIndoors, readScene, sceneSvg, suggestScene, type SceneInput, type SceneLayer, type SceneRecipe } from '../shared/paper/scene.ts'
 import { OwnsSchema, type Owns } from '../shared/paper/own.ts'
 import { GRAIN, hash, svg } from '../shared/paper/paint.ts'
 import type { Turn } from '../shared/paper/turn.ts'
@@ -170,6 +170,18 @@ export const drawScene = async (recipe: SceneRecipe): Promise<{ picture: Picture
   const flat = await renderRaw(sceneSvg(recipe, width, height, null))
   const raw = await paperGrain(flat, SCENE_VIEW, width, height, GRAIN.scene)
   return { picture: { file: await sharp(raw, { raw: { width, height, channels: 4 } }).flatten({ background: '#cfc4a8' }).png().toBuffer() }, notes: [] }
+}
+/** Vẽ to hơn hình đã duyệt, để camera phóng vào không mờ. */
+const SHEET = { width: 2016, height: 1152 }
+/** Nền vẽ lại từ công thức cho camera: hai tờ xa và gần, hoặc một tờ liền nếu là trong nhà. */
+export async function drawSheets(recipe: SceneRecipe): Promise<{ far: Buffer; near: Buffer } | { whole: Buffer }> {
+  const { width, height } = SHEET
+  const draw = async (only?: SceneLayer) => {
+    const raw = await paperGrain(await renderRaw(sceneSvg(recipe, width, height, null, only)), SCENE_VIEW, width, height, GRAIN.scene)
+    const image = sharp(raw, { raw: { width, height, channels: 4 } })
+    return (only === 'near' ? image : image.flatten({ background: '#cfc4a8' })).png().toBuffer()
+  }
+  return isIndoors(recipe) ? { whole: await draw() } : { far: await draw('far'), near: await draw('near') }
 }
 export const drawProp = async (recipe: PropRecipe) => {
   const size = ITEM_SIZE.prop

@@ -1,5 +1,6 @@
 import { dirname } from 'node:path'
 import { DEFAULT_CHANNEL } from './channel.ts'
+import { BackdropService } from './backdrops.ts'
 import { AgentLinks, type AgentOptions } from './agents.ts'
 import { ComfyClient } from './comfy/client.ts'
 import { CharacterService } from './characters.ts'
@@ -45,6 +46,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const drawLine = new DrawLine()
   const turns = new TurnService(store, characters, parts, drawLine)
   const gestures = new GestureService(store, turns, drawLine)
+  const backdrops = new BackdropService(store, drawLine)
   const profiles = new ProfileService(store)
   const episodes = new EpisodeService(store)
   const research = new ResearchService(store, episodes)
@@ -58,7 +60,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const tts = new TtsClient(settings.get().voiceUrl)
   const speech = new TtsQueue(tts, voice, episodes, profiles, opts.pollMs)
   const timeline = new TimelineService(store, script, board, voice, sounds, turns, gestures, characters, library)
-  const frames = new FrameService(store, script, characters, library, voice, timeline, shorts, sounds, turns, gestures)
+  const frames = new FrameService(store, script, characters, library, voice, timeline, shorts, sounds, turns, gestures, backdrops)
   const renders = new RenderService(store, script, board, voice, timeline, shorts, frames, sounds)
   const ownerActions = new OwnerActions(store)
   const start = async () => {

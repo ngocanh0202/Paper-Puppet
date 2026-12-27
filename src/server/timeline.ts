@@ -372,6 +372,8 @@ function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy, takes: Draft['ta
   Object.assign(clip, withFill(patch.set ?? {}))
   if (clip.track === 'voice' && fields.some((f) => f === 'duration' || f === 'offset')) clip.take = takes.get(clip.ref ?? '')
   mark(clip, fields)
+  // Khối tự thêm không có bản tự động; bỏ khung đã kéo thì camera tính lại theo cỡ cảnh, bỏ đường đi thì đứng yên.
+  if (patch.unlock && !clip.auto) for (const f of patch.unlock) if (f === 'to' || f === 'path' || (clip.track === 'camera' && (f === 'place' || f === 'tall'))) delete clip[f]
   if (patch.unlock && clip.auto) {
     // `fill` đi cùng độ dài và không có nút riêng; độ dài của hiệu ứng thì đi cùng kiểu của nó.
     const back = [...patch.unlock]

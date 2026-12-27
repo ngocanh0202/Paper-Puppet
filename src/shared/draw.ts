@@ -28,6 +28,8 @@ export interface FrameInput {
   width: number
   height: number
   draft: boolean
+  /** Cảnh đang chỉnh camera: vẽ nguyên cảnh, không qua camera. */
+  whole?: string
   /** Tờ phụ cho những hiệu ứng cần ghép nhiều lớp. */
   layer: Layers
 }
@@ -321,7 +323,7 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
       if (far && near) {
         paste(far, (view.x - 0.5) * (1 - FAR))
         paste(near, 0)
-      } else paste(sprite, 0)
+      } else paste(images.get(keys.whole) ?? sprite, 0)
     }
   } else {
     ctx.fillStyle = tint(clip.ref ?? '')
@@ -449,7 +451,7 @@ function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, loca
     ctx.scale(zoom, zoom)
     ctx.translate(-0.5 * width, -0.5 * height)
   }
-  const view = cameraAt(scene, input, local)
+  const view = input.whole === scene.id ? WHOLE : cameraAt(scene, input, local)
   /** Những gì thuộc về cảnh thì nhìn qua camera; phụ đề, mưa, chuyển cảnh thì dính vào khung. */
   const through = (draw: (on: Context2D) => void) => (on: Context2D) => {
     if (view === WHOLE) return draw(on)

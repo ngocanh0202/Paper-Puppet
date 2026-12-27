@@ -74,6 +74,7 @@ export const api = {
   options: (slug: string, note?: string) => call<Job[]>(`${character(slug)}/options`, { note }),
   paperCharacter: (slug: string, recipe: object) => call<{ asset: ImageAsset; notes: string[] }>(`${character(slug)}/paper`, { recipe }),
   chooseBase: (c: Character, assetId: string) => call<Character>(`${character(c.slug)}/base`, { assetId, rev: c.rev }),
+  sizeCharacter: (c: Character, size: number | null) => call<Character>(`${character(c.slug)}/size`, { size, rev: c.rev }),
   setFaceBox: (c: Character, box: FaceBox) => call<Character>(`${character(c.slug)}/face-box`, { box, rev: c.rev }),
   express: (slug: string, name: string, note?: string) => call<Job[]>(`${character(slug)}/expressions/${name}`, { note }),
   review: (c: Character, target: ReviewTarget, status: AssetStatus, note?: string) =>
@@ -84,6 +85,7 @@ export const api = {
   drawItem: (x: LibraryItem, note?: string) => call<Job[]>(`${item(x)}/draw`, { note }),
   paperItem: (x: LibraryItem, recipe: object) => call<{ asset: ImageAsset; notes: string[] }>(`${item(x)}/paper`, { recipe }),
   addItemImage: (x: LibraryItem, file: Blob) => call<LibraryItem>(`${item(x)}/image`, file),
+  sizeItem: (x: LibraryItem, size: number | null) => call<LibraryItem>(`${item(x)}/size`, { size, rev: x.rev }),
   reviewItem: (x: LibraryItem, assetId: string, status: AssetStatus) => call<LibraryItem>(`${item(x)}/review`, { assetId, status, rev: x.rev }),
 
   restyle: (slug: string) => call<Filled>(episode(slug, '/restyle'), {}),

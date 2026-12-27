@@ -5,6 +5,7 @@ import { findClip, moveClip, snap, trimClip, type Make } from './edits.ts'
 import type { Player } from './player.ts'
 
 const ROWS: { track: Track; name: string; height: number }[] = [
+  { track: 'camera', name: 'Camera', height: 20 },
   { track: 'background', name: 'Cảnh nền', height: 22 },
   { track: 'prop', name: 'Đạo cụ', height: 20 },
   { track: 'actor', name: 'Nhân vật', height: 22 },

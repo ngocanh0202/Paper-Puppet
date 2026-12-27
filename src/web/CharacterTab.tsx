@@ -4,6 +4,8 @@ import type { PersonRecipe } from '../shared/paper/person.ts'
 import { approvedInUse, approvedNow, currentTake, stillToRedo } from '../shared/takes.ts'
 import type { Act, Data } from './App.tsx'
 import { api, media, type Job } from './api.ts'
+import { sizeOfCharacter } from '../shared/size.ts'
+import { SizeField } from './SizeField.tsx'
 import { PersonKit } from './paper/Kit.tsx'
 import { useArrivals } from './useArrivals.ts'
 import { useKept } from './useKept.ts'
@@ -127,6 +129,7 @@ function Detail({ character: c, data, act, active }: { character: Character; dat
           </div>
         </section>
       )}
+      {base && <SizeField name={c.name} picture={picture(base)} size={sizeOfCharacter(c)} by={c.sizeBy} save={(size) => act(() => api.sizeCharacter(c, size))} />}
       <Lineup current={c} characters={data.characters} />
     </div>
   )
@@ -214,7 +217,7 @@ function Lineup({ current, characters }: { current: Character; characters: Chara
         {(Object.keys(BACKDROPS) as (keyof typeof BACKDROPS)[]).map((b) => <button key={b} aria-pressed={b === backdrop} onClick={() => setBackdrop(b)}>{b}</button>)}
       </div>
       <div className="lineup" style={{ background: BACKDROPS[backdrop], color: backdrop === 'Đậm' ? '#fff' : '#222' }}>
-        {shown.map(({ c, drawn }) => <figure key={c.slug}><img src={picture(drawn)} alt={c.name} /><figcaption>{c.name}</figcaption></figure>)}
+        {shown.map(({ c, drawn }) => <figure key={c.slug}><img src={picture(drawn)} alt={c.name} style={{ height: 320 * Math.min(1.4, sizeOfCharacter(c)) }} /><figcaption>{c.name}</figcaption></figure>)}
       </div>
     </section>
   )

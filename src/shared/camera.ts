@@ -36,7 +36,7 @@ const travelled = (t: number, length: number) => {
 export function pathAt(clip: Pick<Clip, 'path' | 'place' | 'duration'>, t: number, tall = false): { dx: number; dy: number; rotate: number } {
   const { path } = clip
   const x = t - (path?.start ?? 0)
-  if (!path || x <= 0) return { dx: 0, dy: 0, rotate: 0 }
+  if (!path || x <= 0 || Math.abs(path.x - (clip.place?.x ?? 0.5)) < 0.001) return { dx: 0, dy: 0, rotate: 0 }
   const length = Math.max(0.001, path.duration || clip.duration - path.start)
   const whole = (path.x - (clip.place?.x ?? 0.5)) * (tall && path.x >= 0 && path.x <= 1 ? 0.6 : 1)
   if (x >= length) return { dx: whole, dy: 0, rotate: 0 }
@@ -48,7 +48,7 @@ export function pathAt(clip: Pick<Clip, 'path' | 'place' | 'duration'>, t: numbe
 /** Người mà camera nhìn vào. Không nói rõ thì là người nói câu đầu, không có thì người đứng gần giữa nhất. */
 function subjectOf(who: string | undefined, scene: TimelineScene, near: number): string | undefined {
   const actors = scene.clips.filter((c) => c.track === 'actor')
-  if (who !== undefined) return actors.find((c) => c.ref === who)?.ref
+  if (who) return actors.find((c) => c.ref === who)?.ref
   const voices = scene.clips.filter((c) => c.track === 'voice' && c.speaker !== NARRATOR && actors.some((a) => a.ref === c.speaker))
   if (voices.length) return voices.reduce((a, b) => (b.start < a.start ? b : a)).speaker
   const here = actors.filter((c) => isShown(c, near))
@@ -113,7 +113,7 @@ export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number
     : close ? { x: start.x, y: start.y - start.scale + (0.5 - top) / zoom, zoom }
       // Chân đứng yên một chỗ trong khung dù phóng bao nhiêu.
       : { x: 0.5, y: foot - (foot - 0.5) / zoom, zoom }
-  if (!placed && !close && start && clip.who !== undefined) {
+  if (!placed && !close && start && clip.who) {
     const lean = move === 'day-vao' ? lerp(0.35, 0.6, p) : move === 'lui-ra' ? lerp(0.6, 0.35, p) : 0.35
     view.x = lerp(0.5, start.x, lean)
   }

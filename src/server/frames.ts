@@ -1,9 +1,10 @@
-import { drawFrame, imageKey, imageKeys, isTurned, puppetKey, scenesNear } from '../shared/draw.ts'
+import { drawFrame, imageKey, imageKeys, isTurned, puppetKey, scenesNear, sheetKeys } from '../shared/draw.ts'
 import { nameKey } from '../shared/names.ts'
 import type { Puppet } from '../shared/puppet.ts'
 import { forShort, type Timeline } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
 import { contextOf, layers, loadSprites, newCanvas } from './canvas.ts'
+import type { BackdropService } from './backdrops.ts'
 import type { CharacterService } from './characters.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import type { LibraryService } from './library.ts'
@@ -20,7 +21,7 @@ import type { VoiceService } from './voice.ts'
 export class FrameService {
   constructor(
     private readonly store: Store, private readonly script: ScriptService, private readonly characters: CharacterService,
-    private readonly library: LibraryService, private readonly voice: VoiceService, private readonly timelines: TimelineService, private readonly shorts: ShortService, private readonly sounds: SoundService, private readonly turns: TurnService, private readonly gestures: GestureService,
+    private readonly library: LibraryService, private readonly voice: VoiceService, private readonly timelines: TimelineService, private readonly shorts: ShortService, private readonly sounds: SoundService, private readonly turns: TurnService, private readonly gestures: GestureService, private readonly backdrops: BackdropService,
   ) {}
 
   /** Timeline đang lưu, hoặc phần của nó thuộc một bản short. */
@@ -49,6 +50,13 @@ export class FrameService {
         for (const mouth of ['closed', 'open'] as const) images[`actor:${who}:${expression}:${mouth}`] = files[mouth]
       }
     }
+    const backs = new Map(cut.scenes.filter((s) => s.framed).flatMap((s) => s.clips.filter((c) => c.track === 'background')).map((c) => [imageKey(c)!, c]))
+    await Promise.all([...backs].map(async ([key, c]) => {
+      const found = backgrounds.find((b) => `bg:${nameKey(b.name)}` === key)?.options.find((o) => o.status === 'approved')
+      const files = found && await this.backdrops.files(found, wait)
+      const keys = sheetKeys(c)
+      for (const [part, file] of Object.entries(files ?? {})) images[keys[part as 'far']] = file
+    }))
     const turned = new Map(cut.scenes.flatMap((s) => s.clips).filter((c) => isTurned(c) && images[imageKey({ ...c, turn: undefined })!]).map((c) => [imageKey(c)!, c]))
     await Promise.all([...turned.values()].map(async (c) => {
       const files = await this.turns.files(c.ref!, c.expression!, c.turn!, wait)

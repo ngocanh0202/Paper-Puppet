@@ -140,14 +140,25 @@ function followLines(scenes: Scene[]): Scene[] {
     const sounds = soundsOf(s.id)
     // Người được nhấn không có ở cảnh này thì để máy tự chọn người.
     const fx = fxOf(s.id).map(({ who, ...f }) => (who && s.actors.some((a) => a.character === who) ? { ...f, who } : f))
-    return { ...s, ...(sounds.length && { sounds }), ...(fx.length && { fx }) }
+    return tidy({ ...s, ...(sounds.length && { sounds }), ...(fx.length && { fx }) })
   })
 }
 
-/** Thêm một cảnh trống lời ở cuối, giống cảnh trước nhưng không chép tiếng động và hiệu ứng. */
+/** Bỏ những chỗ trỏ tới người hoặc câu không còn trong cảnh: camera về người nói trước, người đi từ đầu cảnh. */
+export function tidy(scene: Scene): Scene {
+  const { shot, actors, lineIds } = scene
+  const { who, ...look } = shot ?? {}
+  return {
+    ...scene,
+    ...(shot && { shot: { ...shot, ...look, who: actors.some((a) => a.character === who) ? who : undefined, ...(!actors.length && shot.move === 'theo' && { move: 'yen' as const }) } }),
+    actors: actors.map((a) => (a.goAt !== undefined && (!a.go || !lineIds.includes(a.goAt)) ? { ...a, goAt: undefined } : a)),
+  }
+}
+
+/** Thêm một cảnh trống lời ở cuối, giống cảnh trước nhưng không chép tiếng động, hiệu ứng, camera và đường đi. */
 export function newScene(scenes: Scene[], id: string): Scene[] {
-  const { sounds, fx, ...last } = scenes.at(-1)!
-  return [...scenes, { ...last, id, lineIds: [] }]
+  const { sounds, fx, shot, ...last } = scenes.at(-1)!
+  return [...scenes, { ...last, id, lineIds: [], actors: last.actors.map(({ go, goAt, ...a }) => a) }]
 }
 
 /** Bỏ một cảnh; câu của nó, kèm tiếng và hiệu ứng gắn vào câu, sang cảnh ngay trước, hoặc ngay sau nếu nó đứng đầu. */

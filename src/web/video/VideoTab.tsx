@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NARRATOR, type Episode, type EpisodeDetail } from '../../shared/episode.ts'
 import { FX, FX_GROUPS, FX_NAMES, isFx, type FxGroup, type FxName } from '../../shared/fx.ts'
 import { forShort, layoutTimes, type Clip, type Timeline, type Track } from '../../shared/timeline.ts'
+import { CAMERA_MOVES, SHOT_SIZES } from '../../shared/shot.ts'
+import { sizeOfCharacter, sizeOfProp } from '../../shared/size.ts'
 import { MOUTH_FPS } from '../../shared/voice.ts'
 import type { Act, Data, Go } from '../App.tsx'
 import { api } from '../api.ts'
@@ -141,6 +143,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
     const who = (id?: string) => assets?.names[id ?? ''] ?? id ?? ''
     if (c.track === 'actor') return `${who(c.ref)}, ${data.meta.expressions[c.expression ?? '']?.name ?? c.expression}`
     if (c.track === 'caption') return c.text ?? ''
+    if (c.track === 'camera') return c.shot ? `${SHOT_SIZES[c.shot.size]}, ${CAMERA_MOVES[c.shot.move].toLowerCase()}` : 'Camera'
     if (c.track === 'fx') return isFx(c.ref) ? FX[c.ref].name : ''
     if (c.track === 'voice') return c.speaker === NARRATOR || !c.speaker ? 'Người dẫn chuyện' : who(c.speaker)
     return c.track === 'sound' ? sounds?.find((s) => s.id === c.ref)?.name ?? 'Âm thanh' : c.ref ?? ''
@@ -150,8 +153,10 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
     if (!player) return
     const [track, ref] = [value.slice(0, value.indexOf(':')) as Track, value.slice(value.indexOf(':') + 1)]
     if (track === 'fx') return void save((t) => addFx(t, ref as FxName, player.time, sounds ?? []))
-    const extra = track === 'actor' ? { ref, expression: Object.keys(data.meta.expressions)[0] } : track === 'caption' ? { text: 'Chữ mới' } : { ref }
-    void save((t) => addClip(t, track, player.time, extra))
+    const extra = track === 'actor' ? { ref, expression: Object.keys(data.meta.expressions)[0] } : track === 'caption' ? { text: 'Chữ mới' } : track === 'camera' ? {} : { ref }
+    const who = track === 'actor' && data.characters.find((c) => c.slug === ref)
+    const times = who ? sizeOfCharacter(who) : track === 'prop' ? sizeOfProp(ref, data.library.prop.find((x) => x.name === ref)) : undefined
+    void save((t) => addClip(t, track, player.time, extra, times))
   }
 
   return (
@@ -195,6 +200,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
             {editable && <select aria-label="Thêm khối vào đầu phát" value="" onChange={(e) => add(e.target.value)}>
               <option value="" disabled>Thêm vào đầu phát</option>
               <option value="caption:">Chữ</option>
+              <option value="camera:">Camera: đổi cỡ cảnh từ đây</option>
               {(Object.keys(FX_GROUPS) as FxGroup[]).map((g) => <optgroup key={g} label={`Hiệu ứng: ${FX_GROUPS[g].toLowerCase()}`}>{FX_NAMES.filter((n) => FX[n].group === g).map((n) => <option key={n} value={`fx:${n}`}>{FX[n].name}</option>)}</optgroup>)}
               <optgroup label="Nhân vật">{data.characters.map((c) => <option key={c.slug} value={`actor:${c.slug}`}>{c.name}</option>)}</optgroup>
               <optgroup label="Đạo cụ">{data.library.prop.map((x) => <option key={x.slug} value={`prop:${x.name}`}>{x.name}</option>)}</optgroup>

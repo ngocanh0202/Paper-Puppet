@@ -14,6 +14,8 @@ import { GestureOptions, useGestures } from '../paper/Gestures.tsx'
 import { TurnOptions, recipeOf } from '../paper/Turns.tsx'
 import { DEFAULT_TURN } from '../../shared/paper/turn.ts'
 import { addClip, findClip, fxFields, isSounding, lookOf, opposite, placeClip, turnPatches, type LookTo, setClip, unlockClip, type Make } from './edits.ts'
+import { DEFAULT_SHOT } from '../../shared/camera.ts'
+import { CAMERA_MOVES, SHOT_SIZES, type CameraMove, type ShotSize } from '../../shared/shot.ts'
 import type { Player } from './player.ts'
 
 const TITLE: Record<Clip['track'], string> = { camera: 'Camera', background: 'Cảnh nền', prop: 'Đạo cụ', actor: 'Nhân vật', fx: 'Hiệu ứng', caption: 'Chữ thoại', voice: 'Giọng kể', sound: 'Âm thanh' }
@@ -49,6 +51,10 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
   const looks = clip.track === 'actor' || clip.track === 'prop'
   const place: Place = clip.track === 'caption'
     ? { x: 0.5, y: tall ? 0.8 : 0.95, scale: 1, rotate: 0, flip: false, ...(tall ? clip.tall : clip.place) } : placeOf(clip, scene, { images: player.images, ...size })
+  const shot = clip.shot ?? DEFAULT_SHOT
+  const moved = clip.track === 'camera' ? (['place', 'to', 'tall'] as const).filter((f) => clip[f]) : []
+  /** Đổi cỡ cảnh thì bỏ khung đã kéo tay, nếu không sẽ không thấy gì đổi. */
+  const reshoot = (change: Partial<ClipFields>) => save((t) => [{ sceneId: findClip(t, clip.id)!.scene.id, id: clip.id, set: change, ...(moved.length && { unlock: moved }) }])
   const move = (change: Partial<Place>) => save((t) => placeClip(t, clip.id, change, tall, place))
   const placed = looks || (clip.track === 'fx' && isPlaced(clip.ref))
   const people = [...new Set(scene.clips.filter((c) => c.track === 'actor').map((c) => c.ref!))]
@@ -74,6 +80,27 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
           {people.map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}
         </select>)}
       </>}
+      {clip.track === 'camera' && <>
+        {field('shot', 'Cỡ cảnh', <>
+          <select aria-label="Cỡ cảnh" value={shot.size} onChange={(e) => reshoot({ shot: { ...shot, size: e.target.value as ShotSize } })}>{Object.entries(SHOT_SIZES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+          <select aria-label="Camera di chuyển" value={shot.move} onChange={(e) => reshoot({ shot: { ...shot, move: e.target.value as CameraMove } })}>{Object.entries(CAMERA_MOVES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+        </>)}
+        {people.length > 0 && field('who', 'Nhìn vào ai', <select value={clip.who ?? ''} onChange={(e) => reshoot({ who: e.target.value })}>
+          <option value="">Người nói trước</option>
+          {people.map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}
+        </select>)}
+        <p className="dim">Khung đỏ trên hình là khung camera thấy lúc đầu; khung nét đứt là lúc cuối. Kéo để dời, kéo góc để phóng.</p>
+        {moved.length > 0 && <button onClick={() => save((t) => [{ sceneId: findClip(t, clip.id)!.scene.id, id: clip.id, unlock: moved }])}>Bỏ khung đã kéo, theo cỡ cảnh</button>}
+      </>}
+      {clip.track === 'actor' && !tall && field('path', 'Đi ngang trong cảnh', clip.path ? <div className="grid">
+        {number('Tới ngang %', clip.path.x * 100, (v) => set({ path: { ...clip.path!, x: v / 100 } }), { step: 1, min: -100, max: 200 })}
+        {number('Từ giây', clip.path.start, (v) => set({ path: { ...clip.path!, start: v } }), { min: 0 })}
+        {number('Đi mấy giây (0: hết khối)', clip.path.duration, (v) => set({ path: { ...clip.path!, duration: v } }), { min: 0 })}
+        <button onClick={() => (clip.auto ? set({ path: { ...clip.path!, x: place.x } }) : save((t) => unlockClip(t, clip.id, 'path')))}>Đứng một chỗ</button>
+      </div> : <div className="line">
+        <button onClick={() => set({ path: { x: Math.max(-0.25, place.x - 0.4), start: 0, duration: Math.min(1.5, clip.duration) } })}>Đi sang trái</button>
+        <button onClick={() => set({ path: { x: Math.min(1.25, place.x + 0.4), start: 0, duration: Math.min(1.5, clip.duration) } })}>Đi sang phải</button>
+      </div>)}
       {clip.track === 'actor' && field('expression', 'Biểu cảm', <>
         <select value={clip.expression} onChange={(e) => set({ expression: e.target.value })}>
           {Object.entries(data.meta.expressions).map(([key, { name }]) => (
@@ -108,7 +135,7 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
       {tall ? <p className="dim">Đang xem short nên chỉ chỉnh được khung dọc và nội dung. Giờ, độ dài và hiệu ứng thì chỉnh ở Video dài.</p> : <>
         {!(clip.track === 'fx' && isTransition(clip.ref)) && field('start', 'Bắt đầu (giây trong cảnh)', <NumberInput value={clip.start} save={(v) => set({ start: v })} step={0.1} min={0} />)}
         {field('duration', 'Dài (giây)', <NumberInput value={clip.duration} save={(v) => set({ duration: v })} step={0.1} min={0.034} />)}
-        {clip.track !== 'fx' && field('effects', 'Hiệu ứng', <Effects clip={clip} save={(effects) => set({ effects })} />)}
+        {clip.track !== 'fx' && clip.track !== 'camera' && field('effects', 'Hiệu ứng', <Effects clip={clip} save={(effects) => set({ effects })} />)}
       </>}
       {!tall && timeline.scenes.at(-1) !== scene && clip.track === 'voice' && (
         <label className="field"><span>Nghỉ cuối cảnh (giây)</span><NumberInput value={scene.tail} step={0.1} min={0} max={30} save={(tail) => save(() => [{ sceneId: scene.id, tail }])} /></label>
