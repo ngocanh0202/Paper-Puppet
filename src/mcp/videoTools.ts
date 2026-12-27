@@ -16,7 +16,7 @@ const fxGuide = (Object.keys(FX_GROUPS) as FxGroup[]).map((g) => `${FX_GROUPS[g]
 const list = (names: Record<string, string>) => Object.entries(names).map(([k, v]) => `${k} (${v.toLowerCase()})`).join(', ')
 export const VIDEO_INSTRUCTIONS = `
 Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu, kể cả lời thoại.
-- Trước khi đọc bằng giọng AI, gọi check_voice; đang tắt thì start_voice. Chủ kênh chưa chọn giọng thì cho nghe vài giọng bằng preview_voice rồi hỏi.
+- Trước khi đọc bằng giọng AI, gọi check_voice; đang tắt thì start_voice, hoặc speak_lines với start: true để bật rồi đọc luôn. Chủ kênh chưa chọn giọng thì cho nghe vài giọng bằng preview_voice rồi hỏi.
 - Chỉ dùng giọng của chính chủ kênh hoặc giọng được phép dùng. Không nhân bản giọng người khác.
 - Giọng AI chạy trên máy này: gọi check_voice trước speak_lines. Đọc chạy nền, xem tiến độ bằng check_voice. Tắt thì báo chủ kênh cách bật, không tự cài hay tải model.
 - build_timeline dựng nháp từ cảnh và giọng, gọi lại được bất cứ lúc nào: mọi chỗ đã chỉnh vẫn giữ. Chưa có giọng thì dùng độ dài ước tính.
@@ -82,8 +82,8 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     await writeFile(file, audio)
     return { voice, text: SAMPLE_TEXT, file }
   })
-  tool('speak_lines', 'Đọc bằng giọng AI. Bỏ lineIds là mọi câu chưa có giọng hoặc giọng đã cũ. Bỏ voice là giọng trong hồ sơ kênh (narratorVoice).', {
-    slug: Slug, lineIds: z.array(Id).min(1).optional(), voice: z.string().optional().describe('Tên giọng trong check_voice'),
+  tool('speak_lines', 'Đọc bằng giọng AI. Bỏ lineIds là mọi câu chưa có giọng hoặc giọng đã cũ. Bỏ voice là giọng trong hồ sơ kênh (narratorVoice). start: true thì tự bật giọng AI nếu đang tắt rồi đọc luôn; needsVoice trong kết quả nghĩa là đã bật nhưng chưa có giọng nào được chọn. Xem tiến độ bằng check_voice: waiting về 0 mà service.state là failed thì chưa đọc được câu nào.', {
+    slug: Slug, lineIds: z.array(Id).min(1).optional(), voice: z.string().optional().describe('Tên giọng trong check_voice'), start: z.boolean().optional(),
   }, false, ({ slug, ...body }) => post(at(slug, 'voice/speak'), body))
   tool('cancel_speaking', 'Dừng đọc, bỏ mọi câu đang chờ. Câu đã đọc xong vẫn còn.', {}, false, () => post('/api/tts/cancel'))
   tool('get_timeline', 'Timeline của tập. Mặc định là tóm tắt từng cảnh; có sceneId thì trả đủ mọi khối của cảnh đó.', { slug: Slug, sceneId: Id.optional() }, true, async ({ slug, sceneId }) => {

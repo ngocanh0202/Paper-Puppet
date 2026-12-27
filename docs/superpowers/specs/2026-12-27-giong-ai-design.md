@@ -22,6 +22,7 @@ Issue 2: chủ kênh không biết cài đặt VieNeu thế nào. Xem trên máy
 - App chỉ tắt dịch vụ do chính nó bật. Đóng app thì giọng tắt theo. Dịch vụ bật từ ngoài thì vẫn dùng được, app không tắt.
 - Địa chỉ có chương trình khác trả lời (như trang dùng thử) thì trạng thái là `wrong`, kèm nút *Dùng cổng 8100*.
 - Nghe thử từng giọng bằng một câu cố định, giữ trong bộ nhớ, không lưu vào dữ liệu.
+- *Đọc hết bằng AI*: `voice/speak` với `start: true` bật dịch vụ nếu đang tắt, xếp hàng ngay và chờ dịch vụ lên rồi đọc, nên rời trang vẫn chạy. Bật không lên thì bỏ hàng chờ, lý do nằm ở trạng thái dịch vụ. Chưa chọn giọng thì chỉ bật, trả `needsVoice`. Không bao giờ tự tải model.
 - MCP: `start_voice`, `stop_voice`, `preview_voice`; `check_voice` có thêm trạng thái dịch vụ. Tải model qua MCP thì cần `ownerSaid`.
 
 ## Không làm

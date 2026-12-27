@@ -112,7 +112,8 @@ export const api = {
     if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Chưa nghe thử được. Thử lại')
     return res.blob()
   },
-  speak: (slug: string, lineIds?: string[]) => call<{ queued: number }>(episode(slug, '/voice/speak'), { lineIds }),
+  /** `start`: giọng AI đang tắt thì bật lên rồi đọc. */
+  speak: (slug: string, lineIds?: string[], start?: boolean) => call<{ queued: number; needsVoice?: boolean }>(episode(slug, '/voice/speak'), { lineIds, start }),
   cancelSpeaking: () => call<{ cancelled: number }>('/api/tts/cancel', {}),
 
   timeline: (slug: string) => call<TimelineView | { timeline: null }>(episode(slug, '/timeline')),

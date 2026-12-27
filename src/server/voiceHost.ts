@@ -55,6 +55,15 @@ export class VoiceHost {
     return this.view()
   }
 
+  /** Chờ tới khi dịch vụ đọc được. False: bật không lên, hoặc bị tắt. */
+  async ready(): Promise<boolean> {
+    for (;;) {
+      const { state } = await this.view()
+      if (state !== 'starting') return state === 'on'
+      await new Promise((r) => setTimeout(r, POLL))
+    }
+  }
+
   /** Dịch vụ bật từ ngoài thì để nguyên. */
   async stop(): Promise<void> {
     this.failure = undefined

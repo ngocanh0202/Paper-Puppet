@@ -13,7 +13,7 @@ const Bodies = {
   startVoice: z.object({ download: z.boolean().optional() }),
   sample: z.object({ voice: z.string().min(1) }),
   take: z.object({ source: z.enum(['record', 'upload']).default('upload'), text: z.string().optional() }),
-  speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), voice: z.string().optional() }),
+  speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), voice: z.string().optional(), start: z.boolean().optional() }),
   edit: z.object({ patches: z.array(ClipPatchSchema).min(1), rev: Rev }),
   rev: z.object({ rev: Rev }),
   frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional() }),

@@ -103,6 +103,9 @@ function sized(wav: Buffer): Buffer {
   return wav
 }
 
+/** Bật dịch vụ giọng. `ready` chờ tới khi đọc được, trả về false nếu bật không lên hoặc bị tắt giữa chừng. */
+export interface VoicePower { start(): Promise<unknown>; ready(): Promise<boolean> }
+
 interface Item { slug: string; lineId: string; voice: string }
 const same = (a: Pick<Item, 'slug' | 'lineId'>, b: Pick<Item, 'slug' | 'lineId'>) => a.slug === b.slug && a.lineId === b.lineId
 
@@ -112,24 +115,33 @@ export class TtsQueue {
   private failed: (Item & { error: string })[] = []
   private running?: Promise<void>
   private stop = new AbortController()
+  /** Vừa nhờ bật dịch vụ, chờ nó lên rồi mới đọc. */
+  private opening = false
 
   constructor(
     private readonly client: TtsClient, private readonly voices: VoiceService,
-    private readonly episodes: EpisodeService, private readonly profiles: ProfileService, private readonly retryMs = 2000,
+    private readonly episodes: EpisodeService, private readonly profiles: ProfileService, private readonly power: VoicePower, private readonly retryMs = 2000,
   ) {}
 
-  /** Bỏ `lineIds` là mọi câu chưa có giọng khớp lời hiện tại. */
-  async add(slug: string, { lineIds, voice }: { lineIds?: string[]; voice?: string }): Promise<{ queued: number }> {
+  /** Bỏ `lineIds` là mọi câu chưa có giọng khớp lời hiện tại. `start`: dịch vụ đang tắt thì bật lên rồi đọc. */
+  async add(slug: string, { lineIds, voice, start }: { lineIds?: string[]; voice?: string; start?: boolean }): Promise<{ queued: number; needsVoice?: true }> {
     const { channel } = await this.episodes.get(slug)
     const name = voice ?? (await this.profiles.get(channel)).narratorVoice
-    if (!name) throw new InvalidError('Chưa chọn giọng đọc. Hãy chọn một giọng ở bước Giọng')
-    if (!(await this.client.voices()).some((v) => v.name === name)) throw new InvalidError(`Không có giọng "${name}"`)
+    const opening = Boolean(start) && (await this.client.probe()).voices === null
+    if (opening) await this.power.start()
+    if (!name) {
+      // Bật rồi mới có danh sách giọng để chọn.
+      if (opening) return { queued: 0, needsVoice: true }
+      throw new InvalidError('Chưa chọn giọng đọc. Hãy chọn một giọng ở bước Giọng')
+    }
+    if (!opening) await this.checkVoice(name)
     for (const id of lineIds ?? []) await this.voices.line(slug, id)
     const wanted = lineIds ?? (await this.voices.get(slug)).lines
       .filter((l) => l.text.trim() && !l.takes.some((t) => plainText(t.text) === plainText(l.text))).map((l) => l.lineId)
     const fresh = [...new Set(wanted)].map((lineId) => ({ slug, lineId, voice: name })).filter((x) => !this.items.some((y) => same(x, y)))
     this.failed = this.failed.filter((x) => !fresh.some((y) => same(x, y)))
     this.items.push(...fresh)
+    if (opening) this.opening = true
     this.wake()
     return { queued: fresh.length }
   }
@@ -164,6 +176,14 @@ export class TtsQueue {
   private async run(): Promise<void> {
     for (let item = this.items[0]; item; item = this.items[0]) {
       const { signal } = this.stop
+      if (this.opening) {
+        const stopped = new Promise<false>((r) => signal.addEventListener('abort', () => r(false), { once: true }))
+        const ready = await Promise.race([this.power.ready(), stopped])
+        this.opening = false
+        // Lý do bật không lên đã có ở trạng thái dịch vụ, không lặp lại cho từng câu.
+        if (!ready) this.items = []
+        continue
+      }
       try {
         await this.read(item, signal)
       } catch (e) {
@@ -173,10 +193,15 @@ export class TtsQueue {
     }
   }
 
+  private async checkVoice(name: string): Promise<void> {
+    if (!(await this.client.voices()).some((v) => v.name === name)) throw new InvalidError(`Không có giọng "${name}"`)
+  }
+
   private async read({ slug, lineId, voice }: Item, signal: AbortSignal): Promise<void> {
     while (!signal.aborted) {
       const { text } = await this.voices.line(slug, lineId)
       try {
+        await this.checkVoice(voice)
         const audio = await this.client.speak(text, voice, signal)
         if (signal.aborted) return
         // Lời vừa đổi trong lúc đọc thì đọc lại.

@@ -13,7 +13,7 @@ Bạn dựng nháp và chỉnh. Chọn bản thu, đè lên chỗ chủ kênh đ
 1. `get_voice` với `missingOnly: true`: câu nào chưa có giọng hoặc giọng đã cũ.
 2. Chủ kênh tự thu thì mời họ mở bước 5. Muốn giọng AI thì `check_voice`. Đang tắt thì `start_voice` rồi chờ `service.state` là `on`. Chưa có thư mục VieNeu thì hỏi họ để ở đâu; chưa cài thì chỉ họ hướng dẫn trong Cài đặt. Chưa chọn giọng thì cho nghe vài giọng bằng `preview_voice` rồi hỏi. **Không tự cài, không tự tải model.**
 3. Chưa có `narratorVoice` trong hồ sơ kênh thì đọc thử **một câu** bằng 2-3 giọng (`speak_lines` với `lineIds` và `voice`). ✋ Mời chủ kênh nghe rồi chọn. Chưa chọn thì đừng đọc cả tập.
-4. `speak_lines` cả tập, xem `check_voice` tới khi `waiting` bằng 0 và `failed` trống.
+4. `speak_lines` cả tập với `start: true` (giọng AI đang tắt thì tự bật rồi đọc), xem `check_voice` tới khi `waiting` bằng 0 và `failed` trống. `service.state` là `failed` thì chưa đọc được câu nào: đọc `error` rồi báo chủ kênh.
 5. Lời có chữ số, tên nước ngoài hay viết tắt dễ bị đọc sai. Bạn không nghe được, nên liệt kê các câu đó để chủ kênh nghe lại.
 
 Chỉ dùng giọng của chủ kênh hoặc giọng được phép. Bản thu của chủ kênh luôn được ưu tiên.

@@ -229,7 +229,7 @@ Rồi vào **Cài đặt** của Paper Puppet, bấm *Chọn thư mục VieNeu* 
 
 ### Mỗi lần dùng
 
-Bấm **Bật giọng AI** ở bước *Giọng* hoặc trong *Cài đặt*, chờ chừng 15 giây, chọn giọng, *Nghe thử* rồi bấm *Đọc các câu còn thiếu*. Đóng app thì giọng tắt theo.
+Ở bước *Giọng*, bấm **Đọc hết bằng AI**: app tự bật VieNeu (chừng 15 giây) rồi đọc mọi câu chưa có tiếng. Câu bạn đã thu hay tải lên thì giữ nguyên. Lần đầu app sẽ nhờ bạn chọn giọng và *Nghe thử* trước. Muốn bật tắt riêng thì có nút ở bước *Giọng* và trong *Cài đặt*. Thoát app thì giọng tắt theo.
 
 - **App VieNeu cài bằng file .exe** và **trang dùng thử ở cổng 7860** là hai thứ khác, Paper Puppet không nối vào được.
 - **Báo "đang là chương trình khác":** bấm *Dùng cổng 8100*. Đừng dùng cổng 8000 vì trùng với ComfyUI Desktop.

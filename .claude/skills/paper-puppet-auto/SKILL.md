@@ -23,7 +23,7 @@ Các công cụ của chủ kênh trong những bước này bỏ trống `owner
 | Lời | Mỗi ý phải có host tham gia thật và nói chuyện với nhân vật khác; `narrated` dưới 0,6. Mỗi ý gửi 2-3 cách diễn, đọc lại rồi chọn. Câu dẫn nào là sự thật phải khớp với sự kiện đã gắn; chi tiết đùa có `invented: true`. Xong hết các ý thì `read_episode` đọc một mạch, `propose_story_review`, chọn `fix` những điểm đáng sửa, sửa, rồi `finish_story_point`. Tập dưới 10 phút thì thêm ý, đừng kéo dài câu |
 | Cảnh | Đổi cỡ cảnh, đừng ba cảnh liền giống nhau. Tiếng và hiệu ứng ít mà đúng chỗ |
 | Hình | `draw_missing` với `paper`, trừ khi kênh đang dùng ComfyUI. `view_image` từng hình rồi mới duyệt: đúng nhân vật, không lỗi, các nhân vật phân biệt được với nhau |
-| Giọng | `check_voice`, tắt thì `start_voice`, rồi `speak_lines`. Chờ xong, không còn câu lỗi. Bạn không nghe được, nên ghi `unsure` là cần nghe lại |
+| Giọng | `speak_lines` với `start: true`, tự bật giọng AI nếu đang tắt. Xem `check_voice` tới khi xong, không còn câu lỗi. Bạn không nghe được, nên ghi `unsure` là cần nghe lại |
 | Dựng | `build_timeline`, rồi `view_frame` ở giữa **mọi cảnh**, và thêm đầu, cuối ở cảnh có người đi hay camera chạy. Tìm: người bị cắt mất mặt, đè lên nhau, đứng lơ lửng, sai cỡ, nhìn sai phía, chữ bị che. Sửa bằng `edit_timeline` |
 | Short | 2-4 bản, mỗi bản tự đứng được. Xem khung dọc bằng `view_frame` có `short` |
 | Xuất | `check_render` không còn `blockers`, xử lý hết `warnings` sửa được, rồi xuất bản thật (`draft: false`) video dài và mọi short |

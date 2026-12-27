@@ -18,8 +18,8 @@ export function voiceState({ service }: TtsView, url: string): string {
   return service.folder ? 'Đang tắt' : 'Chưa biết VieNeu nằm ở đâu trên máy'
 }
 
-/** Các nút bật, tắt, chọn thư mục. Dùng ở Cài đặt và ở bước Giọng. */
-export function VoicePower({ tts, act, reload }: { tts: TtsView; act: Act; reload: () => Promise<unknown> }) {
+/** Các nút bật, tắt, chọn thư mục. Dùng ở Cài đặt và ở bước Giọng. `quiet`: cạnh đó đã có nút chính khác. */
+export function VoicePower({ tts, act, reload, quiet }: { tts: TtsView; act: Act; reload: () => Promise<unknown>; quiet?: boolean }) {
   const { state, mine, folder, needsModel } = tts.service
   const [busy, setBusy] = useState(false)
   const [typing, setTyping] = useState<string | null>(null)
@@ -51,7 +51,7 @@ export function VoicePower({ tts, act, reload }: { tts: TtsView; act: Act; reloa
   return (
     <>
       <button className={folder ? '' : 'main'} disabled={busy} onClick={choose}>{folder ? 'Đổi thư mục' : 'Chọn thư mục VieNeu'}</button>
-      {folder && <button className="main" disabled={busy} onClick={() => run(() => api.startVoice(needsModel))}>{needsModel ? 'Tải model rồi bật' : 'Bật giọng AI'}</button>}
+      {folder && <button className={quiet && !needsModel ? '' : 'main'} disabled={busy} onClick={() => run(() => api.startVoice(needsModel))}>{needsModel ? 'Tải model rồi bật' : 'Bật giọng AI'}</button>}
     </>
   )
 }

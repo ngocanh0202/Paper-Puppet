@@ -134,7 +134,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect((await readFile(heard.file)).subarray(0, 4).toString()).toBe('RIFF')
   expect(await json('start_voice', {})).toMatchObject({ state: 'on', mine: false })
   expect(await json('stop_voice', {})).toMatchObject({ state: 'on', mine: false })
-  expect(await json('speak_lines', { slug, voice: 'Mai Anh' })).toEqual({ queued: s.beats[0].lines.length - 1 })
+  expect(await json('speak_lines', { slug, voice: 'Mai Anh', start: true })).toEqual({ queued: s.beats[0].lines.length - 1 })
   await kit.speech.idle()
   await json('cancel_speaking')
   await json('choose_take', { slug, lineId: ids[0], takeId: spoken.takes[1].id, rev: (await json('get_voice', { slug })).rev, ownerSaid })

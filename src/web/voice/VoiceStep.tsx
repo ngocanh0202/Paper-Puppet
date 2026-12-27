@@ -24,6 +24,7 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
   const { value: voice, put, reload } = useLive(() => api.voice(slug), 2000, [slug])
   const { value: tts, reload: reloadTts } = useLive(() => api.tts(), 3000, [])
   const [studio, setStudio] = useState<number | null>(null)
+  const [pickVoice, setPickVoice] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const recorder = useRecorder(() => void finish())
   const target = useRef<VoiceLineView | null>(null)
@@ -77,6 +78,12 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
   const { lines } = voice
   // Cùng quy tắc với server: đã có một bản đọc đúng lời thì không đọc thêm.
   const missing = speakable.filter((l) => !l.takes.some((t) => matches(t, l)))
+  // Chưa biết VieNeu ở đâu thì phần hướng dẫn cài bên dưới lo.
+  const canRead = missing.length > 0 && Boolean(tts?.online || tts?.service.folder)
+  const readAll = async () => {
+    await act(async () => setPickVoice(Boolean((await api.speak(slug, undefined, true)).needsVoice)))
+    await reloadTts()
+  }
   const actions: LineActions = {
     recorder, busy, play, begin, finish, target: target.current?.lineId, canSpeak: Boolean(tts?.online),
     upload: (line, file) => void save(line, file, 'upload'),
@@ -89,9 +96,13 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
       <div className="bar">
         <b>{speakable.filter((l) => l.chosen).length}/{speakable.length} câu đã có giọng</b>
         <span className="online">{minutes(voice.seconds)}</span>
-        <button className="main" onClick={() => setStudio(Math.max(0, speakable.findIndex(needsVoice)))}>Thu liên tục</button>
+        <button className={canRead ? '' : 'main'} onClick={() => setStudio(Math.max(0, speakable.findIndex(needsVoice)))}>Thu liên tục</button>
+        {tts && tts.waiting > 0
+          ? <span className="busy">{tts.online ? 'Đang đọc' : 'Đang bật giọng AI để đọc'}, còn {tts.waiting} câu <button onClick={() => act(api.cancelSpeaking).then(reloadTts)}>Dừng</button></span>
+          : canRead && <button className="main" onClick={() => void readAll()}>Đọc hết bằng AI ({missing.length} câu)</button>}
       </div>
-      <Narrator tts={tts} reload={reloadTts} act={act} missing={missing.length} onSpeak={() => act(() => api.speak(slug)).then(reloadTts)} onCancel={() => act(api.cancelSpeaking).then(reloadTts)} lines={lines} slug={slug} />
+      {pickVoice && <p className="notice" role="status">Chưa có giọng nào được chọn. Chờ giọng AI bật xong, chọn một giọng ở ô bên dưới, bấm Nghe thử, rồi bấm lại <b>Đọc hết bằng AI</b>.</p>}
+      <Narrator tts={tts} reload={reloadTts} act={act} onVoice={() => setPickVoice(false)} quiet={canRead} lines={lines} slug={slug} />
       {recorder.state === 'denied' && <MicHelp />}
       <div className="takes" {...drop.target}>
         {detail.script.beats.map((beat, i) => (
@@ -136,8 +147,8 @@ function MicHelp() {
   )
 }
 
-function Narrator({ tts, reload: reloadTts, act, missing, lines, slug, onSpeak, onCancel }: {
-  tts: TtsView | null; reload: () => Promise<unknown>; act: Act; missing: number; lines: VoiceView['lines']; slug: string; onSpeak: () => void; onCancel: () => void
+function Narrator({ tts, reload: reloadTts, act, lines, slug, onVoice, quiet }: {
+  tts: TtsView | null; reload: () => Promise<unknown>; act: Act; lines: VoiceView['lines']; slug: string; onVoice: () => void; quiet: boolean
 }) {
   const { value: profile, reload } = useLive(() => api.profile(), 5000, [])
   if (!tts || !profile) return null
@@ -145,7 +156,7 @@ function Narrator({ tts, reload: reloadTts, act, missing, lines, slug, onSpeak, 
     const { state } = tts.service
     return (
       <>
-        <div className="bar"><span><b>Để máy đọc thay</b> <span className={state === 'failed' || state === 'wrong' ? 'warning' : 'dim'} role="status">{voiceState(tts, 'địa chỉ giọng AI')}</span></span><VoicePower tts={tts} act={act} reload={reloadTts} /></div>
+        <div className="bar"><span><b>Để máy đọc thay</b> <span className={state === 'failed' || state === 'wrong' ? 'warning' : 'dim'} role="status">{voiceState(tts, 'địa chỉ giọng AI')}</span></span><VoicePower tts={tts} act={act} reload={reloadTts} quiet={quiet} /></div>
         {!tts.service.folder && <VoiceGuide />}
       </>
     )
@@ -154,15 +165,12 @@ function Narrator({ tts, reload: reloadTts, act, missing, lines, slug, onSpeak, 
   return (
     <>
       <div className="bar">
-        <label>Giọng AI <select value={profile.narratorVoice ?? ''} onChange={(e) => act(async () => { await api.saveProfile({ ...profile, narratorVoice: e.target.value }); await reload() })}>
+        <label>Giọng AI <select value={profile.narratorVoice ?? ''} onChange={(e) => act(async () => { await api.saveProfile({ ...profile, narratorVoice: e.target.value }); onVoice(); await reload() })}>
           <option value="" disabled>Chọn giọng</option>
           {tts.voices.map((v) => <option key={v.name} value={v.name}>{v.name}{v.description && ` (${v.description})`}</option>)}
         </select></label>
         <Sample voice={profile.narratorVoice ?? ''} act={act} />
         <VoicePower tts={tts} act={act} reload={reloadTts} />
-        {tts.waiting > 0
-          ? <span className="busy">Đang đọc, còn {tts.waiting} câu <button onClick={onCancel}>Dừng</button></span>
-          : missing > 0 && <button disabled={!profile.narratorVoice} onClick={onSpeak}>Đọc {missing} câu còn thiếu</button>}
       </div>
       {failed.length > 0 && (
         <details className="notice"><summary>{failed.length} câu đọc bị lỗi</summary>
