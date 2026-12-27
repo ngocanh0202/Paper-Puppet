@@ -70,8 +70,9 @@ describe('TimelineService', () => {
     expect(await kit.timeline.get(kit.slug)).toBeNull()
     const { timeline: t, stale, unplaced } = await build()
     expect([t.scenes.length, stale, unplaced]).toEqual([3, false, 2])
-    expect(find(t, 0, 'background')).toMatchObject({ ref: 'Cửa sông Bạch Đằng', start: 0, effects: [{ name: 'zoom-in' }] })
-    expect(find(t, 0, 'actor')).toMatchObject({ ref: 'linh-nam-han', expression: 'so', place: { x: 0.22, y: 0.95, scale: 0.72, flip: false }, effects: [{ name: 'slide-left', start: 0, duration: 0.4 }] })
+    expect(find(t, 0, 'background')).toMatchObject({ ref: 'Cửa sông Bạch Đằng', start: 0, effects: [] })
+    expect(find(t, 0, 'camera')).toMatchObject({ shot: { size: 'trung', move: 'yen' }, duration: find(t, 0, 'background').duration })
+    expect(find(t, 0, 'actor')).toMatchObject({ ref: 'linh-nam-han', expression: 'so', place: { x: expect.closeTo(0.306, 3), y: 0.95, scale: 0.5, flip: false }, effects: [{ name: 'slide-left', start: 0, duration: 0.4 }] })
     // Cảnh sau vẫn người đó: không trượt vào nữa, và đang nói nên nhún.
     expect(find(t, 1, 'actor').effects).toEqual([{ name: 'bob', start: 0, duration: find(t, 1, 'voice').duration }])
     expect(find(t, 1, 'caption')).toMatchObject({ text: 'Sếp ơi, nước rút rồi ạ.', speaker: 'linh-nam-han' })
@@ -83,7 +84,7 @@ describe('TimelineService', () => {
     const { timeline: t } = await build()
     for (const s of t.scenes) {
       const [who, prop] = ['actor', 'prop'].map((track) => s.clips.find((c) => c.track === track)!.place!.x)
-      expect(Math.abs(who! - prop!)).toBeGreaterThan(0.25)
+      expect(Math.abs(who! - prop!)).toBeGreaterThan(0.25 / 1.44)
     }
   })
 
@@ -93,7 +94,7 @@ describe('TimelineService', () => {
     await kit.board.propose(kit.slug, beatId, [scene(lineIds[2]!, { actors, props: ['Thuyền', 'Mái chèo'] })])
     const xs = (await build()).timeline.scenes[3]!.clips.flatMap((c) => c.place?.x ?? []).sort((a, b) => a - b)
     expect(xs).toHaveLength(4)
-    xs.slice(1).forEach((x, i) => expect(x - xs[i]!).toBeGreaterThan(0.15))
+    xs.slice(1).forEach((x, i) => expect(x - xs[i]!).toBeGreaterThan(0.15 / 1.44))
   })
 
   test('thu một câu dài hơn 2 giây: cảnh sau lùi đúng 2 giây, khối tự chỉnh giữ thời điểm so với đầu cảnh', async () => {

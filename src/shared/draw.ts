@@ -2,19 +2,18 @@ import { drawBehind, drawCover, drawMark, drawTurn, joltAt } from './drawFx.ts'
 import { drawPast, drawSign, yearPages } from './drawPast.ts'
 import { NARRATOR } from './episode.ts'
 import { FX, SIGN_TEXT, isFx, isPast, isPlaced, isTransition, type FxName } from './fx.ts'
-import { nameKey } from './names.ts'
+import { WHOLE, backdropWidth, cameraAt, pathAt, toScreen, toWorld, type View } from './camera.ts'
+import { PLACEHOLDER, SAFE, aspect, imageKey, isFlipped, isShown, isTall, layerOf, puppetKey, sheetKeys, standOf, type Images, type Sizes } from './layout.ts'
 import type { Context2D, Layers, Sprite } from './sprite.ts'
 import type { Gesture } from './paper/gesture.ts'
 import { armsAt, drawPuppet as drawRig, type Puppet } from './puppet.ts'
-import { FRONT, clipEnd, layoutTimes, type Clip, type Effect, type Place, type Timeline, type TimelineScene } from './timeline.ts'
+import { clipEnd, layoutTimes, type Clip, type Effect, type Place, type Timeline, type TimelineScene } from './timeline.ts'
 import { MOUTH_FPS } from './voice.ts'
+
+export * from './layout.ts'
 
 export const FONT = 'Be Vietnam Pro'
 const PAPER = '#d9cdb4'
-/** Phần khung luôn nhìn thấy: khung dọc bị giao diện Shorts và TikTok che trên và dưới. */
-const SAFE = { wide: { side: 0.05, top: 0.05, bottom: 0.95 }, tall: { side: 0.05, top: 0.12, bottom: 0.8 } }
-
-export interface Images { get(key: string): Sprite | undefined }
 export interface FrameInput {
   timeline: Timeline
   images: Images
@@ -32,24 +31,6 @@ export interface FrameInput {
   /** Tờ phụ cho những hiệu ứng cần ghép nhiều lớp. */
   layer: Layers
 }
-
-export const isTurned = ({ track, turn }: Pick<Clip, 'track' | 'turn'>) => track === 'actor' && turn !== undefined && turn !== FRONT
-export function imageKey(clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn'>, mouth: 'open' | 'closed' = 'closed'): string | null {
-  if (clip.track === 'background') return `bg:${nameKey(clip.ref ?? '')}`
-  if (clip.track === 'prop') return `prop:${nameKey(clip.ref ?? '')}`
-  return clip.track === 'actor' ? `actor:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}:${mouth}` : null
-}
-/** Khóa của bộ rối tay rời, chỉ có ở người đang có cử chỉ. */
-export const puppetKey = (clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn' | 'gestures'>): string | null =>
-  (clip.track === 'actor' && clip.gestures?.length ? `puppet:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}` : null)
-/** Nền và tờ mảnh rối thì dán nguyên; người và đạo cụ thì cắt viền, thêm bóng. */
-export const isCutout = (key: string) => !key.startsWith('bg:') && !key.startsWith('puppet:')
-/** Hình có bị lật ngang không. Người đang quay mặt thì theo hướng nhìn, còn lại theo nút lật. */
-export const isFlipped = (clip: Pick<Clip, 'track' | 'turn' | 'face'>, { flip }: Pick<Place, 'flip'>) => (isTurned(clip) ? clip.face === 'trai' : flip)
-/** Hình nhìn thẳng của cùng biểu cảm, dùng tạm khi hình quay chưa có. */
-export const frontKey = (key: string) => (key.startsWith('actor:') ? key.replace(/@[^:]*/, '') : key)
-export const imageKeys = ({ scenes }: Pick<Timeline, 'scenes'>): string[] => [...new Set(scenes.flatMap((s) =>
-  s.clips.flatMap((c) => (c.track === 'actor' ? [imageKey(c)!, imageKey(c, 'open')!, ...(puppetKey(c) ? [puppetKey(c)!] : [])] : imageKey(c) ?? []))))]
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const easeOut = (p: number) => 1 - (1 - p) ** 3
@@ -100,41 +81,10 @@ export function effectAt(effects: Effect[], t: number, clipSeconds: number): { d
   return out
 }
 
-const isTall = ({ width, height }: { width: number; height: number }) => height > width
-const TALL_SPLIT = { actor: 0.46, prop: 0.18, propY: 0.33 }
-const PLACEHOLDER = { actor: 0.48, prop: 1 }
-const aspect = (clip: Clip, images: Images) => {
-  const box = images.get(imageKey(clip)!)?.box
-  return box ? box.w / box.h : PLACEHOLDER[clip.track as 'actor'] ?? 1
-}
+/** Vị trí của một khối trong cảnh, chưa qua camera. */
+export const placeOf = (clip: Clip, scene: TimelineScene, input: Sizes): Place => (clip.track === 'fx' ? fxPlace(clip, scene, input) : standOf(clip, scene, input))
+const moved = (clip: Clip, t: number, input: Sizes) => (clip.track === 'actor' ? pathAt(clip, t - clip.start, isTall(input)) : { dx: 0, dy: 0, rotate: 0 })
 
-/** Vị trí thật của một hình trong khung đang vẽ. Khung dọc tự xếp lại cho vừa bề ngang, trừ những gì đã chỉnh trong `tall`. */
-export function placeOf(clip: Clip, scene: TimelineScene, input: Pick<FrameInput, 'images' | 'width' | 'height'>): Place {
-  if (clip.track === 'fx') return fxPlace(clip, scene, input)
-  const base = clip.place ?? (clip.track === 'background' || clip.track === 'caption'
-    ? { x: 0.5, y: 0.5, scale: 1, rotate: 0, flip: false } : { x: 0.5, y: 0.95, scale: 0.5, rotate: 0, flip: false })
-  if (!isTall(input)) return base
-  if (clip.track !== 'actor' && clip.track !== 'prop') return { ...base, ...clip.tall }
-  const x = (c: Clip) => c.place?.x ?? 0.5
-  // Một người bị cắt thành nhiều khối nối nhau vẫn chỉ chiếm một chỗ.
-  const row: Clip[][] = []
-  for (const c of scene.clips.filter((o) => o.track === clip.track).sort((a, b) => x(a) - x(b) || (a.id < b.id ? -1 : 1))) {
-    const same = row.find((spot) => spot[0]!.ref === c.ref && spot.every((o) => clipEnd(o) <= c.start + 0.001 || clipEnd(c) <= o.start + 0.001))
-    if (same) same.push(c)
-    else row.push([c])
-  }
-  const has = (track: Clip['track']) => scene.clips.some((c) => c.track === track)
-  const slot = 1 / row.length
-  // Có cả người lẫn đạo cụ thì đạo cụ nằm phía trên, người thấp lại, để không che nhau.
-  const mixed = clip.track === 'prop' ? has('actor') : has('prop')
-  const want = clip.track === 'actor' ? Math.min(base.scale * 0.92, mixed ? TALL_SPLIT.actor : 1) : Math.min(base.scale * 0.6, TALL_SPLIT.prop)
-  const widest = (slot * 0.9 * input.width) / (aspect(clip, input.images) * input.height)
-  return { ...base, x: (row.findIndex((spot) => spot.includes(clip)) + 0.5) * slot, y: mixed && clip.track === 'prop' ? TALL_SPLIT.propY : SAFE.tall.bottom, scale: Math.min(want, widest), ...clip.tall }
-}
-
-type Sizes = Pick<FrameInput, 'images' | 'width' | 'height'>
-const layerOf = (c: Clip) => c.layer ?? (c.track === 'actor' ? 20 : 10)
-const isShown = (c: Clip, t: number) => t >= c.start - 1e-6 && t < clipEnd(c)
 /** Người mà hiệu ứng nhấn vào lúc `t`: đúng người được chỉ, không có thì người đứng trước nhất. */
 function targetOf(who: string | undefined, scene: TimelineScene, t: number): Clip | undefined {
   const actors = scene.clips.filter((c) => c.track === 'actor' && isShown(c, t)).sort((a, b) => layerOf(b) - layerOf(a))
@@ -145,7 +95,9 @@ function fxPlace(clip: Clip, scene: TimelineScene, input: Sizes): Place {
   const { width, height } = input
   const safe = isTall(input) ? SAFE.tall : SAFE.wide
   const target = targetOf(clip.who, scene, clip.start)
-  const body = target ? boundsOf(target, scene, input) : { x: width * 0.4, y: height * 0.35, w: width * 0.2, h: height * 0.6 }
+  // Tính trên khung hình đã qua camera, để dấu không bị đẩy ra ngoài khung.
+  const view = cameraAt(scene, input, clip.start)
+  const body = target ? screenBox(boundsOf(target, scene, input, clip.start), view, input) : { x: width * 0.4, y: height * 0.35, w: width * 0.2, h: height * 0.6 }
   const h = body.h / height
   const top = body.y / height
   const x = (body.x + body.w / 2) / width
@@ -156,7 +108,7 @@ function fxPlace(clip: Clip, scene: TimelineScene, input: Sizes): Place {
     const aside = (0.4 * body.h) / width
     const room = top + 0.02 - safe.top
     auto.y = Math.max(safe.top + auto.scale, top + 0.2 * h)
-    const others = scene.clips.filter((c) => c.track === 'actor' && c.ref !== target?.ref && isShown(c, clip.start)).map((c) => placeOf(c, scene, input).x)
+    const others = scene.clips.filter((c) => c.track === 'actor' && c.ref !== target?.ref && isShown(c, clip.start)).map((c) => toScreen(standOf(c, scene, input), view).x)
     if (x + aside + half <= 1 - safe.side && !others.some((o) => o > x && o - x < aside * 2.8)) auto.x = x + aside
     else if (room >= 0.12) {
       // Bên cạnh hết chỗ hoặc sát người khác thì nằm ngay trên đầu, để khỏi lẫn sang người kia.
@@ -168,12 +120,18 @@ function fxPlace(clip: Clip, scene: TimelineScene, input: Sizes): Place {
   } else if (clip.ref === 'sao-choang') Object.assign(auto, { scale: 0.84 * h, y: top + 0.52 * h })
   else if (clip.ref === 'tia-sang') auto.y = top + 0.35 * h + 0.5
   else Object.assign(auto, { x: clip.who && target ? x : 0.5, y: safe.bottom, scale: (0.45 * Math.min(width, height)) / height })
-  return { ...auto, ...(isTall(input) ? clip.tall : clip.place) }
+  return { ...toWorld(auto, view), ...(isTall(input) ? clip.tall : clip.place) }
 }
 
-/** Khung chữ nhật (điểm ảnh) mà hình chiếm, chưa tính xoay. Trang dùng để bắt chuột. */
-export function boundsOf(clip: Clip, scene: TimelineScene, input: Pick<FrameInput, 'images' | 'width' | 'height'>) {
-  const place = placeOf(clip, scene, input)
+export interface Box { x: number; y: number; w: number; h: number }
+/** Khung chữ nhật của cảnh ra khung chữ nhật trên màn hình. */
+export const screenBox = ({ x, y, w, h }: Box, view: View, { width, height }: Pick<Sizes, 'width' | 'height'>): Box =>
+  ({ x: (x - view.x * width) * view.zoom + width / 2, y: (y - view.y * height) * view.zoom + height / 2, w: w * view.zoom, h: h * view.zoom })
+
+/** Khung chữ nhật (điểm ảnh, chưa qua camera) mà hình chiếm, chưa tính xoay. Có `t` thì tính cả quãng người đó đã đi. Trang dùng để bắt chuột. */
+export function boundsOf(clip: Clip, scene: TimelineScene, input: Sizes, t = clip.start): Box {
+  const at = placeOf(clip, scene, input)
+  const place = { ...at, x: at.x + moved(clip, t, input).dx }
   const h = place.scale * input.height
   const w = h * aspect(clip, input.images)
   return { x: place.x * input.width - w / 2, y: place.y * input.height - h, w, h }
@@ -315,7 +273,23 @@ function missing(clip: Clip, names: FrameInput['names']): Error {
   return new Error(`Thiếu hình đã duyệt: ${what} "${names[clip.ref ?? ''] ?? clip.ref}"`)
 }
 
-function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, t: number): void {
+/** Tờ xa trôi bằng bấy nhiêu phần tờ gần. */
+const FAR = 0.4
+/** Dán nền, và nối thêm bản lật gương ở hai bên khi camera nhìn quá mép. Gốc tọa độ là tâm nền. */
+function drawSheet(ctx: Context2D, sprite: Sprite, seen: [number, number]): void {
+  const { source, width, height } = sprite
+  for (const side of [-1, 1, 0]) {
+    if (side && (side < 0 ? seen[0] >= -width / 2 : seen[1] <= width / 2)) continue
+    ctx.save()
+    // Chồng lên nhau một chút để không hở đường nối.
+    ctx.translate(side * (width - 1), 0)
+    if (side) ctx.scale(-1, 1)
+    ctx.drawImage(source, -width / 2, -height / 2)
+    ctx.restore()
+  }
+}
+
+function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, t: number, view: View): void {
   const { width, height, images, draft } = input
   const { dx, dy, scale, rotate, alpha } = effectAt(clip.effects, t, clip.duration)
   const sprite = images.get(imageKey(clip)!)
@@ -328,15 +302,36 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
     const zoom = Math.max(width / sprite.width, height / sprite.height) * scale * place.scale * (1 + 2.2 * Math.max(Math.abs(dx), Math.abs(dy)))
     ctx.translate((place.x + dx) * width, (place.y + dy) * height)
     ctx.rotate(((place.rotate + rotate) * Math.PI) / 180)
-    ctx.scale(place.flip ? -zoom : zoom, zoom)
-    ctx.drawImage(sprite.source, -sprite.width / 2, -sprite.height / 2)
+    if (!scene.framed) {
+      ctx.scale(place.flip ? -zoom : zoom, zoom)
+      ctx.drawImage(sprite.source, -sprite.width / 2, -sprite.height / 2)
+    } else {
+      const keys = sheetKeys(clip)
+      const [far, near] = [images.get(keys.far), images.get(keys.near)]
+      const paste = (sheet: Sprite, drift: number) => {
+        const k = (zoom * sprite.width) / sheet.width
+        ctx.save()
+        ctx.translate(drift * width, 0)
+        const middle = view.x - place.x - drift
+        const seen = [middle - 0.5 / view.zoom, middle + 0.5 / view.zoom].map((x) => ((place.flip ? -x : x) * width) / k).sort((a, b) => a - b)
+        ctx.scale(place.flip ? -k : k, k)
+        drawSheet(ctx, sheet, seen as [number, number])
+        ctx.restore()
+      }
+      if (far && near) {
+        paste(far, (view.x - 0.5) * (1 - FAR))
+        paste(near, 0)
+      } else paste(sprite, 0)
+    }
   } else {
     ctx.fillStyle = tint(clip.ref ?? '')
     ctx.globalAlpha = alpha * 0.55
-    ctx.fillRect(0, 0, width, height)
+    const room = Math.max(1, backdropWidth(scene, input))
+    ctx.fillRect(-width * room, 0, width * (1 + 2 * room), height)
     ctx.globalAlpha = alpha
     ctx.fillStyle = '#2b2620'
-    label(ctx, `Nền: ${clip.ref}`, width / 2, height * (isTall(input) ? 0.17 : 0.1), width * 0.8, Math.min(width, height) * 0.04)
+    const at = toWorld({ x: 0.5, y: isTall(input) ? 0.17 : 0.1, scale: 1 }, view)
+    label(ctx, `Nền: ${clip.ref}`, width * at.x, height * at.y, (width * 0.8) / view.zoom, (Math.min(width, height) * 0.04) / view.zoom)
   }
   ctx.restore()
 }
@@ -344,7 +339,9 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
 const PUPPET_PAGE = 40
 function drawPuppet(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number): void {
   const { width, height, images, draft, names } = input
-  const { dx, dy, scale, rotate, alpha, spin } = effectAt(clip.effects, t, clip.duration)
+  const { scale, alpha, spin, ...push } = effectAt(clip.effects, t, clip.duration)
+  const walk = moved(clip, sceneT, input)
+  const [dx, dy, rotate] = [push.dx + walk.dx, push.dy + walk.dy, push.rotate + walk.rotate]
   if (alpha <= 0) return
   const open = clip.track === 'actor' && isSpeaking(clip, scene, input.mouths, sceneT)
   const sprite = images.get(imageKey(clip, open ? 'open' : 'closed')!)
@@ -366,6 +363,10 @@ function drawPuppet(ctx: Context2D, clip: Clip, scene: TimelineScene, input: Fra
     // Đang mờ dần thì ráp xong trên tờ phụ rồi mới dán, để không nhìn xuyên qua các mảnh.
     const page = alpha < 1 ? input.layer(PUPPET_PAGE, width, height) : null
     const on = page ? page.getContext('2d')! : ctx
+    if (page) {
+      on.save()
+      on.setTransform(ctx.getTransform())
+    }
     stand(on)
     on.scale((isFlipped(clip, place) ? -k : k) * spin, k)
     // Đặt trùng khít với hình liền, nên cỡ và chỗ đứng không đổi.
@@ -374,7 +375,9 @@ function drawPuppet(ctx: Context2D, clip: Clip, scene: TimelineScene, input: Fra
     drawRig(on, sheet, puppet, armsAt(puppet, clip.gestures!, input.gestures, t, clip.duration), open)
     on.restore()
     if (page) {
+      on.restore()
       ctx.save()
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.globalAlpha = alpha
       ctx.drawImage(page as unknown as CanvasImageSource, 0, 0, width, height)
       ctx.restore()
@@ -410,7 +413,11 @@ function drawFx(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameIn
   const size = place.scale * height
   const target = targetOf(clip.who, scene, local)
   // Chưa ai đặt chỗ thì đi theo người đó khi họ trượt hoặc nhún.
-  const follow = target && !(isTall(input) ? clip.tall : clip.place) && (name !== 'khoi' || clip.who) ? effectAt(target.effects, local - target.start, target.duration) : { dx: 0, dy: 0 }
+  const follow = { dx: 0, dy: 0 }
+  if (target && !(isTall(input) ? clip.tall : clip.place) && (name !== 'khoi' || clip.who)) {
+    const [push, walk, from] = [effectAt(target.effects, local - target.start, target.duration), moved(target, local, input), moved(target, clip.start, input)]
+    Object.assign(follow, { dx: push.dx + walk.dx - from.dx, dy: push.dy + walk.dy })
+  }
   ctx.save()
   ctx.translate((place.x + follow.dx) * width, (place.y + follow.dy) * height)
   ctx.rotate((place.rotate * Math.PI) / 180)
@@ -442,19 +449,31 @@ function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, loca
     ctx.scale(zoom, zoom)
     ctx.translate(-0.5 * width, -0.5 * height)
   }
-  const pass = (on: Context2D, name: FxPass) => { for (const c of fx) drawFx(on, c, scene, input, local, name) }
-  const back = (on: Context2D) => {
-    for (const c of clips) if (c.track === 'background') drawBackground(on, c, scene, input, local - c.start)
-    pass(on, 'behind')
+  const view = cameraAt(scene, input, local)
+  /** Những gì thuộc về cảnh thì nhìn qua camera; phụ đề, mưa, chuyển cảnh thì dính vào khung. */
+  const through = (draw: (on: Context2D) => void) => (on: Context2D) => {
+    if (view === WHOLE) return draw(on)
+    on.save()
+    on.translate(width / 2, height / 2)
+    on.scale(view.zoom, view.zoom)
+    on.translate(-view.x * width, -view.y * height)
+    draw(on)
+    on.restore()
   }
-  const puppets = (on: Context2D) => {
+  const pass = (on: Context2D, name: FxPass) => { for (const c of fx) drawFx(on, c, scene, input, local, name) }
+  const back = through((on) => {
+    for (const c of clips) if (c.track === 'background') drawBackground(on, c, scene, input, local - c.start, view)
+    pass(on, 'behind')
+  })
+  const puppets = through((on) => {
     for (const c of clips.filter((x) => x.track === 'actor' || x.track === 'prop').sort((a, b) => layerOf(a) - layerOf(b))) {
       drawPuppet(on, c, scene, input, local - c.start, local)
     }
-  }
+  })
+  const marks = through((on) => pass(on, 'mark'))
   const front = (on: Context2D) => {
     pass(on, 'cover')
-    pass(on, 'mark')
+    marks(on)
   }
   const past = pastOf(scene, local)
   if (past) drawPast(ctx, past.ref as FxName, local, width, height, { back, puppets, front }, input.layer)
@@ -498,7 +517,7 @@ export function drawFrame(ctx: Context2D, input: FrameInput, t: number): void {
       const back = Boolean(last && pastOf(last, end!) && !pastOf(scene, local))
       const went = back ? timeline.scenes.slice(0, index).flatMap((s) => s.clips).findLast((c) => c.track === 'fx' && c.ref === 'lat-nam')?.text : undefined
       const face = last && targetOf(undefined, last, end!)
-      const body = face && boundsOf(face, last, input)
+      const body = face && screenBox(boundsOf(face, last, input, end!), cameraAt(last, input, end!), input)
       drawTurn(ctx, turn.ref as FxName, (local - turn.start) / turn.duration, {
         width, height, focus: body ? { x: body.x + body.w / 2, y: body.y + body.h * 0.22 } : { x: width / 2, y: height / 2 },
         before: (on = ctx) => {

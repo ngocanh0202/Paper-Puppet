@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { SceneFxSchema } from './fx.ts'
+import { GoSchema, SceneShotSchema } from './shot.ts'
 
 export const NARRATOR = 'nguoi-dan-chuyen'
 
@@ -92,6 +93,9 @@ export const SceneActorSchema = z.object({
   turn: z.string().optional(),
   /** Cử chỉ của tay, làm từ câu đầu của người này. Không có thì người đang nói tự khua tay nhẹ; `khong` là đứng yên tay. */
   gesture: z.string().optional(),
+  /** Đi tới đâu trong cảnh, và bắt đầu từ câu nào; không có câu là từ đầu cảnh. */
+  go: GoSchema.optional(),
+  goAt: z.string().optional(),
 })
 export type SceneActor = z.infer<typeof SceneActorSchema>
 /** Tiếng động của cảnh. Không có `lineId` là đầu cảnh; `at: 'end'` là ngay khi đọc xong câu. */
@@ -110,6 +114,8 @@ export const SceneSchema = z.object({
   actors: z.array(SceneActorSchema),
   lineIds: z.array(z.string()),
   motion: z.string().optional(),
+  /** Cỡ cảnh và camera. Không có thì 1-2 người là trung cảnh, còn lại là toàn cảnh, camera đứng yên. */
+  shot: SceneShotSchema.optional(),
   sounds: z.array(SceneSoundSchema).optional(),
   fx: z.array(SceneFxSchema).optional(),
 })

@@ -4,10 +4,15 @@ import {
   BED_SECONDS, FRAME, TimelineSceneSchema, TimelineSchema, arrange, findOverlaps, totalSeconds, withFill,
   type Clip, type ClipFields, type ClipPatch, type Effect, type Overlap, type Place, type Timeline, type TimelineScene, type TimelineView, type Track,
 } from '../shared/timeline.ts'
+import { ADULT, FOOT, MEDIUM, cameraAt, toWorld } from '../shared/camera.ts'
 import { FX, FX_NAMES, isFx } from '../shared/fx.ts'
+import { nameKey } from '../shared/names.ts'
+import { sizeOfCharacter, sizeOfProp } from '../shared/size.ts'
 import type { Sound } from '../shared/sound.ts'
 import type { VoiceView } from '../shared/voice.ts'
+import type { CharacterService } from './characters.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
+import type { LibraryService } from './library.ts'
 import { hash, newId, type ScriptService } from './script.ts'
 import { ConflictError, type Store } from './store.ts'
 import { DEFAULT_TURN } from '../shared/paper/turn.ts'
@@ -21,9 +26,15 @@ const MAX_UNDO = 100
 const TAIL = 0.3
 const LAST_TAIL = 0.8
 const SLIDE = 0.4
-const X = { left: 0.22, center: 0.5, right: 0.78 }
+/** Chỗ trên khung trung cảnh đổi ra chỗ trong toàn cảnh. */
+const spread = (x: number) => 0.5 + (x - 0.5) / MEDIUM
+const X = { left: spread(0.22), center: 0.5, right: spread(0.78) }
 /** Hai người cùng đứng một chỗ thì đứng cách nhau bấy nhiêu. */
-const CROWD = 0.14
+const CROWD = 0.14 / MEDIUM
+/** Hình to nhất cũng không cao quá khung. */
+const TALLEST = 0.95
+/** Ra khỏi khung thì đi quá mép bấy nhiêu; camera chạy theo thì chạy xa bấy nhiêu. */
+const OUT = { past: 0.25, run: 1.3 }
 /** Luôn nhỏ hơn giọng (1). */
 const VOLUME = { bed: 0.2, hit: 0.6 }
 const ENTER = { left: 'slide-left', center: 'slide-up', right: 'slide-right' } as const
@@ -35,12 +46,15 @@ const DocSchema = TimelineSchema.extend({ undo: z.array(StepSchema), redo: z.arr
 type Doc = z.infer<typeof DocSchema>
 export type EditedBy = 'owner' | 'agent'
 
+/** Cao bằng bao nhiêu lần người lớn. */
+interface Sizes { person(slug: string): number; prop(name: string): number }
 interface Draft { scenes: TimelineScene[]; basis: string; pause: number; unplaced: number; takes: Map<string, string> }
 
 export class TimelineService {
   constructor(
     private readonly store: Store, private readonly script: ScriptService,
     private readonly board: StoryboardService, private readonly voice: VoiceService, private readonly sounds: SoundService, private readonly turns: TurnService, private readonly gestures: GestureService,
+    private readonly characters: CharacterService, private readonly library: LibraryService,
   ) {}
 
   async get(slug: string): Promise<TimelineView | null> {
@@ -78,7 +92,7 @@ export class TimelineService {
         for (const { id } of patch.set?.gestures ?? []) checkGesture(id, gestures, moving)
       }
       for (const patch of patches) apply(doc, patch, by, draft.takes)
-      const next = patches.some((p) => p.unlock?.length) ? merge(doc, draft) : { ...doc, scenes: doc.scenes.map((s) => (ids.has(s.id) ? arrange(s, doc.pause) : s)) }
+      const next = patches.some((p) => p.unlock?.length) ? (isOld(doc) ? mergeOnly(doc, draft, ids) : merge(doc, draft)) : { ...doc, scenes: doc.scenes.map((s) => (ids.has(s.id) ? arrange(s, doc.pause) : s)) }
       const after = structuredClone(next.scenes.filter((s) => ids.has(s.id)))
       return { ...next, undo: [...doc.undo, { before, after }].slice(-MAX_UNDO), redo: [] }
     })
@@ -109,9 +123,15 @@ export class TimelineService {
 
   /** Bản nháp dựng hoàn toàn từ kịch bản, cảnh và giọng. Cùng đầu vào thì luôn ra cùng kết quả. */
   private async draft(slug: string): Promise<Draft> {
-    const [script, board, voice, sounds, gestures, own] = await Promise.all([this.script.get(slug), this.board.get(slug), this.voice.get(slug), this.sounds.all(), this.gestures.usable(), this.gestures.all()])
+    const [script, board, voice, sounds, gestures, own, characters, props] = await Promise.all([
+      this.script.get(slug), this.board.get(slug), this.voice.get(slug), this.sounds.all(), this.gestures.usable(), this.gestures.all(), this.characters.list(), this.library.list('prop'),
+    ])
     const loops = (id: string) => Boolean(gestures[id]?.loop ?? own[id]?.loop)
-    return script ? draftOf(script, board, voice, sounds, loops) : { scenes: [], basis: hash([]), pause: 0, unplaced: 0, takes: new Map() }
+    const sizes: Sizes = {
+      person: (who) => sizeOfCharacter(characters.find((c) => c.slug === who) ?? { description: script?.cast.find((c) => c.slug === who)?.description ?? '', options: [] }),
+      prop: (name) => sizeOfProp(name, props.find((p) => nameKey(p.name) === nameKey(name))),
+    }
+    return script ? draftOf(script, board, voice, sounds, loops, sizes) : { scenes: [], basis: hash([]), pause: 0, unplaced: 0, takes: new Map() }
   }
 
   private async archive(slug: string, doc: Doc): Promise<void> {
@@ -144,7 +164,7 @@ function view({ undo, redo, ...timeline }: Doc, { basis, unplaced, takes }: Draf
 const isEdited = ({ clips, removed, locked, kept }: TimelineScene) =>
   removed.length + locked.length + kept.length > 0 || clips.some((c) => !c.auto || c.locked.length > 0 || c.kept.length > 0)
 
-function draftOf(script: ScriptView, board: BoardView, voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean): Draft {
+function draftOf(script: ScriptView, board: BoardView, voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean, sizes: Sizes): Draft {
   const pause = voice.pauseSeconds
   const placed = new Set<string>()
   let before: string[] = []
@@ -152,7 +172,7 @@ function draftOf(script: ScriptView, board: BoardView, voice: VoiceView, sounds:
     const drawn = board.beats.find((b) => b.beatId === beat.id)?.current?.scenes ?? []
     return drawn.map((s, i) => {
       s.lineIds.forEach((id) => placed.add(id))
-      const scene = draftScene(s, beat.id, voice, sounds, loops, before, i === drawn.length - 1 ? LAST_TAIL : TAIL)
+      const scene = draftScene(s, beat.id, voice, sounds, loops, sizes, before, i === drawn.length - 1 ? LAST_TAIL : TAIL)
       before = s.actors.map((a) => a.character)
       return arrange(scene, pause)
     })
@@ -161,10 +181,10 @@ function draftOf(script: ScriptView, board: BoardView, voice: VoiceView, sounds:
   return { scenes, pause, unplaced, takes: new Map(voice.lines.map((l) => [l.lineId, l.chosen ?? ''])), basis: hash([scenes, pause]) }
 }
 
-const SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88]
+const SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88].map(spread)
 /** Chỗ đứng cho `count` đạo cụ sao cho cách người và cách nhau xa nhất, ưu tiên gần giữa khung. */
 function freeSpots(people: number[], count: number): number[] {
-  if (count > 4) return Array.from({ length: count }, (_, i) => (i + 1) / (count + 1))
+  if (count > 4) return Array.from({ length: count }, (_, i) => spread((i + 1) / (count + 1)))
   let best = { room: -1, spots: [] as number[] }
   const search = (spots: number[], from: number, room: number) => {
     if (spots.length === count) {
@@ -181,14 +201,22 @@ function freeSpots(people: number[], count: number): number[] {
 }
 
 /** Quay sang phải hoặc trái, hay nhìn thẳng. Người dẫn chuyện nói với khán giả nên không tự quay. */
-function facing({ character, look }: SceneActor, x: number, others: number[]): 'trai' | 'thang' | 'phai' {
+function facing({ character, look }: SceneActor, x: number, others: number[], goal?: number): 'trai' | 'thang' | 'phai' {
   if (look) return look
+  if (goal !== undefined && Math.abs(goal - x) > 0.01) return goal > x ? 'phai' : 'trai'
   if (character === NARRATOR || !others.length) return 'thang'
   const aim = others.reduce((sum, o) => sum + o, 0) / others.length - x
   return Math.abs(aim) < 0.01 ? 'thang' : aim > 0 ? 'phai' : 'trai'
 }
 
-function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean, before: string[], tail: number): TimelineScene {
+/** Chỗ người đó đi tới. Camera chạy theo thì mọi người cùng chạy một quãng dài như nhau. */
+function goalOf({ go }: SceneActor, x: number, follow: boolean): number | undefined {
+  if (go !== 'out-left' && go !== 'out-right') return go && X[go]
+  const side = go === 'out-right' ? 1 : -1
+  return follow ? x + side * OUT.run : 0.5 + side * (0.5 + OUT.past)
+}
+
+function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean, sizes: Sizes, before: string[], tail: number): TimelineScene {
   const clips: Clip[] = []
   const used = new Set<string>()
   const add = (track: Track, ref: string, extra: Partial<Clip> = {}, key = ref) => {
@@ -198,9 +226,12 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     clips.push({ id, track, ref, start: 0, duration: 1, effects: [], auto: true, locked: [], kept: [], ...extra })
   }
   const place = (x: number, y: number, scale: number, flip = false): Place => ({ x, y, scale, rotate: 0, flip })
-  add('background', scene.background.trim(), { effects: [{ name: 'zoom-in', start: 0, duration: 0 }] })
+  const { size, move = 'yen', who } = scene.shot ?? { size: scene.actors.length === 1 || scene.actors.length === 2 ? 'trung' as const : 'toan' as const }
+  add('camera', 'may-quay', { shot: { size, move }, ...(who && { who }) })
+  add('background', scene.background.trim())
+  const tallness = (times: number) => Math.min(TALLEST, ADULT * times)
   const spots = freeSpots(scene.actors.map((a) => X[a.position]), scene.props.length)
-  scene.props.forEach((prop, i) => add('prop', prop.trim(), { place: place(spots[i]!, 0.95, 0.32), layer: 10 }))
+  scene.props.forEach((prop, i) => add('prop', prop.trim(), { place: place(spots[i]!, FOOT, tallness(sizes.prop(prop))), layer: 10 }))
   const stands = scene.actors.map(({ position }, i) => {
     const group = scene.actors.filter((a) => a.position === position)
     const order = scene.actors.slice(0, i).filter((a) => a.position === position).length
@@ -209,9 +240,12 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
   for (const [i, actor] of scene.actors.entries()) {
     const { character, expression, position } = actor
     const x = stands[i]!
-    const look = facing(actor, x, stands.filter((_, k) => k !== i))
-    const effects: Effect[] = before.includes(character) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
-    add('actor', character, { expression, ...(look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture) } }), place: place(x, 0.95, 0.72, position === 'right'), layer: 20 + i, effects })
+    const goal = goalOf(actor, x, move === 'theo')
+    const look = facing(actor, x, stands.filter((_, k) => k !== i), goal)
+    const going = goal === undefined ? undefined : { x: goal, ...(actor.goAt && { lineId: actor.goAt }), run: move === 'theo' && goal !== X[actor.go as 'left'] }
+    // Vào cảnh là đi ngay thì không trượt vào nữa.
+    const effects: Effect[] = before.includes(character) || (going && !going.lineId) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
+    add('actor', character, { expression, ...(look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture) } }), ...(going && { going }), place: place(x, FOOT, tallness(sizes.person(character)), position === 'right'), layer: 20 + i, effects })
   }
   // Câu đã bị bỏ khỏi kịch bản thì bỏ qua.
   const lines = scene.lineIds.flatMap((id) => voice.lines.find((l) => l.lineId === id) ?? []).filter((l) => l.seconds > 0)
@@ -231,7 +265,7 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const { seconds } = FX[name]
     add('fx', name, { duration: Math.max(1, seconds), ...(target && { who: target }), ...(text && { text }), anchor: { ...(lineId && { lineId }), at, seconds } }, `${name}.${lineId ?? ''}.${at}`)
   }
-  return { id: scene.id, beatId, tail, clips, removed: [], locked: [], kept: [] }
+  return { id: scene.id, beatId, tail, framed: true, clips, removed: [], locked: [], kept: [] }
 }
 
 /** Ghép bản nháp mới với những gì đã chỉnh trong bản cũ. */
@@ -239,8 +273,9 @@ function merge(doc: Doc, { scenes, basis, pause }: Draft): Doc {
   return {
     ...doc, basis, pause,
     scenes: scenes.map((fresh) => {
-      const old = doc.scenes.find((s) => s.id === fresh.id)
-      if (!old) return fresh
+      const before = doc.scenes.find((s) => s.id === fresh.id)
+      if (!before) return fresh
+      const old = before.framed ? before : reframe(before, fresh)
       const clips = fresh.clips.filter((c) => !old.removed.includes(c.id)).map((c) => {
         const edited = old.clips.find((x) => x.id === c.id)
         return edited ? { ...c, ...take(edited, [...edited.locked, ...edited.kept]), locked: edited.locked, kept: edited.kept, ...(isCut(edited) && { take: edited.take }) } : c
@@ -252,17 +287,41 @@ function merge(doc: Doc, { scenes, basis, pause }: Draft): Doc {
         clips.splice(neighbour < 0 ? clips.length : neighbour + 1, 0, c)
       })
       const tail = [...old.locked, ...old.kept].includes('tail') ? old.tail : fresh.tail
-      return arrange({ ...fresh, clips, tail, removed: old.removed, locked: old.locked, kept: old.kept }, pause)
+      const next = arrange({ ...fresh, clips, tail, removed: old.removed, locked: old.locked, kept: old.kept }, pause)
+      return before.framed ? next : hold(next, before, fresh)
     }),
   }
+}
+
+/** Cỡ khung chỉ cần đúng tỉ lệ: chỗ đứng trong khung ngang không phụ thuộc hình. */
+const WIDE = { images: { get: () => undefined }, width: 16, height: 9 }
+const isPlacedByHand = (c: Clip) => c.track !== 'caption' && c.place !== undefined && (!c.auto || c.locked.includes('place') || c.kept.includes('place'))
+/** Cảnh dựng từ bản chưa có camera: đổi số liệu của hình đã kéo tay, để qua camera nó hiện ra đúng chỗ cũ, cỡ cũ. */
+const reframe = (old: TimelineScene, fresh: TimelineScene): TimelineScene =>
+  ({ ...old, clips: old.clips.map((c) => (isPlacedByHand(c) ? { ...c, place: toWorld(c.place!, cameraAt(fresh, WIDE, c.start)) } : c)) })
+/** Người kéo tay to nhỏ khác thường làm trung cảnh tự lùi hay tiến; giữ camera ở khung đã dùng để đổi số liệu. */
+function hold(next: TimelineScene, before: TimelineScene, fresh: TimelineScene): TimelineScene {
+  if (!before.clips.some(isPlacedByHand)) return next
+  const [was, now] = [cameraAt(fresh, WIDE, 0), cameraAt(next, WIDE, 0)]
+  if (Math.max(Math.abs(was.x - now.x), Math.abs(was.y - now.y), Math.abs(was.zoom - now.zoom)) < 1e-6) return next
+  const place: Place = { x: was.x, y: was.y, scale: was.zoom, rotate: 0, flip: false }
+  return { ...next, clips: next.clips.map((c) => (c.track === 'camera' && c.auto ? { ...c, place, kept: [...new Set([...c.kept, 'place'])] } : c)) }
 }
 
 const isCut = ({ track, locked, kept }: Clip) => track === 'voice' && [...locked, ...kept].some((f) => f === 'duration' || f === 'offset')
 const take = (clip: Clip, fields: string[]): Partial<ClipFields> => Object.fromEntries(fields.map((f) => [f, clip[f as keyof Clip]]))
 
 function restore(doc: Doc, scenes: TimelineScene[], draft: Draft): Doc {
-  return merge({ ...doc, scenes: doc.scenes.map((s) => scenes.find((x) => x.id === s.id) ?? s) }, draft)
+  const back = { ...doc, scenes: doc.scenes.map((s) => scenes.find((x) => x.id === s.id) ?? s) }
+  return isOld(doc) ? back : merge(back, draft)
 }
+/** Trả một trường về tự động ở tập cũ thì chỉ cảnh đó theo bản nháp mới. */
+function mergeOnly(doc: Doc, draft: Draft, ids: Set<string>): Doc {
+  const merged = merge(doc, draft)
+  return { ...doc, scenes: doc.scenes.map((s) => (ids.has(s.id) ? merged.scenes.find((x) => x.id === s.id) ?? s : s)) }
+}
+/** Tập dựng từ bản chưa có camera chỉ đổi khi bấm dựng lại, không đổi theo một lần hoàn tác. */
+const isOld = (doc: Doc) => doc.scenes.some((s) => !s.framed)
 
 const without = (list: string[], gone: string[]) => list.filter((x) => !gone.includes(x))
 const label = (clip: Clip) => `${clip.track} "${clip.text ?? clip.ref ?? clip.id}"`
@@ -291,6 +350,7 @@ function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy, takes: Draft['ta
     if (!patch.set && patch.tail !== undefined) return
     if (!patch.track || patch.set?.start === undefined || patch.set.duration === undefined) throw new InvalidError('Khối mới cần có track, start và duration')
     known(patch.track, patch.set.ref)
+    if (patch.track === 'camera' && !scene.framed) throw new InvalidError('Cảnh này dựng từ bản chưa có camera. Bấm Cập nhật timeline (build_timeline) rồi thêm lại')
     const clip: Clip = { effects: [], ...patch.set, start: patch.set.start, duration: patch.set.duration, id: newId(), track: patch.track, auto: false, locked: [], kept: [], ...(patch.track === 'voice' && { take: takes.get(patch.set.ref ?? '') }) }
     mark(clip, Object.keys(patch.set))
     const after = scene.clips.findIndex((c) => c.id === patch.after)

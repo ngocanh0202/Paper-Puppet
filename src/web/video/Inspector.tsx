@@ -16,7 +16,7 @@ import { DEFAULT_TURN } from '../../shared/paper/turn.ts'
 import { addClip, findClip, fxFields, isSounding, lookOf, opposite, placeClip, turnPatches, type LookTo, setClip, unlockClip, type Make } from './edits.ts'
 import type { Player } from './player.ts'
 
-const TITLE: Record<Clip['track'], string> = { background: 'Cảnh nền', prop: 'Đạo cụ', actor: 'Nhân vật', fx: 'Hiệu ứng', caption: 'Chữ thoại', voice: 'Giọng kể', sound: 'Âm thanh' }
+const TITLE: Record<Clip['track'], string> = { camera: 'Camera', background: 'Cảnh nền', prop: 'Đạo cụ', actor: 'Nhân vật', fx: 'Hiệu ứng', caption: 'Chữ thoại', voice: 'Giọng kể', sound: 'Âm thanh' }
 
 const LOOK_TO: Record<LookTo, string> = { trai: 'Trái', thang: 'Thẳng', phai: 'Phải' }
 
