@@ -50,7 +50,7 @@ export const FactSchema = z.object({ id: z.string(), text: z.string(), citations
 export type Fact = z.infer<typeof FactSchema>
 export const OutlineSchema = z.object({ id: z.string(), idea: z.string(), factIds: z.array(z.string()) })
 export const AngleSchema = z.object({ id: z.string(), title: z.string(), hook: z.string(), summary: z.string(), outline: z.array(OutlineSchema),
-  /** Nhân vật của kênh vào truyện với tư cách gì, muốn gì, bị ai cản. */
+  /** Nhân vật của kênh đứng phe nào, làm vai gì, muốn gì, bị ai cản. Phe và vai do chủ kênh chọn. */
   role: z.string().optional() })
 export type Angle = z.infer<typeof AngleSchema>
 export const ResearchSchema = z.object({
@@ -103,8 +103,6 @@ export interface ScriptView extends Omit<Script, 'beats'> { beats: BeatView[]; s
   narrated: number }
 /** Lời kể nhiều hơn mức này là đang thuật lại, chưa phải diễn. */
 export const MAX_NARRATED = 0.6
-/** Nhân vật của kênh nên có mặt ở ít nhất chừng này cảnh. */
-export const MIN_HOST_SCENES = 0.5
 
 export const LOOKS = ['trai', 'thang', 'phai', 'lung'] as const
 export const SceneActorSchema = z.object({

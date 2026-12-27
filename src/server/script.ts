@@ -73,6 +73,14 @@ const withHost = (cast: CastMember[], host?: CastMember): CastMember[] => (!host
 /** Lời thoại của nhân vật luôn là hư cấu. */
 const settle = <T extends Omit<Line, 'id'>>(line: T): T => ({ ...line, invented: line.invented || line.kind === 'dialogue' })
 const withNewIds = (lines: Omit<Line, 'id'>[]): Line[] => lines.map((l) => ({ ...l, id: newId() }))
+/** Câu y hệt câu đang dùng thì giữ id cũ: giọng đã thu, cảnh và short bám theo id. */
+function keepIds(lines: Omit<Line, 'id'>[], current: Line[]): Line[] {
+  const left = [...current]
+  return lines.map((l) => {
+    const i = left.findIndex((c) => c.kind === l.kind && c.speaker === l.speaker && c.text === l.text)
+    return { ...l, id: i < 0 ? newId() : left.splice(i, 1)[0]!.id }
+  })
+}
 
 export class ScriptService {
   constructor(
@@ -130,7 +138,7 @@ export class ScriptService {
         if (!discardEdits) throw new InvalidError('Bạn đã sửa lời của ý này. Đổi cách diễn sẽ thay bản đã sửa.')
         beat.previousLines = beat.lines
       }
-      beat.lines = withNewIds(staging.lines)
+      beat.lines = keepIds(staging.lines, beat.lines)
       beat.chosen = stagingId
       beat.edited = false
     })

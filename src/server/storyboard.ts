@@ -15,7 +15,7 @@ import { ConflictError, type Store } from './store.ts'
 import { checkGesture, type GestureService, type NamedGestures } from './gestures.ts'
 import { checkTurn, type NamedTurns, type TurnService } from './turns.ts'
 
-const MAX_SCENES = 12
+const MAX_SCENES = 20
 const MAX_ACTORS = 4
 const MAX_SOUNDS = 6
 const MAX_FX = 4

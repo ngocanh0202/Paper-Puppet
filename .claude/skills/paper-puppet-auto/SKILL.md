@@ -10,7 +10,7 @@ Chủ kênh bật cho **từng tập**. Khi đang bật, bạn tự chọn và t
 ## Bắt đầu
 1. Chưa có tập thì `create_episode`. Rồi `set_auto_mode` với `on: true` và `ownerSaid` là nguyên văn câu chủ kênh giao làm tự động. Chủ kênh đã bật trên trang thì bỏ qua bước này. Chủ kênh chưa nói muốn tự động thì đừng bật.
 2. `get_auto_mode`: xem `setup` (thứ chủ kênh phải chọn một lần cho cả kênh: style, giọng), `todo` (còn thiếu gì) và `notes` (đã làm gì ở lần trước). Đang làm dở thì làm tiếp từ `todo`, đừng làm lại.
-3. Còn `setup` thì hỏi chủ kênh **ngay bây giờ, một lần**, rồi làm những phần không cần tới nó trong lúc chờ.
+3. Kênh có `host` (xem `get_channel_profile`) mà chủ kênh chưa nói tập này host đứng phe nào, làm vai gì, và góc kể đang dùng chưa có `role`, thì hỏi, kèm 2-3 gợi ý hợp truyện. Đừng tự chọn vai. Còn `setup` cũng hỏi luôn. Hỏi **ngay bây giờ, một lần**, rồi làm những phần không cần tới nó trong lúc chờ.
 4. Đọc `read_guide` của bốn phần `script`, `style`, `director`, `video`. Chỗ nào ghi ✋ hay "mời chủ kênh" thì bạn tự kiểm theo bảng dưới rồi tự chọn, tự duyệt.
 
 Các công cụ của chủ kênh trong những bước này bỏ trống `ownerSaid`. Duyệt hình (`choose_base`, `review_image`, `review_library_item`) thì điền `episode` là slug của tập. Đừng bịa câu cho `ownerSaid`.
@@ -20,7 +20,7 @@ Các công cụ của chủ kênh trong những bước này bỏ trống `owner
 | Bước | Tự kiểm trước khi duyệt |
 |---|---|
 | Tư liệu, góc kể | Mở nguồn ra đọc thật, `quote` chép nguyên văn. Đưa 3 góc, chọn góc có mâu thuẫn rõ và đủ chuyện cho hơn 10 phút. Ghi lý do chọn |
-| Lời | Mỗi ý phải có host tham gia thật và nói chuyện với nhân vật khác; `narrated` dưới 0,6. Mỗi ý gửi 2-3 cách diễn, đọc lại rồi chọn. Câu dẫn nào là sự thật phải khớp với sự kiện đã gắn; chi tiết đùa có `invented: true`. Xong hết các ý thì `read_episode` đọc một mạch, `propose_story_review`, chọn `fix` những điểm đáng sửa, sửa, rồi `finish_story_point`. Tập dưới 10 phút thì thêm ý, đừng kéo dài câu |
+| Lời | Host đúng phe, đúng vai chủ kênh đã chọn, có một tuyến phụ có đầu có đuôi, không lấn nhân vật chính; `narrated` dưới 0,6. Mỗi ý gửi 2-3 cách diễn, đọc lại rồi chọn. Câu dẫn nào là sự thật phải khớp với sự kiện đã gắn; chi tiết đùa có `invented: true`. Xong hết các ý thì `read_episode` đọc một mạch, `propose_story_review`, chọn `fix` những điểm đáng sửa, sửa, rồi `finish_story_point`. Tập dưới 10 phút thì thêm ý, đừng kéo dài câu |
 | Cảnh | Đổi cỡ cảnh, đừng ba cảnh liền giống nhau. Tiếng và hiệu ứng ít mà đúng chỗ |
 | Hình | `draw_missing` với `paper`, trừ khi kênh đang dùng ComfyUI. `view_image` từng hình rồi mới duyệt: đúng nhân vật, không lỗi, các nhân vật phân biệt được với nhau |
 | Giọng | `speak_lines` với `start: true`, tự bật giọng AI nếu đang tắt. Xem `check_voice` tới khi xong, không còn câu lỗi. Bạn không nghe được, nên ghi `unsure` là cần nghe lại |
@@ -37,6 +37,7 @@ Các công cụ của chủ kênh trong những bước này bỏ trống `owner
 Bị từ chối vì phần đó là của chủ kênh thì giữ nguyên và làm phần khác, không tìm đường vòng. Phần nào có `note` thì chủ kênh đang nhờ sửa: sửa đúng theo note và gửi kèm `answeredNote`.
 
 ## Vẫn phải hỏi, dù đang tự động
+- Phe và vai của host trong tập này, nếu chủ kênh chưa nói. Trong lúc chờ thì tìm nguồn và sự kiện, chưa viết góc kể.
 - Tải model, cài phần mềm, hay dùng thứ chưa rõ giấy phép thương mại.
 - Xóa bất cứ thứ gì, đổi style đã khóa, hồ sơ kênh, cài đặt.
 - Duyệt món, kiểu quay, cử chỉ tự tạo vào danh sách chung. Dùng món có sẵn, hoặc `extras`, `svg` cho riêng hình đó.

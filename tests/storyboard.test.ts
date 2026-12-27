@@ -42,10 +42,10 @@ test('cảnh bỏ sót, lặp hoặc đảo thứ tự câu → lỗi nêu đún
   expect((await board()).current!.scenes.map((x) => x.lineIds)).toEqual([[a], [], [b]])
 })
 
-test('mỗi ý 1-12 cảnh, mỗi cảnh có nền và tối đa 4 nhân vật', async () => {
+test('mỗi ý 1-20 cảnh, mỗi cảnh có nền và tối đa 4 nhân vật', async () => {
   const all = await lineIds()
   const actor = scene([]).actors[0]!
-  for (const bad of [[], [scene(all), ...Array(12).fill(scene([]))], [scene(all, { background: ' ' })], [scene(all, { actors: Array(5).fill(actor) })]]) {
+  for (const bad of [[], [scene(all), ...Array(20).fill(scene([]))], [scene(all, { background: ' ' })], [scene(all, { actors: Array(5).fill(actor) })]]) {
     await expect(kit.board.propose(kit.slug, ids[0]!, bad)).rejects.toThrow(InvalidError)
   }
 })

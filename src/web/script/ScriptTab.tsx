@@ -126,7 +126,7 @@ function ProfileForm({ act, onDone }: { act: Act; onDone: () => void }) {
       if (await act(() => api.saveProfile({ ...profile, avoid: clean(profile.avoid), research: clean(profile.research) }))) onDone()
     }}>
       <p className="dim">Agent đọc hồ sơ này trước khi viết. Muốn đổi thể loại kênh thì sửa ở đây.</p>
-      <label className="check"><input type="checkbox" checked={Boolean(profile.host)} onChange={(e) => set({ host: e.target.checked ? NEW_HOST : null })} /> Có một nhân vật là tôi, tập nào cũng tham gia vào truyện</label>
+      <label className="check"><input type="checkbox" checked={Boolean(profile.host)} onChange={(e) => set({ host: e.target.checked ? NEW_HOST : null })} /> Có một nhân vật là tôi, làm vai phụ trong truyện</label>
       {profile.host && (
         <fieldset className="host">
           <legend>Nhân vật của tôi</legend>

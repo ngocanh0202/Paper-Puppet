@@ -22,7 +22,7 @@ Làm khi mọi ý đã có lời, trước khi chia cảnh. Sửa lời lúc nà
 | `conflict` | Rắc rối ở ý sau có lớn hơn ý trước không? Ai đang muốn gì, và vì sao chưa có được? |
 | `pace` | Chỗ nào quá 30 giây chỉ có giải thích? Hai ý dài liền nhau cùng một kiểu? |
 | `repeat` | Cùng một kiểu đùa, một câu cửa miệng, một thông tin xuất hiện lần thứ ba mà không có gì mới? Lặp lần cuối để đảo ngược thì được |
-| `other` | Nhân vật của kênh (`host`) có việc để làm, muốn gì, bị cản gì ở **từng ý** không, hay chỉ đứng kể? Bỏ họ ra mà tập không đổi gì là chưa vào truyện. `narrated` trên 0,6 là đang thuật lại |
+| `other` | Tuyến phụ của nhân vật của kênh (`host`) có đầu có đuôi không, có đúng phe và vai chủ kênh chọn (`role`) không, có lúc nào họ lấn nhân vật chính không? Họ là gia vị: vắng ở vài ý là bình thường. Tập chưa có họ thì hỏi chủ kênh có muốn thêm không, làm theo mục "Đưa host vào tập đã viết xong" ở skill `paper-puppet-script`. `narrated` trên 0,6 là đang thuật lại |
 | `punchline` | Câu chốt có nằm cuối không, có câu nào giải thích sau nó không, người xem có đoán trước được không? |
 | `history` | Câu `invented: false` có đúng với sự kiện và câu trích không? Câu đùa có làm hiểu sai ai thắng, vì sao thắng không? Chỗ `disputed` có nói là còn tranh cãi không? |
 | `picture` | Có câu nào chỉ nghe mà không hình dung ra cảnh nào không? |

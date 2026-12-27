@@ -74,7 +74,31 @@ test('đếm phần lời kể và số cảnh có mặt, để biết tập nà
   expect(hostScenes(await kit.board.get(kit.slug), HOST)).toEqual({ with: 0, all: 1 })
   await kit.auto.set(kit.slug, true)
   const { report } = await kit.auto.finish(kit.slug, 'x', 'thử')
-  expect(report!.check.join()).toMatch(/Lính Quèn chỉ có mặt trong 0\/1 cảnh/)
+  expect(report!.check.join()).toMatch(/Lính Quèn chưa xuất hiện trong cảnh nào/)
+})
+
+test('chen nhân vật của kênh vào ý đã viết: câu giữ nguyên thì giữ id, nên giọng và cảnh của nó còn dùng được', async () => {
+  const { slug } = kit
+  const id = (await start()).beats[0]!.id
+  const old = [say(NARRATOR, 'Nước rút.'), say('linh-nam-han', 'Dạ.'), say('linh-nam-han', 'Dạ.')]
+  const put = async (lines: Omit<Line, 'id'>[]) => {
+    let s = await kit.script.propose(slug, id, { stagings: [{ situation: 'a', conflict: 'b', punchline: 'c', lines }], cast: [soldier] })
+    s = await kit.script.choose(slug, id, s.beats[0]!.stagings.at(-1)!.id, { discardEdits: true }, s.rev)
+    return s.beats[0]!.lines
+  }
+  const before = await put(old)
+  const after = await put([old[0]!, say(HOST, 'Để tôi về báo.'), old[1]!, old[2]!, say('linh-nam-han', 'Dạ.'), say(NARRATOR, 'Nước rút!')])
+  expect([after[0], after[2], after[3]].map((l) => l!.id)).toEqual(before.map((l) => l.id))
+  expect(new Set(after.map((l) => l.id)).size).toBe(6)
+})
+
+test('ý đã đủ 12 cảnh vẫn còn chỗ chen cảnh của nhân vật của kênh, tối đa 20', async () => {
+  await stage(Array.from({ length: 21 }, (_, i) => say('linh-nam-han', `Câu ${i}.`)), ['linh-nam-han'])
+  const beat = (await kit.script.get(kit.slug))!.beats[0]!
+  const ids = beat.lines.map((l) => l.id)
+  const split = (n: number) => Array.from({ length: n }, (_, i) => scene(i < n - 1 ? [ids[i]!] : ids.slice(i)))
+  await kit.board.propose(kit.slug, beat.id, split(20))
+  await expect(kit.board.propose(kit.slug, beat.id, split(21))).rejects.toThrow(/20 cảnh/)
 })
 
 test('tập có người xem trang: hồ sơ và vai đi kèm dữ liệu tập', async () => {

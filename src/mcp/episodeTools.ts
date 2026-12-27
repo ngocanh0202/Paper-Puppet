@@ -4,7 +4,8 @@ import { hostScenes, AngleSchema, CastMemberSchema, CitationSchema, FactSchema, 
 export const EPISODE_INSTRUCTIONS = `
 Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn, sửa và duyệt ở tab Kịch bản, hoặc bảo bạn làm thay.
 - Đọc get_channel_profile trước: giọng kể, kiểu hài, điều cần tránh, và host.
-- host là nhân vật cố định của kênh, đại diện chủ kênh: vừa dẫn chuyện vừa là một người TRONG truyện, dù truyện gốc không có. Họ muốn một điều, bị cản, nói chuyện với nhân vật khác, rồi quay ra than với khán giả. Không được đổi kết quả hay giành công của nhân vật thật. Diễn chứ đừng thuật: narrated trong phần script dưới 0,6, host có mặt ở quá nửa số cảnh.
+- host là nhân vật cố định của kênh, đại diện chủ kênh: một vai phụ thêm vào truyện cho vui, dù truyện gốc không có. Đứng phe nào, làm vai gì là chủ kênh trả lời: HỎI trước khi viết góc kể hoặc trước khi chen họ vào tập đã có lời, đừng tự chọn. Phần của host được chế thoải mái, nhưng giữ tinh thần truyện gốc: ai thắng, vì sao, công của ai thì không đổi. Không cần có mặt ở mọi ý. Diễn chứ đừng thuật: narrated trong phần script dưới 0,6.
+- Chen host vào tập đã viết: làm theo mục "Đưa host vào tập đã viết xong" ở read_guide script. Câu cũ chép y nguyên thì giữ được giọng và id.
 - Mở nguồn ra đọc rồi mới ghi sự kiện; quote chép nguyên văn từ nguồn. Không mở được thì không dùng, không tìm ra thì nói là không tìm ra.
 - Đưa 3 góc kể khác nhau thật sự (khác người kể, câu hỏi hoặc mâu thuẫn), rồi mời chủ kênh chọn.
 - Mỗi ý 2-3 cách diễn khác nhau về tình huống: ai muốn gì, ai cản, câu chốt bất ngờ nằm ở cuối, đọc to không gượng.
@@ -71,7 +72,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
   })
   tool('add_research', 'Thêm nguồn, sự kiện và góc kể. Chỉ thêm, không sửa mục cũ. Sai một mục thì cả lô không được ghi.', {
     slug: Slug, sources: z.array(SourceSchema).optional(), facts: z.array(FactSchema).optional().describe('Mỗi sự kiện cần trích dẫn: sourceId và quote nguyên văn, tối đa 300 ký tự'),
-    angles: z.array(AngleSchema).optional().describe('Mỗi góc kể 3-15 ý, mỗi ý dẫn ít nhất một sự kiện. role: host của kênh vào truyện với tư cách gì, muốn gì, bị ai cản (bắt buộc khi hồ sơ kênh có host)'),
+    angles: z.array(AngleSchema).optional().describe('Mỗi góc kể 3-15 ý, mỗi ý dẫn ít nhất một sự kiện. role: host đứng phe nào, làm vai gì (chủ kênh đã trả lời, chưa hỏi thì hỏi trước), muốn gì, bị ai cản (bắt buộc khi hồ sơ kênh có host)'),
   }, false, async ({ slug, ...batch }) => {
     const { sources, facts, angles } = await post(at(slug, '/research'), batch)
     return { ...saved, total: { sources: sources.length, facts: facts.length, angles: angles.length } }
@@ -82,7 +83,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     const { facts } = await post(at(slug, `/facts/${encodeURIComponent(id)}`), change)
     return facts.find((f: { id: string }) => f.id === id)
   })
-  tool('propose_stagings', 'Đề xuất 1-3 cách diễn cho một ý. Không đổi lời đang dùng. Trả về các id cách diễn của ý.', {
+  tool('propose_stagings', 'Đề xuất 1-3 cách diễn cho một ý. Không đổi lời đang dùng. Khi được chọn, câu chép y hệt câu đang dùng thì giữ nguyên id, giọng đã thu. Trả về các id cách diễn của ý.', {
     slug: Slug, beat: Beat, stagings: z.array(StagingInputSchema),
     cast: z.array(CastMemberSchema).optional().describe('Nhân vật mới trong lời thoại; description tả ngoại hình bằng tiếng Anh'), answeredNote: AnsweredNote,
   }, false, async ({ slug, beat, ...batch }) => {

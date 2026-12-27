@@ -168,7 +168,7 @@ Video dài dưới 10 phút thì trang nhắc là đang ngắn. Không có mức
 Nhãn **Đã cũ** nghĩa là lời hoặc sự kiện đã đổi sau khi bạn duyệt: xem lại rồi bấm *Duyệt lại*. Nút *Hồ sơ kênh* giữ giọng kể, kiểu hài và
 điều cần tránh; muốn đổi thể loại kênh thì sửa ở đó.
 
-**Nhân vật của tôi:** mỗi tập có một người đại diện bạn bước vào truyện, dù truyện gốc không có: vừa bị cuốn vào chuyện, vừa quay ra kể với khán giả. Mặc định là *Lính Quèn*, mang khuôn mặt của icon app, đội nón dấu, quàng khăn đỏ. Đổi tên, ngoại hình, tính cách hoặc tắt đi ở *Hồ sơ kênh*. Tập đã viết xong thì giữ nguyên; muốn có nhân vật này thì nhắn: *viết lại lời tập này cho Lính Quèn tham gia*. Trang nhắc khi một tập có quá nhiều lời kể.
+**Nhân vật của tôi:** một vai phụ đại diện bạn, thêm vào truyện cho vui dù truyện gốc không có. Mỗi tập AI hỏi bạn muốn đứng phe nào, làm vai gì (lính gác, dân làng, hay do thám cho phe địch). Mặc định là *Lính Quèn*, mang khuôn mặt của icon app, đội nón dấu, quàng khăn đỏ. Đổi tên, ngoại hình, tính cách hoặc tắt đi ở *Hồ sơ kênh*. Tập đã viết xong thì nhắn: *đưa Lính Quèn vào tập này*. AI gửi trước những chỗ định chen để bạn chọn; câu cũ giữ nguyên thì giọng đã thu vẫn dùng được. Trang nhắc khi một tập có quá nhiều lời kể.
 
 ## Để AI tự làm nguyên tập
 

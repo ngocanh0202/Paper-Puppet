@@ -61,7 +61,7 @@ export class ResearchService {
     const { sources = [], facts = [], angles = [] } = batch
     const { host } = await this.profiles.get((await this.episodes.get(slug)).channel)
     const idle = host && angles.find((a) => !a.role?.trim())
-    if (idle) throw new InvalidError(`Góc kể "${idle.id}" chưa nói ${host.name} đóng vai gì. Ghi vào role: vào truyện với tư cách gì, muốn gì, bị ai cản`)
+    if (idle) throw new InvalidError(`Góc kể "${idle.id}" chưa nói ${host.name} đóng vai gì. Hỏi chủ kênh muốn đứng phe nào, làm vai gì, rồi ghi vào role`)
     return mutate(this.store, this.path(slug), ResearchSchema, (r) => {
       r.sources.push(...sources)
       r.facts.push(...facts)

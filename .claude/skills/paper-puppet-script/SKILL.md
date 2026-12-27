@@ -9,26 +9,41 @@ Mọi thao tác đi qua `npx tsx src/cli/main.ts <lệnh>`, dưới đây viết
 
 Bạn chỉ **đề xuất**. Chọn góc kể, chọn cách diễn, sửa lời và duyệt là việc của chủ kênh trên trang. Chủ kênh bảo làm thay thì dùng công cụ MCP có `ownerSaid`, chép nguyên văn câu họ nói; chưa bảo thì dừng và mời họ. Lệnh `pup` không có việc này. Tập đang bật chế độ tự động thì theo `read_guide auto` (skill `paper-puppet-auto`): bạn tự chọn, tự duyệt.
 
-## Nhân vật của kênh: diễn, đừng thuật lại
-Trường `host` trong hồ sơ kênh là nhân vật đại diện chủ kênh. Họ **không có trong truyện gốc**, nhưng tập nào cũng bước vào truyện và kể lại từ bên trong. `host` là null thì bỏ qua mục này.
+## Nhân vật của kênh: vai phụ cho vui
+Trường `host` trong hồ sơ kênh là nhân vật đại diện chủ kênh. Họ **không có trong truyện gốc**; họ là gia vị thêm vào cho người xem thấy thú vị, còn nhân vật chính vẫn là người của truyện gốc. `host` là null thì bỏ qua mục này.
 
-- **Có việc phải làm.** Host không đứng bình luận. Trong mỗi tập họ có một chân nhỏ trong truyện (gác cổng, khiêng gạo, đưa thư), muốn một điều nhỏ và rất người (về ăn cơm, khỏi bị phạt), và chuyện lớn cứ cản họ.
-- **Hai kiểu nói.** `narration` (speaker `nguoi-dan-chuyen`) là host kể với khán giả: có host trong cảnh thì app cho chính họ mở miệng nói. `dialogue` với speaker là slug của host là nói với người trong truyện. Hai kiểu đan nhau: bị quát xong quay ra than một câu.
-- **Lời kể là của người trong cuộc.** "Tôi vác bao gạo thứ bảy mươi" chứ không phải "Dân làng góp gạo". Câu sự thật vẫn `invented: false` và đúng sự kiện; phần của host thì `invented: true`.
-- **Diễn được thì đừng kể.** Tin tức, mệnh lệnh, cãi cọ thì để nhân vật nói thẳng với nhau. Lời kể chỉ nối đoạn, nói sự kiện, hoặc than. `narrated` dưới 0,6 cho cả tập; mỗi ý có ít nhất một lần host nói chuyện với nhân vật khác.
-- **Không đổi lịch sử.** Host được sợ, đoán sai, đến muộn, làm hỏng việc vặt. Không được là lý do thắng thua, không giành công hay lời nói có thật của nhân vật thật, không làm người xem tưởng có người này trong sử.
-- **Biết lùi.** Lúc mất mát hay lúc hoành tráng thì host im hoặc vắng mặt.
-- Đùa về chính cái thân phận của host thì giữ một, hai trò chạy suốt tập rồi đảo ngược ở cuối.
+**✋ Hỏi chủ kênh trước: tập này host đứng phe nào, làm vai gì?** Đọc truyện xong thì gợi ý 2-3 vai hợp truyện, có cả phe địch, mỗi vai một dòng, rồi chờ trả lời. Hồ sơ kênh và tập trước không phải là câu trả lời cho tập này. Chủ kênh đã nói rồi thì làm đúng theo đó, khỏi hỏi lại. Chủ kênh không muốn có host trong tập thì `role` ghi "Không tham gia tập này".
 
-Cùng một sự kiện:
-- Thuật: "Dân làng góp gạo nuôi Gióng. Gióng ăn mãi không no."
-- Diễn: Host: "Bẩm, nồi thứ chín mươi ạ." Gióng: "Khai vị xong rồi hả chú?" Host quay ra khán giả: "Tôi đi lính để tránh việc bếp núc."
+- **Một tuyến nhỏ, có đầu có đuôi.** Vài lần xuất hiện nối thành một chuyện riêng: nhận việc → thấy điều lạ → bị cản hoặc không ai tin → hậu quả buồn cười. Mỗi lần xuất hiện phải làm một việc hoặc nói chuyện với ai đó. Ý nào không cần host thì để yên.
+- **Chế thoải mái, giữ tinh thần.** Phần của host và người quanh họ (tướng địch khinh địch, lính cãi nhau) bịa tự do, `invented: true`. Giữ nguyên điều truyện gốc muốn nói: ai thắng, vì sao thắng, công của ai, và sự kính trọng với người anh hùng. Host không phải lý do thắng thua.
+- **Phe địch thì cười phe địch.** Host gian một chút, hèn một chút, và thua vì phe mình chủ quan. Không biến người xâm lược thành người đúng.
+- **Hai kiểu nói.** `dialogue` với speaker là slug của host là nói với người trong truyện. `narration` (speaker `nguoi-dan-chuyen`) là kể với khán giả: có host trong cảnh thì app cho chính họ mở miệng nói, nên cảnh có host thì viết lời kể theo mắt của vai họ đang đóng; cảnh không có host thì là giọng ngoài hình, kể bình thường.
+- **Diễn được thì đừng kể.** Tin tức, mệnh lệnh, cãi cọ thì để nhân vật nói thẳng với nhau. Lời kể chỉ nối đoạn, nói sự kiện, hoặc than. `narrated` dưới 0,6 cho cả tập.
+- **Biết lùi.** Lúc mất mát hay lúc hoành tráng của nhân vật chính thì host im hoặc vắng mặt.
+- Host dùng chung một hình ở mọi tập. Vẻ gian, vẻ sợ làm bằng biểu cảm (`nghi-ngo`, `venh-vao`, `so`) và cách đứng, cách chạy.
+
+**Ví dụ, truyện Thánh Gióng.** Chủ kênh trả lời: "phe địch, lính đi do thám cho tướng".
+1. Tướng giặc sai Lính Quèn vào làng dò la. Host mặt `nghi-ngo`, giả làm người mua gạo.
+2. Host thấy cậu bé ba tuổi ăn hết nồi này tới nồi khác. Host: "Bác ơi, nhà mình nuôi mấy người?" Bà mẹ: "Một."
+3. Host chạy về cấp báo. Host: "Bẩm, bên đó có đứa bé ăn hết gạo cả làng!" Tướng: "Tốt. Khỏi đánh, chờ nó ăn cho hết lương." Host quay ra khán giả: "Tôi thấy tính kiểu này sai sai."
+4. Gióng ra trận, thắng đúng như truyện gốc. Host chỉ là một chấm nhỏ đang chạy ở góc xa.
+
+### Đưa host vào tập đã viết xong
+Tập đã có lời mà chủ kênh muốn thêm host. Giữ gần hết lời cũ, chỉ chen thêm.
+
+1. Đọc cả tập một mạch (`pup ep read <tập>`, MCP: `read_episode`), rồi hỏi phe và vai như trên. ✋ Chờ trả lời.
+2. Chọn 3-5 chỗ chen cho tuyến của host. Chỗ tốt: trước một chuyện lạ để có người ngạc nhiên thay khán giả, đoạn lời kể dài có thể đổi thành đối thoại, và ngay sau câu chốt lớn để có người phản ứng. Đừng chen vào giữa câu mở và câu chốt của cùng một trò đùa.
+3. Gửi góp ý cả tập (`pup ep review`, MCP: `propose_story_review`): `summary` ghi phe, vai chủ kênh đã chọn và tuyến của host trong 2-3 câu; mỗi chỗ chen là một điểm `kind: "other"` có `beatId`, `lineIds` là câu đứng ngay trước chỗ chen, `suggestion` viết sẵn các câu định thêm. ✋ Mời chủ kênh chọn Sửa hoặc Bỏ qua.
+4. Mỗi ý có điểm được chọn Sửa: gửi **một** cách diễn gồm mọi câu của ý, câu cũ chép y nguyên từng chữ và đúng thứ tự, câu mới xen vào. Câu chép y nguyên thì giữ được giọng đã thu và cảnh; đổi một dấu phẩy là phải thu lại. Muốn bỏ hay đổi câu cũ thì đã phải nói rõ trong `suggestion`.
+5. ✋ Mời chủ kênh chọn cách diễn đó và duyệt lời. Lời của ý đã sửa tay thì app hỏi thêm một câu xác nhận: nói trước với họ là bản mới đã chứa đủ các câu họ sửa.
+6. Ý đã có cảnh: lấy cảnh đang dùng, giữ nguyên các cảnh cũ, thêm cảnh cho câu mới, gửi lại đủ cả ý (mục 3). Cảnh cũ nằm vắt qua chỗ chen thì tách làm đôi.
+7. Báo xong từng góp ý (`pup ep done`, MCP: `finish_story_point`), rồi nói với chủ kênh còn những câu mới nào cần đọc giọng.
 
 ## 1. Tư liệu và góc kể
 1. `pup ep profile`: đọc giọng kể, kiểu hài, điều cần tránh và luật tư liệu. Mọi thứ viết ra phải theo hồ sơ này.
 2. `pup ep new --name "<tên>" --topic "<chủ đề>"`, hoặc `pup ep list` nếu tập đã có.
 3. Tìm nguồn và **mở ra đọc**. `quote` chép nguyên văn từ trang đã mở, tối đa 300 ký tự. Trang không mở được thì không dùng làm nguồn. Tìm không ra thì nói với chủ kênh là không tìm ra; không ghi theo trí nhớ. Chỗ các nguồn nói khác nhau thì `disputed: true`.
-4. Đưa 3 góc kể khác nhau thật sự: khác người kể, khác câu hỏi, hoặc khác mâu thuẫn. Đổi tên cho cùng một cách kể thì không tính. Mỗi góc có 3-15 ý, mỗi ý dẫn ít nhất một sự kiện. `role` nói host vào truyện với tư cách gì, muốn gì, bị ai cản; ba góc thì ba vai khác nhau.
+4. Đưa 3 góc kể khác nhau thật sự: khác người kể, khác câu hỏi, hoặc khác mâu thuẫn. Đổi tên cho cùng một cách kể thì không tính. Mỗi góc có 3-15 ý, mỗi ý dẫn ít nhất một sự kiện. Kênh có `host` thì ✋ hỏi phe và vai trước khi viết góc kể. `role` nói host đứng phe nào, làm vai gì, muốn gì, bị ai cản; phe và vai là điều chủ kênh đã trả lời, ba góc cùng dùng vai đó.
 5. Ghi ra file JSON rồi `pup ep research <tập> --file <file>`. `id` tự đặt, chữ thường không dấu. Gửi nhiều lần được, mỗi lần chỉ thêm mục mới.
 6. ✋ Dừng. Mời chủ kênh chọn góc kể trên trang.
 
@@ -78,7 +93,7 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
 
 ## 3. Cảnh
 1. Chỉ chia cảnh cho ý có `approved: true`.
-2. Mỗi ý 1-12 cảnh, mỗi cảnh tối đa 4 nhân vật. Host có mặt ở quá nửa số cảnh (`hostScenes`), thường đứng bên lề, đang dở tay làm việc của mình. `lineIds` lấy từ `beats[].lines[].id`: đủ mọi câu, không lặp, đúng thứ tự.
+2. Mỗi ý thường 1-12 cảnh, chen thêm vào ý đã có cảnh thì tới 20; mỗi cảnh tối đa 4 nhân vật. Host chỉ có mặt ở cảnh thuộc tuyến của họ, hoặc đứng bên lề đang dở tay làm việc của mình. `lineIds` lấy từ `beats[].lines[].id`: đủ mọi câu, không lặp, đúng thứ tự.
 3. Biểu cảm: `tinh-bo`, `venh-vao`, `so`, `tuc`, `vui`, `buon`, `ngac-nhien`, `nghi-ngo`. `position`: `left`, `center`, `right`. Nhân vật là hình giấy cắt: trượt, nhún, rung, nghiêng người, xoay, phóng to. Tay cử động được: người đang nói tự khua tay, muốn động tác riêng thì đặt `gesture` là id ở `list_gestures`, mỗi người một cử chỉ một cảnh, `khong` là đứng yên tay. Người đi ngang được bằng `go` (`left`, `center`, `right`, `out-left`, `out-right`) và `goAt` là câu bắt đầu đi, nhưng chân chưa bước. `enter` (`left`, `right`) là vào từ ngoài khung, `run: true` là chạy. Lính chạy vào báo tin rồi chạy ra: `{"position": "left", "enter": "left", "look": "lung", "go": "out-left", "goAt": "<câu của người nghe, ngay sau lời báo tin>", "run": true}`. Người không gập lưng, nhân vật ComfyUI không cử động tay: đừng viết động tác cần những thứ đó. Người trong cảnh tự quay mặt vào nhau, host nhìn khán giả khi cảnh có lời kể của họ, còn chỉ có đối thoại thì quay sang người kia. Muốn khác thì thêm `look`: `trai`, `thang`, `phai` (theo người xem), `lung` (quay lưng về phía khán giả) và `turn` là kiểu quay, xem `list_turns`.
    **Cảnh nào cũng ghi `shot`:** `size` là `toan` (thấy hết nền), `trung` (đối thoại), `can` (cận mặt); `move` là `yen`, `day-vao`, `lui-ra`, `lia-trai`, `lia-phai`, `theo`, bỏ trống là đứng yên; `who` là người camera nhìn vào. Ai di chuyển trong cảnh thì phải có `go`: chữ trong `action` và `motion` chỉ để người đọc, máy không làm theo. Cách chọn ở skill `paper-puppet-director`.
 4. Dùng lại nền và đạo cụ giữa các cảnh, viết y hệt nhau, để ít phải vẽ.
