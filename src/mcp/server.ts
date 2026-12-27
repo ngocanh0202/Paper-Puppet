@@ -130,7 +130,7 @@ export function createMcpServer(baseUrl: string): McpServer {
   tool('create_library_item', 'Thêm một nền hoặc đạo cụ vào kho, theo style đã khóa. name phải đúng chữ trong storyboard (xem get_drawing_needs).', {
     kind: Kind, name: Id, description: Id.describe('Tả cảnh hoặc đồ vật bằng tiếng Anh, không tả người'),
   }, false, ({ kind, ...item }) => post(`/api/library/${kind}`, item))
-  tool('set_size', 'Đặt chiều cao của nhân vật hoặc đạo cụ so với một người lớn (người lớn là 1, trẻ 3 tuổi 0.55, gà 0.25, ngựa 1.1). null là để app tự đoán. Đặt xong thì build_timeline để video đổi theo. Chủ kênh đã tự đặt thì chỉ đổi khi họ bảo, kèm ownerSaid.', {
+  tool('set_size', 'Đặt chiều cao của nhân vật hoặc đạo cụ so với một người lớn (người lớn là 1, người lùn 0.7, trẻ 3 tuổi 0.55, gà 0.25, ngựa 1.1). null là để app tự đoán. Đặt xong thì build_timeline để video đổi theo. Chủ kênh đã tự đặt thì chỉ đổi khi họ bảo, kèm ownerSaid.', {
     kind: z.enum(['character', 'prop']), slug: Id, size: z.number().min(SIZE_LIMIT.min).max(SIZE_LIMIT.max).nullable(), ownerSaid: OwnerSaid.optional(),
   }, false, async ({ kind, slug, size, ownerSaid }) => {
     const path = kind === 'character' ? at('characters', slug) : `/api/library/prop/${encodeURIComponent(slug)}`

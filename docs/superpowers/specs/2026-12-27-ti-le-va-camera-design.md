@@ -30,7 +30,7 @@ Chọn cách cuối. Đây là lựa chọn của người viết, chủ kênh d
 
 ## 1. Cỡ thật
 - Nhân vật và đạo cụ có thêm `size`: cao bằng bao nhiêu lần **một người lớn**. Người lớn là 1, trẻ 3 tuổi 0,55, gà 0,25, ngựa 1,1. Nhận từ 0,03 tới 4.
-- Chưa ai đặt thì app đoán. Người: mô tả có chữ trẻ em, hoặc dáng `tre-em`, là 0,55; còn lại là 1. Đạo cụ: theo bảng cỡ của các món trong bộ khung giấy; không nhận ra thì 0,44, tức cỡ hiện nay so với người.
+- Chưa ai đặt thì app đoán. Người: mô tả có chữ trẻ em, hoặc dáng `tre-em`, là 0,55; mô tả nói là lùn (`lùn`, `short-statured`, `dwarf`) là 0,7; còn lại là 1. Đạo cụ: theo bảng cỡ của các món trong bộ khung giấy; không nhận ra thì 0,44, tức cỡ hiện nay so với người.
 - Chỉnh ở tab Nhân vật và tab Kho, bằng thanh kéo cạnh bóng một người lớn để so. AI đặt được khi chủ kênh chưa đặt; chủ kênh đặt rồi thì AI chỉ đổi khi được bảo.
 - Đổi cỡ thì các tập có dùng hình đó hiện "đã cũ". Bấm dựng lại mới đổi.
 - Khung dọc đang co từng hình cho vừa bề ngang, làm mất tỉ lệ. Sửa thành co cả nhóm theo cùng một hệ số.

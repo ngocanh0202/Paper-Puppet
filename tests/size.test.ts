@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { ConflictError } from '../src/server/store.ts'
 import { THINGS } from '../src/shared/paper/things.ts'
 import { sizeOfCharacter, sizeOfProp } from '../src/shared/size.ts'
+import { DEFAULT_PROFILE } from '../src/server/profile.ts'
 import { startKit, CHANNEL, type Kit } from './kit.ts'
 
 const person = (description: string, extra = {}) => sizeOfCharacter({ description, options: [], ...extra })
@@ -11,6 +12,9 @@ test('người: trẻ em 0,55, còn lại 1; hình đã lắp thì theo dáng ng
   expect(person('cậu bé chăn trâu')).toBe(0.55)
   expect(person('an elderly Vietnamese village woman')).toBe(1)
   const option = { id: 'a', recipe: { build: 'luc-si' } } as never
+  // Người lùn thấp hơn hẳn người lớn khác, vẫn cao hơn trẻ con; tóc ngắn thì không phải người lùn.
+  for (const short of ['a short-statured soldier', 'ông lính lùn tịt', DEFAULT_PROFILE.host!.description]) expect([person(short), person(short, { options: [{ id: 'a', recipe: { build: 'lun' } } as never], baseId: 'a' })]).toEqual([0.7, 0.7])
+  expect(person('a general with short hair')).toBe(1)
   expect(person('a boy grown into a giant', { options: [option], baseId: 'a' })).toBe(1)
   expect(person('a boy', { size: 1.4 })).toBe(1.4)
 })

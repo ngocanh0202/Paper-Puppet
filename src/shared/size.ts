@@ -9,6 +9,9 @@ import type { Character, ImageAsset, LibraryItem } from './schema.ts'
 export const SIZE_LIMIT = { min: 0.03, max: 4 }
 const ADULT = 1
 const KID = 0.55
+/** Người lớn mà mô tả nói rõ là lùn. Không nhận chữ "short" đứng riêng, vì tóc ngắn, áo ngắn cũng là short. */
+const SMALL = 0.7
+const SMALL_WORDS = 'short-statured|dwarf|lùn'
 /** Không nhận ra là gì thì cao gần nửa người. */
 const UNKNOWN = 0.44
 
@@ -27,7 +30,7 @@ const paperOf = (options: ImageAsset[], pick: (o: ImageAsset) => boolean) => opt
 export function sizeOfCharacter({ size, description, options, baseId }: Pick<Character, 'size' | 'description' | 'options' | 'baseId'>): number {
   if (size !== undefined) return size
   const recipe = paperOf(options, (o) => o.id === baseId) as PersonRecipe | undefined
-  return (recipe ? recipe.build === 'tre-em' : hasWord(description, CHILD)) ? KID : ADULT
+  return (recipe ? recipe.build === 'tre-em' : hasWord(description, CHILD)) ? KID : hasWord(description, SMALL_WORDS) ? SMALL : ADULT
 }
 
 /** Chưa có trong kho thì đoán theo tên. */

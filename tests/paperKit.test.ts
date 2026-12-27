@@ -212,7 +212,7 @@ test('hình tự vẽ: viền giấy dày như nhau dù khung to hay nhỏ, nét
 
 test('khuôn mặt icon: đủ biểu cảm khác nhau, miệng cắt nằm trong khung mặt, thân giống từng điểm ảnh, quay được', async () => {
   const q = suggestPerson(DEFAULT_PROFILE.host!.description)
-  expect(q).toMatchObject({ head: 'cat-ngang', nose: 'bo-trong', ears: 'bo-trong', beard: 'khong', hair: 'troc', hat: 'non-dau', outfit: 'ao-rach', over: 'khan-quang', back: 'gui', holdRight: 'giao', mark: 'bang-ma', shoes: 'dep' })
+  expect(q).toMatchObject({ build: 'lun', head: 'cat-ngang', nose: 'bo-trong', ears: 'bo-trong', beard: 'khong', hair: 'troc', hat: 'non-dau', outfit: 'ao-rach', over: 'khan-quang', back: 'gui', holdRight: 'giao', mark: 'bang-ma', shoes: 'dep' })
   const faces = Object.keys(MOODS).flatMap((mood) => (['closed', 'open'] as const).map((mouth) => personLayers(q).face(mood, mouth)))
   expect(new Set(faces).size).toBe(faces.length)
   for (const turn of [undefined, { angle: 30 }]) {
