@@ -3,7 +3,7 @@ import { drawPast, drawSign, yearPages } from './drawPast.ts'
 import { NARRATOR } from './episode.ts'
 import { FX, SIGN_TEXT, isFx, isPast, isPlaced, isTransition, type FxName } from './fx.ts'
 import { WHOLE, backdropWidth, cameraAt, pathAt, toScreen, toWorld, type View } from './camera.ts'
-import { PLACEHOLDER, SAFE, aspect, imageKey, isFlipped, isShown, isTall, layerOf, puppetKey, sheetKeys, standOf, type Images, type Sizes } from './layout.ts'
+import { PLACEHOLDER, SAFE, aspect, facingAt, imageKey, isFlipped, isShown, isTall, layerOf, puppetKey, sheetKeys, standOf, type Images, type Sizes } from './layout.ts'
 import type { Context2D, Layers, Sprite } from './sprite.ts'
 import type { Gesture } from './paper/gesture.ts'
 import { armsAt, drawPuppet as drawRig, type Puppet } from './puppet.ts'
@@ -339,16 +339,18 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
 }
 
 const PUPPET_PAGE = 40
-function drawPuppet(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number): void {
+function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number): void {
   const { width, height, images, draft, names } = input
-  const { scale, alpha, spin, ...push } = effectAt(clip.effects, t, clip.duration)
+  const { scale, alpha, spin: flick, ...push } = effectAt(whole.effects, t, whole.duration)
+  const { spin: turning, ...facing } = facingAt(whole, t)
+  const [clip, spin] = [whole.faces ? { ...whole, ...facing } : whole, flick * turning]
   const walk = moved(clip, sceneT, input)
   const [dx, dy, rotate] = [push.dx + walk.dx, push.dy + walk.dy, push.rotate + walk.rotate]
   if (alpha <= 0) return
   const open = clip.track === 'actor' && isSpeaking(clip, scene, input.mouths, sceneT)
   const sprite = images.get(imageKey(clip, open ? 'open' : 'closed')!)
   if (!sprite && !draft) throw missing(clip, names)
-  const place = placeOf(clip, scene, input)
+  const place = placeOf(whole, scene, input)
   const h = place.scale * scale * height
   const stand = (on: Context2D) => {
     on.save()

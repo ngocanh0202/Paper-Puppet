@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { FX, isFx, isTransition, lastsScene } from './fx.ts'
 import { EFFECT_NAMES } from './motion.ts'
 import { ShotSchema } from './shot.ts'
+import { DEFAULT_TURN } from './paper/turn.ts'
 import { GESTURES, STILL, TALK, type Gesture, type GestureUse } from './paper/gesture.ts'
 
 export const FPS = 30
@@ -33,6 +34,9 @@ export const FRONT = 'thang'
 /** Đi ngang tới `x`. `start` tính từ đầu khối, âm là đã đi từ trước; `duration` 0 là đi tới hết khối. */
 export const PathSchema = z.object({ x: z.number().min(-1).max(2), start: z.number().min(-3600), duration: z.number().min(0) })
 export type Path = z.infer<typeof PathSchema>
+/** Từ giây `start` của khối thì đổi sang hướng này, giữ tới lần đổi sau. */
+export const FacingSchema = z.object({ start: z.number().min(-3600), turn: z.string(), face: z.enum(['trai', 'phai']).optional() })
+export type Facing = z.infer<typeof FacingSchema>
 /** Khung nhìn: tâm và độ phóng (`scale` 1 là thấy hết nền). */
 export const LensSchema = z.object({ x: z.number().min(-1).max(2), y: z.number().min(0).max(1), scale: z.number().min(1).max(6) })
 
@@ -63,6 +67,10 @@ export const ClipFieldsSchema = z.strictObject({
   to: LensSchema.optional(),
   /** Người đi ngang trong cảnh. */
   path: PathSchema.optional(),
+  /** Người từ `x` đi tới chỗ đứng của mình, xong trước khi đi tiếp theo `path`. */
+  from: PathSchema.optional(),
+  /** Những lần đổi hướng giữa khối, theo thứ tự giờ. Trước lần đầu tiên thì theo `turn` và `face`. */
+  faces: z.array(FacingSchema).max(20).optional(),
   /** Cỡ chữ so với mặc định. */
   size: z.number().min(0.3).max(3).optional(),
   volume: z.number().min(0).max(2).optional(),
@@ -89,7 +97,9 @@ export const ClipSchema = z.object({
   /** Cử chỉ mà cảnh chọn cho người này; `khong` là đứng yên tay. */
   acting: z.object({ id: z.string(), loop: z.boolean() }).optional(),
   /** Cảnh bảo người này đi tới `x`: từ câu nào (không có là đầu cảnh); `run` là chạy tới hết cảnh. */
-  going: z.object({ x: z.number(), lineId: z.string().optional(), run: z.boolean() }).optional(),
+  going: z.object({ x: z.number(), lineId: z.string().optional(), run: z.boolean(), fast: z.boolean().optional(), turns: z.boolean().optional() }).optional(),
+  /** Cảnh bảo người này vào từ ngoài khung, ở `x`. */
+  entering: z.object({ x: z.number(), fast: z.boolean().optional() }).optional(),
   /** Khối tiếng hoặc hiệu ứng do cảnh đặt: đi theo câu nào (không có là đầu cảnh), và tự nó dài bao nhiêu giây. */
   anchor: z.object({ lineId: z.string().optional(), at: z.enum(['start', 'end']), seconds: z.number() }).optional(),
 })
@@ -179,12 +189,26 @@ function gesturesFor({ acting, start }: Clip, spoken: Clip[]): GestureUse[] {
 
 /** Đi bộ bấy nhiêu bề ngang mỗi giây. */
 const WALK = 0.3
-function pathFor({ going, start, duration, place }: Clip, voices: Clip[]): Path | undefined {
+const RUN = 0.75
+/** Đi hoặc chạy một quãng hết bao lâu. */
+const strideOf = (distance: number, fast?: boolean) => Math.max(fast ? 0.4 : 0.6, Math.abs(distance) / (fast ? RUN : WALK))
+const comeIn = ({ x, fast }: NonNullable<Clip['entering']>, { place, duration }: Clip): Path =>
+  ({ x, start: 0, duration: Math.max(FRAME, Math.min(duration * 0.6, strideOf((place?.x ?? 0.5) - x, fast))) })
+/** Vào thì nhìn theo hướng đi, tới nơi thì quay về dáng đứng của cảnh, lúc đi tiếp thì quay theo hướng đi. */
+function facesFor({ from, path, going, turn, face, place }: Clip): Facing[] {
+  const x = place?.x ?? 0.5
+  const toward = (start: number, goal: number, here: number): Facing => ({ start, turn: DEFAULT_TURN, face: goal > here ? 'phai' : 'trai' })
+  return [
+    ...(from ? [toward(from.start, x, from.x), { start: from.start + from.duration, turn: turn ?? FRONT, ...(face && { face }) }] : []),
+    ...(path && going?.turns ? [toward(path.start, path.x, x)] : []),
+  ]
+}
+function pathFor({ going, start, duration, place, from }: Clip, voices: Clip[]): Path | undefined {
   if (!going) return undefined
   const spoken = voices.filter((v) => v.ref === going.lineId)
-  const begin = spoken.length ? Math.min(Math.max(0, Math.min(...spoken.map((v) => v.start)) - start), Math.max(0, duration - 0.5)) : 0
+  const begin = Math.max(from ? from.start + from.duration : 0, spoken.length ? Math.min(Math.max(0, Math.min(...spoken.map((v) => v.start)) - start), Math.max(0, duration - 0.5)) : 0)
   if (going.run) return { x: going.x, start: begin, duration: 0 }
-  return { x: going.x, start: begin, duration: Math.max(FRAME, Math.min(duration - begin, Math.max(0.6, Math.abs(going.x - (place?.x ?? 0.5)) / WALK))) }
+  return { x: going.x, start: begin, duration: Math.max(FRAME, Math.min(duration - begin, strideOf(going.x - (place?.x ?? 0.5), going.fast))) }
 }
 
 /** Xếp lại những gì đi theo nhau: câu nối câu, chữ theo giọng, người đang nói thì nhún, hình phủ hết cảnh. Trường đã chỉnh tay giữ nguyên. */
@@ -232,7 +256,9 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
           ...voices.filter((v) => v.speaker === clip.ref).map((v): Effect => ({ name: 'bob', start: Math.max(0, v.start - clip.start), duration: v.duration })),
         ]
       }
+      if (clip.entering && isFree(clip, 'from')) clip.from = comeIn(clip.entering, clip)
       if (clip.going && isFree(clip, 'path')) clip.path = pathFor(clip, voices)
+      if ((clip.entering || clip.going?.turns) && isFree(clip, 'faces')) clip.faces = facesFor(clip)
       if (clip.track === 'actor' && isFree(clip, 'gestures')) {
         const gestures = gesturesFor(clip, voices.filter((v) => v.speaker === clip.ref))
         if (gestures.length) clip.gestures = gestures
@@ -325,8 +351,11 @@ function shortScene(scene: TimelineScene, wanted: Set<string>): TimelineScene | 
       const duration = at(clip.start + g.start + g.duration) - start - from
       return duration > 0 ? [{ ...g, start: from, duration }] : []
     })
-    const path = clip.path && cutPath(clip.path, (t) => at(clip.start + t) - start)
-    return [{ ...clip, start, duration: stop - start, effects, ...(gestures && { gestures }), ...(path && { path }) }]
+    const shift = (t: number) => at(clip.start + t) - start
+    const path = clip.path && cutPath(clip.path, shift)
+    const from = clip.from && cutPath(clip.from, shift)
+    const faces = clip.faces?.map((f) => ({ ...f, start: shift(f.start) }))
+    return [{ ...clip, start, duration: stop - start, effects, ...(gestures && { gestures }), ...(path && { path }), ...(from && { from }), ...(faces && { faces }) }]
   })
   return { ...scene, clips }
 }

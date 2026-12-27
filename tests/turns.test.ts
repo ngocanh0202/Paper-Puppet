@@ -41,7 +41,7 @@ test('kiểu quay tự tạo: chờ duyệt, duyệt rồi mới chọn được
   const { turn, image } = await kit.turns.add({ name: 'Liếc sang', angle: 22, move: { mat: [12, 0], tai: [0, 0] } })
   expect(turn).toMatchObject({ id: 'turn-liec-sang', status: 'pending', angle: 22, move: { mat: [12, 0] } })
   expect((await sharp(Buffer.from(image, 'base64')).metadata()).width).toBeGreaterThan(300)
-  expect(Object.keys(await kit.turns.usable())).toEqual(['hoi-quay', 'chech', 'quay-han'])
+  expect(Object.keys(await kit.turns.usable())).toEqual(['hoi-quay', 'chech', 'quay-han', 'quay-lung'])
   const { rev } = await kit.turns.view()
   await kit.turns.review(turn.id, 'approved', rev)
   await expect(kit.turns.review(turn.id, 'rejected', rev)).rejects.toThrow(/thay đổi/)

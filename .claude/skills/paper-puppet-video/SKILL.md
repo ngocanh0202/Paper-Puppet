@@ -31,6 +31,8 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 | lắc lư, say, đu đưa | `tilt` |
 | nghiêng người, ghé tai, ngó sang, né | `lean-left`, `lean-right` (theo người xem), `duration` 1-2 là ngả ra rồi đứng lại, 0 là giữ tới hết khối |
 | quay sang, ngoảnh lại, quay phắt | `spin`, `duration` 0.2-0.4, `start` đúng chữ gây giật mình; từ đó người ấy nhìn phía ngược lại tới hết khối. Chỉ đổi hướng cả khối thì đặt `turn` (id ở `list_turns`, `thang` là nhìn thẳng) và `face` (`trai`, `phai`) |
+| quay lưng, quay lại, đổi hướng nhiều lần | cả khối thì `turn: "quay-lung"`. Giữa chừng thì `faces`: `[{start, turn, face}]`, mỗi dòng là từ giây nào nhìn sang đâu; gửi lên là thay cả danh sách |
+| chạy vào từ ngoài khung | `from` của khối nhân vật: `{x, start: 0, duration}`; `x` -0.25 là ngoài bên trái, 1.25 là ngoài bên phải. Tốt nhất là ghi `enter`, `run` từ lúc chia cảnh, app tự tính cả lúc quay người |
 | vẫy, chỉ tay, chém, vuốt râu, vỗ trán... | thêm vào `gestures` của khối nhân vật: `{id, start, duration}`, id ở `list_gestures`, `start` đúng chữ cần nhấn, `duration` 0 là theo độ dài vốn có. Giữ lại các cử chỉ `noi` đang có, vì gửi lên là thay cả danh sách |
 | zoom vào, lùi ra, lia, cận cảnh | sửa `shot` của khối `camera`: `{size, move}`, `who` là người được nhìn. Tốt nhất là ghi từ lúc chia cảnh |
 | đổi cỡ cảnh giữa chừng | thêm khối `{track: "camera", set: {start, duration, shot, who}}`; khối bắt đầu sau thì thắng |

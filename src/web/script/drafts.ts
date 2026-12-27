@@ -158,7 +158,7 @@ export function tidy(scene: Scene): Scene {
 /** Thêm một cảnh trống lời ở cuối, giống cảnh trước nhưng không chép tiếng động, hiệu ứng, camera và đường đi. */
 export function newScene(scenes: Scene[], id: string): Scene[] {
   const { sounds, fx, shot, ...last } = scenes.at(-1)!
-  return [...scenes, { ...last, id, lineIds: [], actors: last.actors.map(({ go, goAt, ...a }) => a) }]
+  return [...scenes, { ...last, id, lineIds: [], actors: last.actors.map(({ go, goAt, enter, run, ...a }) => a) }]
 }
 
 /** Bỏ một cảnh; câu của nó, kèm tiếng và hiệu ứng gắn vào câu, sang cảnh ngay trước, hoặc ngay sau nếu nó đứng đầu. */

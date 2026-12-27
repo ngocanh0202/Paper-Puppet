@@ -106,13 +106,13 @@ export const MAX_NARRATED = 0.6
 /** Nhân vật của kênh nên có mặt ở ít nhất chừng này cảnh. */
 export const MIN_HOST_SCENES = 0.5
 
-export const LOOKS = ['trai', 'thang', 'phai'] as const
+export const LOOKS = ['trai', 'thang', 'phai', 'lung'] as const
 export const SceneActorSchema = z.object({
   character: z.string(),
   expression: z.string(),
   position: z.enum(['left', 'center', 'right']),
   action: z.string().optional(),
-  /** Nhìn sang đâu, tính theo người xem. Không có thì người trong cảnh nhìn vào nhau, đứng một mình thì nhìn thẳng. */
+  /** Nhìn sang đâu, tính theo người xem. Không có thì người trong cảnh nhìn vào nhau, đứng một mình thì nhìn thẳng. `lung` là quay lưng về phía khán giả. */
   look: z.enum(LOOKS).optional(),
   /** Kiểu quay mặt khi nhìn sang bên. */
   turn: z.string().optional(),
@@ -121,6 +121,10 @@ export const SceneActorSchema = z.object({
   /** Đi tới đâu trong cảnh, và bắt đầu từ câu nào; không có câu là từ đầu cảnh. */
   go: GoSchema.optional(),
   goAt: z.string().optional(),
+  /** Vào cảnh từ ngoài khung, bên nào; bỏ trống là trượt vào như thường. */
+  enter: z.enum(['left', 'right']).optional(),
+  /** Vào và ra bằng cách chạy thay vì đi. */
+  run: z.boolean().optional(),
 })
 export type SceneActor = z.infer<typeof SceneActorSchema>
 /** Tiếng động của cảnh. Không có `lineId` là đầu cảnh; `at: 'end'` là ngay khi đọc xong câu. */

@@ -1,4 +1,5 @@
 import { cleanArt } from './art.ts'
+import { behindLayers } from './behind.ts'
 import { BACKS, BUILDS, LOWERS, OVERS, POSES, SHOES, armPieces, armRig, drawArm, neck } from './body.ts'
 import { FACE_AREA, drawBrows, drawEyes, drawMouth } from './face.ts'
 import { CX, EARS, NOSES } from './head.ts'
@@ -105,7 +106,7 @@ export function turnedLayers(recipe: PersonRecipe, { angle, move = {} }: Turn): 
   }
 }
 
-export const layersFor = (recipe: PersonRecipe, turn?: Turn) => (turn ? turnedLayers(recipe, turn) : personLayers(recipe))
+export const layersFor = (recipe: PersonRecipe, turn?: Turn) => (turn?.behind ? behindLayers(recipe) : turn ? turnedLayers(recipe, turn) : personLayers(recipe))
 export function turnedSvg(recipe: PersonRecipe, turn: Turn | undefined, width: number, height: number, mood = 'tinh-bo', mouth: 'closed' | 'open' = 'closed', grain?: number, crop?: View): string {
   const v = layersFor(recipe, turn)
   return svg(crop ?? v.view, width, height, v.under + v.face(mood, mouth) + v.over + v.brows(mood), grain)

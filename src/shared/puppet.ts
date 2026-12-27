@@ -7,7 +7,7 @@ const ArmRigSchema: z.ZodType<ArmRig> = z.object({
   x: z.number(), y: z.number(), upper: z.number(), fore: z.number(),
   rest: z.object({ shoulder: z.number(), elbow: z.number(), hand: z.enum(Object.keys(HANDS) as [Hand, ...Hand[]]), item: z.number(), behind: z.boolean(), holds: z.boolean(), loose: z.boolean() }),
 })
-const BodySchema: z.ZodType<RigBody> = z.object({ cx: z.number(), chin: z.number(), head: z.number(), turned: z.boolean(), arms: z.tuple([ArmRigSchema, ArmRigSchema]) })
+const BodySchema: z.ZodType<RigBody> = z.object({ cx: z.number(), chin: z.number(), head: z.number(), turned: z.boolean(), behind: z.boolean().optional(), arms: z.tuple([ArmRigSchema, ArmRigSchema]) })
 /**
  * Bộ rối của một biểu cảm: mọi mảnh nằm chung một tờ. `pieces` ghi chỗ trên tờ (x, y, rộng, cao, tính bằng điểm ảnh)
  * rồi tới chỗ góc trái trên của mảnh trong hình, tính từ gốc của mảnh. `scale` là số điểm ảnh cho một đơn vị vẽ.

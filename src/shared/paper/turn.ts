@@ -6,7 +6,7 @@ export const TURN_PARTS = { mat: 'Mắt, lông mày', mui: 'Mũi', mieng: 'Miệ
 export type TurnPart = keyof typeof TURN_PARTS
 type Shift = [x: number, y: number]
 /** Quay chếch sang phải. `move` tính theo cỡ đầu rộng khoảng 350. */
-export interface Turn { angle: number; move?: Partial<Record<TurnPart, Shift>> }
+export interface Turn { angle: number; /** Quay hẳn lưng lại; `angle` khi đó là 180. */ behind?: true; move?: Partial<Record<TurnPart, Shift>> }
 
 export const ANGLE = { min: 10, max: 45 }
 export const MAX_MOVE = 60
@@ -26,7 +26,10 @@ export const TURNS: Record<string, { name: string; turn: Turn }> = {
   'hoi-quay': { name: 'Hơi quay', turn: { angle: 16 } },
   chech: { name: 'Quay chếch', turn: { angle: 30 } },
   'quay-han': { name: 'Quay nhiều', turn: { angle: 42 } },
+  'quay-lung': { name: 'Quay lưng', turn: { angle: 180, behind: true } },
 }
+/** Kiểu quay lưng về phía khán giả. */
+export const BEHIND = 'quay-lung'
 export const DEFAULT_TURN = 'chech'
 
 /** Kiểm tra kiểu quay do người hoặc AI đưa vào; bỏ những chỗ dời bằng không. */

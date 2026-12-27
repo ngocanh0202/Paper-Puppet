@@ -1,4 +1,4 @@
-import { DEFAULT_TURN } from '../../shared/paper/turn.ts'
+import { BEHIND, DEFAULT_TURN } from '../../shared/paper/turn.ts'
 import type { Gesture } from '../../shared/paper/gesture.ts'
 import { isTurned } from '../../shared/draw.ts'
 import { ADULT } from '../../shared/camera.ts'
@@ -29,7 +29,7 @@ function need(t: Timeline, id: string) {
   if (!found) throw new Error('Khối này không còn trong timeline. Có thể nó vừa bị xóa hoặc cảnh vừa đổi')
   return found
 }
-const fieldsOf = ({ id, track, auto, locked, kept, take, anchor, acting, going, ...fields }: Clip): ClipFields => structuredClone(fields)
+const fieldsOf = ({ id, track, auto, locked, kept, take, anchor, acting, going, entering, ...fields }: Clip): ClipFields => structuredClone(fields)
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v))
 
 /** Dời khối tới giây `start` của cảnh chứa nó. Khối tự thêm kéo quá mép cảnh thì sang cảnh bên cạnh. */
@@ -94,6 +94,8 @@ export function splitClip(t: Timeline, id: string, at: number, own?: Record<stri
   const fields = fieldsOf(clip)
   // Ghi rõ đi hết bao lâu, để cả hai nửa cùng nhịp với lúc chưa cắt.
   const path = clip.path && { ...clip.path, duration: clip.path.duration || Math.max(FRAME, clip.duration - clip.path.start) }
+  const faces = clip.faces && { faces: clip.faces.filter((f) => f.start < cut) }
+  const later = { ...(clip.from && { from: { ...clip.from, start: clip.from.start - cut } }), ...(clip.faces && { faces: clip.faces.map((f) => ({ ...f, start: f.start - cut })) }) }
   const half = (from: number, to: number) => effectsIn(clip.effects, from, to, clip.duration)
   // Đã quay phắt ở nửa đầu thì nửa sau bắt đầu từ phía mới.
   if (clip.effects.filter((e) => e.name === 'spin' && e.start < cut).length % 2) {
@@ -104,9 +106,9 @@ export function splitClip(t: Timeline, id: string, at: number, own?: Record<stri
     }
   }
   return [
-    { sceneId: scene.id, id, set: { duration: cut, ...(path && { path }), ...(clip.effects.length > 0 && { effects: half(0, cut) }), ...(clip.gestures && { gestures: gesturesIn(clip, 0, cut, own) }) } },
+    { sceneId: scene.id, id, set: { duration: cut, ...(path && { path }), ...(clip.from && { from: clip.from }), ...faces, ...(clip.effects.length > 0 && { effects: half(0, cut) }), ...(clip.gestures && { gestures: gesturesIn(clip, 0, cut, own) }) } },
     { sceneId: scene.id, track: clip.track, after: id, set: {
-      ...fields, start: at, duration: clip.duration - cut, ...(path && { path: { ...path, start: path.start - cut } }), effects: half(cut, clip.duration), ...(clip.gestures && { gestures: gesturesIn(clip, cut, clip.duration, own) }), ...(fillsScene(clip) && { fill: true }), ...(isSounding(clip) && { offset: (clip.offset ?? 0) + cut }) } },
+      ...fields, start: at, duration: clip.duration - cut, ...(path && { path: { ...path, start: path.start - cut } }), ...later, effects: half(cut, clip.duration), ...(clip.gestures && { gestures: gesturesIn(clip, cut, clip.duration, own) }), ...(fillsScene(clip) && { fill: true }), ...(isSounding(clip) && { offset: (clip.offset ?? 0) + cut }) } },
   ]
 }
 
@@ -136,14 +138,15 @@ export function placeClip(t: Timeline, id: string, change: Partial<Place>, tall:
   return setClip(t, id, tall ? { tall: { ...clip.tall, ...change } } : { place: { ...(clip.place ?? base), ...change } })
 }
 
-export type LookTo = 'trai' | 'thang' | 'phai'
-export const lookOf = (clip: Pick<Clip, 'track' | 'turn' | 'face'>): LookTo => (isTurned(clip) ? clip.face ?? 'phai' : 'thang')
+export type LookTo = 'trai' | 'thang' | 'phai' | 'lung'
+export const lookOf = (clip: Pick<Clip, 'track' | 'turn' | 'face'>): LookTo => (clip.turn === BEHIND ? 'lung' : isTurned(clip) ? clip.face ?? 'phai' : 'thang')
 export const opposite = (face: Clip['face']) => (face === 'trai' ? 'phai' as const : 'trai' as const)
 /** Nhìn sang trái, thẳng hay phải. Bỏ `style` thì giữ kiểu quay đang dùng. */
 export function turnPatches(t: Timeline, id: string, look: LookTo, style?: string): ClipPatch[] {
   const { clip } = need(t, id)
   if (look === 'thang') return setClip(t, id, { turn: FRONT })
-  const now = clip.turn === FRONT ? undefined : clip.turn
+  if (look === 'lung') return setClip(t, id, { turn: BEHIND })
+  const now = clip.turn === FRONT || clip.turn === BEHIND ? undefined : clip.turn
   return setClip(t, id, { turn: style ?? now ?? DEFAULT_TURN, face: look })
 }
 

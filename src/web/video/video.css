@@ -76,3 +76,4 @@
 .made a { color: var(--warn); }
 .made progress { width: 180px; accent-color: var(--red); }
 @media (max-width: 900px) { .screenful > .video { overflow-y: auto; } .desk { grid-template-columns: minmax(0, 1fr); flex: none !important; } .desk > * { min-height: auto; } .scenelist { max-height: 120px; } .screen { flex: none; width: 100%; } .lower { flex: none; } .splitter { display: none; } }
+.inspector .field > .line[role="group"] > button { flex: 1 1 0; min-width: 0; padding-inline: 4px; }

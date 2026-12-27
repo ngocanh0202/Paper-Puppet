@@ -111,7 +111,7 @@ export interface ArmRest { shoulder: number; elbow: number; hand: Hand; item: nu
 /** Vai ở (x, y); hai khúc tay dài `upper` và `fore`. */
 export interface ArmRig { x: number; y: number; upper: number; fore: number; rest: ArmRest }
 /** `arms` là tay bên trái hình rồi tay bên phải hình. (cx, chin) là cằm. */
-export interface RigBody { cx: number; chin: number; head: number; turned: boolean; arms: [ArmRig, ArmRig] }
+export interface RigBody { cx: number; chin: number; head: number; turned: boolean; /** Quay lưng: hai tay ở phía xa, luôn khuất sau thân. */ behind?: boolean; arms: [ArmRig, ArmRig] }
 export type Depth = 'behind' | 'body' | 'top'
 export interface ArmPose { shoulder: number; elbow: number; wrist: number; item: number; hand: Hand; depth: Depth; holds: boolean }
 export interface GestureUse { id: string; start: number; duration: number }
@@ -234,6 +234,7 @@ export function poseArms(body: RigBody, uses: GestureUse[], known: (id: string) 
   }
   return now.map((pose, side) => {
     const rig = body.arms[side]!
+    if (body.behind) return { ...pose, depth: 'body' }
     // Quay mặt thì tay bên kia khuất sau thân.
     if (body.turned && side === 1 && !(swinging === 1 && handAt(rig, pose)[1] < -20)) return { ...pose, depth: 'behind' }
     return pose.depth === 'body' && handAt(rig, pose)[1] < -20 ? { ...pose, depth: 'top' } : pose

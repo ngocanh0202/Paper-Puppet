@@ -17,7 +17,7 @@ import { CAMERA_MOVES, GO, SHOT_SIZES, type CameraMove, type ShotSize } from '..
 import { dropScene, fitLines, hasKept, moveLine, newScene, settle, tidy } from './drafts.ts'
 
 const POSITIONS = { left: 'Trái', center: 'Giữa', right: 'Phải' }
-const LOOKS = { trai: 'Nhìn trái', thang: 'Nhìn thẳng', phai: 'Nhìn phải' }
+const LOOKS = { trai: 'Nhìn trái', thang: 'Nhìn thẳng', phai: 'Nhìn phải', lung: 'Quay lưng' }
 const NEEDS = 'can-ve'
 type Entry = BoardView['beats'][number]
 
@@ -142,7 +142,9 @@ export function Frame({ scene, beat, script, data, tall, only, sounds }: { sound
         })}
         {scene.actors.some((a) => a.action) && <small>{scene.actors.filter((a) => a.action).map((a) => `${nameOf(a.character)}: ${a.action}`).join('; ')}</small>}
         {scene.shot && <small>{SHOT_SIZES[scene.shot.size]}, camera {CAMERA_MOVES[scene.shot.move ?? 'yen'].toLowerCase()}{scene.shot.who && `, nhìn ${nameOf(scene.shot.who)}`}</small>}
-        {scene.actors.some((a) => a.go) && <small>{scene.actors.filter((a) => a.go).map((a) => `${nameOf(a.character)} đi: ${GO[a.go!].toLowerCase()}`).join('; ')}</small>}
+        {scene.actors.some((a) => a.go || a.enter || a.look === 'lung') && <small>{scene.actors.filter((a) => a.go || a.enter || a.look === 'lung').map((a) => `${nameOf(a.character)} ${[
+          a.enter && `${a.run ? 'chạy' : 'đi'} vào từ bên ${a.enter === 'left' ? 'trái' : 'phải'}`, a.look === 'lung' && 'quay lưng', a.go && `${a.run ? 'chạy' : 'đi'}: ${GO[a.go].toLowerCase()}`,
+        ].filter(Boolean).join(', ')}`).join('; ')}</small>}
         {scene.motion && <small>Chuyển động: {scene.motion}</small>}
         {sounds && scene.fx?.map((f, i) => <small key={i}>Hiệu ứng: {FX[f.name].name}{f.text && ` “${f.text}”`}{f.who && ` (${nameOf(f.who)})`}{!isTransition(f.name) && `, ${cueText(f, beat).toLowerCase()}`}</small>)}
         {sounds && scene.sounds?.map((cue, i) => <small key={i}>Tiếng: {soundName(sounds, cue.sound)}, {cueText(cue, beat).toLowerCase()}</small>)}
@@ -249,10 +251,12 @@ function SceneEditor({ group, scene, index, count, beat, sounds, script, data, s
           <select aria-label="Biểu cảm" value={a.expression} onChange={(e) => actor(i, { expression: e.target.value })}>{Object.entries(data.meta.expressions).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}</select>
           <select aria-label="Vị trí" value={a.position} onChange={(e) => actor(i, { position: e.target.value as SceneActor['position'] })}>{Object.entries(POSITIONS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
           <select aria-label="Hướng mặt" value={a.look ?? ''} onChange={(e) => actor(i, { look: (e.target.value || undefined) as SceneActor['look'] })}><option value="">Nhìn nhau</option>{Object.entries(LOOKS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
-          {a.look !== 'thang' && <select aria-label="Kiểu quay" value={a.turn ?? ''} onChange={(e) => actor(i, { turn: e.target.value || undefined })}><option value="">Kiểu thường</option><TurnOptions inUse={a.turn} /></select>}
+          {a.look !== 'thang' && a.look !== 'lung' && <select aria-label="Kiểu quay" value={a.turn ?? ''} onChange={(e) => actor(i, { turn: e.target.value || undefined })}><option value="">Kiểu thường</option><TurnOptions inUse={a.turn} /></select>}
           <select aria-label="Cử chỉ" value={a.gesture ?? ''} onChange={(e) => actor(i, { gesture: e.target.value || undefined })}><option value="">Khua tay khi nói</option><option value={STILL}>Đứng yên tay</option><GestureOptions inUse={a.gesture} /></select>
+          <select aria-label="Vào cảnh" value={a.enter ?? ''} onChange={(e) => actor(i, { enter: (e.target.value || undefined) as SceneActor['enter'] })}><option value="">Vào: trượt vào</option><option value="left">Vào từ ngoài bên trái</option><option value="right">Vào từ ngoài bên phải</option></select>
           <select aria-label="Đi tới" value={a.go ?? ''} onChange={(e) => actor(i, { go: (e.target.value || undefined) as SceneActor['go'] })}><option value="">Đứng một chỗ</option>{Object.entries(GO).map(([id, name]) => <option key={id} value={id}>Đi: {name.toLowerCase()}</option>)}</select>
           {a.go && <select aria-label="Đi từ lúc nào" value={a.goAt ?? ''} onChange={(e) => actor(i, { goAt: e.target.value || undefined })}><option value="">Từ đầu cảnh</option>{scene.lineIds.map((id) => <option key={id} value={id}>{cueText({ lineId: id }, beat)}</option>)}</select>}
+          {(a.enter || a.go) && <label className="check"><input type="checkbox" checked={Boolean(a.run)} onChange={(e) => actor(i, { run: e.target.checked || undefined })} /> Chạy</label>}
           <button aria-label="Bỏ nhân vật này" onClick={() => patch((s) => ({ actors: s.actors.filter((x, k) => k !== i || x.character !== a.character) }))}>✕</button>
         </div>
       ))}

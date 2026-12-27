@@ -81,6 +81,7 @@ Nhân vật lắp từ bộ khung giấy quay mặt được mà không phải v
 
 - **Đổi hướng:** ở bước *Cảnh* (*Sửa cảnh*) hoặc bấm vào nhân vật ở tab **Dựng video**, chọn hướng mặt trái, thẳng hay phải, và kiểu quay.
 - **Quay sang người khác giữa cảnh:** thêm hiệu ứng *Quay phắt* cho nhân vật. Hình lật như một tờ giấy rồi giữ phía mới.
+- **Quay lưng:** chọn hướng *Quay lưng*. Tóc, gùi, áo choàng, ống tên hiện ra ở phía sau, không phải vẽ thêm. Đổi hướng nhiều lần trong một cảnh thì dùng mục *Đổi hướng giữa chừng* ở tab **Dựng video**.
 - **Nghiêng người:** thêm hiệu ứng *Nghiêng người sang trái* hoặc *sang phải*. Nhân vật ngả người, giữ dáng, rồi đứng thẳng lại. Đặt độ dài 0 thì giữ tới hết khối.
 - **Tạo kiểu quay của bạn:** tab **Kho** → *Kiểu quay*. Kéo góc quay, dời riêng mắt, mũi, miệng, tai, tóc, mũ, áo, tay, xem ngay trên nhân vật của bạn, rồi đặt tên và lưu. Một kiểu dùng được cho mọi nhân vật ở mọi tập. Agent cũng tạo được, bạn duyệt rồi mới dùng.
 - **Món của tôi:** app tự uốn món theo hướng quay. Muốn đẹp hơn thì vẽ thêm hình *Nhìn từ bên* cho món đó.
@@ -102,6 +103,7 @@ Nhân vật vẽ bằng ComfyUI có tay dính liền trong ảnh nên không c�
 - **Cỡ thật:** người lớn, trẻ em, con gà, con ngựa đứng cạnh nhau đúng tỉ lệ. App tự đoán; thấy sai thì kéo thanh ở mục *Cỡ thật* trong tab **Nhân vật** hoặc tab **Kho**, một lần cho mọi cảnh.
 - **Cỡ cảnh:** ở bước *Cảnh* (*Sửa cảnh*), chọn *Toàn cảnh*, *Trung cảnh* hay *Cận cảnh*, và camera đứng yên, đẩy vào, lùi ra, lia hay chạy theo người.
 - **Cho người chạy:** cũng ở *Sửa cảnh*, chọn nơi người đó đi tới. Chân chưa bước, người lướt đi như con rối trên que.
+- **Chạy vào báo tin rồi chạy ra:** ở *Sửa cảnh*, chọn *Vào từ ngoài bên trái*, hướng *Quay lưng*, *Đi: ra khỏi khung*, câu bắt đầu đi, và đánh dấu *Chạy*. App tự quay người đúng lúc.
 - **Chỉnh tay:** tab **Dựng video**, hàng *Camera*. Bấm vào khối rồi kéo khung đầu và khung cuối ngay trên hình.
 
 Tập đã dựng từ trước vẫn giữ nguyên hình cũ. Bấm cập nhật timeline để dùng cỡ và camera mới; chỗ bạn đã chỉnh vẫn giữ.

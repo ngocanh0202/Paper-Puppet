@@ -33,17 +33,27 @@ const travelled = (t: number, length: number) => {
   if (t < r) return (top * t * t) / (2 * r)
   return t > length - r ? 1 - (top * (length - t) ** 2) / (2 * r) : top * (t - r / 2)
 }
-/** Người đi ngang đã dời bao nhiêu ở giây `t` của khối, kèm nhịp nhún và nghiêng. Khung dọc hẹp nên quãng đi trong khung ngắn lại. */
-export function pathAt(clip: Pick<Clip, 'path' | 'place' | 'duration'>, t: number, tall = false): { dx: number; dy: number; rotate: number } {
-  const { path } = clip
-  const x = t - (path?.start ?? 0)
-  if (!path || x <= 0 || Math.abs(path.x - (clip.place?.x ?? 0.5)) < 0.001) return { dx: 0, dy: 0, rotate: 0 }
-  const length = Math.max(0.001, path.duration || clip.duration - path.start)
-  const whole = (path.x - (clip.place?.x ?? 0.5)) * (tall && path.x >= 0 && path.x <= 1 ? 0.6 : 1)
-  if (x >= length) return { dx: whole, dy: 0, rotate: 0 }
+/** Một chặng đi: `p` là đã đi được mấy phần, kèm nhịp nhún và nghiêng. */
+function leg(x: number, length: number): { p: number; dy: number; rotate: number } {
+  if (x <= 0) return { p: 0, dy: 0, rotate: 0 }
+  if (x >= length) return { p: 1, dy: 0, rotate: 0 }
   const active = Math.min(1, x / 0.15, (length - x) / 0.15)
   const step = x * Math.PI * 2.6
-  return { dx: whole * travelled(x, length), dy: -Math.abs(Math.sin(step)) * 0.012 * active, rotate: Math.sin(step) * 2.5 * active }
+  return { p: travelled(x, length), dy: -Math.abs(Math.sin(step)) * 0.012 * active, rotate: Math.sin(step) * 2.5 * active }
+}
+/** Người đi ngang đã dời bao nhiêu ở giây `t` của khối, kèm nhịp nhún và nghiêng. Khung dọc hẹp nên quãng đi trong khung ngắn lại. */
+export function pathAt(clip: Pick<Clip, 'path' | 'from' | 'place' | 'duration'>, t: number, tall = false): { dx: number; dy: number; rotate: number } {
+  const home = clip.place?.x ?? 0.5
+  const out = { dx: 0, dy: 0, rotate: 0 }
+  for (const [way, coming] of [[clip.from, true], [clip.path, false]] as const) {
+    if (!way || Math.abs(way.x - home) < 0.001) continue
+    const { p, dy, rotate } = leg(t - way.start, Math.max(0.001, way.duration || clip.duration - way.start))
+    const share = coming ? 1 - p : p
+    if (share) out.dx += (way.x - home) * (tall && way.x >= 0 && way.x <= 1 ? 0.6 : 1) * share
+    out.dy += dy
+    out.rotate += rotate
+  }
+  return out
 }
 
 /** Người mà camera nhìn vào. Không nói rõ thì là người nói câu đầu, không có thì người đứng gần giữa nhất. */
@@ -93,7 +103,8 @@ export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number
   const stand = (at: number) => {
     const actor = clipOf(who!, scene, at)
     const { x, y, scale } = standOf(actor, scene, input)
-    return { x: x + pathAt(actor, at - actor.start, tall).dx, y, scale }
+    // Camera không chạy theo thì đợi sẵn ở chỗ người đó sẽ đứng.
+    return { x: x + pathAt(move === 'theo' ? actor : { ...actor, from: undefined }, at - actor.start, tall).dx, y, scale }
   }
   const start = who === undefined ? undefined : stand(clip.start)
   const close = size === 'can' && start

@@ -15,6 +15,22 @@ export function imageKey(clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn
   if (clip.track === 'prop') return `prop:${nameKey(clip.ref ?? '')}`
   return clip.track === 'actor' ? `actor:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}:${mouth}` : null
 }
+/** Đổi hướng thì như lật một tờ giấy: mỏng dần tới lúc đổi rồi mở ra, mỗi nửa bấy nhiêu giây. */
+const FLIP = 0.12
+/** Hướng của người đó ở giây `t` của khối; `spin` là bề ngang lúc đang lật. */
+export function facingAt(clip: Pick<Clip, 'turn' | 'face' | 'faces'>, t: number): Pick<Clip, 'turn' | 'face'> & { spin: number } {
+  let now: Pick<Clip, 'turn' | 'face'> = { turn: clip.turn, face: clip.face }
+  let spin = 1
+  for (const { start, turn, face } of clip.faces ?? []) {
+    const changes = (turn !== (now.turn ?? FRONT) || face !== now.face) && start > 0.001
+    if (changes) spin = Math.min(spin, Math.max(0.05, Math.sin((Math.min(1, Math.abs(t - start) / FLIP) * Math.PI) / 2)))
+    if (start > t) break
+    now = { turn, face }
+  }
+  return { ...now, spin }
+}
+/** Khối này lần lượt ở từng hướng, để biết cần những hình nào. */
+export const posesOf = (clip: Clip): Clip[] => [clip, ...(clip.faces ?? []).map(({ turn, face }) => ({ ...clip, turn, face }))]
 /** Khóa của bộ rối tay rời, chỉ có ở người đang có cử chỉ. */
 export const puppetKey = (clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn' | 'gestures'>): string | null =>
   (clip.track === 'actor' && clip.gestures?.length ? `puppet:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}` : null)
@@ -27,7 +43,7 @@ export const frontKey = (key: string) => (key.startsWith('actor:') ? key.replace
 /** Các tờ vẽ to của nền làm từ bộ khung giấy: tờ xa và tờ gần, hoặc một tờ liền. Chưa có thì dùng hình đã duyệt. */
 export const sheetKeys = (clip: Pick<Clip, 'ref'>) => { const key = `bg:${nameKey(clip.ref ?? '')}`; return { far: `${key}#xa`, near: `${key}#gan`, side: `${key}#ben`, whole: `${key}#lien` } }
 export const imageKeys = ({ scenes }: Pick<Timeline, 'scenes'>): string[] => [...new Set(scenes.flatMap((s) =>
-  s.clips.flatMap((c) => (c.track === 'background' && s.framed ? [imageKey(c)!, ...Object.values(sheetKeys(c))] : c.track === 'actor' ? [imageKey(c)!, imageKey(c, 'open')!, ...(puppetKey(c) ? [puppetKey(c)!] : [])] : imageKey(c) ?? []))))]
+  s.clips.flatMap((c) => (c.track === 'background' && s.framed ? [imageKey(c)!, ...Object.values(sheetKeys(c))] : c.track === 'actor' ? posesOf(c).flatMap((p) => [imageKey(p)!, imageKey(p, 'open')!, ...(puppetKey(p) ? [puppetKey(p)!] : [])]) : imageKey(c) ?? []))))]
 
 export const isTall = ({ width, height }: { width: number; height: number }) => height > width
 const TALL_SPLIT = { actor: 0.46, prop: 0.18, propY: 0.33 }

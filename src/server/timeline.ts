@@ -15,7 +15,7 @@ import { InvalidError, NotFoundError } from './errors.ts'
 import type { LibraryService } from './library.ts'
 import { hash, newId, type ScriptService } from './script.ts'
 import { ConflictError, type Store } from './store.ts'
-import { DEFAULT_TURN } from '../shared/paper/turn.ts'
+import { BEHIND, DEFAULT_TURN } from '../shared/paper/turn.ts'
 import { checkGesture, type GestureService } from './gestures.ts'
 import { checkTurn, type TurnService } from './turns.ts'
 import type { SoundService } from './sounds.ts'
@@ -85,10 +85,10 @@ export class TimelineService {
       const ids = new Set(patches.map((p) => p.sceneId))
       const pick = () => structuredClone(doc.scenes.filter((s) => ids.has(s.id)))
       const before = pick()
-      const inUse = new Set(doc.scenes.flatMap((s) => s.clips.map((c) => c.turn)))
+      const inUse = new Set(doc.scenes.flatMap((s) => s.clips.flatMap((c) => [c.turn, ...(c.faces ?? []).map((f) => f.turn)])))
       const moving = new Set(doc.scenes.flatMap((s) => s.clips.flatMap((c) => c.gestures?.map((g) => g.id) ?? [])))
       for (const patch of patches) {
-        checkTurn(patch.set?.turn, usable, inUse, true)
+        for (const turn of [patch.set?.turn, ...(patch.set?.faces ?? []).map((f) => f.turn)]) checkTurn(turn, usable, inUse, true)
         for (const { id } of patch.set?.gestures ?? []) checkGesture(id, gestures, moving)
       }
       for (const patch of patches) apply(doc, patch, by, draft.takes)
@@ -201,7 +201,7 @@ function freeSpots(people: number[], count: number): number[] {
 }
 
 /** Quay sang phải hoặc trái, hay nhìn thẳng. Người đang kể nói với khán giả nên không tự quay. */
-function facing({ character, look }: SceneActor, x: number, others: number[], teller: string, goal?: number): 'trai' | 'thang' | 'phai' {
+function facing({ character, look }: SceneActor, x: number, others: number[], teller: string, goal?: number): 'trai' | 'thang' | 'phai' | 'lung' {
   if (look) return look
   if (goal !== undefined && Math.abs(goal - x) > 0.01) return goal > x ? 'phai' : 'trai'
   if (character === NARRATOR || character === teller || !others.length) return 'thang'
@@ -245,11 +245,14 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const { character, expression, position } = actor
     const x = stands[i]!
     const goal = goalOf(actor, x, move === 'theo')
-    const look = facing(actor, x, stands.filter((_, k) => k !== i), teller, goal)
-    const going = goal === undefined ? undefined : { x: goal, ...(actor.goAt && { lineId: actor.goAt }), run: move === 'theo' && goal !== X[actor.go as 'left'] }
+    // Có vào từ ngoài, hoặc nói rõ hướng nhìn lúc đứng chờ, thì tới lúc đi mới quay theo hướng đi.
+    const staged = Boolean(actor.enter || (actor.look && actor.goAt))
+    const look = facing(actor, x, stands.filter((_, k) => k !== i), teller, staged ? undefined : goal)
+    const entering = actor.enter && { x: 0.5 + (actor.enter === 'right' ? 1 : -1) * (0.5 + OUT.past), ...(actor.run && { fast: true }) }
+    const going = goal === undefined ? undefined : { x: goal, ...(actor.goAt && { lineId: actor.goAt }), run: move === 'theo' && goal !== X[actor.go as 'left'], ...(actor.run && { fast: true }), ...(staged && { turns: true }) }
     // Vào cảnh là đi ngay thì không trượt vào nữa.
-    const effects: Effect[] = before.includes(character) || (going && !going.lineId) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
-    add('actor', character, { expression, ...(look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture) } }), ...(going && { going }), place: place(x, FOOT, tallness(sizes.person(character)), position === 'right'), layer: 20 + i, effects })
+    const effects: Effect[] = before.includes(character) || entering || (going && !going.lineId) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
+    add('actor', character, { expression, ...(look === 'lung' ? { turn: BEHIND } : look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(entering && { entering }), ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture) } }), ...(going && { going }), place: place(x, FOOT, tallness(sizes.person(character)), position === 'right'), layer: 20 + i + (look === 'lung' ? 10 : 0), effects })
   }
   for (const { lineId, seconds, speaker, chosen } of lines) add('voice', lineId, { duration: seconds, speaker: speaker === NARRATOR ? teller : speaker, volume: 1, take: chosen ?? '' })
   for (const { lineId, text, speaker } of lines) add('caption', lineId, { text, ...(speaker !== NARRATOR && { speaker }) })
@@ -375,7 +378,7 @@ function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy, takes: Draft['ta
   if (clip.track === 'voice' && fields.some((f) => f === 'duration' || f === 'offset')) clip.take = takes.get(clip.ref ?? '')
   mark(clip, fields)
   // Khối tự thêm không có bản tự động; bỏ khung đã kéo thì camera tính lại theo cỡ cảnh, bỏ đường đi thì đứng yên.
-  if (patch.unlock && !clip.auto) for (const f of patch.unlock) if (f === 'to' || f === 'path' || (clip.track === 'camera' && (f === 'place' || f === 'tall'))) delete clip[f]
+  if (patch.unlock && !clip.auto) for (const f of patch.unlock) if (f === 'to' || f === 'path' || f === 'from' || f === 'faces' || (clip.track === 'camera' && (f === 'place' || f === 'tall'))) delete clip[f]
   if (patch.unlock && clip.auto) {
     // `fill` đi cùng độ dài và không có nút riêng; độ dài của hiệu ứng thì đi cùng kiểu của nó.
     const back = [...patch.unlock]

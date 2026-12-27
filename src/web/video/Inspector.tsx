@@ -4,7 +4,7 @@ import { FX, FX_GROUPS, FX_NAMES, FX_TEXT, isFx, isPlaced, isTransition, type Fx
 import { EFFECTS, type EffectName } from '../../shared/motion.ts'
 import type { Sound, SoundsView } from '../../shared/sound.ts'
 import type { GestureUse } from '../../shared/paper/gesture.ts'
-import { clipEnd, layoutTimes, sceneSeconds, type Clip, type ClipFields, type Overlap, type Place, type Timeline } from '../../shared/timeline.ts'
+import { FRONT, type Facing, clipEnd, layoutTimes, sceneSeconds, type Clip, type ClipFields, type Overlap, type Place, type Timeline } from '../../shared/timeline.ts'
 import type { VideoAssets } from '../../shared/voice.ts'
 import type { Act, Data } from '../App.tsx'
 import { api, media } from '../api.ts'
@@ -12,7 +12,7 @@ import { NewSound, SoundCard, useSoundSearch } from '../sounds.tsx'
 import { NumberInput } from '../NumberInput.tsx'
 import { GestureOptions, useGestures } from '../paper/Gestures.tsx'
 import { TurnOptions, recipeOf } from '../paper/Turns.tsx'
-import { DEFAULT_TURN } from '../../shared/paper/turn.ts'
+import { BEHIND, DEFAULT_TURN } from '../../shared/paper/turn.ts'
 import { addClip, findClip, fxFields, isSounding, lookOf, opposite, placeClip, turnPatches, type LookTo, setClip, unlockClip, type Make } from './edits.ts'
 import { DEFAULT_SHOT } from '../../shared/camera.ts'
 import { CAMERA_MOVES, SHOT_SIZES, type CameraMove, type ShotSize } from '../../shared/shot.ts'
@@ -20,7 +20,28 @@ import type { Player } from './player.ts'
 
 const TITLE: Record<Clip['track'], string> = { camera: 'Camera', background: 'Cảnh nền', prop: 'Đạo cụ', actor: 'Nhân vật', fx: 'Hiệu ứng', caption: 'Chữ thoại', voice: 'Giọng kể', sound: 'Âm thanh' }
 
-const LOOK_TO: Record<LookTo, string> = { trai: 'Trái', thang: 'Thẳng', phai: 'Phải' }
+const LOOK_TO: Record<LookTo, string> = { trai: 'Trái', thang: 'Thẳng', phai: 'Phải', lung: 'Lưng' }
+
+/** Các lần đổi hướng của một người trong khối: từ giây nào thì nhìn sang đâu. */
+function Facings({ clip, now, save }: { clip: Clip; now: () => number; save: (faces: Facing[]) => void }) {
+  const faces = clip.faces ?? []
+  const put = (next: Facing[]) => save(next.toSorted((a, b) => a.start - b.start))
+  const change = (i: number, set: Partial<Facing>) => put(faces.map((f, k) => (k === i ? { ...f, ...set } : f)))
+  const aim = (to: LookTo, old?: string): Omit<Facing, 'start'> => (to === 'lung' ? { turn: BEHIND, face: undefined } : to === 'thang' ? { turn: FRONT, face: undefined }
+    : { turn: old && old !== BEHIND && old !== FRONT ? old : DEFAULT_TURN, face: to })
+  return (
+    <>
+      {faces.map((f, i) => (
+        <div key={i} className="line">
+          <label>Từ giây<NumberInput value={f.start} save={(start) => change(i, { start })} step={0.1} min={0} /></label>
+          <select aria-label={`Hướng thứ ${i + 1}`} value={lookOf({ track: 'actor', ...f })} onChange={(e) => change(i, aim(e.target.value as LookTo, f.turn))}>{Object.entries(LOOK_TO).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+          <button aria-label={`Bỏ lần đổi hướng ${i + 1}`} onClick={() => put(faces.filter((_, k) => k !== i))}>✕</button>
+        </div>
+      ))}
+      <button onClick={() => put([...faces, { start: Math.min(clip.duration, Math.max(0, now())), ...aim('lung') }])}>Đổi hướng ở đầu phát</button>
+    </>
+  )
+}
 
 export interface InspectorProps {
   timeline: Timeline; selected: string | null; save: (make: Make) => void; act: Act; data: Data; assets: VideoAssets
@@ -101,6 +122,14 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
         <button onClick={() => set({ path: { x: Math.max(-0.25, place.x - 0.4), start: 0, duration: Math.min(1.5, clip.duration) } })}>Đi sang trái</button>
         <button onClick={() => set({ path: { x: Math.min(1.25, place.x + 0.4), start: 0, duration: Math.min(1.5, clip.duration) } })}>Đi sang phải</button>
       </div>)}
+      {clip.track === 'actor' && !tall && field('from', 'Vào từ ngoài khung', clip.from ? <div className="grid">
+        {number('Từ ngang %', clip.from.x * 100, (v) => set({ from: { ...clip.from!, x: v / 100 } }), { step: 1, min: -100, max: 200 })}
+        {number('Mất mấy giây', clip.from.duration, (v) => set({ from: { ...clip.from!, duration: v } }), { min: 0.1 })}
+        <button onClick={() => (clip.auto && clip.entering ? set({ from: { ...clip.from!, x: place.x } }) : save((t) => unlockClip(t, clip.id, 'from')))}>Đứng sẵn trong khung</button>
+      </div> : <div className="line">
+        <button onClick={() => set({ from: { x: -0.25, start: 0, duration: Math.min(1.2, clip.duration) } })}>Từ bên trái</button>
+        <button onClick={() => set({ from: { x: 1.25, start: 0, duration: Math.min(1.2, clip.duration) } })}>Từ bên phải</button>
+      </div>)}
       {clip.track === 'actor' && field('expression', 'Biểu cảm', <>
         <select value={clip.expression} onChange={(e) => set({ expression: e.target.value })}>
           {Object.entries(data.meta.expressions).map(([key, { name }]) => (
@@ -113,10 +142,11 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
         <div className="line" role="group" aria-label="Hướng mặt">
           {(Object.keys(LOOK_TO) as LookTo[]).map((to) => <button key={to} aria-pressed={lookOf(clip) === to} onClick={() => save((t) => turnPatches(t, clip.id, to))}>{LOOK_TO[to]}</button>)}
         </div>
-        {lookOf(clip) !== 'thang' && (kit
+        {lookOf(clip) === 'lung' ? !kit && <p className="dim">Hình ComfyUI chưa có bản quay lưng nên vẫn hiện hình thường.</p> : lookOf(clip) !== 'thang' && (kit
           ? <select aria-label="Kiểu quay" value={clip.turn ?? DEFAULT_TURN} onChange={(e) => { const style = e.target.value; save((t) => turnPatches(t, clip.id, lookOf(clip), style)) }}><TurnOptions inUse={clip.turn} /></select>
           : <p className="dim">Hình ComfyUI vốn vẽ hơi quay sang phải, nên chỉ lật trái phải.</p>)}
       </>)}
+      {clip.track === 'actor' && !tall && field('faces', 'Đổi hướng giữa chừng', <Facings clip={clip} now={() => player.time - layoutTimes(timeline)[timeline.scenes.indexOf(scene)]!.start - clip.start} save={(faces) => set({ faces })} />)}
       {clip.track === 'actor' && !tall && field('gestures', 'Cử chỉ của tay', kit
         ? <Gestures clip={clip} now={() => player.time - layoutTimes(timeline)[timeline.scenes.indexOf(scene)]!.start - clip.start} save={(gestures) => set({ gestures })} />
         : <p className="dim">Hình ComfyUI có tay dính liền nên không cử động được.</p>)}
@@ -129,7 +159,7 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
         {number('Dọc %', place.y * 100, (v) => move({ y: v / 100 }), { step: 1, min: -100, max: 200 })}
         {placed && number('Cao %', place.scale * 100, (v) => move({ scale: v / 100 }), { step: 1, min: 2, max: 400 })}
         {placed && number('Xoay °', place.rotate, (v) => move({ rotate: v }), { step: 1, min: -360, max: 360 })}
-        {looks && <button onClick={() => (isTurned(clip) ? save((t) => turnPatches(t, clip.id, opposite(clip.face))) : move({ flip: !place.flip }))}>Lật ngang</button>}
+        {looks && <button onClick={() => (lookOf(clip) === 'lung' ? set({ face: opposite(clip.face) }) : isTurned(clip) ? save((t) => turnPatches(t, clip.id, opposite(clip.face))) : move({ flip: !place.flip }))}>Lật ngang</button>}
       </div>)}
       {looks && field('layer', 'Lớp', <div className="line"><button onClick={() => set({ layer: (clip.layer ?? 20) + 5 })}>Lên trên</button><button onClick={() => set({ layer: (clip.layer ?? 20) - 5 })}>Xuống dưới</button></div>)}
       {tall ? <p className="dim">Đang xem short nên chỉ chỉnh được khung dọc và nội dung. Giờ, độ dài và hiệu ứng thì chỉnh ở Video dài.</p> : <>

@@ -17,4 +17,4 @@ Nhân vật quay chếch sang trái hoặc phải, vẫn đúng người đó, �
 - **Món của tôi** có thêm `side`: hình nhìn từ bên, vẽ khi nhân vật quay phải. Không có thì app uốn từ hình nhìn thẳng.
 
 ## Chưa làm
-Nhìn nghiêng hẳn (một mắt), quay lưng, tay tự do.
+Nhìn nghiêng hẳn (một mắt). Quay lưng làm sau, xem `2026-12-27-quay-lung-design.md`.

@@ -1,4 +1,4 @@
-import { drawFrame, imageKey, imageKeys, isTurned, puppetKey, scenesNear, sheetKeys } from '../shared/draw.ts'
+import { drawFrame, imageKey, imageKeys, isTurned, posesOf, puppetKey, scenesNear, sheetKeys } from '../shared/draw.ts'
 import { nameKey } from '../shared/names.ts'
 import type { Puppet } from '../shared/puppet.ts'
 import { forShort, type Timeline } from '../shared/timeline.ts'
@@ -57,12 +57,12 @@ export class FrameService {
       const keys = sheetKeys(c)
       for (const [part, file] of Object.entries(files ?? {})) images[keys[part as 'far']] = file
     }))
-    const turned = new Map(cut.scenes.flatMap((s) => s.clips).filter((c) => isTurned(c) && images[imageKey({ ...c, turn: undefined })!]).map((c) => [imageKey(c)!, c]))
+    const turned = new Map(cut.scenes.flatMap((s) => s.clips.flatMap(posesOf)).filter((c) => isTurned(c) && images[imageKey({ ...c, turn: undefined })!]).map((c) => [imageKey(c)!, c]))
     await Promise.all([...turned.values()].map(async (c) => {
       const files = await this.turns.files(c.ref!, c.expression!, c.turn!, wait)
       for (const mouth of ['closed', 'open'] as const) images[imageKey(c, mouth)!] = files?.[mouth] ?? images[imageKey({ ...c, turn: undefined }, mouth)!]!
     }))
-    const acting = new Map(cut.scenes.flatMap((s) => s.clips).filter((c) => puppetKey(c) && images[imageKey(c)!]).map((c) => [puppetKey(c)!, c]))
+    const acting = new Map(cut.scenes.flatMap((s) => s.clips.flatMap(posesOf)).filter((c) => puppetKey(c) && images[imageKey(c)!]).map((c) => [puppetKey(c)!, c]))
     const puppets: Record<string, Puppet> = {}
     await Promise.all([...acting].map(async ([key, c]) => {
       const made = await this.gestures.puppet(c.ref!, c.expression!, isTurned(c) ? c.turn : undefined, wait)

@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react'
 import { MANNEQUIN } from '../../shared/paper/look.ts'
 import type { PersonRecipe } from '../../shared/paper/person.ts'
-import { ANGLE, DEFAULT_TURN, MAX_MOVE, TURNS, TURN_PARTS, type OwnTurn, type OwnTurnsView, type Turn, type TurnPart } from '../../shared/paper/turn.ts'
+import { BEHIND, ANGLE, DEFAULT_TURN, MAX_MOVE, TURNS, TURN_PARTS, type OwnTurn, type OwnTurnsView, type Turn, type TurnPart } from '../../shared/paper/turn.ts'
 import { turnedSvg } from '../../shared/paper/turned.ts'
 import type { Character } from '../../shared/schema.ts'
 import type { Act } from '../App.tsx'
@@ -24,7 +24,7 @@ export function TurnOptions({ inUse }: { inUse?: string }) {
   const listed = !inUse || Object.hasOwn(TURNS, inUse) || mine.some((t) => t.id === inUse)
   return (
     <>
-      {Object.entries(TURNS).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}
+      {Object.entries(TURNS).filter(([id]) => id !== BEHIND || id === inUse).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}
       {mine.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
       {!listed && value && <option value={inUse}>Kiểu đã bỏ</option>}
     </>
@@ -131,8 +131,8 @@ export function TurnLibrary({ act, characters, moods }: { act: Act; characters: 
         {Object.entries(TURNS).map(([id, { name, turn }]) => (
           <figure key={id} className="partcard turncard">
             <Face turn={turn} name={name} />
-            <figcaption><b>{name}</b><small className="dim">{turn.angle}°, có sẵn</small></figcaption>
-            <div className="line"><button onClick={() => start({ name: '', turn })}>Tạo kiểu mới từ đây</button></div>
+            <figcaption><b>{name}</b><small className="dim">{turn.behind ? 'có sẵn' : `${turn.angle}°, có sẵn`}</small></figcaption>
+            {!turn.behind && <div className="line"><button onClick={() => start({ name: '', turn })}>Tạo kiểu mới từ đây</button></div>}
           </figure>
         ))}
       </div>
