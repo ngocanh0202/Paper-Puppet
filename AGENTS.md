@@ -98,6 +98,7 @@ Người dùng MCP phải điều khiển được toàn bộ tool như đang ng
 - Windows không cho thay file đang được đọc, nên `Store` xếp hàng cả đọc lẫn ghi. Đọc JSON trong `data/` luôn qua `Store`.
 - Tên người dùng Windows có thể có dấu cách và dấu tiếng Việt: luôn truyền đường dẫn dạng mảng tham số, đừng ghép chuỗi lệnh.
 - Câu `Paper Puppet đang chạy tại <địa chỉ>` trong `main.ts` là tín hiệu để vỏ biết server đã sẵn sàng. Đổi câu này thì đổi cả `ServerHost.cs`.
+- Bộ cài Inno Setup truyền RedirectionGuard cho app nó mở lên: app và mọi tiến trình con không đi qua được junction, nên không bật được Python cài bằng uv. `desktop/Core/Guard.cs` tự mở lại app qua Explorer để thoát khóa này; đừng bỏ.
 - MCP dùng stdout làm kênh truyền: không `console.log` trong `src/mcp/`.
 
 ## Git

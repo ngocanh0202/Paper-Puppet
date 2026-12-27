@@ -102,6 +102,12 @@ jobs:
           Wait-For 'app không tự đóng để cập nhật' 60 { $old.HasExited }
           if ($old.ExitCode) { throw "App bị lỗi lúc đóng, mã $($old.ExitCode)" }
           Wait-For 'app không tự mở lại sau khi cập nhật' 120 { (Get-Process 'Paper Puppet' | Where-Object Id -NE $old.Id) -and (Invoke-RestMethod http://127.0.0.1:4310/api/status).version -eq $env:VERSION }
+          # Bộ cài truyền RedirectionGuard cho app nó mở lên. Còn khóa đó thì không bật được VieNeu cài bằng uv.
+          Add-Type -Namespace Pup -Name Policy -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool GetProcessMitigationPolicy(IntPtr process, int policy, out uint flags, IntPtr size);'
+          $flags = [uint32]0
+          $reopened = Get-Process 'Paper Puppet' | Where-Object Id -NE $old.Id | Select-Object -First 1
+          if (-not [Pup.Policy]::GetProcessMitigationPolicy($reopened.Handle, 16, [ref]$flags, 4)) { throw 'Không đọc được khóa của app' }
+          if ($flags -band 1) { throw 'App do bộ cài mở lên vẫn bị khóa đường nối tắt' }
           if ((Test-Path "$app\server\file-cu.txt") -or (Test-Path "$app\server.old")) { Get-ChildItem $app; Get-Content "$env:RUNNER_TEMP\pup\logs\update.log" | Select-String -NotMatch 'Dest filename|Time stamp|Installing the file|Successfully installed|-- File entry|Dest file' | Select-Object -Last 80; throw 'App mở lại mà còn file của bản cũ' }
           Get-Process 'Paper Puppet' | Stop-Process -Force
           Stop-Process -Id $feed.Id -Force

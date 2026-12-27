@@ -19,6 +19,11 @@ public static class Program
     [STAThread]
     static void Main()
     {
+        if (Core.Guard.Reopen(Environment.ProcessPath!, Environment.GetCommandLineArgs().Skip(1)) is { } again)
+        {
+            Native.AllowSetForegroundWindow(again);
+            return;
+        }
         WinRT.ComWrappersSupport.InitializeComWrappers();
         var mine = AppInstance.FindOrRegisterForKey("paper-puppet:" + Places.Home.ToLowerInvariant());
         if (!mine.IsCurrent)

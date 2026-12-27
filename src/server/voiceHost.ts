@@ -135,6 +135,8 @@ function explain({ log, download, ready }: Run, dir: string): { error: string; n
   if (/LocalEntryNotFound|OfflineMode|HF_HUB_OFFLINE|outgoing traffic has been disabled/i.test(log)) {
     return download ? { error: 'Chưa tải được model giọng. Kiểm tra mạng rồi thử lại', needsModel: true } : { error: 'Máy này chưa có model giọng, cần tải khoảng 0,5 GB một lần', needsModel: true }
   }
+  // Vỏ python.exe do uv tạo không mở được Python gốc: Python đã bị xóa, hoặc app đang bị Windows cấm đi qua junction (xem Guard.cs).
+  if (/uv trampoline/i.test(log)) return { error: `Không mở được Python của VieNeu. Thoát hẳn Paper Puppet rồi mở lại từ menu Start. Vẫn vậy thì mở PowerShell trong ${dir}, chạy lệnh: uv sync. (${last})` }
   if (/ModuleNotFoundError|ImportError/.test(log)) return { error: `VieNeu thiếu thư viện. Mở PowerShell trong ${dir}, chạy lệnh: uv sync. Xong thì bật lại. (${last})` }
   if (/address already in use|10048|attempting to bind/i.test(log)) return { error: 'Cổng này đang có chương trình khác dùng. Tắt chương trình đó, hoặc đổi địa chỉ giọng AI sang cổng khác' }
   return { error: `Không bật được giọng AI. VieNeu báo: ${last || 'không có gì'}` }

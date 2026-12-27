@@ -82,7 +82,7 @@ test('thiếu model thì báo và chờ cho phép; cho phép rồi mới đượ
 
 test('bật không lên: nói lý do và việc cần làm', async () => {
   await use()
-  for (const [mode, words] of [['no-library', /uv sync/], ['broken', /model hỏng rồi/]] as const) {
+  for (const [mode, words] of [['no-library', /uv sync/], ['broken', /model hỏng rồi/], ['blocked', /menu Start.*uv sync/]] as const) {
     await writeFile(join(dir, 'mode.txt'), mode)
     await kit.voiceHost.start()
     await reaches('failed')
