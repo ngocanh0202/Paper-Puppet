@@ -11,6 +11,7 @@ Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn
 - Có note của chủ kênh thì sửa đúng theo đó, ghi reply và gửi answeredNote chép nguyên văn note.
 - Cả tập đã có lời thì đọc read_guide director, đọc một mạch rồi góp ý bằng propose_story_review. Chỉ sửa góp ý chủ kênh đã chọn (decision: fix), xong thì finish_story_point.
 - Chia cảnh thì đặt luôn tiếng động trong sounds, chọn theo mô tả ở list_sounds. Ít mà đúng chỗ.
+- Mỗi cảnh ghi shot: size toan, trung hoặc can; move bỏ trống là camera đứng yên. Người di chuyển thì đặt go, máy không đọc action và motion. Đọc read_guide director để chọn.
 - Dừng lại ở ba chỗ: chọn góc kể, duyệt lời, duyệt cảnh. Chỉ chia cảnh cho ý đã duyệt lời.
 - Video dài nằm ngang, từ 10 phút trở lên. Bản short dọc cắt từ chính video đó: chọn 2-4 đoạn tự đứng được, có câu mở gây tò mò và câu chốt.`
 
@@ -86,7 +87,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     const { beats } = await post(beatAt(slug, beat, 'stagings'), batch)
     return { ...saved, stagings: beats.find((b: { id: string }) => b.id === beat).stagings.map((s: { id: string }) => s.id) }
   })
-  tool('propose_scenes', 'Đề xuất cảnh cho một ý đã duyệt lời. lineIds của các cảnh phải đủ và đúng thứ tự các câu của ý. sounds là tiếng động: id ở list_sounds, lineId là câu nó đi kèm (bỏ trống là đầu cảnh), at end là ngay khi đọc xong câu. fx là hiệu ứng cắt giấy (lật trang, xé giấy, mưa, chớp, dấu "!?"...), gắn vào câu giống sounds; who là người được nhấn, text là chữ trên bảng thời gian. Người trong cảnh tự quay mặt vào nhau; muốn khác thì đặt look (trai, thang, phai, tính theo người xem) và turn (id ở list_turns). Người đang nói tự khua tay nhẹ; muốn cử chỉ rõ ý thì đặt gesture (id ở list_gestures), khong là đứng yên tay.', {
+  tool('propose_scenes', 'Đề xuất cảnh cho một ý đã duyệt lời. lineIds của các cảnh phải đủ và đúng thứ tự các câu của ý. sounds là tiếng động: id ở list_sounds, lineId là câu nó đi kèm (bỏ trống là đầu cảnh), at end là ngay khi đọc xong câu. fx là hiệu ứng cắt giấy (lật trang, xé giấy, mưa, chớp, dấu "!?"...), gắn vào câu giống sounds; who là người được nhấn, text là chữ trên bảng thời gian. shot là cỡ cảnh và camera: size toan (thấy hết nền), trung (đối thoại), can (cận mặt who); move yen, day-vao, lui-ra, lia-trai, lia-phai, theo (chạy theo who); bỏ trống shot thì 1-2 người là trung, còn lại là toan. Người đi ngang trong cảnh thì đặt go (left, center, right, out-left, out-right) và goAt là câu bắt đầu đi. Người trong cảnh tự quay mặt vào nhau; muốn khác thì đặt look (trai, thang, phai, tính theo người xem) và turn (id ở list_turns). Người đang nói tự khua tay nhẹ; muốn cử chỉ rõ ý thì đặt gesture (id ở list_gestures), khong là đứng yên tay.', {
     slug: Slug, beat: Beat, scenes: z.array(SceneInputSchema), answeredNote: AnsweredNote,
   }, false, async ({ slug, beat, ...batch }) => {
     await post(beatAt(slug, beat, 'scenes'), batch)

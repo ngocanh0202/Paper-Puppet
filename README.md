@@ -97,6 +97,15 @@ Nhân vật lắp từ bộ khung giấy có tay bẻ được ở vai, khuỷu 
 
 Nhân vật vẽ bằng ComfyUI có tay dính liền trong ảnh nên không cử động tay được. Tập đã dựng từ trước thì bấm cập nhật timeline để người nói bắt đầu khua tay; chỗ bạn đã chỉnh vẫn giữ.
 
+### Cỡ thật, cỡ cảnh và camera
+
+- **Cỡ thật:** người lớn, trẻ em, con gà, con ngựa đứng cạnh nhau đúng tỉ lệ. App tự đoán; thấy sai thì kéo thanh *Chiều cao* ở tab **Nhân vật** hoặc tab **Kho**, một lần cho mọi cảnh.
+- **Cỡ cảnh:** ở bước *Cảnh* (*Sửa cảnh*), chọn *Toàn cảnh*, *Trung cảnh* hay *Cận cảnh*, và camera đứng yên, đẩy vào, lùi ra, lia hay chạy theo người.
+- **Cho người chạy:** cũng ở *Sửa cảnh*, chọn nơi người đó đi tới. Chân chưa bước, người lướt đi như con rối trên que.
+- **Chỉnh tay:** tab **Dựng video**, hàng *Camera*. Bấm vào khối rồi kéo khung đầu và khung cuối ngay trên hình.
+
+Tập đã dựng từ trước vẫn giữ nguyên hình cũ. Bấm cập nhật timeline để dùng cỡ và camera mới; chỗ bạn đã chỉnh vẫn giữ.
+
 ### Làm nháp rồi đổi sang ComfyUI
 
 Dựng cả tập bằng bộ khung giấy cho nhanh, ưng nội dung rồi mới vẽ bản đẹp:

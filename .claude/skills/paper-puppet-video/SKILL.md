@@ -22,7 +22,7 @@ Chỉ dùng giọng của chủ kênh hoặc giọng được phép. Bản thu c
 `build_timeline`. Gọi lại được bất cứ lúc nào, chỗ đã chỉnh vẫn giữ. `unplaced` lớn hơn 0: có câu chưa nằm trong cảnh nào, quay lại skill `paper-puppet-script`. `overlaps`: sửa trước khi đi tiếp.
 
 ## 3. Đổi chỉ dẫn bằng chữ thành chuyển động
-Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, người đang nói thì nhún, nền phóng to chậm. Chỉ chỉnh cảnh mà `action` hoặc `motion` trong storyboard nói khác.
+Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, người đang nói thì nhún, người và đạo cụ đúng cỡ thật (`size` trong kho), camera theo `shot` của cảnh, ai có `go` thì đi. Chỉ chỉnh cảnh mà `action` hoặc `motion` trong storyboard nói khác.
 
 | Storyboard viết | Đặt |
 |---|---|
@@ -32,13 +32,15 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 | nghiêng người, ghé tai, ngó sang, né | `lean-left`, `lean-right` (theo người xem), `duration` 1-2 là ngả ra rồi đứng lại, 0 là giữ tới hết khối |
 | quay sang, ngoảnh lại, quay phắt | `spin`, `duration` 0.2-0.4, `start` đúng chữ gây giật mình; từ đó người ấy nhìn phía ngược lại tới hết khối. Chỉ đổi hướng cả khối thì đặt `turn` (id ở `list_turns`, `thang` là nhìn thẳng) và `face` (`trai`, `phai`) |
 | vẫy, chỉ tay, chém, vuốt râu, vỗ trán... | thêm vào `gestures` của khối nhân vật: `{id, start, duration}`, id ở `list_gestures`, `start` đúng chữ cần nhấn, `duration` 0 là theo độ dài vốn có. Giữ lại các cử chỉ `noi` đang có, vì gửi lên là thay cả danh sách |
-| zoom vào, zoom chậm | nền `zoom-in`, `duration` 0 |
-| lùi ra, thu nhỏ | nền `zoom-out`, `duration` 0 |
+| zoom vào, lùi ra, lia, cận cảnh | sửa `shot` của khối `camera`: `{size, move}`, `who` là người được nhìn. Tốt nhất là ghi từ lúc chia cảnh |
+| đổi cỡ cảnh giữa chừng | thêm khối `{track: "camera", set: {start, duration, shot, who}}`; khối bắt đầu sau thì thắng |
+| đi tới, bỏ chạy, ra khỏi khung | `path` của khối nhân vật: `{x, start, duration}`; `x` 0-1 là trong khung, 1.25 là ra khỏi bên phải |
 | hiện dần, biến mất | `fade-in`, `fade-out` |
 | đạo cụ xuất hiện giữa chừng | dời `start` của đạo cụ tới lúc câu nhắc tới nó |
 | đổi sắc mặt ở câu chốt | cắt khối nhân vật làm hai, nửa sau đổi `expression` |
 
 - Hiệu ứng cắt giấy (lật trang, mưa, dấu "!?"...) là khối riêng ở `track: "fx"`, `ref` là tên, `who` là người được nhấn. Cái đặt trong cảnh đã tự vào timeline. Cách chọn ở skill `paper-puppet-director`.
+- Số trong `place` tính theo toàn cảnh: người lớn cao 0.5, chân ở 0.95. Camera phóng lên sau, nên đừng sửa `scale` để ra cận cảnh. Ai to nhỏ sai thì sửa `size` bằng `set_size` rồi `build_timeline`, cả tập đúng theo.
 - `effects` ghi đè cả danh sách: đọc khối bằng `get_timeline` có `sceneId`, chép lại hiệu ứng muốn giữ rồi mới thêm.
 - Câu chốt cần khoảng lặng: tăng `tail` của cảnh lên 0.6-1 giây. Hài hay hỏng vì cắt quá sớm.
 - Mỗi cảnh tối đa hai thứ chuyển động cùng lúc.

@@ -74,7 +74,8 @@ test('view_image trả hình thu nhỏ kèm kích thước gốc để đặt kh
 
 test('mọi công cụ làm việc của chủ kênh đều bắt buộc có ownerSaid', async () => {
   const { tools } = await client.listTools()
-  const owner = tools.filter((t) => 'ownerSaid' in (t.inputSchema.properties ?? {}))
+  // set_size là việc của agent; ownerSaid chỉ cần khi chủ kênh đã tự đặt cỡ, server chặn nếu thiếu.
+  const owner = tools.filter((t) => 'ownerSaid' in (t.inputSchema.properties ?? {}) && t.name !== 'set_size')
   expect(owner.map((t) => t.name).sort()).toEqual(['answer_scene_proposal', 'approve', 'back_up', 'change_settings', 'choose_angle', 'choose_base', 'choose_staging', 'choose_take', 'connect_agent', 'decide_story_point', 'edit_gesture', 'edit_lines', 'edit_my_part', 'edit_scenes', 'edit_short', 'edit_sound', 'edit_timeline_as_owner', 'edit_turn', 'install_update', 'pick_style_image', 'redo_timeline', 'remove_gesture', 'remove_my_part', 'remove_short', 'remove_sound', 'remove_turn', 'review_gesture', 'review_image', 'review_library_item', 'review_my_part', 'review_turn', 'set_beats', 'set_update_token', 'switch_episode_style', 'undo_lines', 'undo_timeline', 'update_profile', 'use_data_folder', 'write_note'])
   for (const t of owner) expect(t.inputSchema.required, t.name).toContain('ownerSaid')
 })
@@ -96,7 +97,7 @@ test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớ
 test('chạy thật qua stdio từ thư mục khác', async () => {
   const c = new Client({ name: 'test', version: '1' })
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../scripts/mcp.mjs', import.meta.url))], cwd: tmpdir() }))
-  expect((await c.listTools()).tools).toHaveLength(111)
+  expect((await c.listTools()).tools).toHaveLength(112)
   expect(c.getInstructions()).toContain('chủ kênh')
   await c.close()
 })

@@ -40,6 +40,8 @@ Muốn làm nhanh cả tập: `pup ep fill <tập> --source paper` (hoặc `comf
 9. Quay mặt sang bên: không phải vẽ thêm, app uốn từ hình gốc. Kiểu có sẵn là `hoi-quay`, `chech`, `quay-han` (MCP `list_turns`). Chủ kênh muốn kiểu khác thì thử `preview_turn` trên vài nhân vật có mũ, râu, dáng khác nhau, chỉnh `angle` trước rồi mới tới `move`, ưng rồi `add_turn` và mời chủ kênh duyệt ở tab Kho, phần Kiểu quay. Món trong Món của tôi trông gãy khi quay thì vẽ thêm `side`: cùng hệ tọa độ, người quay chếch sang phải.
 10. Cử động tay: không phải vẽ thêm. Cử chỉ có sẵn ở MCP `list_gestures`. Muốn cử chỉ khác thì `preview_gesture` với `frames` trên vài nhân vật dáng khác nhau, có người cầm đồ, xem sáu lúc liên tiếp; ưng rồi `add_gesture` và mời chủ kênh duyệt ở tab Kho, phần Cử chỉ. Tay chạm vào mặt, bụng, hay chạm nhau thì ghi `to` để người to nhỏ đều chạm đúng; vươn ra ngoài thì ghi góc. Nhân vật ComfyUI tay dính liền nên không dùng được.
 
+11. **Cỡ thật.** App đoán: người lớn 1, trẻ em 0,55, đạo cụ theo tên. Trước khi dựng, xem `size` của cả đoàn ở `list_characters` và của đạo cụ ở `list_library`, thấy sai thì `set_size`: 1 là cao bằng người lớn, thiếu niên 0,8, trẻ 3 tuổi 0,55, người khổng lồ 1,8, gà 0,25, ngựa 1,1. Hay sai nhất là đạo cụ tên lạ (app cho 0,44) và nhân vật lớn lên giữa truyện. Chủ kênh đã đặt thì không đổi.
+
 ### Tự vẽ món còn thiếu
 Đạo cụ dùng `{"svg":"<svg viewBox=\"0 0 800 800\">...</svg>"}`. Món gắn lên người dùng `extras` với `at` là chỗ gắn, tọa độ ghi ở `extras.spots`.
 - Nghĩ như cắt giấy: 3-8 mảng to, màu phẳng, mỗi mảng một `<g>` hoặc một hình. Mảng sau nằm trên mảng trước.

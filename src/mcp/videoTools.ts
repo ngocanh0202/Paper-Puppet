@@ -2,6 +2,7 @@ import { SOUND_KINDS, SoundKindSchema, findSounds, type SoundsView } from '../sh
 import { readFile } from 'node:fs/promises'
 import { extname, isAbsolute } from 'node:path'
 import { z } from 'zod'
+import { CAMERA_MOVES, SHOT_SIZES } from '../shared/shot.ts'
 import type { VoiceLineView, VoiceView } from '../shared/voice.ts'
 import { FX, FX_GROUPS, type FxGroup, type FxName } from '../shared/fx.ts'
 import { EFFECTS } from '../shared/motion.ts'
@@ -10,6 +11,7 @@ import type { Api, Tool } from './episodeTools.ts'
 
 const fxGuide = (Object.keys(FX_GROUPS) as FxGroup[]).map((g) => `${FX_GROUPS[g]}: ${(Object.keys(FX) as FxName[]).filter((n) => FX[n].group === g).map((n) => `${n} (${FX[n].name}; ${FX[n].when}; tiếng ${FX[n].sound})`).join(', ')}`).join('. ')
 
+const list = (names: Record<string, string>) => Object.entries(names).map(([k, v]) => `${k} (${v.toLowerCase()})`).join(', ')
 export const VIDEO_INSTRUCTIONS = `
 Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu, kể cả lời thoại.
 - Chỉ dùng giọng của chính chủ kênh hoặc giọng được phép dùng. Không nhân bản giọng người khác.
@@ -17,6 +19,9 @@ Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu,
 - build_timeline dựng nháp từ cảnh và giọng, gọi lại được bất cứ lúc nào: mọi chỗ đã chỉnh vẫn giữ. Chưa có giọng thì dùng độ dài ước tính.
 - Chỉnh xong thì xem lại bằng view_frame ở đầu, giữa và cuối cảnh.
 - Đọc chỉ dẫn action, motion trong storyboard rồi chỉnh bằng edit_timeline. Trường trong locked là chủ kênh đã tự chỉnh, đừng đụng tới.
+- Camera là khối ở track camera: shot là {size, move}; size: ${list(SHOT_SIZES)}; move: ${list(CAMERA_MOVES)}. who là slug người được nhìn. Đặt trong shot của cảnh lúc propose_scenes là tốt nhất. Đổi cỡ giữa cảnh thì thêm một khối camera nữa, khối bắt đầu sau thắng. place (x, y là tâm, scale là độ phóng từ 1) và to đặt khung đầu, khung cuối bằng tay; unlock place, to để về theo cỡ cảnh.
+- place của hình tính theo toàn cảnh: người lớn cao 0.5, chân ở y 0.95. Muốn cận cảnh thì đổi camera, đừng phóng to hình. Cỡ người và đạo cụ sai thì set_size rồi build_timeline.
+- Người đi ngang: go và goAt của người đó trong cảnh, hoặc path {x, start, duration} của khối actor. Chạy đường dài thì camera theo.
 - Chuyển động của từng khối, đặt trong effects: ${Object.entries(EFFECTS).map(([k, v]) => `${k} (${v})`).join(', ')}. duration 0 là tới hết khối.
 - Quay mặt: khối actor có turn là id ở list_turns, hoặc thang để nhìn thẳng ra khán giả. face là trai hoặc phai, tính theo người xem; khi đã quay thì place.flip không có tác dụng. Quay sang người khác giữa cảnh: hiệu ứng spin, duration 0.2-0.4, từ đó giữ phía ngược lại tới hết khối.
 - Cử chỉ của tay: khối actor có gestures, mỗi cái là {id, start, duration}; id ở list_gestures, start tính từ đầu khối, duration 0 là theo độ dài vốn có hoặc tới hết khối nếu lặp. Gửi lên là thay cả danh sách, nên giữ lại những dòng noi (khua tay khi nói) nếu vẫn muốn.

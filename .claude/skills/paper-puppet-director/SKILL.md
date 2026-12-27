@@ -50,16 +50,20 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 
 - **Cắt khi có gì đó đổi:** đổi chỗ, đổi người nắm thế, lộ ra thông tin mới. Không có gì đổi thì ở lại cảnh cũ.
 - **Nhịp:** cảnh thường 4-10 giây. Càng gần câu chốt cảnh càng ngắn, rồi dừng hẳn ở cảnh chốt. Ba cảnh liền nhau dài bằng nhau nghe đều đều.
-- **Toàn cảnh** để người xem biết đang ở đâu: mở ý mới, đổi chỗ, hoặc cho thấy một người bé xíu trước chuyện quá lớn. Nhân vật `scale` 0,45-0,55.
-- **Trung cảnh** cho đối thoại: để như bản nháp, `scale` khoảng 0,72.
-- **Cận cảnh** cho phản ứng, cho lúc nhận ra mình sai. Một nhân vật, `scale` 1-1,2, `y` khoảng 1,1 để còn từ ngực trở lên. Mỗi ý một, hai lần thôi; dùng nhiều thì hết tác dụng.
+- **Cỡ cảnh và camera đặt bằng `shot` của cảnh**, ngay khi chia cảnh. Đừng tự phóng to thu nhỏ nhân vật để giả cỡ cảnh: người lớn, trẻ con, con gà sẽ lệch cỡ nhau.
+- **Toàn cảnh** (`toan`) để người xem biết đang ở đâu: mở ý mới, đổi chỗ, hoặc cho thấy một người bé xíu trước chuyện quá lớn. Mỗi ý mở bằng một cảnh `toan`.
+- **Trung cảnh** (`trung`) cho đối thoại.
+- **Cận cảnh** (`can`, kèm `who`) cho phản ứng, cho lúc nhận ra mình sai. Mỗi ý một, hai lần thôi; dùng nhiều thì hết tác dụng. Ở `can` đạo cụ và người khác thường ra khỏi khung, nên câu nào cần thấy đạo cụ thì đừng dùng.
+- **Không quá ba cảnh liền cùng một cỡ.** Mắt người xem mỏi vì khung hình không đổi trước khi mỏi vì chuyện.
+- **Camera mặc định đứng yên, và phần lớn cảnh nên đứng yên.** `day-vao` khi căng dần hoặc sắp tới câu chốt; `lui-ra` để lộ ra điều nằm ngoài khung; `lia-trai`, `lia-phai` để đi qua một dãy người, một quang cảnh; `theo` chỉ khi có người chạy.
+- **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Đạo cụ đứng yên và bị bỏ lại phía sau, nên chưa cưỡi ngựa chạy được. Cảnh dài 3-6 giây là vừa.
 - **Cái cười thường nằm ở mặt người nghe.** Sau câu ngớ ngẩn, cắt sang người đứng nghe với `tinh-bo` hoặc `nghi-ngo`.
 - **Giữ trái phải:** hai phe đối đầu thì mỗi phe một bên suốt cả tập, để người xem không lạc.
 - **Hướng mặt kể ai đang nghe ai.** Mặc định mọi người nhìn vào nhau. Cho một người `look: "thang"` khi họ nói với khán giả hay đơ ra vì câu vừa nghe; quay lưng về phía người kia khi giận hoặc giấu chuyện. Quay phắt (`spin`) đúng một lần, ngay chữ gây sốc.
 - **Đứng yên cũng là một lựa chọn.** Mọi thứ đang nhún nhảy mà một người đứng im thì mắt nhìn vào người đó.
-- Hình là giấy cắt: trượt, nhún, rung, nghiêng, phóng to, cử chỉ của tay (`gesture`, xem `list_gestures`) và các hiệu ứng ở mục dưới. Đánh nhau thì kể bằng `chem`, rung, tiếng va và cắt nhanh; chân không bước được. Người nói đã tự khua tay, nên cử chỉ riêng để dành cho lúc cần: ra lệnh, chối, đắc ý. Cảnh nào cũng vung tay thì chỗ gây cười hết nổi.
+- Hình là giấy cắt: trượt, nhún, rung, nghiêng, phóng to, cử chỉ của tay (`gesture`, xem `list_gestures`) và các hiệu ứng ở mục dưới. Đánh nhau thì kể bằng `chem`, rung, tiếng va và cắt nhanh; người đi ngang được bằng `go` nhưng chân chưa bước. Người nói đã tự khua tay, nên cử chỉ riêng để dành cho lúc cần: ra lệnh, chối, đắc ý. Cảnh nào cũng vung tay thì chỗ gây cười hết nổi.
 
-Ghi ý đồ vào `motion` và `action` của cảnh để lúc dựng còn nhớ. Cỡ cảnh đặt bằng `edit_timeline` sau khi dựng nháp, xem lại bằng `view_frame`.
+Ghi ý đồ vào `motion` và `action` của cảnh để lúc dựng còn nhớ. Máy không đọc hai ô đó: muốn camera hay người di chuyển thật thì phải có `shot`, `go`. Muốn đổi cỡ giữa một cảnh thì sau khi dựng nháp thêm khối `camera` bằng `edit_timeline`, xem lại bằng `view_frame`.
 
 ### Hiệu ứng cắt giấy
 Đặt trong `fx` của cảnh ngay khi chia cảnh, tối đa 4 cái mỗi cảnh:

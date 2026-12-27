@@ -27,7 +27,7 @@ const INSTRUCTIONS = `Paper Puppet giúp làm video YouTube cắt giấy: viết
 - draw_missing vẽ hết những thứ storyboard còn thiếu. Vẽ xong vẫn phải chờ chủ kênh chọn hình gốc và duyệt.
 - Vẽ ComfyUI chạy nền: công cụ vẽ trả về ngay, xem tiến độ bằng list_jobs. ComfyUI tắt thì việc tự chờ, đừng gửi lại.
 - Chỉ gọi lock_style khi chủ kênh đã nói rõ chọn style nào.
-- Gọi list_characters trước khi tạo, để không tạo trùng nhân vật.
+- Gọi list_characters trước khi tạo, để không tạo trùng nhân vật. size là chiều cao so với người lớn, sai thì set_size.
 - Mô tả và nhận xét gửi cho model vẽ nên viết bằng tiếng Anh, cụ thể. Không tả nét vẽ hay màu nền: style đã khóa lo phần đó. Tránh trang phục màu hồng cánh sen vì màu đó dùng để tách nền.
 ${EPISODE_INSTRUCTIONS}
 ${VIDEO_INSTRUCTIONS}

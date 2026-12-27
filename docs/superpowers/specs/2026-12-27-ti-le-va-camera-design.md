@@ -58,7 +58,7 @@ Cảnh trong storyboard có thêm `shot`:
 - Bỏ trống `shot`: có 1-2 người là `trung`; 3 người trở lên hoặc không có ai là `toan`; luôn `yen`.
 - Bỏ trống `who`: lấy người nói câu đầu của cảnh, không có thì người đứng gần giữa nhất.
 - `trung` tự lùi ra vừa đủ khi có người cao hơn khung, như Gióng lúc đã lớn.
-- Camera không bao giờ ra ngoài mép nền. `can` phóng tối đa 3 lần để hình không vỡ.
+- Camera không bao giờ ra ngoài mép nền. `can` phóng tối đa 3 lần với người lớn để hình không vỡ; người nhỏ (trẻ em) được tới 4,5 lần, vì 3 lần thì vẫn thấy cả người.
 - Phụ đề, bảng thời gian, mưa, chuyển cảnh dính vào khung, không phóng theo camera. Dấu "!?" và tia sáng đi theo người.
 - Bản dọc giữ cách xếp riêng của nó: `can` phóng vào `who`, `theo` giữ `who` ở giữa, `lia` rút ngắn cho vừa bề ngang.
 - Ô chữ Chuyển động vẫn còn để ghi ý đồ.
@@ -67,7 +67,7 @@ Cảnh trong storyboard có thêm `shot`:
 - Nhân vật trong cảnh có thêm `go`: đi tới `left`, `center`, `right`, hoặc ra khỏi khung bằng `out-left`, `out-right`; `goAt` là câu bắt đầu đi, bỏ trống là đầu cảnh.
 - Trong lúc đi, người tự quay mặt về hướng đi và nhún theo nhịp. **Chân chưa bước** cho tới đợt nhân vật.
 - Đi cùng `move: "theo"` thì camera bám theo, trễ một nhịp cho mềm.
-- Chạy đường dài: nền được nối thêm bằng chính nó lật gương, tối đa một màn mỗi bên. Mặt trời hoặc ngôi nhà có thể xuất hiện hai lần, nên phải xem thử trước khi chốt cách này.
+- Chạy đường dài: nền được nối thêm bằng chính nó lật gương, tối đa một màn mỗi bên. Đã xem thử: hai mặt trời trông rất lộ, nên phần nối thêm được vẽ riêng không có mặt trời, mặt trăng. Cây và nhà vẫn lặp lại.
 
 ## 4. Nền có chiều sâu
 - Nền của bộ khung giấy được vẽ lại từ công thức thành hai tờ: **xa** (trời, mây, núi) và **gần** (mặt đất, nhà, cây). Khi camera chạy ngang, tờ xa trôi bằng 40% tờ gần. Nền trong nhà giữ một tờ.

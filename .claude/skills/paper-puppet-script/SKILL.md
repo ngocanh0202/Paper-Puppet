@@ -62,7 +62,8 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
 ## 3. Cảnh
 1. Chỉ chia cảnh cho ý có `approved: true`.
 2. Mỗi ý 1-12 cảnh, mỗi cảnh tối đa 4 nhân vật. `lineIds` lấy từ `beats[].lines[].id`: đủ mọi câu, không lặp, đúng thứ tự.
-3. Biểu cảm: `tinh-bo`, `venh-vao`, `so`, `tuc`, `vui`, `buon`, `ngac-nhien`, `nghi-ngo`. `position`: `left`, `center`, `right`. Nhân vật là hình giấy cắt: trượt, nhún, rung, nghiêng người, xoay, phóng to. Tay cử động được: người đang nói tự khua tay, muốn động tác riêng thì đặt `gesture` là id ở `list_gestures`, mỗi người một cử chỉ một cảnh, `khong` là đứng yên tay. Chân không bước được, người không gập lưng, nhân vật ComfyUI không cử động tay: đừng viết động tác cần những thứ đó. Người trong cảnh tự quay mặt vào nhau, người dẫn chuyện nhìn khán giả. Muốn khác thì thêm `look`: `trai`, `thang`, `phai` (theo người xem) và `turn` là kiểu quay, xem `list_turns`.
+3. Biểu cảm: `tinh-bo`, `venh-vao`, `so`, `tuc`, `vui`, `buon`, `ngac-nhien`, `nghi-ngo`. `position`: `left`, `center`, `right`. Nhân vật là hình giấy cắt: trượt, nhún, rung, nghiêng người, xoay, phóng to. Tay cử động được: người đang nói tự khua tay, muốn động tác riêng thì đặt `gesture` là id ở `list_gestures`, mỗi người một cử chỉ một cảnh, `khong` là đứng yên tay. Người đi ngang được bằng `go` (`left`, `center`, `right`, `out-left`, `out-right`) và `goAt` là câu bắt đầu đi, nhưng chân chưa bước; người không gập lưng, nhân vật ComfyUI không cử động tay: đừng viết động tác cần những thứ đó. Người trong cảnh tự quay mặt vào nhau, người dẫn chuyện nhìn khán giả. Muốn khác thì thêm `look`: `trai`, `thang`, `phai` (theo người xem) và `turn` là kiểu quay, xem `list_turns`.
+   **Cảnh nào cũng ghi `shot`:** `size` là `toan` (thấy hết nền), `trung` (đối thoại), `can` (cận mặt); `move` là `yen`, `day-vao`, `lui-ra`, `lia-trai`, `lia-phai`, `theo`, bỏ trống là đứng yên; `who` là người camera nhìn vào. Ai di chuyển trong cảnh thì phải có `go`: chữ trong `action` và `motion` chỉ để người đọc, máy không làm theo. Cách chọn ở skill `paper-puppet-director`.
 4. Dùng lại nền và đạo cụ giữa các cảnh, viết y hệt nhau, để ít phải vẽ.
 5. Tiếng động đặt luôn trong `sounds` của cảnh, chọn theo mô tả ở `list_sounds`; cách chọn ở skill `paper-puppet-director`. Hiệu ứng cắt giấy đặt trong `fx`, cũng ở skill đó. Không cần thì bỏ trống.
 6. `pup ep board <tập> <ý> --file <file>`. Ý đã có cảnh thì bản mới là đề xuất chờ chủ kênh nhận. Có `note` ở cảnh thì gửi kèm `answeredNote`.
@@ -73,7 +74,7 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
   "scenes": [{
     "background": "Cửa sông lúc chiều, nước đang rút", "props": ["Bãi cọc gỗ"],
     "actors": [{ "character": "linh-canh", "expression": "so", "position": "left", "action": "nhún liên tục" }],
-    "lineIds": ["<id câu 1>", "<id câu 2>"], "motion": "Zoom chậm vào bãi cọc"
+    "lineIds": ["<id câu 1>", "<id câu 2>"], "shot": { "size": "toan", "move": "day-vao" }, "motion": "Zoom chậm vào bãi cọc"
   }]
 }
 ```
