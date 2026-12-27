@@ -1,3 +1,5 @@
+using Microsoft.Win32;
+
 namespace PaperPuppet.Core.Tests;
 
 public sealed class StatusWatcherTests
@@ -163,7 +165,9 @@ public sealed class MemoryTests : IDisposable
     {
         Assert.Equal(new ShellSettings(null, "system"), ShellSettings.Read(home));
         File.WriteAllText(Path.Combine(home, "settings.json"), """{"rev":3,"dataDir":"D:\\Phim","theme":"light","la":1}""");
-        Assert.Equal(new ShellSettings(@"D:\Phim", "light"), ShellSettings.Read(home));
+        Assert.Equal(new ShellSettings(@"D:\Phim", "light", true), ShellSettings.Read(home));
+        File.WriteAllText(Path.Combine(home, "settings.json"), """{"dataDir":"D:\\Phim","tray":false}""");
+        Assert.False(ShellSettings.Read(home).Tray);
     }
 
     [Fact]
@@ -171,5 +175,35 @@ public sealed class MemoryTests : IDisposable
     {
         File.WriteAllText(Path.Combine(home, "settings.json"), "{hỏng");
         Assert.Throws<InvalidDataException>(() => ShellSettings.Read(home));
+    }
+}
+
+public sealed class StartupTests : IDisposable
+{
+    readonly string key = $@"Software\Paper Puppet thử {Guid.NewGuid():N}";
+    public void Dispose() => Registry.CurrentUser.DeleteSubKeyTree(key, false);
+    string? Saved() { using var k = Registry.CurrentUser.OpenSubKey(key); return k?.GetValue(Startup.Name) as string; }
+
+    [Fact]
+    public void Opens_with_windows_only_while_the_owner_wants_it()
+    {
+        Startup.Set(key, null);
+        Assert.Null(Saved());
+        Startup.Set(key, @"C:\Có dấu cách\Paper Puppet.exe");
+        Assert.Equal("\"C:\\Có dấu cách\\Paper Puppet.exe\" --tray", Saved());
+        Startup.Set(key, @"D:\Mới\Paper Puppet.exe");
+        Assert.StartsWith("\"D:\\Mới", Saved());
+        Startup.Set(key, null);
+        Assert.Null(Saved());
+    }
+
+    [Fact]
+    public void Leaves_other_programs_alone()
+    {
+        using (var k = Registry.CurrentUser.CreateSubKey(key)) k.SetValue("Khác", "x");
+        Startup.Set(key, @"C:\a.exe");
+        Startup.Set(key, null);
+        using var after = Registry.CurrentUser.OpenSubKey(key)!;
+        Assert.Equal(["Khác"], after.GetValueNames());
     }
 }

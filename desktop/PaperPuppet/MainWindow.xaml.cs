@@ -34,10 +34,18 @@ public sealed partial class MainWindow : Window
     string tab = "script";
     string theme = "system";
     bool picking, asking, deciding, closing, polling;
+    readonly Tray tray;
+    /// <summary>Chủ kênh muốn bấm X thì ẩn xuống khay.</summary>
+    bool keep = true;
+    bool? startup;
+    /// <summary>Mở cùng Windows nên cửa sổ chưa hiện lần nào. Trang chưa nạp được cho tới khi hiện.</summary>
+    internal bool Asleep { get; private set; }
+    bool pageWaits, maximize;
     TaskCompletionSource<bool>? settled;
 
-    public MainWindow()
+    public MainWindow(bool asleep)
     {
+        Asleep = asleep;
         InitializeComponent();
         handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         Main.ItemsSource = new Screen[]
@@ -62,6 +70,9 @@ public sealed partial class MainWindow : Window
         Rail.SizeChanged += (_, _) => MoveMarker();
         Root.ActualThemeChanged += (_, _) => browser?.Paint(Root.ActualTheme);
 
+        tray = new Tray(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"), Native.GetDpiForWindow(handle));
+        tray.Opened += () => DispatcherQueue.TryEnqueue(() => BringToFront(null));
+        tray.Quit += () => DispatcherQueue.TryEnqueue(() => _ = CloseAsync(null));
         server = new ServerHost(options);
         server.Changed += () => DispatcherQueue.TryEnqueue(OnServerChanged);
         clock = DispatcherQueue.CreateTimer();
@@ -78,8 +89,12 @@ public sealed partial class MainWindow : Window
         {
             var saved = ShellSettings.Read(Places.Home);
             SetTheme(saved.Theme);
+            tray.Show(keep = saved.Tray);
+            // Không có icon dưới khay thì phải hiện cửa sổ, nếu không app chạy mà không ai thấy.
+            if (!keep) Asleep = false;
             if (saved.DataDir is null && options.Environment["PAPER_PUPPET_DATA"] is null)
             {
+                Asleep = false;
                 Show(FirstRun);
                 StartNew.Focus(FocusState.Programmatic);
                 return;
@@ -87,6 +102,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
+            Asleep = false;
             Complain("Không đọc được cài đặt", e.Message, false);
             return;
         }
@@ -116,7 +132,8 @@ public sealed partial class MainWindow : Window
             case ServerState.Ready:
                 // Server đã nhớ nơi để dữ liệu. Giữ biến này thì lần bật lại sau sẽ đè lên thư mục chọn trong Cài đặt.
                 options.Environment["PAPER_PUPPET_DATA"] = null;
-                await ShowPageAsync();
+                if (Asleep) pageWaits = true;
+                else await ShowPageAsync();
                 clock.Start();
                 await PollAsync();
                 break;
@@ -191,6 +208,7 @@ public sealed partial class MainWindow : Window
         ShowLog.Visibility = File.Exists(Places.Log) ? Visibility.Visible : Visibility.Collapsed;
         Show(Trouble);
         Again.Focus(FocusState.Programmatic);
+        if (!AppWindow.IsVisible) Notify(new(title, text, "settings"));
     }
 
     async void OnRetry(object sender, RoutedEventArgs e)
@@ -320,10 +338,31 @@ public sealed partial class MainWindow : Window
             status = now;
             SetDoing(now);
             ShowNewer(now.Update);
+            Follow(now);
+            // Tắt icon lúc cửa sổ đang ẩn, ví dụ qua MCP: hiện lại để còn chỗ bấm.
+            if (!keep && !AppWindow.IsVisible) BringToFront(null);
             if (gate.Next(now) is { } installer) _ = CloseAsync(installer);
             foreach (var notice in watcher.Next(now)) if (Native.GetForegroundWindow() != handle) Notify(notice);
         }
         finally { polling = false; }
+    }
+
+    /// <summary>Làm theo hai mục Cửa sổ trong Cài đặt.</summary>
+    void Follow(StatusView now)
+    {
+        tray.Show(keep = now.Tray);
+        SetStartup(now.Startup);
+    }
+
+    void SetStartup(bool on)
+    {
+        if (startup == on) return;
+        startup = on;
+        try { Startup.Set(Places.StartupKey, on ? Environment.ProcessPath : null); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Notify(new("Chưa đổi được việc mở cùng Windows", $"Windows không cho ghi. Hãy tự thêm trong Settings của Windows, mục Apps, Startup. ({e.Message})", "settings"));
+        }
     }
 
     void ShowNewer(NewVersion? found)
@@ -352,6 +391,7 @@ public sealed partial class MainWindow : Window
         var working = now is { Render: not null } or { Speaking: > 0 } or { BackingUp: true } or { Drawing: > 0, Comfy: not null };
         Worker.Visibility = working ? Visibility.Visible : Visibility.Collapsed;
         Worker.Talking = working;
+        tray.Say(working ? Doing.Text : "");
     }
 
     static void ListenToNotifications()
@@ -371,8 +411,20 @@ public sealed partial class MainWindow : Window
         catch (Exception e) { Debug.WriteLine(e); }
     }
 
+    /// <summary>Hiện cửa sổ lần đầu.</summary>
+    internal void Wake()
+    {
+        Asleep = false;
+        if (maximize && AppWindow.Presenter is OverlappedPresenter p) p.Maximize();
+        maximize = false;
+        Activate();
+        if (pageWaits) _ = ShowPageAsync();
+        pageWaits = false;
+    }
+
     internal void BringToFront(string? to)
     {
+        if (Asleep) Wake();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         AppWindow.Show();
         Native.SetForegroundWindow(handle);
@@ -399,7 +451,8 @@ public sealed partial class MainWindow : Window
         if (AppWindow.Presenter is not OverlappedPresenter presenter) return;
         presenter.PreferredMinimumWidth = (int)(MinWidth * scale);
         presenter.PreferredMinimumHeight = (int)(MinHeight * scale);
-        if (place.Maximized) presenter.Maximize();
+        // Phóng to là cửa sổ hiện ra ngay, nên đợi tới lúc được hiện.
+        maximize = place.Maximized;
         AppWindow.Changed += (_, e) => { if (e.DidPositionChange || e.DidSizeChange) Remember(); };
         normal = place;
     }
@@ -409,7 +462,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Giữ kích thước lúc chưa phóng to, để bấm thu lại vẫn về chỗ cũ.</summary>
     void Remember()
     {
-        if (AppWindow.Presenter is not OverlappedPresenter p || p.State == OverlappedPresenterState.Minimized || normal is null) return;
+        if (Asleep || AppWindow.Presenter is not OverlappedPresenter p || p.State == OverlappedPresenterState.Minimized || normal is null) return;
         normal = p.State == OverlappedPresenterState.Maximized
             ? normal with { Maximized = true }
             : new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height, false);
@@ -418,18 +471,48 @@ public sealed partial class MainWindow : Window
     void OnClosing(AppWindow sender, AppWindowClosingEventArgs e)
     {
         e.Cancel = true;
-        _ = CloseAsync(null);
+        _ = LeaveAsync();
+    }
+
+    /// <summary>Bấm X: ẩn xuống khay, hoặc tắt hẳn nếu chủ kênh đã bỏ icon dưới khay.</summary>
+    async Task LeaveAsync()
+    {
+        if (closing || asking || deciding) return;
+        // Hỏi lại server: chủ kênh có thể vừa bỏ dấu tick chưa tới hai giây.
+        if (server.State == ServerState.Ready && await server.StatusAsync() is { } now) Follow(now);
+        // Đang báo lỗi hoặc chưa chọn nơi để dữ liệu thì chẳng có gì để chạy tiếp.
+        var stuck = Trouble.Visibility == Visibility.Visible || FirstRun.Visibility == Visibility.Visible;
+        if (!keep || !tray.Shown || stuck) { await CloseAsync(null); return; }
+        if (normal is not null) WindowMemory.Write(Places.Home, normal);
+        browser?.Tell(new { type = "hidden" });
+        AppWindow.Hide();
+        TellOnce();
+    }
+
+    /// <summary>Lần đầu ẩn xuống khay thì nói app đi đâu, để không ai tưởng đã tắt.</summary>
+    static void TellOnce()
+    {
+        var told = Path.Combine(Places.Home, "tray-told");
+        if (File.Exists(told)) return;
+        try { File.WriteAllText(told, ""); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+        Notify(new("Paper Puppet vẫn đang chạy", "App nằm ở góc đồng hồ. Muốn tắt hẳn: chuột phải vào icon, chọn Thoát. Đổi trong Cài đặt, mục Cửa sổ.", "settings"));
     }
 
     /// <summary>Có <c>installer</c> thì đóng xong sẽ chạy nó để cập nhật.</summary>
     async Task CloseAsync(string? installer)
     {
         // Đặt cờ trước lần await đầu tiên: bấm X hai lần không được mở hai hộp thoại.
-        if (closing || asking || deciding) return;
+        if (closing) return;
+        // Đang có câu hỏi chờ trả lời: chọn Thoát dưới khay thì đưa câu hỏi đó lên.
+        if (asking || deciding) { BringToFront(null); return; }
         deciding = true;
         try
         {
-            if (server.State == ServerState.Ready && (await server.StatusAsync() ?? status) is { Busy: true } now && !await AgreeToStopAsync(now)) return;
+            if (server.State == ServerState.Ready && (await server.StatusAsync() ?? status) is { } now)
+            {
+                Follow(now);
+                if (now.Busy && !await AgreeToStopAsync(now)) return;
+            }
             if (await HasUnsavedTextAsync() && !await AskAsync("Còn chữ chưa lưu được", "Có ô chữ chưa lưu, vì bản lưu vừa đổi hoặc máy chủ báo lỗi. Đóng app thì chữ đó mất.", "Đóng, bỏ chữ đó", "Quay lại")) return;
         }
         finally { deciding = false; }
@@ -438,6 +521,7 @@ public sealed partial class MainWindow : Window
         WaitingText.Text = installer is null ? "Đang đóng" : "Đang đóng để cập nhật";
         Show(Waiting);
         clock.Stop();
+        tray.Dispose();
         await Task.Run(async () => await server.DisposeAsync());
         try { AppNotificationManager.Default.Unregister(); } catch (Exception x) { Debug.WriteLine(x); }
         if (installer is not null)
@@ -470,6 +554,14 @@ public sealed partial class MainWindow : Window
         asking = true;
         try
         {
+            // Hộp thoại nằm trong cửa sổ: đang ẩn thì phải hiện ra mới trả lời được.
+            if (!AppWindow.IsVisible) BringToFront(null);
+            if (!Root.IsLoaded)
+            {
+                var loaded = new TaskCompletionSource();
+                Root.Loaded += (_, _) => loaded.TrySetResult();
+                await loaded.Task;
+            }
             var dialog = new ContentDialog
             {
                 XamlRoot = Root.XamlRoot, Language = Root.Language, RequestedTheme = Root.ActualTheme,

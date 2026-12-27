@@ -40,7 +40,8 @@ public static class WindowMemory
 
 /// <summary>Vỏ chỉ đọc cấu hình, server mới ghi.</summary>
 /// <param name="DataDir">Null là lần mở đầu tiên.</param>
-public sealed record ShellSettings(string? DataDir, string Theme)
+/// <param name="Tray">Bấm X thì ẩn xuống khay.</param>
+public sealed record ShellSettings(string? DataDir, string Theme, bool Tray = true)
 {
     public static ShellSettings Read(string home)
     {
@@ -50,7 +51,8 @@ public sealed record ShellSettings(string? DataDir, string Theme)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
             string? Text(string key) => doc.RootElement.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-            return new(Text("dataDir"), PageMessage.Themes.Contains(Text("theme")) ? Text("theme")! : "system");
+            return new(Text("dataDir"), PageMessage.Themes.Contains(Text("theme")) ? Text("theme")! : "system",
+                !(doc.RootElement.TryGetProperty("tray", out var tray) && tray.ValueKind == JsonValueKind.False));
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)
         {

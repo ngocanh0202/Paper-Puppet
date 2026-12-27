@@ -15,6 +15,8 @@ type ToShell =
 export type FromShell =
   /** App sắp đóng: lưu nốt chữ đang gõ rồi trả lời `settled`. */
   | { type: 'closing' }
+  /** Cửa sổ vừa ẩn xuống khay, trang vẫn chạy. */
+  | { type: 'hidden' }
   | { type: 'go'; tab: Tab } | { type: 'picked'; id: string; path: string | null }
 
 interface WebView { postMessage(message: unknown): void; addEventListener(type: 'message', listen: (e: { data: unknown }) => void): void; removeEventListener(type: 'message', listen: (e: { data: unknown }) => void): void }
@@ -26,7 +28,7 @@ export const inShell = Boolean(webview)
 export function readShellMessage(data: unknown): FromShell | null {
   const m = data as { type?: unknown; tab?: unknown; id?: unknown; path?: unknown } | null
   if (m?.type === 'go' && TABS.includes(m.tab as Tab)) return { type: 'go', tab: m.tab as Tab }
-  if (m?.type === 'closing') return { type: 'closing' }
+  if (m?.type === 'closing' || m?.type === 'hidden') return { type: m.type }
   if (m?.type === 'picked' && typeof m.id === 'string' && (m.path === null || typeof m.path === 'string')) return { type: 'picked', id: m.id, path: m.path }
   return null
 }

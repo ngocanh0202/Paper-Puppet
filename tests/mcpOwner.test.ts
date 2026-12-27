@@ -288,7 +288,9 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   // Cài đặt
   expect(await json('get_status')).toMatchObject({ drawing: 0, lastRender: { state: 'done' } })
   const settings = await json('get_settings')
-  await json('change_settings', { theme: 'light', rev: settings.rev, ownerSaid })
+  expect(settings).toMatchObject({ tray: true, startup: false })
+  await json('change_settings', { theme: 'light', tray: false, startup: true, rev: settings.rev, ownerSaid })
+  expect(await json('get_settings')).toMatchObject({ theme: 'light', tray: false, startup: true })
   const saved = await json('back_up', { folder: await mkdtemp(join(tmpdir(), 'pup-luu-')), ownerSaid })
   expect(saved.files).toBeGreaterThan(5)
   const opencode = join(dirname(kit.settings.file), '.config', 'opencode')

@@ -13,7 +13,7 @@ Chủ kênh muốn dùng Paper Puppet như một app Windows thật: bấm icon 
 - Có icon riêng.
 - Nội dung bên trong vẫn là trang hiện tại, nhưng UI/UX và chuyển động phải hợp với app desktop.
 
-**Không làm trong bản này:** chạy ẩn dưới khay hệ thống, đưa lên Microsoft Store, bản macOS hoặc Linux, tự cài ComfyUI hay VieNeu, viết lại màn dựng video bằng C#.
+**Không làm trong bản này:** đưa lên Microsoft Store, bản macOS hoặc Linux, tự cài ComfyUI hay VieNeu, viết lại màn dựng video bằng C#.
 
 **Coi là hỏng nếu:** app làm mất hoặc tự dời dữ liệu của chủ kênh; bản trình duyệt (`npm start`) không còn chạy; chuyển động làm chậm thao tác duyệt.
 
@@ -91,7 +91,9 @@ Chỉ chuyển động bằng `transform` và `opacity`, một đường cong ch
 - App mang theo Node riêng, và chạy cùng mã server với bản trình duyệt, ở `127.0.0.1:4310`. Cách chặn Host và Origin giữ nguyên.
 - Mở app: hiện cửa sổ và màn chờ ngay, bật server, khi server trả lời thì mở trang. Quá 90 giây (lần đầu sau khi cài, Windows quét virus nên mở lâu) hoặc server chết thì hiện lý do, nút *Thử lại* và *Mở nhật ký*.
 - Mở lần hai thì đưa cửa sổ cũ lên trước. Nếu cổng 4310 đã bị `npm start` hoặc chương trình khác giữ, app nói rõ và cho thử lại; không tự tắt chương trình đó, không tự đổi cổng.
-- Đóng app: nếu đang xuất video hoặc đang đọc giọng AI thì hỏi *Làm tiếp* hay *Dừng và đóng*, vì hai việc này không tự chạy lại. Việc vẽ được lưu và chạy tiếp lần sau nên không cần hỏi. Sau đó báo server dừng hẳn. App bị tắt đột ngột thì server và các tiến trình con cũng dừng theo.
+- Bấm X (từ 27/12/2026): cửa sổ ẩn, app và server chạy tiếp, icon nằm dưới khay. Bấm icon để mở lại, chuột phải → *Thoát* để tắt. `tray` trong cấu hình, mặc định bật; tắt đi thì X là thoát. Đang báo lỗi hoặc chưa chọn nơi để dữ liệu thì X luôn là thoát. Lúc ẩn, vỏ gửi trang tin `hidden` để lưu chữ, dừng tiếng và nhả micro.
+- Mở cùng Windows: `startup` trong cấu hình, mặc định tắt. Vỏ đọc nó ở `/api/status` rồi ghi khóa `Run` của tài khoản đang dùng, kèm cờ `--tray` để mở mà không hiện cửa sổ; trang chỉ nạp khi cửa sổ hiện lần đầu. Bản chạy thử (có `PAPER_PUPPET_HOME` hoặc `PAPER_PUPPET_SERVER`) ghi vào khóa riêng `Software\Paper Puppet thử`. Bộ gỡ xóa khóa này.
+- Thoát app: nếu đang xuất video hoặc đang đọc giọng AI thì hỏi *Làm tiếp* hay *Dừng và đóng*, vì hai việc này không tự chạy lại. Việc vẽ được lưu và chạy tiếp lần sau nên không cần hỏi. Sau đó báo server dừng hẳn. App bị tắt đột ngột thì server và các tiến trình con cũng dừng theo.
 - Server chết giữa chừng: tự bật lại một lần; chết tiếp thì hiện lỗi.
 - Vỏ và trang nhắn nhau vài việc: đổi màn, giao diện sáng tối, trạng thái, chọn thư mục, mở thư mục. Vỏ chỉ nhận tin từ đúng địa chỉ của server. Trang ngoài mở bằng trình duyệt mặc định. Chỉ trang của Paper Puppet được xin micro.
 - Thông báo Windows khi vẽ xong cả đợt hoặc xuất xong, chỉ khi cửa sổ không ở phía trước. Bấm vào thì mở đúng màn.
@@ -153,5 +155,5 @@ Repo còn riêng tư, sau này sẽ công khai. Đã cân nhắc: repo công kha
 - `updates.ts` hỏi Releases khi mở app và mỗi 6 giờ, tải bộ cài vào `updates` trong thư mục cấu hình, so SHA-256 với file `.sha256` và mã của GitHub. Sai thì xóa, không cài.
 - `secret.ts` mã hóa token bằng DPAPI trong `github-token.dat`, tách khỏi `settings.json`. Không API nào trả token về. Qua MCP thì token đi bằng đường dẫn file, không qua khung chat.
 - Token chỉ gửi tới `api.github.com`. Địa chỉ file lấy từ mã số của file, không lấy từ câu trả lời.
-- Vỏ thấy `update.install` trong `/api/status` thì đóng app như khi bấm X (lưu chữ đang gõ, hỏi nếu đang bận), chạy bộ cài với `/SILENT /RELAUNCH=1`, và bộ cài mở lại app. Vỏ chỉ chạy đúng file nằm trong thư mục `updates`.
+- Vỏ thấy `update.install` trong `/api/status` thì thoát app như khi chọn Thoát (lưu chữ đang gõ, hỏi nếu đang bận), chạy bộ cài với `/SILENT /RELAUNCH=1`, và bộ cài mở lại app. Vỏ chỉ chạy đúng file nằm trong thư mục `updates`.
 - Không cài khi đang xuất video, đọc giọng hay sao lưu. Bản mã nguồn cập nhật bằng `git pull`.

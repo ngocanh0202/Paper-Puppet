@@ -17,6 +17,10 @@ public sealed record StatusView
     public string Version { get; init; } = "";
     public string DataDir { get; init; } = "";
     public string Theme { get; init; } = "system";
+    /// <summary>Bấm X thì ẩn xuống khay.</summary>
+    public bool Tray { get; init; } = true;
+    /// <summary>Tự mở khi đăng nhập Windows.</summary>
+    public bool Startup { get; init; }
     /// <summary>Tên card khi ComfyUI đang nối.</summary>
     public string? Comfy { get; init; }
     public int Drawing { get; init; }

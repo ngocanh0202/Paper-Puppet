@@ -12,6 +12,9 @@ static class Places
     public static string Home { get; } = Env("PAPER_PUPPET_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Paper Puppet");
     public static string Log { get; } = Path.Combine(Home, "logs", "server.log");
     public static string NewData { get; } = User("data");
+    static readonly bool Trial = (Env("PAPER_PUPPET_HOME") ?? Env("PAPER_PUPPET_SERVER")) is not null;
+    /// <summary>Bản chạy thử không được đụng danh sách mở cùng Windows của app đang dùng.</summary>
+    public static string StartupKey { get; } = Trial ? @"Software\Paper Puppet thử" : Startup.Key;
     static string Results { get; } = Env("PAPER_PUPPET_RESULTS") ?? User("results");
 
     public static ServerOptions Server()

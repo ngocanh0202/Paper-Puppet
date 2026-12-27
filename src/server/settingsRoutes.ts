@@ -13,7 +13,7 @@ import { VERSION } from './settings.ts'
 
 const Rev = z.number().int()
 const Bodies = {
-  change: z.object({ theme: ThemeSchema.optional(), comfyUrl: z.string().optional(), voiceUrl: z.string().optional(), voiceDir: z.string().optional(), resultsDir: z.string().optional(), rev: Rev }),
+  change: z.object({ theme: ThemeSchema.optional(), tray: z.boolean().optional(), startup: z.boolean().optional(), comfyUrl: z.string().optional(), voiceUrl: z.string().optional(), voiceDir: z.string().optional(), resultsDir: z.string().optional(), rev: Rev }),
   backup: z.object({ folder: z.string().min(1).optional() }),
   agent: z.object({ connected: z.boolean() }),
   token: z.object({ token: z.string().max(500).nullable() }),
@@ -73,7 +73,7 @@ export function settingsRoutes(app: FastifyInstance, services: Omit<Services, 's
   app.get<{ Params: { name: string } }>('/api/guides/:name', (req) => guide(req.params.name))
 
   app.get('/api/status', (): StatusView => ({
-    app: 'paper-puppet', version: VERSION, dataDir: settings.dataDir, theme: settings.get().theme, comfy: comfy(),
+    app: 'paper-puppet', version: VERSION, dataDir: settings.dataDir, theme: settings.get().theme, tray: settings.get().tray, startup: settings.get().startup, comfy: comfy(),
     drawing: queue.active(), failed: queue.list().filter((j) => j.state === 'failed').length, speaking: speech.waiting, render: renders.current(), backingUp: saving !== null, update: updates.brief(), lastRender: renders.last,
   }))
 }

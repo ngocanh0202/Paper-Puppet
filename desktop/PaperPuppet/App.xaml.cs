@@ -10,8 +10,8 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        window = new MainWindow();
-        window.Activate();
+        window = new MainWindow(Environment.GetCommandLineArgs().Contains(Core.Startup.Flag));
+        if (!window.Asleep) window.Wake();
     }
 
     /// <summary>App được mở lần nữa, hoặc thông báo được bấm.</summary>

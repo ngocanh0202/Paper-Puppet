@@ -64,6 +64,18 @@ test('địa chỉ sai, giọng AI ngoài mạng nhà, và rev cũ đều bị t
   expect(await get('/api/settings')).toMatchObject({ theme: 'dark', comfyUrl: before.comfyUrl, voiceUrl: before.voiceUrl })
 })
 
+test('mặc định đóng cửa sổ thì ở lại dưới khay, chưa mở cùng Windows; đổi thì vỏ đọc được ở trạng thái', async () => {
+  kit = await startKit({ app: true })
+  app = createApp(kit)
+  const { rev, tray, startup } = await get('/api/settings')
+  expect({ tray, startup }).toEqual({ tray: true, startup: false })
+  expect(await get('/api/status')).toMatchObject({ tray: true, startup: false })
+  expect((await post('/api/settings', { tray: 'không', rev })).status).toBe(400)
+  expect((await post('/api/settings', { tray: false, startup: true, rev })).body).toMatchObject({ tray: false, startup: true })
+  expect(await get('/api/status')).toMatchObject({ tray: false, startup: true })
+  expect(JSON.parse(await readFile(kit.settings.file, 'utf8'))).toMatchObject({ tray: false, startup: true })
+})
+
 test('chỉ nhận thư mục trống hoặc dữ liệu Paper Puppet, và không nhận thư mục cài app', async () => {
   const dir = await temp()
   const make = async (name: string, inside?: string) => {

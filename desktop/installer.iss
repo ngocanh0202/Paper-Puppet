@@ -66,8 +66,8 @@ FinishedHeadingLabel=Đã cài xong [name]
 FinishedLabel=Mở Paper Puppet từ menu Start.
 FinishedLabelNoIcons=Mở Paper Puppet từ menu Start.
 ClickFinish=Bấm Xong để đóng.
-SetupAppRunningError=Paper Puppet đang mở.%n%nHãy đóng app rồi bấm OK để cài tiếp, hoặc Hủy để dừng.
-UninstallAppRunningError=Paper Puppet đang mở.%n%nHãy đóng app rồi bấm OK để gỡ tiếp, hoặc Hủy để dừng.
+SetupAppRunningError=Paper Puppet đang mở, có thể đang ẩn ở góc đồng hồ.%n%nHãy chuột phải vào icon của app ở đó, chọn Thoát, rồi bấm OK để cài tiếp, hoặc Hủy để dừng.
+UninstallAppRunningError=Paper Puppet đang mở, có thể đang ẩn ở góc đồng hồ.%n%nHãy chuột phải vào icon của app ở đó, chọn Thoát, rồi bấm OK để gỡ tiếp, hoặc Hủy để dừng.
 ConfirmUninstall=Gỡ %1? Dữ liệu và cài đặt của bạn vẫn được giữ lại.
 UninstalledAll=Đã gỡ %1. Dữ liệu của bạn vẫn còn.
 
@@ -153,7 +153,7 @@ begin
   Server := ExpandConstant('{app}\server');
   if CheckForMutexes('PaperPuppetApp') then
   begin
-    Result := 'Paper Puppet đang mở. Hãy đóng app rồi cài lại.';
+    Result := 'Paper Puppet đang mở, có thể đang ẩn ở góc đồng hồ. Hãy chuột phải vào icon của app ở đó, chọn Thoát, rồi cài lại.';
     Exit;
   end;
   if not DirExists(Server) then Exit;
@@ -212,6 +212,8 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     StopAgents;
+    { Trùng Startup.Key và Startup.Name trong desktop/Core. }
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Paper Puppet');
     Sleep(1000);
   end;
 end;

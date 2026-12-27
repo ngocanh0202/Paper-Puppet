@@ -9,9 +9,12 @@ const Folder = z.string().min(1).describe('Đường dẫn đầy đủ tới th
 
 export function addSettingsTools(tool: Tool, owner: Owner, { get, post }: Pick<Api, 'get' | 'post'>): void {
   tool('get_status', 'Paper Puppet đang làm gì: số hình đang vẽ, số câu đang đọc, bản video đang xuất và bản vừa xong.', {}, true, () => get('/api/status'))
-  tool('get_settings', 'Cài đặt: giao diện, địa chỉ ComfyUI và giọng AI, thư mục dữ liệu và kết quả, lần sao lưu gần nhất.', {}, true, () => get('/api/settings'))
+  tool('get_settings', 'Cài đặt: giao diện, icon dưới khay, mở cùng Windows, địa chỉ ComfyUI và giọng AI, thư mục dữ liệu và kết quả, lần sao lưu gần nhất.', {}, true, () => get('/api/settings'))
   owner('change_settings', 'Đổi cài đặt. Chỉ gửi trường cần đổi. rev lấy ở get_settings. Địa chỉ mới có tác dụng ngay.', {
-    theme: ThemeSchema.optional().describe('system là theo Windows'), comfyUrl: z.string().optional(), voiceUrl: z.string().optional().describe('Chỉ nhận máy này hoặc máy trong mạng nhà'),
+    theme: ThemeSchema.optional().describe('system là theo Windows'),
+    tray: z.boolean().optional().describe('App Windows: true thì bấm X chỉ ẩn xuống khay, app và MCP vẫn chạy, muốn tắt hẳn thì chủ kênh bấm chuột phải vào icon rồi chọn Thoát; false thì bấm X là tắt'),
+    startup: z.boolean().optional().describe('App Windows: tự mở khi đăng nhập Windows, ẩn dưới khay nếu tray đang bật'),
+    comfyUrl: z.string().optional(), voiceUrl: z.string().optional().describe('Chỉ nhận máy này hoặc máy trong mạng nhà'),
     voiceDir: Folder.optional().describe('Thư mục VieNeu-TTS tải từ GitHub và đã chạy uv sync, để start_voice bật được'),
     resultsDir: Folder.optional().describe('Nơi share_results ghi kết quả'),
   }, ({ rev, ...patch }) => ['/api/settings', patch])

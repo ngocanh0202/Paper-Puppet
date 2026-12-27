@@ -4,6 +4,7 @@ import { VOICE_URL, type TtsView } from '../../shared/voice.ts'
 import type { Act } from '../App.tsx'
 import { api } from '../api.ts'
 import { inShell, pickFolder } from '../shell.ts'
+import { useHush } from '../sound.ts'
 import './voice.css'
 
 const INSTALL = 'git clone https://github.com/pnnbao97/VieNeu-TTS.git\ncd VieNeu-TTS\nuv sync'
@@ -78,6 +79,7 @@ export function Sample({ voice, act }: { voice: string; act: Act }) {
   const [busy, setBusy] = useState(false)
   const player = useRef<HTMLAudioElement | null>(null)
   useEffect(() => () => player.current?.pause(), [voice])
+  useHush(() => player.current?.pause())
   const play = async () => {
     player.current?.pause()
     setBusy(true)

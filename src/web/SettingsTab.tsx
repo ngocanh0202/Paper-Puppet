@@ -42,6 +42,14 @@ export function SettingsTab({ settings, put, doctor, act }: { settings: Settings
         </div>
       </Card>
 
+      {settings.canMoveData && <>
+        <h2>Cửa sổ</h2>
+        <Tick title="Giữ icon dưới khay khi đóng cửa sổ" on={settings.tray} set={(tray) => save({ tray })}
+          about={settings.tray ? 'Bấm X thì app chỉ ẩn đi, việc đang làm vẫn chạy. Muốn tắt hẳn: chuột phải vào icon ở góc đồng hồ, chọn Thoát' : 'Bấm X là tắt hẳn app'} />
+        <Tick title="Mở cùng Windows" on={settings.startup} set={(startup) => save({ startup })}
+          about={settings.tray ? 'Bật máy là app tự chạy, nằm sẵn dưới khay, không hiện cửa sổ' : 'Bật máy là app tự mở cửa sổ'} />
+      </>}
+
       <h2>Dữ liệu</h2>
       <DataFolder settings={settings} put={put} act={act} />
       <Card title="Sao lưu" about={saved || (settings.lastBackup ? `Lần gần nhất: ${day(settings.lastBackup)}${settings.backupDir ? `, ở ${settings.backupDir}` : ''}` : 'Chưa sao lưu lần nào. Gói mọi thứ vào một file zip, trừ video đã xuất')}>
@@ -60,7 +68,7 @@ export function SettingsTab({ settings, put, doctor, act }: { settings: Settings
       {tts && !tts.online && <VoiceGuide />}
 
       <h2>Agent điều khiển qua MCP</h2>
-      <p className="dim">Paper Puppet phải đang mở thì agent mới điều khiển được. Nối xong thì mở lại agent đó, gõ <b>/</b> và chọn lệnh có sẵn của Paper Puppet: kich-ban, nhan-vat, dao-dien, dung-video.</p>
+      <p className="dim">Paper Puppet phải đang mở, ẩn dưới khay cũng được, thì agent mới điều khiển được. Nối xong thì mở lại agent đó, gõ <b>/</b> và chọn lệnh có sẵn của Paper Puppet: kich-ban, nhan-vat, dao-dien, dung-video.</p>
       {agents?.map((a) => (
         <Card key={a.id} title={a.name} about={STATE[a.state]} ok={a.state === 'connected'}>
           {a.canConnect && a.state !== 'connected' && <button className="main" disabled={busy === a.id} onClick={() => during(a.id, async () => putAgents(await api.setAgent(a.id, true)))}>{busy === a.id ? 'Đang nối' : 'Kết nối'}</button>}
@@ -113,6 +121,10 @@ function Updates({ act }: { act: Act }) {
 
 function Card({ title, about, ok, children }: { title: string; about: ReactNode; ok?: boolean; children?: ReactNode }) {
   return <div className="card"><div><b>{title}</b><small className={ok ? 'online' : 'dim'}>{about}</small></div><div className="actions">{children}</div></div>
+}
+
+function Tick({ title, about, on, set }: { title: string; about: string; on: boolean; set: (on: boolean) => void }) {
+  return <label className="card tick"><div><b>{title}</b><small className="dim">{about}</small></div><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /></label>
 }
 
 function Copy({ text, label }: { text: string; label: string }) {

@@ -63,6 +63,12 @@ jobs:
           foreach ($i in 1..60) { Start-Sleep 1; try { $status = Invoke-RestMethod http://127.0.0.1:4310/api/status; break } catch { } }
           if ($p.HasExited) { throw "App tắt ngay lúc mở, mã $($p.ExitCode)" }
           if ($status.version -ne $env:VERSION) { Get-Content "$env:RUNNER_TEMP\pup\logs\server.log"; throw 'App mở rồi mà server không trả lời đúng phiên bản' }
+          # Bấm X chỉ ẩn xuống khay: app và server phải còn chạy.
+          $p.Refresh()
+          if (-not $p.CloseMainWindow()) { throw 'Không thấy cửa sổ để đóng' }
+          Start-Sleep 5
+          if ($p.HasExited) { throw 'Bấm X mà app tắt hẳn, đáng ra phải ẩn xuống khay' }
+          $null = Invoke-RestMethod http://127.0.0.1:4310/api/status
           Stop-Process -Id $p.Id -Force
           Start-Sleep 3
           if (Get-Process node -ErrorAction SilentlyContinue | Where-Object Path -Like "$app*") { throw 'App tắt rồi mà server còn chạy' }

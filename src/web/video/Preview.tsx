@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FRAME } from '../../shared/timeline.ts'
 import { minutes } from '../script/common.tsx'
+import { useHush } from '../sound.ts'
 import { Player, type PlayerInput } from './player.ts'
 
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)
@@ -30,6 +31,7 @@ export function usePlayer(input: PlayerInput | null) {
     return () => made.close()
   }, [canvas])
   useEffect(() => { if (player && input) player.load(input) }, [player, input])
+  useHush(() => { if (player?.playing) player.pause() })
   useKeys((e) => {
     if (!player) return
     if (e.key === ' ') {

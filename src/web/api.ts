@@ -49,7 +49,7 @@ const onScenes = (d: EpisodeDetail, id: string, action: string, body: object = {
 export type GestureInput = Pick<OwnGesture, 'name' | 'frames' | 'loop' | 'item' | 'empty'>
 export const api = {
   settings: () => call<SettingsView>('/api/settings'),
-  saveSettings: (s: SettingsView, patch: Partial<Pick<SettingsView, 'theme' | 'comfyUrl' | 'voiceUrl' | 'voiceDir' | 'resultsDir'>>) => call<SettingsView>('/api/settings', { ...patch, rev: s.rev }),
+  saveSettings: (s: SettingsView, patch: Partial<Pick<SettingsView, 'theme' | 'tray' | 'startup' | 'comfyUrl' | 'voiceUrl' | 'voiceDir' | 'resultsDir'>>) => call<SettingsView>('/api/settings', { ...patch, rev: s.rev }),
   useDataDir: (s: SettingsView, dataDir: string) => call<SettingsView>('/api/settings/data-dir', { dataDir, rev: s.rev }),
   update: () => call<UpdateView>('/api/update'),
   checkUpdate: () => call<UpdateView>('/api/update/check', {}),

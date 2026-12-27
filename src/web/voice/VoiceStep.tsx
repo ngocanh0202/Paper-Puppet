@@ -5,6 +5,7 @@ import { plainText, type Take, type TtsView, type VoiceLineView, type VoiceView 
 import type { Act } from '../App.tsx'
 import { api, media } from '../api.ts'
 import { inShell } from '../shell.ts'
+import { useHush } from '../sound.ts'
 import { minutes } from '../script/common.tsx'
 import { isAudio, useDrop } from '../drop.ts'
 import { useKept } from '../useKept.ts'
@@ -28,6 +29,7 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
   const target = useRef<VoiceLineView | null>(null)
   const player = useRef<HTMLAudioElement | null>(null)
   useEffect(() => () => player.current?.pause(), [])
+  useHush(() => player.current?.pause())
 
   const play = (take: Take) => {
     player.current?.pause()

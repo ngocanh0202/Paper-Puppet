@@ -71,7 +71,7 @@ const folder = (path: string, name: string) => {
   return resolve(path)
 }
 
-export type SettingsPatch = Partial<Pick<Settings, 'theme' | 'comfyUrl' | 'voiceUrl' | 'voiceDir' | 'resultsDir'>>
+export type SettingsPatch = Partial<Pick<Settings, 'theme' | 'tray' | 'startup' | 'comfyUrl' | 'voiceUrl' | 'voiceDir' | 'resultsDir'>>
 
 export class SettingsService {
   /** Thư mục server này đang dùng; đổi xong phải bật lại mới có hiệu lực. */
@@ -86,9 +86,9 @@ export class SettingsService {
   get resultsDir(): string { return this.saved.resultsDir ?? this.opts.resultsDir }
 
   view(): SettingsView {
-    const { rev, theme, comfyUrl, voiceUrl, voiceDir, dataDir, backupDir, lastBackup } = this.saved
+    const { rev, theme, tray, startup, comfyUrl, voiceUrl, voiceDir, dataDir, backupDir, lastBackup } = this.saved
     return {
-      rev, theme, comfyUrl, voiceUrl, voiceDir, dataDir: this.dataDir, canMoveData: this.opts.app, resultsDir: this.resultsDir, backupDir, lastBackup, version: VERSION,
+      rev, theme, tray, startup, comfyUrl, voiceUrl, voiceDir, dataDir: this.dataDir, canMoveData: this.opts.app, resultsDir: this.resultsDir, backupDir, lastBackup, version: VERSION,
       ...(this.opts.app && dataDir !== this.dataDir && { nextDataDir: dataDir }),
     }
   }

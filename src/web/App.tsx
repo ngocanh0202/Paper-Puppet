@@ -6,6 +6,7 @@ import { LibraryTab } from './LibraryTab.tsx'
 import { ScriptTab } from './script/ScriptTab.tsx'
 import { VideoTab } from './video/VideoTab.tsx'
 import { SettingsTab } from './SettingsTab.tsx'
+import { hush } from './sound.ts'
 import { inShell, onShell, tellShell, TABS, type Tab } from './shell.ts'
 import { flush } from './script/drafts.ts'
 import { StyleTab } from './StyleTab.tsx'
@@ -87,6 +88,8 @@ export function App() {
     tellShell({ type: 'ready', tab })
     return onShell((m) => {
       if (m.type === 'go') go(m.tab)
+      // Không ai còn nghe hay nhìn: lưu chữ đang gõ và dừng tiếng.
+      else if (m.type === 'hidden') void flush(), hush()
       else if (m.type === 'closing') void flush().then((unsaved) => tellShell({ type: 'settled', unsaved }))
     })
   }, [])

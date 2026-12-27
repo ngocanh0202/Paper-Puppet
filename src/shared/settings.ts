@@ -8,6 +8,10 @@ export type Theme = z.infer<typeof ThemeSchema>
 export const SettingsSchema = z.looseObject({
   rev: z.number().default(0),
   theme: ThemeSchema.default('system'),
+  /** Bấm X thì app Windows ẩn xuống khay thay vì tắt. */
+  tray: z.boolean().default(true),
+  /** App Windows tự mở, ẩn dưới khay, khi đăng nhập Windows. */
+  startup: z.boolean().default(false),
   comfyUrl: z.string().default('http://127.0.0.1:8000'),
   voiceUrl: z.string().default('http://127.0.0.1:8100'),
   /** Thư mục VieNeu-TTS đã cài, để app tự bật giọng AI. */
@@ -23,6 +27,8 @@ export type Settings = z.infer<typeof SettingsSchema>
 export interface SettingsView {
   rev: number
   theme: Theme
+  tray: boolean
+  startup: boolean
   comfyUrl: string
   voiceUrl: string
   voiceDir?: string
@@ -42,6 +48,9 @@ export interface StatusView {
   version: string
   dataDir: string
   theme: Theme
+  /** Vỏ đọc hai mục này để đặt icon dưới khay và đăng ký mở cùng Windows. */
+  tray: boolean
+  startup: boolean
   /** Tên card khi ComfyUI đang nối, null khi chưa nối hoặc chưa biết. */
   comfy: string | null
   drawing: number

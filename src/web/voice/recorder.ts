@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useHush } from '../sound.ts'
 
 /** Server cũng chặn ở 60 giây; dừng sớm để không thu công cốc. */
 const MAX_MS = 59_000
@@ -18,6 +19,8 @@ export function useRecorder(onLimit?: () => void): Recorder {
   const mic = useRef<{ stream: MediaStream; context: AudioContext; analyser: AnalyserNode } | null>(null)
   const active = useRef<{ recorder: MediaRecorder; parts: Blob[]; timer: number; meter: number } | null>(null)
   const gone = useRef(false)
+  /** Cửa sổ đã ẩn: thu xong câu này thì nhả micro. */
+  const away = useRef(false)
   const limit = useRef(onLimit)
   limit.current = onLimit
 
@@ -39,8 +42,16 @@ export function useRecorder(onLimit?: () => void): Recorder {
     }
   }, [])
 
+  useHush(() => {
+    away.current = true
+    // Đang thu dở thì kết thúc như khi hết giờ, để câu đó vẫn được lưu.
+    if (active.current) limit.current?.()
+    else release()
+  })
+
   const start = useCallback(async () => {
     if (active.current) return
+    away.current = false
     // Micro bị rút ra thì xin lại.
     if (mic.current?.stream.getTracks().some((t) => t.readyState === 'ended')) release()
     if (!mic.current) {
@@ -54,7 +65,7 @@ export function useRecorder(onLimit?: () => void): Recorder {
         setState('denied')
         return
       }
-      if (gone.current) return release()
+      if (gone.current || away.current) return release()
     }
     const { stream, analyser } = mic.current
     const recorder = new MediaRecorder(stream)
@@ -82,6 +93,7 @@ export function useRecorder(onLimit?: () => void): Recorder {
         now.recorder.stop()
       })
     }
+    if (away.current) release()
     setLevel(0)
     setState('idle')
     return new Blob(now.parts, { type: now.recorder.mimeType })

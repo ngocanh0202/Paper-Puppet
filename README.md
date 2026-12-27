@@ -251,7 +251,9 @@ Model OmniVoice có giấy phép **CC-BY-NC, không cho dùng thương mại**. 
 ## Cài đặt, sao lưu, cập nhật
 
 - **Sáng, tối:** *Cài đặt* → *Giao diện*. *Theo Windows* thì app đổi cùng Windows.
-- **Đổi thư mục dữ liệu:** app chuyển sang *dùng* thư mục khác, dữ liệu cũ vẫn nằm ở chỗ cũ. Muốn dời hẳn thì đóng app, tự chép thư mục, rồi chọn thư mục mới.
+- **Đóng cửa sổ:** bấm X thì app ẩn xuống góc đồng hồ và vẫn làm tiếp việc đang dở (vẽ, đọc giọng, xuất video, nghe agent). Bấm vào icon để mở lại; chuột phải → *Thoát* để tắt hẳn. Không thích thì bỏ dấu ở *Cài đặt* → *Cửa sổ*, khi đó bấm X là tắt.
+- **Mở cùng Windows:** đánh dấu ở *Cài đặt* → *Cửa sổ*. App chạy sẵn dưới góc đồng hồ, không hiện cửa sổ.
+- **Đổi thư mục dữ liệu:** app chuyển sang *dùng* thư mục khác, dữ liệu cũ vẫn nằm ở chỗ cũ. Muốn dời hẳn thì thoát app, tự chép thư mục, rồi chọn thư mục mới.
 - **Sao lưu:** bấm *Sao lưu ngay*. App gói mọi thứ vào một file zip và đọc lại để kiểm tra; video đã xuất không nằm trong đó vì xuất lại được.
   Nên lưu sang ổ khác. **Khôi phục:** giải nén, rồi chọn thư mục `data` bên trong ở *Thư mục dữ liệu* → *Đổi*.
 - **Cập nhật:** app tự kiểm tra khi mở. Có bản mới thì cột trái hiện nút *Có bản …*; bấm vào rồi chọn *Tải và cài*. App so mã SHA-256, tự đóng, cài và mở lại. Dữ liệu và cài đặt giữ nguyên. Các agent đang nối bị ngắt, nên cài xong thì mở lại chúng.
@@ -261,7 +263,7 @@ Model OmniVoice có giấy phép **CC-BY-NC, không cho dùng thương mại**. 
   3. Bấm *Generate token*, chép rồi dán vào app. Windows mã hóa token theo tài khoản của bạn; token không vào bản sao lưu và không gửi cho agent nào.
 
   Repo chuyển sang công khai thì bấm *Xóa*, app vẫn tự kiểm tra được.
-- **Cài tay:** đóng app, tải bộ cài ở trang Releases rồi cài đè. Bản 0.1.0 chưa có nút cập nhật nên phải làm cách này một lần.
+- **Cài tay:** thoát hẳn app (chuột phải vào icon ở góc đồng hồ → *Thoát*), tải bộ cài ở trang Releases rồi cài đè. Bản 0.1.0 chưa có nút cập nhật nên phải làm cách này một lần.
 - **Gỡ:** bấm *Ngắt* ở các agent đang nối, rồi gỡ trong *Settings* của Windows, mục *Apps*. Dữ liệu ở lại; cài đặt và nhật ký cũng ở lại trong `%LOCALAPPDATA%\Paper Puppet`.
 
 ## Khi gặp lỗi
