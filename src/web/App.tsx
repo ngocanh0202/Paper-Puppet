@@ -29,6 +29,8 @@ export type Go = (tab: Tab, step?: number) => void
 
 const NAMES: Record<Tab, string> = { script: 'Kịch bản', style: 'Style', character: 'Nhân vật', library: 'Kho', video: 'Dựng video', settings: 'Cài đặt' }
 const LAST = 'paper-puppet-tab'
+/** Địa chỉ ComfyUI mà chủ kênh đã tắt lời báo chưa nối. */
+const QUIET = 'paper-puppet-quiet-comfy'
 const firstTab = (): Tab => TABS.find((t) => t === localStorage.getItem(LAST)) ?? 'script'
 
 const isActive = (j: Job) => j.state === 'queued' || j.state === 'waiting' || j.state === 'running'
@@ -40,6 +42,7 @@ export function App() {
   const [doctor, setDoctor] = useState<Doctor | string | null>(null)
   const [message, setMessage] = useState('')
   const [offline, setOffline] = useState('')
+  const [quiet, setQuiet] = useState(() => localStorage.getItem(QUIET))
   const { value: settings, put: putSettings } = useLive(() => api.settings(), 3000, [])
 
   const refresh = useCallback(async () => {
@@ -122,6 +125,16 @@ export function App() {
   const failed = data?.jobs.filter((j) => j.state === 'failed') ?? []
   const drawing = tab === 'style' || tab === 'character' || tab === 'library'
   const connected = doctor !== null && typeof doctor !== 'string'
+  // Nối được rồi mà sau này mất nối thì là chuyện mới, phải báo lại.
+  useEffect(() => {
+    if (!connected) return
+    localStorage.removeItem(QUIET)
+    setQuiet(null)
+  }, [connected])
+  const hideComfy = (url: string) => {
+    localStorage.setItem(QUIET, url)
+    setQuiet(url)
+  }
   return (
     <>
       {!inShell && (
@@ -134,8 +147,8 @@ export function App() {
       {drawing && active.length > 0 && (
         <p className="strip busy">{connected ? 'Đang vẽ, còn' : 'Đang chờ ComfyUI để vẽ'} {active.length} hình <button onClick={() => act(api.cancelAll)}>Dừng hết</button></p>
       )}
-      {drawing && typeof doctor === 'string' && !offline && (
-        <p className="notice">Chưa nối được ComfyUI ở {settings?.comfyUrl}. Hãy mở ComfyUI, hoặc <button onClick={() => go('settings')}>Sửa địa chỉ</button></p>
+      {drawing && typeof doctor === 'string' && !offline && settings && settings.comfyUrl !== quiet && (
+        <div className="notice closable"><span>Chưa nối được ComfyUI ở {settings.comfyUrl}. Hãy mở ComfyUI, hoặc <button onClick={() => go('settings')}>Sửa địa chỉ</button></span><button aria-label="Tắt thông báo này" title="Tắt thông báo này" onClick={() => hideComfy(settings.comfyUrl)}>✕</button></div>
       )}
       {offline && <p className="notice" role="alert">{offline}</p>}
       {message && <p className="notice" role="alert">{message} <button onClick={() => setMessage('')}>Đóng</button></p>}

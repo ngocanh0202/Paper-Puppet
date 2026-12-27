@@ -96,6 +96,8 @@ input[type='range'], input[type='checkbox'], progress { accent-color: var(--red)
 .screenful > main { flex: 1; min-height: 0; width: 100%; }
 .scroll { overflow-y: auto; }
 .strip { margin: 0; padding: 8px 22px; border-bottom: 1px solid var(--line); }
+.notice.closable { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.notice.closable > button { flex: none; margin-left: 0; }
 .strip button, .notice button { padding: 3px 10px; margin-left: 6px; }
 .over { outline: 2px dashed var(--red); outline-offset: -4px; }
 .menu { position: fixed; z-index: 5; min-width: 220px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px var(--shade); }
