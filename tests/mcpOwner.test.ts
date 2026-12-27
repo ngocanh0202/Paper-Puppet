@@ -52,6 +52,16 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   // Kịch bản
   const profile = await json('get_channel_profile')
   await json('update_profile', { voice: 'Tỉnh bơ', rev: profile.rev, ownerSaid })
+  // Nhân vật của kênh: đọc, đổi, tắt rồi bật lại.
+  const { host } = await json('get_channel_profile')
+  expect(host).toMatchObject({ name: 'Lính Quèn', description: expect.stringContaining('paper puppet') })
+  const hostNow = async (value: object | null) => {
+    await json('update_profile', { host: value, rev: (await json('get_channel_profile')).rev, ownerSaid })
+    return (await json('get_channel_profile')).host
+  }
+  expect(await hostNow({ name: 'Lính Bếp', description: host.description, personality: 'hay than' })).toMatchObject({ slug: 'linh-bep', personality: 'hay than' })
+  expect(await hostNow(null)).toBeNull()
+  expect(await hostNow(host)).toEqual(host)
   expect((await json('get_channel_profile'))).toMatchObject({ voice: 'Tỉnh bơ', humor: profile.humor })
   const { slug } = await json('create_episode', { title: 'Bạch Đằng', topic: '938' })
   await json('add_research', { slug, ...research() })
@@ -249,6 +259,10 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect((await json('list_my_parts')).parts).toEqual([])
   const trial = await seen('preview_paper', { kind: 'person', about: 'a fat cook', mood: 'vui', recipe: { hat: 'mu-bep' } })
   expect(trial.recipe).toMatchObject({ hat: 'mu-bep', build: 'map' })
+  // Khuôn mặt icon: có trong danh sách, chọn mỗi head thì các món trên mặt đổi theo.
+  expect((await json('list_paper_parts', { kind: 'person' })).person.parts.head.options['cat-ngang']).toBe('Mặt icon Paper Puppet')
+  expect((await seen('preview_paper', { kind: 'person', about: 'a fat cook', mood: 'tuc', mouth: 'open', recipe: { head: 'cat-ngang' } })).recipe).toMatchObject({ build: 'map', nose: 'bo-trong', eyes: 'cham-to' })
+  expect((await client.listTools()).tools.find((t) => t.name === 'draw_paper_character')!.inputSchema).toMatchObject({ properties: { recipe: { description: expect.stringContaining('cat-ngang') } } })
   const paperOne = await seen('draw_paper_character', { slug: made.slug, recipe: { hat: 'mu-tru' } })
   expect((await seen('draw_paper_character', { slug: made.slug, from: paperOne.assetId, recipe: '{"hat":"non-la"}' })).recipe).toEqual({ ...paperOne.recipe, hat: 'non-la' })
   await seen('draw_paper_item', { kind: 'prop', slug: item.slug, recipe: { svg: '<rect x="100" y="100" width="500" height="500" fill="#c43a3c"/>' } })

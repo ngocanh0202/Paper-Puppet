@@ -17,7 +17,7 @@ const Recipe = z.preprocess((v) => {
 }, z.record(z.string(), z.unknown())).optional()
 const Seed = z.number().int().min(0).optional().describe('Đổi số để có phương án khác ở những món không nêu trong recipe')
 const From = z.string().optional().describe('id của phương án cũ muốn sửa tiếp: chỉ ghi vào recipe những món cần đổi')
-const PERSON = 'Chỉ ghi món muốn chọn, món khác app tự chọn theo mô tả. Ví dụ {"build":"map","hat":"non-la","outfit":"ao-lao-dong","outfitColor":"#7f8a45","holdRight":"giao","extras":[{"at":"than","svg":"<circle cx=\\"420\\" cy=\\"700\\" r=\\"30\\" fill=\\"#c43a3c\\"/>"}]}'
+const PERSON = 'Chỉ ghi món muốn chọn, món khác app tự chọn theo mô tả. Ví dụ {"build":"map","hat":"non-la","outfit":"ao-lao-dong","outfitColor":"#7f8a45","holdRight":"giao","extras":[{"at":"than","svg":"<circle cx=\\"420\\" cy=\\"700\\" r=\\"30\\" fill=\\"#c43a3c\\"/>"}]}. head "cat-ngang" là mặt icon của app, dành riêng cho nhân vật của kênh (host): chọn nó thì tai, mũi, mắt, lông mày, râu, da đổi theo'
 const SCENE = 'Nền: {"sky":"dem","far":"doanh-trai","ground":"dong-co","things":[{"what":"leu-trai","x":12,"y":84,"size":1.2}]}'
 const PROP = 'Đạo cụ: {"thing":"trong-tran","color":"#c43a3c"}, hoặc tự vẽ {"svg":"<svg viewBox=\\"0 0 800 800\\">...</svg>"}'
 
