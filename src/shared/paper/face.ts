@@ -51,9 +51,46 @@ export const MOODS: Record<string, Mood> = {
   },
 }
 
-export interface FaceStyle { skin: string; hair: string; eyes: string; brows: string }
+/** `cut`: nửa bề ngang của đầu có miệng cắt ngang. */
+export interface FaceStyle { skin: string; hair: string; eyes: string; brows: string; cut?: number }
 
-function eye(side: 0 | 1, look: Look, { skin, eyes }: FaceStyle): string {
+const SLIT = '#2a2320'
+/** Đường cắt ngang mặt: độ cao mép trên ở bên trái, giữa, bên phải, rồi bề dày ở ba chỗ đó. */
+type Slit = [left: number, middle: number, right: number, thickLeft: number, thickMiddle: number, thickRight: number]
+const SLITS: Record<string, { closed: Slit; open: Slit; teeth?: true; wave?: number }> = {
+  'tinh-bo': { closed: [474, 474, 474, 30, 22, 14], open: [464, 464, 464, 66, 54, 40] },
+  'venh-vao': { closed: [492, 484, 452, 12, 16, 30], open: [478, 468, 438, 34, 52, 72] },
+  so: { closed: [486, 482, 486, 14, 16, 14], open: [466, 450, 466, 44, 80, 44], wave: 11 },
+  tuc: { closed: [470, 470, 470, 40, 40, 40], open: [462, 448, 462, 62, 84, 62], teeth: true },
+  vui: { closed: [452, 502, 452, 14, 20, 14], open: [444, 460, 444, 26, 92, 26] },
+  buon: { closed: [508, 466, 508, 12, 18, 12], open: [500, 448, 500, 24, 66, 24] },
+  'ngac-nhien': { closed: [480, 474, 480, 18, 30, 18], open: [470, 436, 470, 30, 108, 30] },
+  'nghi-ngo': { closed: [466, 484, 494, 26, 16, 10], open: [456, 472, 484, 58, 46, 28] },
+}
+function slit(w: number, mood: string, mouth: 'closed' | 'open'): string {
+  const { [mouth]: [a, b, c, ha, hb, hc], teeth: bite, wave = 0 } = SLITS[mood]!
+  // Quá mép giấy một chút để cắt đứt cả viền.
+  const [x0, x1] = [420 - w - 5, 420 + w + 5]
+  const mid = (l: number, m: number, r: number) => 2 * m - (l + r) / 2
+  const upper = wave && mouth === 'closed'
+    ? `M${x0} ${a}` + Array.from({ length: 8 }, (_, i) => ` Q${n(x0 + ((x1 - x0) * (i + 0.5)) / 8)} ${a + (i % 2 ? wave : -wave)} ${n(x0 + ((x1 - x0) * (i + 1)) / 8)} ${a}`).join('')
+    : `M${x0} ${a} Q420 ${mid(a, b, c)} ${x1} ${c}`
+  const lower = wave && mouth === 'closed'
+    ? ` L${x1} ${c + hc}` + Array.from({ length: 8 }, (_, i) => ` Q${n(x1 - ((x1 - x0) * (i + 0.5)) / 8)} ${a + ha + (i % 2 ? -wave : wave)} ${n(x1 - ((x1 - x0) * (i + 1)) / 8)} ${a + ha}`).join('')
+    : ` L${x1} ${c + hc} Q420 ${mid(a + ha, b + hb, c + hc)} ${x0} ${a + ha}`
+  const gap = `<path d="${upper}${lower} Z" fill="${SLIT}"/>`
+  if (!bite) return gap
+  const at = (x: number, l: number, m: number, r: number) => { const t = (x - x0) / (x1 - x0); return (1 - t) ** 2 * l + 2 * t * (1 - t) * mid(l, m, r) + t * t * r }
+  return gap + Array.from({ length: 6 }, (_, i) => {
+    const x = 420 - 132 + i * 44
+    const top = at(x + 22, a, b, c)
+    return `<rect x="${x + 3}" y="${n(top + 4)}" width="38" height="${mouth === 'open' ? 22 : 32}" rx="5" fill="#fffdf6"/>`
+  }).join('')
+}
+/** Miệng, theo kiểu của khuôn mặt. */
+export const drawMouth = ({ cut }: FaceStyle, mood: string, mouth: 'closed' | 'open') => (cut ? slit(cut, mood, mouth) : MOODS[mood]![mouth])
+
+function eye(side: 0 | 1, look: Look, { skin, eyes }: FaceStyle, mood: string): string {
   const style = EYES[eyes]!
   const out = side ? 1 : -1
   const x = 420 + out * (78 + (style.apart ?? 0))
@@ -64,6 +101,14 @@ function eye(side: 0 | 1, look: Look, { skin, eyes }: FaceStyle): string {
   const lid = Math.min(0.62, (look.lid ?? 0) + (style.lid ?? 0))
   const lashes = style.lash ? line(`M${n(x + out * rx * 0.72)} ${n(EYE_Y - ry * 0.7)} l${out * 17} -13 M${n(x + out * rx * 0.96)} ${n(EYE_Y - ry * 0.24)} l${out * 19} -6`, INK, 6) : ''
   const bag = style.bag ? line(`M${n(x - rx * 0.7)} ${n(EYE_Y + ry + 13)} Q${n(x)} ${n(EYE_Y + ry + 27)} ${n(x + rx * 0.7)} ${n(EYE_Y + ry + 11)}`, '#8a5c4a', 6) : ''
+  if (style.bold) {
+    // Chấm to như icon: mí là tờ giấy cùng màu da che bớt chấm.
+    const [w, h] = [rx * Math.max(0.62, Math.min(1.12, pupil)), ry * Math.max(0.62, Math.min(1.12, pupil)) * (look.ry && look.ry > 1 ? 1.12 : 1)]
+    const cx = n1(x + dx * 0.6)
+    const cover = (at: number, down: boolean) => `<rect x="${n(cx - 48)}" y="${n(down ? at : at - 60)}" width="96" height="60" fill="${skin}"/>`
+    const lids = (lid > 0.2 && mood !== 'tinh-bo' ? cover(EYE_Y - h + (lid - 0.2) * h * 1.7, false) : '') + (low ? cover(EYE_Y + h - low * h * 2, true) : '')
+    return e(cx, EYE_Y + up * 0.5, n1(w), n1(h), INK) + (lids && `<g transform="rotate(${tilt} ${cx} ${EYE_Y})">${lids}</g>`)
+  }
   if (style.dot) {
     const small = Math.max(0.6, Math.min(1.2, pupil)) * (look.ry ? 1.15 : 1)
     const cover = lid > 0.2 || low > 0.2 ? `<g transform="rotate(${tilt} ${n(x)} ${EYE_Y})">${line(`M${n(x - 25)} ${EYE_Y - 13} H${n(x + 25)}`, INK, 8)}</g>` : ''
@@ -79,8 +124,8 @@ function eye(side: 0 | 1, look: Look, { skin, eyes }: FaceStyle): string {
 const n1 = (v: number) => Math.round(v * 10) / 10
 
 /** Mắt và miệng, nằm dưới mũ và kính. */
-export const drawFace = (style: FaceStyle, mood: string, mouth: 'closed' | 'open') => drawEyes(style, mood) + MOODS[mood]![mouth]
-export const drawEyes = (style: FaceStyle, mood: string) => MOODS[mood]!.eyes.map((look, side) => eye(side as 0 | 1, look, style)).join('')
+export const drawFace = (style: FaceStyle, mood: string, mouth: 'closed' | 'open') => drawEyes(style, mood) + drawMouth(style, mood, mouth)
+export const drawEyes = (style: FaceStyle, mood: string) => MOODS[mood]!.eyes.map((look, side) => eye(side as 0 | 1, look, style, mood)).join('')
 
 /** Lông mày và giọt mồ hôi nằm trên cả mũ, kiểu hoạt hình, để không mất biểu cảm. */
 export function drawBrows({ hair, eyes, brows }: FaceStyle, mood: string): string {
@@ -95,7 +140,7 @@ export function drawBrows({ hair, eyes, brows }: FaceStyle, mood: string): strin
     return `<path transform="rotate(${n(turn - out * (b.tilt ?? 0))} ${x} ${y})" d="M${x - b.w} ${y + 8} Q${x} ${y - b.bend - b.h} ${x + b.w} ${y + 6} L${x + b.w - 5} ${n(y + 6 + b.h * 0.7)} Q${x} ${y + b.h - b.bend} ${x - b.w + 4} ${n(y + 8 + b.h * 0.7)} Z" fill="${hair}" stroke="${hair}" stroke-width="3" stroke-linejoin="round"/>`
   }
   const bridge = b.joined ? line(`M390 ${n(348 + m.brows[0][1] * 0.8)} L450 ${n(348 + m.brows[1][1] * 0.8)}`, hair, 14) : ''
-  return one(0) + one(1) + bridge + (m.extra ?? '')
+  return (b.w ? one(0) + one(1) + bridge : '') + (m.extra ?? '')
 }
 
 /** Vùng duy nhất được đổi giữa các biểu cảm, trong hệ tọa độ của đầu. */

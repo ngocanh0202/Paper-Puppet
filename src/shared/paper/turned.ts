@@ -1,6 +1,6 @@
 import { cleanArt } from './art.ts'
 import { BACKS, BUILDS, LOWERS, OVERS, POSES, SHOES, armPieces, armRig, drawArm, neck } from './body.ts'
-import { FACE_AREA, MOODS, drawBrows, drawEyes } from './face.ts'
+import { FACE_AREA, drawBrows, drawEyes, drawMouth } from './face.ts'
 import { CX, EARS, NOSES } from './head.ts'
 import { HELD } from './held.ts'
 import { ownArt, ownOf } from './own.ts'
@@ -69,7 +69,7 @@ export function turnedLayers(recipe: PersonRecipe, { angle, move = {} }: Turn): 
   const behindHead = onHead(to('toc', shift(hairBack || bone(sheet(hair.back?.(q.hairColor, q.hatTrim, w))), -22 * k)))
   const trailing = Boolean(hairBack) || q.hair === 'xoa-dai'
 
-  const style = { skin: q.skin, hair: q.hairColor, eyes: q.eyes, brows: q.brows }
+  const style = { skin: q.skin, hair: q.hairColor, eyes: q.eyes, brows: q.brows, ...(head.cut && { cut: head.w }) }
   const lowerColors = [bare ? q.lowerColor : q.outfitColor, bare || HEMMED.has(q.lower) ? q.outfitTrim : q.lowerColor] as const
   const behind = [
     back, shift(onBody(extra('lung')), -34 * k), trailing ? behindHead : '', onHead(to('mu', shift(bone(sheet(hat.back?.(q.hatColor, q.hatTrim, w))), -14 * k))),
@@ -95,7 +95,7 @@ export function turnedLayers(recipe: PersonRecipe, { angle, move = {} }: Turn): 
   const area = { x: FACE_AREA.x - far, y: FACE_AREA.y - far, w: FACE_AREA.w + 90 * k + far * 2, h: FACE_AREA.h + far * 2 }
   return {
     view: VIEW, under, over: top,
-    face: (mood, mouth) => onHead(to('mat', face(drawEyes(style, mood))) + to('mieng', face(MOODS[mood]![mouth]))),
+    face: (mood, mouth) => onHead(to('mat', face(drawEyes(style, mood))) + to('mieng', face(drawMouth(style, mood, mouth)))),
     brows: (mood) => onHead(to('mat', face(drawBrows(style, mood)))),
     faceArea: { x: x0 + area.x * b.head, y: y0 + area.y * b.head, w: area.w * b.head, h: area.h * b.head },
     rig: () => ({

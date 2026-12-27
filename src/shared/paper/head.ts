@@ -10,7 +10,8 @@ const mirror = (s: string) => s + `<g transform="translate(840 0) scale(-1 1)">$
 /** Kéo hình vẽ cho đầu rộng 178 thành vừa với đầu này. */
 export const fitW = (w: number, s: string) => `<g transform="translate(${CX} 0) scale(${((w + 2) / 178).toFixed(3)} 1) translate(${-CX} 0)">${s}</g>`
 
-export interface HeadShape extends Part { w: number; draw: (skin: string) => string }
+/** `cut`: miệng là một đường cắt ngang hết mặt như icon của app, đi với mắt chấm và không tai mũi. */
+export interface HeadShape extends Part { cut?: true; w: number; draw: (skin: string) => string }
 export const HEADS: Record<string, HeadShape> = {
   tron: { name: 'Tròn', words: 'tron|round', w: 176, draw: (s) => p('M244 380 Q244 236 420 230 Q596 236 596 380 Q596 562 420 572 Q244 562 244 380 Z', s) },
   'trai-xoan': { name: 'Trái xoan', words: 'trai xoan|oval|slender', w: 158, draw: (s) => p('M262 360 Q262 232 420 230 Q578 232 578 360 Q574 480 506 548 Q420 606 334 548 Q266 480 262 360 Z', s) },
@@ -19,11 +20,13 @@ export const HEADS: Record<string, HeadShape> = {
   'qua-le': { name: 'Quả lê, má phệ', words: 'qua le|ma phe|chubby|jowl|fat', w: 166, draw: (s) => p('M264 340 Q274 232 420 230 Q566 232 576 340 Q636 440 604 522 Q556 590 420 590 Q284 590 236 522 Q204 440 264 340 Z', s) },
   'cam-nhon': { name: 'Cằm nhọn', words: 'cam nhon|pointy chin|pointed chin|cunning|sly', w: 176, draw: (s) => p('M244 350 Q248 232 420 230 Q592 232 596 350 Q590 440 520 512 L428 602 Q418 608 408 600 L320 512 Q250 440 244 350 Z', s) },
   beo: { name: 'Béo hai cằm', words: 'béo|hai cam|double chin|fat|plump', w: 192, draw: (s) => p('M300 520 Q420 660 540 520 Z', shade(s, -0.08)) + p('M228 390 Q230 234 420 230 Q610 234 612 390 Q616 556 420 566 Q224 556 228 390 Z', s) },
+  'cat-ngang': { name: 'Mặt icon Paper Puppet', words: 'paper puppet|mat icon|cut-out mouth', cut: true, w: 156, draw: (s) => p('M264 404 Q264 226 420 226 Q576 226 576 404 V470 Q576 572 420 572 Q264 572 264 470 Z', s) },
   'hat-dau': { name: 'Hạt đậu', words: 'hạt đậu|bean|goofy|child|baby', w: 170, draw: (s) => p('M250 370 Q240 226 410 230 Q600 226 592 400 Q600 540 480 570 Q300 590 268 500 Q276 430 250 370 Z', s) },
 }
 
 export const EARS: Record<string, Part & { draw: (skin: string, w: number) => string }> = {
   thuong: { name: 'Thường', words: '', draw: (s, w) => e(CX - w + 10, 420, 30, 38, s, 8) + e(CX + w - 10, 420, 30, 38, s, 8) },
+  'bo-trong': { name: 'Không có tai', words: '', draw: () => '' },
   to: { name: 'Tai to vểnh', words: 'tai to|vanh tai|big ears|protruding', draw: (s, w) => e(CX - w - 6, 404, 44, 52, s, 8, -14) + e(CX + w + 6, 404, 44, 52, s, 8, 14) + e(CX - w - 4, 406, 20, 28, shade(s, -0.14), 0, -14) + e(CX + w + 4, 406, 20, 28, shade(s, -0.14), 0, 14) },
   dai: { name: 'Dái tai dài', words: 'dai tai|buddha|monk|long earlobes', draw: (s, w) => p(`M${CX - w + 24} 380 Q${CX - w - 30} 380 ${CX - w - 22} 440 Q${CX - w - 24} 510 ${CX - w + 2} 506 Q${CX - w + 22} 500 ${CX - w + 24} 450 Z`, s) + p(`M${CX + w - 24} 380 Q${CX + w + 30} 380 ${CX + w + 22} 440 Q${CX + w + 24} 510 ${CX + w - 2} 506 Q${CX + w - 22} 500 ${CX + w - 24} 450 Z`, s) },
 }
@@ -31,6 +34,7 @@ export const EARS: Record<string, Part & { draw: (skin: string, w: number) => st
 export const NOSES: Record<string, Part & { draw: (skin: string) => string }> = {
   cong: { name: 'Cong', words: '', draw: (s) => line('M428 424 q26 34 -4 42', shade(s, -0.32)) },
   'cu-toi': { name: 'Củ tỏi', words: 'cu toi|mui to|bulbous|big nose', draw: (s) => e(424, 452, 34, 26, shade(s, -0.1), 6) + line('M402 462 q6 8 12 2 M436 464 q8 4 12 -4', shade(s, -0.4), 5) },
+  'bo-trong': { name: 'Không có mũi', words: '', draw: () => '' },
   nhon: { name: 'Nhọn dài', words: 'mui nhon|mui dai|pointy nose|long nose', draw: (s) => p('M414 404 L486 466 Q450 480 412 470 Z', shade(s, -0.08), 6) },
   tet: { name: 'Tẹt', words: 'mui tet|flat nose|snub', draw: (s) => e(408, 458, 7, 5, shade(s, -0.45)) + e(436, 458, 7, 5, shade(s, -0.45)) },
   'dieu-hau': { name: 'Diều hâu', words: 'dieu hau|hawk|hooked|aquiline', draw: (s) => p('M412 396 Q462 410 466 446 Q462 482 440 468 Q428 470 412 466 Z', shade(s, -0.1), 6) },
@@ -39,11 +43,12 @@ export const NOSES: Record<string, Part & { draw: (skin: string) => string }> = 
 }
 
 /** `rx, ry`: cỡ mắt; `pupil`: cỡ tròng so với bình thường. */
-export const EYES: Record<string, Part & { rx: number; ry: number; pupil: number; lash?: true; bag?: true; dot?: true; apart?: number; lid?: number; uneven?: true }> = {
+export const EYES: Record<string, Part & { rx: number; ry: number; pupil: number; lash?: true; bag?: true; dot?: true; bold?: true; apart?: number; lid?: number; uneven?: true }> = {
   tron: { name: 'Tròn', words: '', rx: 37, ry: 40, pupil: 1 },
   to: { name: 'To tròn', words: 'mắt to|big eyes|wide-eyed|innocent|child|naive', rx: 46, ry: 50, pupil: 1.35 },
   'ti-hi': { name: 'Ti hí', words: 'ti hi|narrow eyes|slit|squint|cunning|sly', rx: 40, ry: 24, pupil: 0.85 },
   cham: { name: 'Chấm đen', words: 'chấm|dot eyes|simple', rx: 15, ry: 18, pupil: 1, dot: true },
+  'cham-to': { name: 'Chấm đen to', words: 'button eyes', rx: 25, ry: 27, pupil: 1, dot: true, bold: true },
   'long-mi': { name: 'Lông mi dài', words: 'long mi|lash|woman|girl|lady|princess|queen|phu nu|co gai|cong chua|hoang hau', rx: 38, ry: 42, pupil: 1.2, lash: true },
   'thieu-ngu': { name: 'Bọng mắt', words: 'bong mat|thieu ngu|tired|sleepless|old|exhausted|weary', rx: 36, ry: 38, pupil: 0.9, bag: true, lid: 0.08 },
   lech: { name: 'To nhỏ lệch', words: 'mat lech|crazy|derp|goofy|ngo ngan', rx: 38, ry: 42, pupil: 0.8, uneven: true },
@@ -54,6 +59,7 @@ export const EYES: Record<string, Part & { rx: number; ry: number; pupil: number
 /** `w`: nửa dài, `h`: độ dày, `bend`: độ cong. */
 export const BROWS: Record<string, Part & { w: number; h: number; bend: number; tilt?: number; joined?: true }> = {
   thuong: { name: 'Thường', words: '', w: 40, h: 14, bend: 10 },
+  'bo-trong': { name: 'Không có lông mày', words: '', w: 0, h: 0, bend: 0 },
   ram: { name: 'Rậm', words: 'may ram|bushy|thick eyebrows|warrior|general|tướng', w: 50, h: 24, bend: 16 },
   manh: { name: 'Mảnh', words: 'may manh|thin eyebrows|woman|girl|lady|princess|queen|phu nu|co gai|cong chua', w: 40, h: 7, bend: 18 },
   ngan: { name: 'Ngắn cũn', words: 'may ngan|short eyebrows|child|kid', w: 24, h: 15, bend: 6 },

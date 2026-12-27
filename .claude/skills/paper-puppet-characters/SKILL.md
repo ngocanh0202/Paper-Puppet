@@ -14,7 +14,7 @@ Mọi thao tác đi qua `npx tsx src/cli/main.ts <lệnh>`, dưới đây viết
 - Chưa có sự đồng ý thì không tải model hay cài node.
 - Lệnh lỗi thì báo nguyên văn. ComfyUI tắt thì việc tự chờ, không gửi lại lần nữa.
 
-- Nhân vật của kênh (`host` trong hồ sơ kênh) xuất hiện ở mọi tập: chỉ tạo một lần, dùng lại mãi, và phải nhận ra ngay giữa đám lính khác. Đừng vẽ người khác giống họ.
+- Nhân vật của kênh (`host` trong hồ sơ kênh) xuất hiện ở mọi tập: chỉ tạo một lần, dùng lại mãi, và phải nhận ra ngay giữa đám lính khác. Đừng vẽ người khác giống họ. Lính Quèn mặc định mang khuôn mặt icon của app (trong bộ khung giấy là `head: cat-ngang`): giữ khuôn mặt này, muốn đổi thì đổi phụ kiện, và đừng dùng nó cho ai khác.
 
 ## Chọn cách vẽ
 | | Bộ khung giấy | ComfyUI |

@@ -2,12 +2,13 @@ import sharp from 'sharp'
 import { expect, test } from 'vitest'
 import { ArtError, cleanArt } from '../src/shared/paper/art.ts'
 import { MOODS } from '../src/shared/paper/face.ts'
-import { PERSON_PARTS, personSvg, randomPerson, readPerson, suggestPerson, tooAlike, type PersonPart, type PersonRecipe } from '../src/shared/paper/person.ts'
+import { PERSON_PARTS, personLayers, personSvg, randomPerson, readPerson, suggestPerson, tooAlike, type PersonPart, type PersonRecipe } from '../src/shared/paper/person.ts'
 import { propSvg, readProp, suggestProp } from '../src/shared/paper/prop.ts'
 import { ROOMS, SCENE_PARTS, readScene, sceneSvg, suggestScene, type ScenePart, type SceneRecipe } from '../src/shared/paper/scene.ts'
 import { THINGS } from '../src/shared/paper/things.ts'
-import { planItem, planPerson } from '../src/server/paper.ts'
+import { drawPerson, planItem, planPerson } from '../src/server/paper.ts'
 import { EXPRESSIONS, SAMPLES } from '../src/server/prompts.ts'
+import { DEFAULT_PROFILE } from '../src/server/profile.ts'
 
 const FRAME = { w: 800, h: 800 }
 const base = randomPerson(1)
@@ -207,4 +208,38 @@ test('hình tự vẽ: viền giấy dày như nhau dù khung to hay nhỏ, nét
   expect(big).toBeLessThan(425)
   expect(Math.abs(big - small)).toBeLessThanOrEqual(1)
   expect(await rows('<svg viewBox="0 0 800 800"><line x1="400" y1="100" x2="400" y2="700" stroke="#2f7186" stroke-width="10"/></svg>')).toBeGreaterThan(9)
+})
+
+test('khuôn mặt icon: đủ biểu cảm khác nhau, miệng cắt nằm trong khung mặt, thân giống từng điểm ảnh, quay được', async () => {
+  const q = suggestPerson(DEFAULT_PROFILE.host!.description)
+  expect(q).toMatchObject({ head: 'cat-ngang', nose: 'bo-trong', ears: 'bo-trong', beard: 'khong', hair: 'troc', hat: 'non-dau', outfit: 'ao-rach', over: 'khan-quang', back: 'gui', holdRight: 'giao', mark: 'bang-ma', shoes: 'dep' })
+  const faces = Object.keys(MOODS).flatMap((mood) => (['closed', 'open'] as const).map((mouth) => personLayers(q).face(mood, mouth)))
+  expect(new Set(faces).size).toBe(faces.length)
+  for (const turn of [undefined, { angle: 30 }]) {
+    const [a, b] = await Promise.all([drawPerson(q, 'tinh-bo', 'closed', turn), drawPerson(q, 'ngac-nhien', 'open', turn)])
+    const pixels = async (d: typeof a) => {
+      const { faceBox: f } = d
+      const { data, info } = await sharp(d.picture.cutout).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+      for (let y = f.y; y < f.y + f.h; y++) data.fill(0, (y * info.width + f.x) * 4, (y * info.width + f.x + f.w) * 4)
+      return data
+    }
+    expect((await pixels(a)).equals(await pixels(b))).toBe(true)
+  }
+})
+
+test('đổi sang khuôn mặt icon thì mũi, tai, râu nhường chỗ; đổi về thì có lại; người ngẫu nhiên không ra mặt này', () => {
+  const man = { ...base, beard: 'dai', nose: 'cu-toi' }
+  const icon = readPerson({ head: 'cat-ngang' }, man)
+  expect(icon).toMatchObject({ beard: 'khong', nose: 'bo-trong', ears: 'bo-trong', eyes: 'cham-to', skin: '#f5ecd6', outfit: man.outfit })
+  expect(readPerson({ head: 'cat-ngang', eyes: 'to' }, man).eyes).toBe('to')
+  expect(readPerson({ hat: 'non-la' }, icon)).toMatchObject({ head: 'cat-ngang', nose: 'bo-trong' })
+  expect(readPerson({ head: 'tron' }, icon)).toMatchObject({ nose: 'cong', ears: 'thuong', eyes: 'to' })
+  for (let i = 0; i < 60; i++) {
+    const { head, nose, ears, eyes, brows } = randomPerson(i)
+    expect([head, nose, ears, eyes, brows].filter((id) => ['cat-ngang', 'bo-trong', 'cham-to'].includes(id))).toEqual([])
+  }
+})
+
+test('khăn đỏ không làm nón đỏ theo', () => {
+  expect(suggestPerson('soldier, small conical hat, red scarf')).toMatchObject({ hat: 'non-dau', hatColor: '#c9a35a', over: 'khan-quang', overColor: '#c43a3c' })
 })

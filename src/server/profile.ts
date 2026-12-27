@@ -3,7 +3,7 @@ import { InvalidError } from './errors.ts'
 import { slugify } from './slug.ts'
 import { ConflictError, type Store } from './store.ts'
 
-const DEFAULT_PROFILE: Profile = {
+export const DEFAULT_PROFILE: Profile = {
   rev: 0,
   voice: 'Người dẫn chuyện tỉnh bơ, kể như buôn chuyện với bạn, thỉnh thoảng cà khịa nhân vật.',
   humor: 'Biến sự kiện khô khan thành tình huống đời thường có người muốn một điều và bị cản lại. Câu chốt ngắn, nằm ở cuối.',
@@ -14,7 +14,7 @@ const DEFAULT_PROFILE: Profile = {
   host: {
     slug: 'linh-quen',
     name: 'Lính Quèn',
-    description: 'a scrawny lowly Vietnamese foot soldier, ragged straw hat, big ears, droopy eyebrows, bandage on cheek, tattered brown tunic, sandals, rattan basket on back, holding a spear',
+    description: 'a scrawny lowly Vietnamese foot soldier made like a paper puppet: plain cream egg-shaped head, two black dot eyes, no nose, no ears, bald, a wide dark cut-out mouth across the whole face, bandage on cheek, small conical soldier hat, tattered brown tunic, red scarf, straw sandals, rattan basket on back, holding a spear',
     personality: 'Thằng lính quèn thấp cổ bé họng, luôn bị sai việc vặt ngay giữa chuyện lớn. Xưng "tôi". Nhát, hay than, tỉnh bơ, nói thật những điều người khác không dám nói. Chỉ mong hết ca về ăn cơm.',
   },
 }
