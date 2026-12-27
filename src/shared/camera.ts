@@ -13,7 +13,8 @@ export const FOOT = 0.95
 export const MEDIUM = 1.44
 /** Cận cảnh: thấy bấy nhiêu phần trên của người. */
 const BUST = 0.55
-const CLOSE = { min: 1.2, max: 3, tall: 2.2 }
+/** Người lớn phóng tối đa 3 lần; trẻ con nhỏ hơn nên phóng thêm, miễn hình trên màn hình không to hơn người lớn lúc cận cảnh. */
+const CLOSE = { min: 1.2, tallest: 1.5, max: 4.5, tall: 2.2 }
 const PUSH = 1.15
 const PAN = 0.12
 /** Camera chạy theo trễ bấy nhiêu giây. */
@@ -100,7 +101,7 @@ export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number
   const grow = move === 'day-vao' ? lerp(1, PUSH, p) : move === 'lui-ra' ? lerp(PUSH, 1, p) : 1
 
   const zoomOf = () => {
-    if (close) return clamp(1 / (BUST * start.scale), CLOSE.min, tall ? CLOSE.tall : CLOSE.max)
+    if (close) return clamp(1 / (BUST * start.scale), CLOSE.min, tall ? CLOSE.tall : Math.min(CLOSE.max, CLOSE.tallest / start.scale))
     if (tall) return roams ? 1.15 : 1
     if (size === 'toan') return roams ? 1.25 : 1
     const tallest = Math.max(0, ...scene.clips.filter((c) => c.track === 'actor').map((c) => standOf(c, scene, input).scale))

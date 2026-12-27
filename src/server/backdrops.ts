@@ -8,7 +8,7 @@ import type { Store } from './store.ts'
 
 /** Đổi cách tách tờ thì tăng số này, để tờ đã cất được vẽ lại. */
 const ENGINE = 1
-export type Sheets = { far: string; near: string } | { whole: string }
+export type Sheets = { far: string; near: string; side: string } | { whole: string }
 
 /** Nền vẽ to và tách tờ cho camera, vẽ khi video cần tới. Hình đã duyệt không đổi. */
 export class BackdropService {
@@ -20,7 +20,7 @@ export class BackdropService {
     const scene = recipe as SceneRecipe
     const dir = `${posix.dirname(file)}/sheets`
     const key = createHash('sha256').update(JSON.stringify([ENGINE, recipe])).digest('hex').slice(0, 24)
-    const names = isIndoors(scene) ? ['whole'] : ['far', 'near']
+    const names = isIndoors(scene) ? ['whole'] : ['far', 'near', 'side']
     const sheets = Object.fromEntries(names.map((n) => [n, `${dir}/${key}.${n}.png`])) as Sheets
     const have = await this.store.list(dir)
     if (names.every((n) => have.includes(`${key}.${n}.png`))) return sheets

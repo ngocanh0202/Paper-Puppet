@@ -5,7 +5,8 @@ import { drawFrame } from '../src/shared/draw.ts'
 import type { Sprite } from '../src/shared/sprite.ts'
 import type { TimelineScene } from '../src/shared/timeline.ts'
 import { drawScene, drawSheets } from '../src/server/paper.ts'
-import { suggestScene } from '../src/shared/paper/scene.ts'
+import { THINGS } from '../src/shared/paper/things.ts'
+import { sceneSvg, suggestScene } from '../src/shared/paper/scene.ts'
 import { PAPER_STYLE } from '../src/server/styles.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { CHANNEL } from './kit.ts'
@@ -37,11 +38,22 @@ test('nền lắp từ bộ khung: có đủ tờ khi chờ, hình đã duyệt 
   expect(images['bg:bờ sông']).toBe(asset.file)
   const [far, near] = [images['bg:bờ sông#xa']!, images['bg:bờ sông#gan']!]
   expect((await sharp(kit.store.mediaPath(far)).metadata()).width).toBe(2016)
+  expect(images['bg:bờ sông#ben']).toBeDefined()
   expect((await sharp(kit.store.mediaPath(near)).stats()).isOpaque).toBe(false)
   // Lần sau lấy lại đúng file cũ, không cần chờ.
   expect((await kit.frames.assets(kit.slug)).images['bg:bờ sông#xa']).toBe(far)
   expect((await kit.library.get('background', item.slug)).options).toHaveLength(1)
   expect((await kit.frames.snapshot(kit.slug, { at: 0 })).length).toBeGreaterThan(1000)
+})
+
+test('tờ nối hai bên không có mặt trời thứ hai; gà trong nền không to hơn cỡ thật', () => {
+  const recipe = { ...suggestScene('cánh đồng'), light: 'mat-troi' }
+  const [far, side] = (['far', 'side'] as const).map((l) => sceneSvg(recipe, 100, 57, null, l))
+  expect(side!.length).toBeLessThan(far!.length)
+  expect(sceneSvg({ ...recipe, light: 'khong' }, 100, 57, null, 'far')).toBe(side)
+  const yard = suggestScene('sân làng có gà')
+  const hen = yard.things.find((t) => t.what === 'ga')!
+  expect(hen.size * 0.55 * THINGS.ga!.box[3]).toBeLessThanOrEqual(0.25 * 0.5 * 768 + 4)
 })
 
 test('camera lia ngang: tờ xa trôi bằng 40% tờ gần', () => {

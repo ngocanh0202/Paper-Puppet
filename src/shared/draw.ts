@@ -278,7 +278,7 @@ function missing(clip: Clip, names: FrameInput['names']): Error {
 /** Tờ xa trôi bằng bấy nhiêu phần tờ gần. */
 const FAR = 0.4
 /** Dán nền, và nối thêm bản lật gương ở hai bên khi camera nhìn quá mép. Gốc tọa độ là tâm nền. */
-function drawSheet(ctx: Context2D, sprite: Sprite, seen: [number, number]): void {
+function drawSheet(ctx: Context2D, sprite: Sprite, seen: [number, number], beside = sprite): void {
   const { source, width, height } = sprite
   for (const side of [-1, 1, 0]) {
     if (side && (side < 0 ? seen[0] >= -width / 2 : seen[1] <= width / 2)) continue
@@ -286,7 +286,7 @@ function drawSheet(ctx: Context2D, sprite: Sprite, seen: [number, number]): void
     // Chồng lên nhau một chút để không hở đường nối.
     ctx.translate(side * (width - 1), 0)
     if (side) ctx.scale(-1, 1)
-    ctx.drawImage(source, -width / 2, -height / 2)
+    ctx.drawImage(side ? beside.source : source, -width / 2, -height / 2, width, height)
     ctx.restore()
   }
 }
@@ -310,18 +310,18 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
     } else {
       const keys = sheetKeys(clip)
       const [far, near] = [images.get(keys.far), images.get(keys.near)]
-      const paste = (sheet: Sprite, drift: number) => {
+      const paste = (sheet: Sprite, drift: number, beside?: Sprite) => {
         const k = (zoom * sprite.width) / sheet.width
         ctx.save()
         ctx.translate(drift * width, 0)
         const middle = view.x - place.x - drift
         const seen = [middle - 0.5 / view.zoom, middle + 0.5 / view.zoom].map((x) => ((place.flip ? -x : x) * width) / k).sort((a, b) => a - b)
         ctx.scale(place.flip ? -k : k, k)
-        drawSheet(ctx, sheet, seen as [number, number])
+        drawSheet(ctx, sheet, seen as [number, number], beside)
         ctx.restore()
       }
       if (far && near) {
-        paste(far, (view.x - 0.5) * (1 - FAR))
+        paste(far, (view.x - 0.5) * (1 - FAR), images.get(keys.side))
         paste(near, 0)
       } else paste(images.get(keys.whole) ?? sprite, 0)
     }

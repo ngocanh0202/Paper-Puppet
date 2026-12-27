@@ -173,15 +173,15 @@ export const drawScene = async (recipe: SceneRecipe): Promise<{ picture: Picture
 }
 /** Vẽ to hơn hình đã duyệt, để camera phóng vào không mờ. */
 const SHEET = { width: 2016, height: 1152 }
-/** Nền vẽ lại từ công thức cho camera: hai tờ xa và gần, hoặc một tờ liền nếu là trong nhà. */
-export async function drawSheets(recipe: SceneRecipe): Promise<{ far: Buffer; near: Buffer } | { whole: Buffer }> {
+/** Nền vẽ lại từ công thức cho camera: tờ xa, tờ gần và tờ nối hai bên, hoặc một tờ liền nếu là trong nhà. */
+export async function drawSheets(recipe: SceneRecipe): Promise<{ far: Buffer; near: Buffer; side: Buffer } | { whole: Buffer }> {
   const { width, height } = SHEET
   const draw = async (only?: SceneLayer) => {
     const raw = await paperGrain(await renderRaw(sceneSvg(recipe, width, height, null, only)), SCENE_VIEW, width, height, GRAIN.scene)
     const image = sharp(raw, { raw: { width, height, channels: 4 } })
     return (only === 'near' ? image : image.flatten({ background: '#cfc4a8' })).png().toBuffer()
   }
-  return isIndoors(recipe) ? { whole: await draw() } : { far: await draw('far'), near: await draw('near') }
+  return isIndoors(recipe) ? { whole: await draw() } : { far: await draw('far'), near: await draw('near'), side: await draw('side') }
 }
 export const drawProp = async (recipe: PropRecipe) => {
   const size = ITEM_SIZE.prop
