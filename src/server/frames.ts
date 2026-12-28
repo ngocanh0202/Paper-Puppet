@@ -2,7 +2,14 @@ import { levelOf } from '../shared/music.ts'
 import { drawFrame, imageKey, imageKeys, isTurned, needsLegs, posesOf, puppetKey, scenesNear, sheetKeys } from '../shared/draw.ts'
 import type { Canvas } from '@napi-rs/canvas'
 import { oversized, type SceneRecipe } from '../shared/paper/scene.ts'
+import { matchPart } from '../shared/paper/match.ts'
+import type { PropRecipe } from '../shared/paper/prop.ts'
+import { THINGS } from '../shared/paper/things.ts'
 import { nameKey } from '../shared/names.ts'
+import { flameKey } from '../shared/flame.ts'
+import { gaitKey, type GaitPiece } from '../shared/gait.ts'
+import { gallops } from '../shared/layout.ts'
+import { blinks } from '../shared/motion.ts'
 import type { Puppet } from '../shared/puppet.ts'
 import { forShort, totalSeconds, type Timeline } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
@@ -20,6 +27,9 @@ import type { TimelineService } from './timeline.ts'
 import type { GestureService } from './gestures.ts'
 import type { TurnService } from './turns.ts'
 import type { VoiceService } from './voice.ts'
+
+/** Những nhóm món mà thấy hai cái trong một cảnh thì lạ mắt. */
+const ALONE = new Set(['Đồ dùng', 'Con vật'])
 
 export class FrameService {
   constructor(
@@ -58,7 +68,17 @@ export class FrameService {
       const found = backgrounds.find((b) => `bg:${nameKey(b.name)}` === key)?.options.find((o) => o.status === 'approved')
       const files = found && await this.backdrops.files(found, wait)
       const keys = sheetKeys(c)
-      for (const [part, file] of Object.entries(files ?? {})) images[keys[part as 'far']] = file
+      for (const [part, file] of Object.entries(files ?? {})) images[part.replace(/^\w+/, (name) => keys[name as 'far'])] = file
+    }))
+    await Promise.all(props.map(async ({ name, options }) => {
+      const key = `prop:${nameKey(name)}`
+      const found = images[key] && options.find((o) => o.status === 'approved')
+      for (const [shape, file] of Object.entries((found && await this.backdrops.fire(found, wait)) || {})) images[flameKey(key, Number(shape))] = file
+    }))
+    const running = new Set(cut.scenes.flatMap((s) => s.clips.filter((c) => gallops(c, s)).map((c) => imageKey(c)!)))
+    await Promise.all([...running].map(async (key) => {
+      const found = props.find((p) => `prop:${nameKey(p.name)}` === key)?.options.find((o) => o.status === 'approved')
+      for (const [piece, file] of Object.entries((found && await this.backdrops.gait(found, wait)) ?? {})) images[gaitKey(key, piece as GaitPiece)] = file
     }))
     const turned = new Map(cut.scenes.flatMap((s) => s.clips.flatMap(posesOf)).filter((c) => isTurned(c) && images[imageKey({ ...c, turn: undefined })!]).map((c) => [imageKey(c)!, c]))
     await Promise.all([...turned.values()].map(async (c) => {
@@ -68,7 +88,7 @@ export class FrameService {
     const acting = new Map(cut.scenes.flatMap((s) => s.clips.flatMap(posesOf)).filter((c) => puppetKey(c) && images[imageKey(c)!]).map((c) => [puppetKey(c)!, c]))
     const puppets: Record<string, Puppet> = {}
     await Promise.all([...acting].map(async ([key, c]) => {
-      const made = await this.gestures.puppet(c.ref!, c.expression!, isTurned(c) ? c.turn : undefined, wait, needsLegs(c))
+      const made = await this.gestures.puppet(c.ref!, c.expression!, isTurned(c) ? c.turn : undefined, wait, needsLegs(c), blinks(c.effects))
       if (!made) return
       images[key] = made.file
       puppets[key] = made.puppet
@@ -106,6 +126,26 @@ export class FrameService {
       const sceneId = first.get(nameKey(name))
       const recipe = options.find((o) => o.status === 'approved')?.recipe as SceneRecipe | undefined
       return sceneId && Array.isArray(recipe?.things) ? oversized(recipe.things, recipe.own).map((x) => ({ sceneId, background: name, ...x })) : []
+    })
+  }
+
+  /** Đạo cụ mà nền của cảnh đã vẽ sẵn, kèm cảnh đầu tiên thấy cả hai. Cây cỏ, nhà cửa có nhiều cái là thường nên bỏ qua. */
+  async doubled(cut: Timeline): Promise<{ sceneId: string; background: string; prop: string }[]> {
+    const [backgrounds, props] = await Promise.all([this.library.list('background'), this.library.list('prop')])
+    const approved = <T extends { name: string; options: { status: string; recipe?: unknown }[] }>(list: T[], name: string) => list.find((x) => nameKey(x.name) === nameKey(name))?.options.find((o) => o.status === 'approved')?.recipe
+    const seen = new Set<string>()
+    return cut.scenes.flatMap((s) => {
+      const background = s.clips.find((c) => c.track === 'background')?.ref
+      const things = background && (approved(backgrounds, background) as SceneRecipe | undefined)?.things
+      if (!Array.isArray(things)) return []
+      const drawn = new Set(things.map((t) => t.what).filter((id) => ALONE.has(THINGS[id]?.group ?? '')))
+      return s.clips.filter((c) => c.track === 'prop' && c.ref).flatMap((c) => {
+        const thing = (approved(props, c.ref!) as PropRecipe | undefined)?.thing ?? matchPart(THINGS, c.ref!)
+        const pair = `${nameKey(background!)}|${nameKey(c.ref!)}`
+        if (!thing || !drawn.has(thing) || seen.has(pair)) return []
+        seen.add(pair)
+        return [{ sceneId: s.id, background: background!, prop: c.ref! }]
+      })
     })
   }
 

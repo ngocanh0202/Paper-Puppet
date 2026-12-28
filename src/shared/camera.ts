@@ -27,7 +27,7 @@ const TILT = { degrees: 5, zoom: 1.17 }
 const PUSH = 1.15
 const PAN = 0.12
 /** Camera chạy theo trễ bấy nhiêu giây. */
-const LAG = 0.25
+const LAG = 0.06
 export const DEFAULT_SHOT: Shot = { size: 'toan', move: 'yen' }
 
 const clamp = (v: number, low = 0, high = 1) => Math.min(high, Math.max(low, v))

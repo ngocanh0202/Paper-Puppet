@@ -1,0 +1,83 @@
+---
+name: paper-puppet-continuity
+description: Dùng khi chủ kênh muốn rà cả tập xem mọi thứ có ăn khớp với nhau không - lời với hình, cảnh trước với cảnh sau, nền có hợp chuyện không, đạo cụ có thừa hay bỗng dưng mất không, nhân vật có nhảy chỗ không - hoặc trước khi xuất bản thật.
+---
+
+# Rà liền mạch cho Paper Puppet
+
+`paper-puppet-director` hỏi chuyện có **hay** không. Skill này hỏi chuyện có **khớp** không: người xem có lúc nào phải hỏi "ủa, sao lại ở đây?", "cái đó đâu ra?", "vừa nằm mà?" không.
+
+Làm ở hai lúc: sau khi chia cảnh (sửa còn rẻ), và sau khi dựng, trước khi xuất. Tập đã có ghi chú của chủ kênh thì sửa hết ghi chú rồi mới rà, vì sửa một cảnh hay làm lệch cảnh kế bên.
+
+## 1. Lập bảng cả tập
+Đọc `read_episode`, `get_episode` phần `storyboard`, và `get_timeline`. Viết cho mình một bảng, mỗi cảnh một dòng, đừng bỏ cảnh nào:
+
+| Cột | Ghi gì |
+|---|---|
+| Ở đâu, lúc nào | tên nền, trong nhà hay ngoài trời, ngày hay đêm |
+| Ai | mỗi người: đứng bên nào, dáng lúc vào và lúc hết cảnh (đứng, nằm, đang chạy), mặc gì, tay cầm gì |
+| Đồ vật | từng món, đang ở đâu, còn hay đã gãy, đã ăn, đã đưa cho ai |
+| Lời nhắc tới | người, vật, con số, nơi chốn, hành động có trong câu |
+| Vì sao có cảnh này | cảnh trước gây ra nó bằng cách nào |
+
+Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, đọc riêng từng cảnh thì không thấy.
+
+## 2. Soi từng cặp cảnh
+
+**Chuyện**
+- Nối hai cảnh bằng "vì thế" hoặc "nhưng" được không? Chỉ nối được bằng "rồi thì" là đang thiếu một nhịp: ai quyết định, ai báo tin, họ tới đó bằng cách nào.
+- Người mới xuất hiện đã được giới thiệu chưa? Người đang quan trọng mà vắng ba cảnh liền thì đang ở đâu?
+- Thứ gì được nhắc kỹ ở đầu thì sau có dùng không? Thứ gì cứu cả trận ở cuối thì đầu đã thấy chưa?
+- Câu "có sách chép khác", "nhưng thật ra": người xem có nghe ra **khác ở chỗ nào** ngay trong câu đó không? Nói cả hai bản cạnh nhau, và cho hình khác hẳn.
+- Hai câu liền nhau có cùng một người nói hết ý không? Đại từ "nó", "ổng" có rõ là ai không?
+
+**Nền**
+- Nền có đúng nơi câu chuyện đang ở không? Đọc tên nền thôi không đủ, phải nhìn hình.
+- Cùng một nơi thì **cùng một nền**. Đang đánh nhau ngoài đồng thì bụi tre để nấp cũng phải ở ngoài đồng đó, không phải ở cổng làng đẹp như tranh.
+- Đổi nơi thì phải thấy vì sao: người đi ra, chuyển cảnh, hoặc một câu nói tới nơi mới.
+- Giờ giấc, thời tiết có đi tới không: đang đêm sang trưa rồi lại đêm là sai. Chuyện qua nhiều ngày thì nói ra.
+- Nền có mang dấu của việc vừa xảy ra không? Làng vừa cháy thì cảnh sau không thể xanh mướt.
+- Thứ đáng lẽ phải động mà đứng im: lửa, cờ, nước, mưa. Lửa của bộ khung giấy tự cháy; lửa tự vẽ thì thêm `bap-bung`. Người đứng trong đám cháy mà không ai phản ứng cũng là lỗi.
+- Đồ trong nền có hợp thời, hợp nhà không? Nhà nghèo không có đồ sang.
+
+**Đồ vật**
+- Đếm: lời nói "một ngọn đèn" thì trong hình đúng một. Nền đã vẽ sẵn thứ đó thì đừng thêm đạo cụ trùng.
+- Món đồ từ đâu ra, đi đâu? Bát cơm vừa ăn sạch thì cảnh sau là bát không hoặc không còn. Gậy gãy rồi thì tay không cầm gậy nữa.
+- Áo mới thì phải thấy lúc mặc. Đưa đồ ăn thì phải thấy lúc đi lấy.
+- Đồ người ta đang cầm có cản việc họ đang làm không: vác bao thì tay không vẫy.
+
+**Người**
+- Đang nằm, đang ngã, thì cảnh sau vẫn nằm, bò, hoặc đi vào từ ngoài khung. Không bỗng đứng thẳng.
+- Người đi ra bên phải thì cảnh sau vào từ bên trái. Hai phe giữ nguyên bên của mình.
+- Cùng một người ở hai cảnh liền nhau thì cùng hướng đầu, cùng áo, cùng cỡ, trừ khi vừa có chuyện làm họ đổi.
+- Đánh nhiều người thì thấy **từng người một** lao tới và ngã. Ai chưa ngã thì phản ứng: lùi, run, bỏ chạy.
+- Chuyện lớn vừa xảy ra trước mắt mà có người đứng yên như không: sửa.
+
+**Lời với hình**
+- Che lời lại, nhìn hình: hình có nói ngược lời không? Lời "bỏ chạy" mà hình đứng, lời "đông lắm" mà hình hai người.
+- Hành động ở trong câu thì xảy ra **đúng lúc** đọc tới chữ đó, không sớm hơn hai giây.
+
+## 3. Nhờ máy tìm
+`check_render`. Trong `warnings` có những chỗ máy tự thấy, kèm phút giây:
+- người đang ở nền này bỗng sang nền khác mà không có chuyển cảnh;
+- người đang nằm bỗng đứng;
+- đạo cụ trùng với thứ nền đã vẽ sẵn;
+- người bỗng biến mất, hình đứng yên quá lâu, cỡ sai.
+
+Máy không hiểu chuyện: danh sách trống không có nghĩa là khớp. Chỗ máy báo mà cố ý thì để yên và nói lý do.
+
+## 4. Nhìn tận mắt
+`view_frame` ở **giây cuối của cảnh trước và giây đầu của cảnh sau**, cho từng cặp bạn còn ngờ. Có người đi hay đánh nhau thì `view_motion` qua chỗ nối. Bảng ở mục 1 đúng mà hình sai thì hình mới là thứ người xem thấy.
+
+## 5. Sửa và báo
+Xếp theo mức người xem vấp: **không hiểu chuyện** trước, rồi **thấy sai**, cuối cùng là **hơi gợn**. Cách sửa từ nhẹ tới nặng, chọn cái nhẹ nhất mà hết lỗi:
+
+1. Đổi dáng, hướng, chỗ đứng, giờ của khối (`edit_timeline`).
+2. Đổi nền sang nền của cảnh bên cạnh, bỏ đạo cụ thừa, thêm chuyển cảnh.
+3. Thêm một cảnh ngắn không lời 1,5-3 giây: đi tới, nhặt lên, mặc vào, nhìn nhau.
+4. Thêm hay sửa một câu. Câu đã có giọng thì phải đọc lại.
+5. Vẽ nền hay biến thể nhân vật mới (đang ôm bao, mặc áo mới).
+
+Mục 3 tới 5 là đổi cảnh, lời, hình của chủ kênh: tập đang tự động thì làm luôn; không thì nói rõ rồi chờ họ bảo, chép nguyên văn vào `ownerSaid`. Sửa xong thì so lại **cả hai cặp** quanh cảnh đó.
+
+Báo cho chủ kênh mỗi lỗi một dòng: phút giây, người xem sẽ thắc mắc gì, đã sửa hay đề nghị sửa ra sao. Không có lỗi thì nói đã so bao nhiêu cặp cảnh và không thấy gì. Đừng bịa lỗi cho đủ.

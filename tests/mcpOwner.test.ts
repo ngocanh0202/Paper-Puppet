@@ -335,7 +335,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await expect.poll(async () => (await json('get_update')).install).toMatchObject({ file: expect.stringContaining('9.9.9') })
   expect(await json('set_update_token', { remove: true, ownerSaid })).toMatchObject({ token: false })
   // Văn bản tới agent nguyên dạng, không bọc thành chuỗi JSON đầy dấu gạch chéo.
-  for (const topic of ['style', 'script', 'director', 'video', 'auto']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
+  for (const topic of ['style', 'script', 'director', 'video', 'continuity', 'auto']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
   settings.rev = (await json('get_settings')).rev - 1
   await json('use_data_folder', { dataDir: join(tmpdir(), `pup-moved-${Date.now()}`), rev: settings.rev + 1, ownerSaid })
   expect(await json('get_settings')).toMatchObject({ theme: 'light', nextDataDir: expect.stringContaining('pup-moved-') })

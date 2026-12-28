@@ -7,10 +7,12 @@ export interface Stance { legs: [Leg, Leg]; tilt: number; lift: number; lap: boo
 
 type Legs = [Leg, Leg]
 const leg = (hip: number, knee: number, short = 1, hide?: Leg['hide']): Leg => ({ hip, knee, short, ...(hide && { hide }) })
-/** `rest`: thân tựa vào đâu. `foot` là chân chạm đất, `seat` là mông, `back` là nằm. */
-interface Shape { side: Legs; front: Legs; tilt?: number; rest: 'foot' | 'seat' | 'back'; lap?: boolean; over?: boolean; quick?: number }
+/** `rest`: thân tựa vào đâu. `foot` là chân chạm đất, `seat` là mông, `back` là nằm, `knee` là chống hai gối. */
+interface Shape { side: Legs; front: Legs; tilt?: number; rest: 'foot' | 'seat' | 'back' | 'knee'; lap?: boolean; over?: boolean; quick?: number }
 export interface NamedStance { name: string; when: string; shape: Shape; /** Ngồi trên đồ vật thì chân khác lúc ngồi đất. */ on?: Pick<Shape, 'side' | 'front'> }
 
+/** Bò thì thân chúi về trước bấy nhiêu độ, đùi vẫn dựng thẳng. */
+const BO = 58
 export const STANCES = {
   dung: { name: 'Đứng', when: 'mặc định', shape: { side: [leg(0, 0), leg(0, 0)], front: [leg(0, 0), leg(0, 0)], rest: 'foot' } },
   ngoi: {
@@ -22,6 +24,7 @@ export const STANCES = {
   nam: { name: 'Nằm', when: 'ngủ, ốm, em bé trong nôi', shape: { side: [leg(6, 10), leg(0, 4)], front: [leg(4, 0), leg(4, 0)], tilt: -90, rest: 'back' } },
   quy: { name: 'Quỳ', when: 'lạy, van xin, nhận lệnh', shape: { side: [leg(8, 96), leg(-4, 88)], front: [leg(8, 0, 1, 'shin'), leg(8, 0, 1, 'shin')], rest: 'foot', lap: true } },
   nga: { name: 'Ngã ngửa', when: 'trúng đòn, trượt chân, lăn ra vì sốc', shape: { side: [leg(62, 70), leg(24, 20)], front: [leg(34, 30), leg(20, 6)], tilt: -84, rest: 'back', quick: 0.22 } },
+  bo: { name: 'Bò', when: 'bò trốn, bò dậy sau khi ngã, lén lút; đi ngang thì tay chân tự bò', shape: { side: [leg(BO + 8, 92), leg(BO - 10, 84)], front: [leg(8, 0, 1, 'shin'), leg(8, 0, 1, 'shin')], tilt: BO, rest: 'knee', lap: true } },
   tan: { name: 'Xuống tấn', when: 'thủ thế, sắp đánh, kéo co', shape: { side: [leg(46, 58), leg(-34, 22)], front: [leg(36, 44), leg(36, 44)], rest: 'foot', lap: true } },
   da: { name: 'Đá', when: 'đá một cú, đạp cửa', shape: { side: [leg(88, 6), leg(-8, 6)], front: [leg(4, 0), leg(70, 14)], tilt: -12, rest: 'foot', lap: true, quick: 0.14 } },
 } satisfies Record<string, NamedStance>
@@ -43,7 +46,7 @@ function reachDown(rig: LegRig, legs: Legs): number {
 export function stanceOf(rig: LegRig, name: StanceName, turned: boolean, on = false): Stance {
   const { shape, on: seated } = STANCES[name] as NamedStance
   const legs = (on && seated ? seated : shape)[turned ? 'side' : 'front']
-  const lift = shape.rest === 'back' ? rig.lie : shape.rest === 'foot' ? reachDown(rig, legs) : on ? rig.half * 0.3 : Math.max(rig.half * 0.42, reachDown(rig, legs))
+  const lift = shape.rest === 'back' ? rig.lie : shape.rest === 'knee' ? rig.thigh + 30 : shape.rest === 'foot' ? reachDown(rig, legs) : on ? rig.half * 0.3 : Math.max(rig.half * 0.42, reachDown(rig, legs))
   return { legs, tilt: shape.tilt ?? 0, lift, lap: Boolean(shape.lap), ...(shape.over && { over: true }), sway: 0, ...(on && shape.rest === 'back' && { slide: (rig.y - HEAD - rig.thigh - rig.shin) / 2 }) }
 }
 
@@ -65,6 +68,13 @@ export function walkStance(rig: LegRig, { steps, run, level }: Stride, turned: b
   return { legs, tilt: turned ? lean * level : 0, lift: reachDown(rig, legs), lap: run || !rig.robe, sway: turned ? Math.sin(phase) * 3 * level : 0 }
 }
 
+/** Bò: hai gối thay nhau đưa lên. */
+function crawl(rig: LegRig, { steps, level }: Stride): Stance {
+  const still = stanceOf(rig, 'bo', true)
+  const swing = Math.sin((Math.round(steps * JERK) / JERK) * Math.PI) * 20 * level
+  return { ...still, legs: [leg(BO + swing, 90), leg(BO - swing, 90)] }
+}
+
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u
 function blend(a: Stance, b: Stance, u: number): Stance {
   const near = u < 0.5 ? a : b
@@ -82,7 +92,7 @@ export function stanceAt(rig: LegRig, poses: PoseUse[] | undefined, t: number, t
   const list = poses ?? []
   const i = list.findLastIndex((p) => p.start <= t + 1e-6)
   const still = (k: number): Stance => stanceOf(rig, list[k]?.pose ?? 'dung', turned, on)
-  const now = i >= 0 && list[i]!.pose !== 'dung' ? still(i) : stride && stride.level > 0 ? walkStance(rig, stride, turned) : still(i)
+  const now = stride && list[i]?.pose === 'bo' && turned ? crawl(rig, stride) : i >= 0 && list[i]!.pose !== 'dung' ? still(i) : stride && stride.level > 0 ? walkStance(rig, stride, turned) : still(i)
   const use = list[i]
   if (!use || use.start <= 0.001) return now
   const u = (t - use.start) / ((STANCES[use.pose] as NamedStance).shape.quick ?? CHANGE)

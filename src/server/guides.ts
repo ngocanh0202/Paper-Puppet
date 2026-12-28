@@ -10,6 +10,7 @@ const GUIDES: Record<string, { skill: string; commands: string }> = {
   script: { skill: 'paper-puppet-script', commands: EPISODE },
   director: { skill: 'paper-puppet-director', commands: EPISODE },
   video: { skill: 'paper-puppet-video', commands: EPISODE },
+  continuity: { skill: 'paper-puppet-continuity', commands: EPISODE },
   auto: { skill: 'paper-puppet-auto', commands: EPISODE },
 }
 

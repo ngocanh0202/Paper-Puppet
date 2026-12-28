@@ -1,3 +1,5 @@
+import { FLAME } from '../flame.ts'
+import type { GaitPiece } from '../gait.ts'
 import { HELD } from './held.ts'
 import { GOLD, INK, L, RIM, at, e, line, p, r, shade, type Part } from './paint.ts'
 
@@ -7,9 +9,28 @@ const thing = (group: string, name: string, words: string, w: number, h: number,
   ({ group, name, words, box: [-w / 2, -h, w, h], colors, draw, ...(modern && { modern }) })
 const WOOD = '#7a5235'
 const LEAF = '#5f7d4a'
-const flame = (x: number, y: number, k: number) => at(x, y, k, p('M-32 0 Q-74 -80 -22 -120 Q-26 -90 -6 -90 Q-14 -150 22 -186 Q18 -130 48 -96 Q72 -50 32 0 Z', '#e8742f', 7) + p('M-14 -2 Q-34 -50 -4 -76 Q2 -54 16 -60 Q34 -24 14 -2 Z', '#f6d35f', 0))
+/** Mỗi ngọn lửa trong bản vẽ được đánh dấu bằng thẻ này, để vẽ lại nó ở dáng khác. */
+const flicker = (art: string) => `${FLAME}${art}</g>`
+const flame = (x: number, y: number, k: number) => at(x, y, k, flicker(p('M-32 0 Q-74 -80 -22 -120 Q-26 -90 -6 -90 Q-14 -150 22 -186 Q18 -130 48 -96 Q72 -50 32 0 Z', '#e8742f', 7) + p('M-14 -2 Q-34 -50 -4 -76 Q2 -54 16 -60 Q34 -24 14 -2 Z', '#f6d35f', 0)))
 const wheel = (x: number, y: number, k: number, c: string) => e(x, y, k, k, c, 7) + e(x, y, k * 0.72, k * 0.72, RIM) + line([0, 45, 90, 135].map((a) => { const [u, v] = [Math.cos((a * Math.PI) / 180) * k * 0.8, Math.sin((a * Math.PI) / 180) * k * 0.8]; return `M${x - u} ${y - v} L${x + u} ${y + v}` }).join(' '), c, 9) + e(x, y, k * 0.2, k * 0.2, c)
 const eyeDot = (x: number, y: number, k = 1) => e(x, y, 13 * k, 14 * k, '#fffdf6', 0) + e(x + 2 * k, y + k, 6 * k, 7 * k, INK)
+
+/** Chân ngựa: chỗ mép trái của từng chân, hai chân bên kia trước. Chân sau rồi chân trước. */
+const HOOVES = [{ x: -210, far: true }, { x: 100, far: true }, { x: -160, far: false }, { x: 40, far: false }]
+const horseTail = (d: string) => L(p('M-270 -350 Q-340 -330 -330 -180 Q-300 -190 -286 -240 Q-270 -290 -244 -300 Z', d))
+const horseTrunk = (c: string) => L(p('M-250 -320 Q-150 -400 60 -350 L130 -510 Q150 -570 200 -580 L204 -610 L226 -580 Q290 -550 326 -470 Q330 -430 290 -426 Q250 -430 224 -456 Q210 -340 170 -230 Q60 -170 -150 -186 Q-270 -200 -250 -320 Z', c))
+const MANE = 'M70 -360 Q110 -500 160 -566 Q196 -590 200 -560 Q160 -500 150 -420 Q130 -360 90 -330 Z'
+const horseTop = () => L(p('M-110 -380 Q0 -350 70 -366 L60 -270 Q-20 -250 -110 -280 Z', '#c43a3c', 6)) + L(eyeDot(234, -526, 1.1), line('M296 -452 q12 0 16 -8 M212 -490 L300 -496', INK, 6))
+/** Con vật có chân rời để chạy: `than` rồi đùi và cẳng của từng chân, cùng hệ tọa độ với hình liền. */
+export const GAITS: Record<string, (c: string, d: string) => Record<GaitPiece, string>> = {
+  ngua: (c, d) => ({
+    than: horseTail(d) + horseTrunk(c) + L(p(MANE, d)) + horseTop(),
+    ...Object.fromEntries(HOOVES.flatMap(({ x, far }, i) => {
+      const skin = far ? shade(c, -0.18) : c
+      return [[`dui${i}`, L(r(x - 2, -222, 54, 132, skin, 7, 24))], [`cang${i}`, L(r(x + 2, -118, 46, 118, skin, 7, 18), ...(far ? [] : [r(x, -30, 50, 32, d, 5, 8)]))]]
+    })),
+  }) as Record<GaitPiece, string>,
+}
 
 const OWN: Record<string, Thing> = {
   // Sông nước, chiến trận

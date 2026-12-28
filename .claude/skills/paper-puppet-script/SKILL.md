@@ -99,7 +99,8 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
 4. Dùng lại nền và đạo cụ giữa các cảnh, viết y hệt nhau, để ít phải vẽ.
 5. Tiếng động đặt luôn trong `sounds` của cảnh, chọn theo mô tả ở `list_sounds`; cách chọn ở skill `paper-puppet-director`. Hiệu ứng cắt giấy đặt trong `fx`, cũng ở skill đó. Không cần thì bỏ trống.
 6. `pup ep board <tập> <ý> --file <file>`. Ý đã có cảnh thì bản mới là đề xuất chờ chủ kênh nhận. Có `note` ở cảnh thì gửi kèm `answeredNote`.
-7. ✋ Dừng. Mời chủ kênh duyệt cảnh. Sau đó `pup ep needs <tập>` cho biết còn phải vẽ gì; vẽ nhân vật theo skill `paper-puppet-characters`.
+7. Cả tập đã có cảnh thì rà liền mạch bằng skill `paper-puppet-continuity` trước khi mời duyệt.
+8. ✋ Dừng. Mời chủ kênh duyệt cảnh. Sau đó `pup ep needs <tập>` cho biết còn phải vẽ gì; vẽ nhân vật theo skill `paper-puppet-characters`.
 
 ```json
 {

@@ -99,10 +99,10 @@ export class GestureService {
    * Bộ rối của một biểu cảm đã duyệt. Không có khi nhân vật không lắp từ bộ khung (tay dính liền trong ảnh),
    * hoặc khi chưa vẽ xong mà không chờ (`wait`): khi đó người ấy đứng yên tay.
    */
-  async puppet(who: string, expression: string, turnId: string | undefined, wait: boolean, legs = false): Promise<{ file: string; puppet: Puppet } | undefined> {
+  async puppet(who: string, expression: string, turnId: string | undefined, wait: boolean, legs = false, blink = false): Promise<{ file: string; puppet: Puppet } | undefined> {
     const [recipe, turn] = await Promise.all([this.turns.recipeOf(who, expression), turnId === undefined ? undefined : this.turns.known(turnId)])
     if (!recipe || (turnId !== undefined && !turn)) return undefined
-    const key = createHash('sha256').update(JSON.stringify([RIG, recipe, expression, turn, ...(legs ? ['chan', LEGS] : [])])).digest('hex').slice(0, 24)
+    const key = createHash('sha256').update(JSON.stringify([RIG, recipe, expression, turn, ...(legs ? ['chan', LEGS] : []), ...(blink ? ['mat'] : [])])).digest('hex').slice(0, 24)
     const base = `library/characters/${who}/puppet/${key}`
     // Tờ hình được ghi trước, nên có file số liệu là đã đủ cả hai.
     const have = async () => {
@@ -114,7 +114,7 @@ export class GestureService {
     const known = await have()
     if (known) return known
     await this.line.draw(base, async () => {
-      const { sheet, puppet } = await drawPuppetSheet(recipe, expression, turn, legs)
+      const { sheet, puppet } = await drawPuppetSheet(recipe, expression, turn, legs, blink)
       await this.store.saveMedia(`${base}.png`, sheet).catch((e) => { if (e.code !== 'EEXIST') throw e })
       await this.store.write(`${base}.json`, puppet, 0)
     }, wait).catch((e) => {

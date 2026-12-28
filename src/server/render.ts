@@ -8,7 +8,7 @@ import { Worker } from 'node:worker_threads'
 import { imageKeys } from '../shared/draw.ts'
 import { musicSpans, soundParts } from '../shared/mix.ts'
 import { clock, marksOf } from '../shared/moment.ts'
-import { lostPeople, sameLooking, stillParts, type LostPerson } from '../shared/watch.ts'
+import { brokenLinks, lostPeople, sameLooking, stillParts, type LostPerson } from '../shared/watch.ts'
 import { RenderSchema, type Render, type RenderCheck, type RenderIssue, type RenderView } from '../shared/render.ts'
 import { creditOf } from '../shared/music.ts'
 import type { Sound } from '../shared/sound.ts'
@@ -124,6 +124,8 @@ export class RenderService {
       ...stillParts(cut, gestures).map(({ sceneId, start, seconds }): RenderIssue => ({ message: `${clock(start)}: hình đứng yên ${seconds.toFixed(1).replace('.', ',')} giây, dễ tưởng video bị treo. Cho người cử động, hoặc cho camera tiến vào`, sceneId, go: 'timeline' })),
       ...[...lost].map(([sceneId, all]): RenderIssue => ({ message: `${clock(all[0]!.start)}: ${all.map(({ who }) => names[who] ?? who).join(', ')} đang ở cảnh trước bỗng biến mất, dù vẫn chỗ đó. Nếu không cố ý thì thêm lại vào cảnh, hoặc cho đi ra`, sceneId, go: 'timeline' })),
       ...sameLooking(cut).map(({ sceneId, start, count }): RenderIssue => ({ message: `${clock(start)}: ${count} cảnh liền nhau cùng cỡ khung, cùng chỗ đứng, xem dễ chán. Đổi vài cảnh sang cận cảnh, qua vai, hoặc cho người đứng gần, đứng xa`, sceneId, go: 'timeline' })),
+      ...brokenLinks(cut).map((j): RenderIssue => ({ message: `${clock(j.start)}: ${j.who.map((w) => names[w] ?? w).join(', ')} ${j.kind === 'place' ? `đang ở "${j.from}" bỗng sang "${j.to}" mà không có chuyển cảnh. Dùng cùng một nền, thêm chuyển cảnh, hoặc cho họ đi ra rồi đi vào` : 'đang nằm ở cảnh trước bỗng đứng ở cảnh này. Cho nằm tiếp, bò dậy, hoặc đi vào từ ngoài khung'}`, sceneId: j.sceneId, go: 'timeline' })),
+      ...(await this.frames.doubled(cut)).map(({ sceneId, background, prop }): RenderIssue => ({ message: `Đạo cụ "${prop}" cũng đang được vẽ sẵn trong nền "${background}", nên người xem thấy hai cái. Bỏ đạo cụ, hoặc vẽ lại nền không có nó`, sceneId, go: 'timeline' })),
       ...(await this.frames.oversized(cut)).map(({ sceneId, background, name, times }): RenderIssue => ({ message: `Nền "${background}": ${name.toLowerCase()} to gấp ${String(times).replace('.', ',')} lần cỡ thật. Vẽ lại nền với size nhỏ hơn`, sceneId, go: 'library' })),
     ]
   }

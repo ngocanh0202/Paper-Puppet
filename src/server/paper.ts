@@ -5,6 +5,8 @@ import { hasMood, likeness, readPerson, suggestPerson, tooAlike, type PersonInpu
 import { MOODS } from '../shared/paper/face.ts'
 import { PROP_VIEW, propSvg, readProp, suggestProp, type PropRecipe } from '../shared/paper/prop.ts'
 import { SCENE_VIEW, isIndoors, readScene, sceneSvg, suggestScene, type SceneInput, type SceneLayer, type SceneRecipe } from '../shared/paper/scene.ts'
+import { FLAME_SHAPES, flameKey, hasFlame, withFlame } from '../shared/flame.ts'
+import { GAIT_PIECES, type GaitPiece } from '../shared/gait.ts'
 import { OwnsSchema, type Owns } from '../shared/paper/own.ts'
 import { GRAIN, hash, svg } from '../shared/paper/paint.ts'
 import type { Turn } from '../shared/paper/turn.ts'
@@ -127,10 +129,10 @@ export async function drawPair(recipe: PersonRecipe, mood: string, turn?: Turn) 
 const GUTTER = 4
 const SHEET_WIDTH = 2048
 /** Bộ rối của một biểu cảm: thân thiếu tay và các mảnh tay, xếp chung một tờ. Các mảnh thân dùng cùng khung nhìn với hình liền nên khớp từng điểm ảnh. */
-export async function drawPuppetSheet(recipe: PersonRecipe, mood: string, turn?: Turn, legs = false): Promise<{ sheet: Buffer; puppet: Puppet }> {
+export async function drawPuppetSheet(recipe: PersonRecipe, mood: string, turn?: Turn, legs = false, blink = false): Promise<{ sheet: Buffer; puppet: Puppet }> {
   const layers = layersFor(recipe, turn)
   const { view } = layers
-  const { body, parts } = puppetParts(layers, mood, legs)
+  const { body, parts } = puppetParts(layers, mood, legs, blink)
   const scale = SIZE.width / view.w
   const cuts = (await Promise.all(parts.map(async ({ name, art, at }) => {
     const raw = await paperGrain(await renderRaw(svg(view, SIZE.width, SIZE.height, art, null)), view, SIZE.width, SIZE.height, GRAIN.person)
@@ -174,19 +176,33 @@ export const drawScene = async (recipe: SceneRecipe): Promise<{ picture: Picture
 /** Vẽ to hơn hình đã duyệt, để camera phóng vào không mờ. */
 const SHEET = { width: 2016, height: 1152 }
 /** Nền vẽ lại từ công thức cho camera: tờ xa, tờ gần và tờ nối hai bên, hoặc một tờ liền nếu là trong nhà. */
-export async function drawSheets(recipe: SceneRecipe): Promise<{ far: Buffer; near: Buffer; side: Buffer } | { whole: Buffer }> {
+export async function drawSheets(recipe: SceneRecipe): Promise<Record<string, Buffer>> {
   const { width, height } = SHEET
-  const draw = async (only?: SceneLayer) => {
-    const raw = await paperGrain(await renderRaw(sceneSvg(recipe, width, height, null, only)), SCENE_VIEW, width, height, GRAIN.scene)
+  const draw = async (only?: SceneLayer, flame = 0) => {
+    const raw = await paperGrain(await renderRaw(withFlame(sceneSvg(recipe, width, height, null, only), flame)), SCENE_VIEW, width, height, GRAIN.scene)
     const image = sharp(raw, { raw: { width, height, channels: 4 } })
     return (only === 'near' ? image : image.flatten({ background: '#cfc4a8' })).png().toBuffer()
   }
-  return isIndoors(recipe) ? { whole: await draw() } : { far: await draw('far'), near: await draw('near'), side: await draw('side') }
+  const sheets: Record<string, Buffer> = isIndoors(recipe) ? { whole: await draw() } : { far: await draw('far'), near: await draw('near'), side: await draw('side') }
+  const front = isIndoors(recipe) ? undefined : 'near'
+  if (sceneBurns(recipe)) for (const n of FLAME_SHAPES) sheets[flameKey(front ?? 'whole', n)] = await draw(front, n)
+  return sheets
 }
-export const drawProp = async (recipe: PropRecipe) => {
+/** Những hình có lửa thì cần thêm vài tờ để lửa bập bùng. */
+export const sceneBurns = (recipe: SceneRecipe) => hasFlame(sceneSvg(recipe, 100, 100, null))
+export const propBurns = (recipe: PropRecipe) => hasFlame(propSvg(recipe, 100, null))
+/** `flame`: dáng của lửa trong món đồ, nếu có. */
+export const drawProp = async (recipe: PropRecipe, flame = 0) => {
   const size = ITEM_SIZE.prop
-  const flat = await renderRaw(propSvg(recipe, size.width, null))
+  const flat = await renderRaw(withFlame(propSvg(recipe, size.width, null), flame))
   return cut(await paperGrain(flat, PROP_VIEW, size.width, size.height, GRAIN.person), size)
+}
+
+/** Các mảnh của con vật có chân rời, trên cùng khung với hình liền. */
+export async function drawGaitPieces(recipe: PropRecipe): Promise<Record<GaitPiece, Buffer>> {
+  const size = ITEM_SIZE.prop
+  const draw = async (piece: GaitPiece) => sharp(await paperGrain(await renderRaw(propSvg(recipe, size.width, null, piece)), PROP_VIEW, size.width, size.height, GRAIN.person), { raw: { ...size, channels: 4 } }).png().toBuffer()
+  return Object.fromEntries(await Promise.all(GAIT_PIECES.map(async (piece) => [piece, await draw(piece)] as const))) as Record<GaitPiece, Buffer>
 }
 
 /** Lần 0 là cách chọn chuẩn theo mô tả; các lần sau trộn cả mô tả vào, để hai thứ khác nhau không ra cùng một hình. */

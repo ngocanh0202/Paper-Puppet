@@ -1,4 +1,6 @@
+import { boutsOf } from './fight.ts'
 import { isPast, isTransition } from './fx.ts'
+import { poseNow } from './paper/stance.ts'
 import { GESTURES, gestureSeconds, type Gesture } from './paper/gesture.ts'
 import { clipEnd, isLoop, layoutTimes, type Clip, type Timeline, type TimelineScene } from './timeline.ts'
 
@@ -91,5 +93,28 @@ export function lostPeople(timeline: Timeline): LostPerson[] {
     const due = new Set([...scene.clips.filter((c) => c.track === 'voice').map((c) => c.speaker), ...(away < 0 ? rest : rest.slice(0, away)).flatMap(people)])
     const there = before.clips.filter((c) => c.track === 'actor' && staysToEnd(c, times[i - 1]!.seconds)).map((c) => c.ref!)
     return [...new Set(there)].filter((who) => !here.has(who) && due.has(who)).map((who) => ({ sceneId: scene.id, start: times[i]!.start, who }))
+  })
+}
+
+const changes = (s: TimelineScene) => s.clips.some((c) => c.track === 'fx' && (isTransition(c.ref) || isPast(c.ref) || c.ref === 'bang-gio'))
+/** Người đang nằm vì ngã hay trúng đòn khi cảnh kết thúc. */
+const lying = (clip: Clip, scene: TimelineScene, seconds: number) =>
+  poseNow(clip.poses, seconds - clip.start) === 'nga' || boutsOf(scene).some((b) => b.falls && b.foes.includes(clip) && clipEnd(b.strike) >= seconds - 0.05)
+
+export type Jump = { sceneId: string; start: number; who: string[] } & ({ kind: 'place'; from: string; to: string } | { kind: 'stood' })
+/** Chỗ hai cảnh liền nhau không nối được với nhau: người đang ở nơi này bỗng ở nơi khác mà không có chuyển cảnh, hoặc đang nằm bỗng đứng. */
+export function brokenLinks(timeline: Timeline): Jump[] {
+  const times = layoutTimes(timeline)
+  return timeline.scenes.flatMap((scene, i): Jump[] => {
+    const before = timeline.scenes[i - 1]
+    if (!before || changes(scene)) return []
+    const { start } = times[i]!
+    const end = times[i - 1]!.seconds
+    const here = scene.clips.filter((c) => c.track === 'actor' && c.start < 0.1)
+    const both = before.clips.flatMap((was) => { const now = was.track === 'actor' && staysToEnd(was, end) && here.find((c) => c.ref === was.ref); return now ? [{ was, now }] : [] })
+    const [from, to] = [backOf(before), backOf(scene)]
+    if (from !== to) return from && to && before.beatId === scene.beatId && both.length ? [{ kind: 'place', sceneId: scene.id, start, from, to, who: both.map(({ now }) => now.ref!) }] : []
+    const stood = both.filter(({ was, now }) => lying(was, before, end) && !now.from && !['nga', 'nam', 'bo', 'quy'].includes(poseNow(now.poses, 0)))
+    return stood.length ? [{ kind: 'stood', sceneId: scene.id, start, who: stood.map(({ now }) => now.ref!) }] : []
   })
 }

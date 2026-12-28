@@ -226,12 +226,12 @@ function facesFor({ from, path, going, turn, face, place, posing }: Clip): Facin
     ...(path && going?.turns ? [toward(path.start, path.x, x)] : []),
   ]
 }
-/** Tới nơi mới vào dáng, lúc đi tiếp thì đứng dậy. Cưỡi thì cưỡi suốt. */
+/** Tới nơi mới vào dáng, lúc đi tiếp thì đứng dậy. Cưỡi và bò thì giữ suốt. */
 /** Dáng của người này: theo cảnh, không thì theo chỗ ngồi của đồ vật họ ở trên. Đã xuống khỏi đồ vật thì không cưỡi nữa. */
 const heldBy = ({ posing, on }: Clip): StanceName | undefined => (on?.prop === '' && posing === 'cuoi' ? undefined : posing ?? (on?.prop ? seatOf(on.prop).pose : undefined))
 function posesFor({ from, path }: Clip, held: StanceName): PoseUse[] {
   const stand: StanceName = 'dung'
-  if (held === 'cuoi') return [{ start: 0, pose: held }]
+  if (held === 'cuoi' || held === 'bo') return [{ start: 0, pose: held }]
   return [...(from ? [{ start: 0, pose: stand }] : []), { start: from ? from.start + from.duration : 0, pose: held }, ...(path ? [{ start: path.start, pose: stand }] : [])]
 }
 function pathFor({ going, start, duration, place, from }: Clip, voices: Clip[]): Path | undefined {

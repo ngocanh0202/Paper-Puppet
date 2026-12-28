@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { actAt } from '../src/shared/acts.ts'
 import { boundsOf, movedAt } from '../src/shared/draw.ts'
+import { isShown } from '../src/shared/layout.ts'
 import { arrange, clipEnd, forShort, sceneSeconds, type Clip, type TimelineScene } from '../src/shared/timeline.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { sound } from './sounds.ts'
@@ -67,6 +68,12 @@ test('bay lên: người và ngựa cùng bay, ra khỏi phía trên khung khi h
   expect(actAt(find(s, 'ngựa sắt'), s, world, 3)).toEqual(actAt(find(s, 'giong'), s, world, 3))
 })
 
+test('bay lên xong trước khi hết cảnh thì không hiện lại dưới đất', () => {
+  const s = stage(prop('ngựa sắt', 0.5), actor('giong', 0.5, { on: { prop: 'ngựa sắt' } }), act('bay-len', { who: 'giong', duration: 2, kept: ['duration'] }))
+  expect(find(s, 'bay-len').duration).toBe(2)
+  for (const ref of ['ngựa sắt', 'giong']) expect(actAt(find(s, ref), s, world, 5)?.hidden).toBe(true)
+})
+
 test('trên trang: chọn hiệu ứng đồ vật thì điền sẵn đồ vật và người của cảnh; thiếu thì nói rõ', () => {
   const s = stage(prop('cây tre', 0.7), actor('giong', 0.3))
   expect(actParts('nho-len', s)).toEqual({ who: 'giong', foe: 'cây tre' })
@@ -130,4 +137,11 @@ test('tiếng có tên bước chân thì tự biết là tiếng chân, cả tr
   expect(clipEnd(find(s!, run))).toBeLessThanOrEqual(sceneSeconds(s!) + 0.001)
   const [short] = forShort(timeline, [ids.at(-1)!]).scenes
   expect(clipEnd(find(short!, run))).toBeLessThanOrEqual(sceneSeconds(short!) + 0.001)
+})
+
+test('hai khối nối liền nhau: đúng ranh giới chỉ hiện một hình', () => {
+  const clip = (start: number, duration: number) => ({ start, duration }) as Clip
+  // 0.1 + 0.2 lớn hơn 0.3 một chút xíu, nên khối trước dễ còn sót lại ở giây 0.3.
+  const parts = [clip(0.1, 0.2), clip(0.3, 0.2)]
+  expect(parts.filter((c) => isShown(c, 0.3))).toEqual([parts[1]])
 })

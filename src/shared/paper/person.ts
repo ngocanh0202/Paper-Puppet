@@ -147,7 +147,7 @@ export function dress(q: PersonRecipe, side = false) {
   }
 }
 
-export interface PersonLayers { view: View; under: string; over: string; face: (mood: string, mouth: 'closed' | 'open') => string; brows: (mood: string) => string; faceArea: { x: number; y: number; w: number; h: number }; rig: () => PuppetLayers }
+export interface PersonLayers { view: View; under: string; over: string; face: (mood: string, mouth: 'closed' | 'open', shut?: boolean) => string; brows: (mood: string) => string; faceArea: { x: number; y: number; w: number; h: number }; rig: () => PuppetLayers }
 /** Con rối: thân thiếu hai tay, chia làm ba lớp ở đúng chỗ tay chen vào, và các mảnh tay rời. `front` còn thiếu mắt miệng và tóc mũ. */
 export interface PuppetLayers { body: RigBody; back: string; middle: string; front: string; pieces: Record<string, string>; /** Khi chân gập được: `back` và `trunk` thay cho `back` và `middle`, chân và tà là mảnh rời. */ legged: { back: string; trunk: string; art: LegArt } }
 /** Bốn lớp từ dưới lên: thân và đầu, mắt miệng, tóc mũ kính, lông mày. Chỉ lớp mặt và lông mày đổi theo biểu cảm. */
@@ -191,7 +191,7 @@ export function personLayers(recipe: PersonRecipe): PersonLayers {
   const style = { skin: q.skin, hair: q.hairColor, eyes: q.eyes, brows: q.brows, ...(head.cut && { cut: head.w }) }
   return {
     view: VIEW, under, over: top,
-    face: (mood, mouth) => onHead(drawFace(style, mood, mouth)), brows: (mood) => onHead(drawBrows(style, mood)),
+    face: (mood, mouth, shut) => onHead(drawFace(style, mood, mouth, shut)), brows: (mood) => onHead(drawBrows(style, mood)),
     faceArea: { x: x + FACE_AREA.x * m.head, y: y + FACE_AREA.y * m.head, w: FACE_AREA.w * m.head, h: FACE_AREA.h * m.head },
     rig: () => ({
       back, middle, front, legged: { back, trunk, art: legArt(m, legWear(q), lowerColors) }, pieces: { ...armPieces(m, outfit.sleeve, cloth, q.skin), ...heldPieces(held) },

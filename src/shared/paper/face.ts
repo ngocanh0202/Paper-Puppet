@@ -90,7 +90,7 @@ function slit(w: number, mood: string, mouth: 'closed' | 'open'): string {
 /** Miệng, theo kiểu của khuôn mặt. */
 export const drawMouth = ({ cut }: FaceStyle, mood: string, mouth: 'closed' | 'open') => (cut ? slit(cut, mood, mouth) : MOODS[mood]![mouth])
 
-function eye(side: 0 | 1, look: Look, { skin, eyes }: FaceStyle, mood: string): string {
+function eye(side: 0 | 1, look: Look, { skin, eyes }: FaceStyle, mood: string, shut = false): string {
   const style = EYES[eyes]!
   const out = side ? 1 : -1
   const x = 420 + out * (78 + (style.apart ?? 0))
@@ -100,6 +100,12 @@ function eye(side: 0 | 1, look: Look, { skin, eyes }: FaceStyle, mood: string): 
   const { look: dx = 8, up = 0, pupil = 1, low = 0, tilt = 0 } = look
   const lid = Math.min(0.62, (look.lid ?? 0) + (style.lid ?? 0))
   const lashes = style.lash ? line(`M${n(x + out * rx * 0.72)} ${n(EYE_Y - ry * 0.7)} l${out * 17} -13 M${n(x + out * rx * 0.96)} ${n(EYE_Y - ry * 0.24)} l${out * 19} -6`, INK, 6) : ''
+  if (shut) {
+    // Nhắm lại là một tờ mí cùng màu da, viền dưới cong xuống.
+    const [w, h] = style.dot ? [Math.max(24, rx), 10] : [rx, ry]
+    const arc = line(`M${n(x - w * 0.92)} ${n(EYE_Y + h * 0.2)} Q${n(x)} ${n(EYE_Y + h * 0.2 + w * 0.62)} ${n(x + w * 0.92)} ${n(EYE_Y + h * 0.2)}`, INK, 8)
+    return (style.dot ? '' : `<ellipse cx="${n(x)}" cy="${EYE_Y}" rx="${n(rx)}" ry="${n(ry)}" fill="${skin}" stroke="${INK}" stroke-width="7"/>`) + arc
+  }
   const bag = style.bag ? line(`M${n(x - rx * 0.7)} ${n(EYE_Y + ry + 13)} Q${n(x)} ${n(EYE_Y + ry + 27)} ${n(x + rx * 0.7)} ${n(EYE_Y + ry + 11)}`, '#8a5c4a', 6) : ''
   if (style.bold) {
     // Chấm to như icon: mí là tờ giấy cùng màu da che bớt chấm.
@@ -124,8 +130,8 @@ function eye(side: 0 | 1, look: Look, { skin, eyes }: FaceStyle, mood: string): 
 const n1 = (v: number) => Math.round(v * 10) / 10
 
 /** Mắt và miệng, nằm dưới mũ và kính. */
-export const drawFace = (style: FaceStyle, mood: string, mouth: 'closed' | 'open') => drawEyes(style, mood) + drawMouth(style, mood, mouth)
-export const drawEyes = (style: FaceStyle, mood: string) => MOODS[mood]!.eyes.map((look, side) => eye(side as 0 | 1, look, style, mood)).join('')
+export const drawFace = (style: FaceStyle, mood: string, mouth: 'closed' | 'open', shut = false) => drawEyes(style, mood, shut) + drawMouth(style, mood, mouth)
+export const drawEyes = (style: FaceStyle, mood: string, shut = false) => MOODS[mood]!.eyes.map((look, side) => eye(side as 0 | 1, look, style, mood, shut)).join('')
 
 /** Lông mày và giọt mồ hôi nằm trên cả mũ, kiểu hoạt hình, để không mất biểu cảm. */
 export function drawBrows({ hair, eyes, brows }: FaceStyle, mood: string): string {

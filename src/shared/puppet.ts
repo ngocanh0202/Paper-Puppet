@@ -29,25 +29,25 @@ const SHADOW = { color: '#1f120a', opacity: 0.42, blur: 5, x: 4, y: 8 }
 const SHADE = '~'
 const shade = (art: string) => `<defs><filter id="shade" filterUnits="userSpaceOnUse" x="-1200" y="-1200" width="3600" height="3600" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="${SHADOW.blur}" result="b"/><feFlood flood-color="${SHADOW.color}" flood-opacity="${SHADOW.opacity}"/><feComposite in2="b" operator="in"/></filter></defs><g filter="url(#shade)">${art}</g>`
 /** Các mảnh cần vẽ của một bộ rối; `legs` là bộ có chân gập được. Mảnh rời đặt gốc (khớp) ở `at`, gần giữa khung nhìn cho đủ chỗ. */
-export function puppetParts(layers: PersonLayers, mood: string, legs = false): { body: RigBody; parts: { name: string; art: string; at: [number, number] }[] } {
+export function puppetParts(layers: PersonLayers, mood: string, legs = false, blink = false): { body: RigBody; parts: { name: string; art: string; at: [number, number] }[] } {
   const { view } = layers
   const { body, back, middle, front, pieces, legged } = layers.rig()
   const { art } = legged
   const fixed = legs ? { back: legged.back, trunk: legged.trunk, skirt: art.skirt, lap: art.lap } : { back, middle }
-  const face = (mouth: 'closed' | 'open') => front + layers.face(mood, mouth) + layers.over + layers.brows(mood)
+  const face = (mouth: 'closed' | 'open', shut = false) => front + layers.face(mood, mouth, shut) + layers.over + layers.brows(mood)
   const at: [number, number] = [view.x + view.w / 2, view.y + view.h * 0.56]
   // Bóng của mảnh rời để lúc ráp mới vẽ, vì mảnh còn xoay.
   const loose = (art: string) => `<g transform="translate(${at.join(' ')})">${art.replaceAll(' filter="url(#cut)"', '')}</g>`
   return {
     body: legs ? { ...body, legs: art.rig } : body, parts: [
-      ...Object.entries({ ...fixed, closed: face('closed'), open: face('open') }).map(([name, art]) => ({ name, art, at: [0, 0] as [number, number] })),
+      ...Object.entries({ ...fixed, closed: face('closed'), open: face('open'), ...(blink && { shut: face('closed', true) }) }).map(([name, art]) => ({ name, art, at: [0, 0] as [number, number] })),
       ...Object.entries(legs ? { ...pieces, ...art.pieces } : pieces).filter(([, art]) => art).flatMap(([name, art]) => [{ name, art: loose(art), at }, { name: name + SHADE, art: shade(loose(art)), at }]),
     ].filter((p) => p.art),
   }
 }
 
 /** Vẽ con rối trong hệ tọa độ của bộ khung. */
-export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { pieces, scale, body }: Puppet, [left, right]: [ArmPose, ArmPose], open: boolean, stance?: Stance): void {
+export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { pieces, scale, body }: Puppet, [left, right]: [ArmPose, ArmPose], open: boolean, stance?: Stance, shut = false): void {
   const put = (name: string, dx = 0, dy = 0) => {
     const piece = pieces[name]
     if (!piece) return
@@ -124,7 +124,7 @@ export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { piec
     if (stance!.over) both()
   } else put('middle')
   at('body')
-  put(open ? 'open' : 'closed')
+  put(open ? 'open' : shut && pieces.shut ? 'shut' : 'closed')
   at('top')
   ctx.restore()
 }

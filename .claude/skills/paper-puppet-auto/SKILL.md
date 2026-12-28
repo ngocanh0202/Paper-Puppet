@@ -11,7 +11,7 @@ Chủ kênh bật cho **từng tập**. Khi đang bật, bạn tự chọn và t
 1. Chưa có tập thì `create_episode`. Rồi `set_auto_mode` với `on: true` và `ownerSaid` là nguyên văn câu chủ kênh giao làm tự động. Chủ kênh đã bật trên trang thì bỏ qua bước này. Chủ kênh chưa nói muốn tự động thì đừng bật.
 2. `get_auto_mode`: xem `setup` (thứ chủ kênh phải chọn một lần cho cả kênh: style, giọng), `todo` (còn thiếu gì) và `notes` (đã làm gì ở lần trước). Đang làm dở thì làm tiếp từ `todo`, đừng làm lại.
 3. Kênh có `host` (xem `get_channel_profile`) mà chủ kênh chưa nói tập này host đứng phe nào, làm vai gì, và góc kể đang dùng chưa có `role`, thì hỏi, kèm 2-3 gợi ý hợp truyện. Đừng tự chọn vai. Còn `setup` cũng hỏi luôn. Hỏi **ngay bây giờ, một lần**, rồi làm những phần không cần tới nó trong lúc chờ.
-4. Đọc `read_guide` của bốn phần `script`, `style`, `director`, `video`. Chỗ nào ghi ✋ hay "mời chủ kênh" thì bạn tự kiểm theo bảng dưới rồi tự chọn, tự duyệt.
+4. Đọc `read_guide` của năm phần `script`, `style`, `director`, `video`, `continuity`. Chỗ nào ghi ✋ hay "mời chủ kênh" thì bạn tự kiểm theo bảng dưới rồi tự chọn, tự duyệt.
 
 Các công cụ của chủ kênh trong những bước này bỏ trống `ownerSaid`. Duyệt hình (`choose_base`, `review_image`, `review_library_item`) thì điền `episode` là slug của tập. Đừng bịa câu cho `ownerSaid`.
 
@@ -25,6 +25,7 @@ Các công cụ của chủ kênh trong những bước này bỏ trống `owner
 | Hình | `draw_missing` với `paper`, trừ khi kênh đang dùng ComfyUI. `view_image` từng hình rồi mới duyệt: đúng nhân vật, không lỗi, các nhân vật phân biệt được với nhau |
 | Giọng | `speak_lines` với `start: true`, tự bật giọng AI nếu đang tắt. Xem `check_voice` tới khi xong, không còn câu lỗi. Bạn không nghe được, nên ghi `unsure` là cần nghe lại |
 | Dựng | `build_timeline`, rồi `view_frame` ở giữa **mọi cảnh**, và thêm đầu, cuối ở cảnh có người đi hay camera chạy. Tìm: người bị cắt mất mặt, đè lên nhau, đứng lơ lửng, sai cỡ, nhìn sai phía, chữ bị che. Cảnh có chuyển động thì xem bằng `view_motion`. Sửa bằng `edit_timeline`. Kho có nhạc thì `set_music`; không có thì ghi `ask`, đừng tự tải |
+| Liền mạch | Lập bảng cả tập và so từng cặp cảnh theo `read_guide continuity`. Sửa hết chỗ người xem không hiểu hoặc thấy sai |
 | Short | 2-4 bản, mỗi bản tự đứng được. Xem khung dọc bằng `view_frame` có `short` |
 | Xuất | `check_render` không còn `blockers`, xử lý hết `warnings` sửa được (hình đứng yên, người bỗng biến mất, con vật quá to: xem từng chỗ, cố ý thì để), rồi xuất bản thật (`draft: false`) video dài và mọi short |
 

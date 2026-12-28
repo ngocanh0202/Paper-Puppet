@@ -109,7 +109,7 @@ test('chạy thật qua stdio từ thư mục khác', async () => {
 
 test('các lệnh gọi sẵn: có tên, mô tả tiếng Việt, và mang theo cả hướng dẫn nên agent không phải tự nhớ đọc', async () => {
   const { prompts } = await client.listPrompts()
-  expect(prompts.map((p) => p.name)).toEqual(['nhan-vat', 'kich-ban', 'dao-dien', 'dung-video', 'tu-dong'])
+  expect(prompts.map((p) => p.name)).toEqual(['nhan-vat', 'kich-ban', 'dao-dien', 'dung-video', 'lien-mach', 'tu-dong'])
   // opencode đổi ký tự lạ trong tên lệnh thành "_", nên tên chỉ dùng chữ thường và gạch nối.
   for (const p of prompts) {
     expect(p.name).toMatch(/^[a-z-]+$/)
@@ -122,7 +122,7 @@ test('các lệnh gọi sẵn: có tên, mô tả tiếng Việt, và mang theo 
     expect(messages[0]!.role).toBe('user')
     return (messages[0]!.content as { text: string }).text
   }
-  for (const [name, topic] of [['nhan-vat', 'style'], ['kich-ban', 'script'], ['dao-dien', 'director'], ['dung-video', 'video'], ['tu-dong', 'auto']] as const) {
+  for (const [name, topic] of [['nhan-vat', 'style'], ['kich-ban', 'script'], ['dao-dien', 'director'], ['dung-video', 'video'], ['lien-mach', 'continuity'], ['tu-dong', 'auto']] as const) {
     expect(await read(name)).toContain((await call('read_guide', { topic })).text)
   }
   expect(await read('kich-ban', { viec: 'viết tập Chi Lăng 1427' })).toContain('Việc chủ kênh giao: "viết tập Chi Lăng 1427"')
@@ -134,7 +134,7 @@ test('các lệnh gọi sẵn: có tên, mô tả tiếng Việt, và mang theo 
 
 test('Paper Puppet đang tắt thì lệnh gọi sẵn báo phải mở app', async () => {
   const off = await connect('http://127.0.0.1:9')
-  expect((await off.listPrompts()).prompts).toHaveLength(5)
+  expect((await off.listPrompts()).prompts).toHaveLength(6)
   await expect(off.getPrompt({ name: 'kich-ban' })).rejects.toThrow(/Paper Puppet/)
   await off.close()
 })

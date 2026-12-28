@@ -1,9 +1,9 @@
 import { easeBoth, easeOut, part } from './cut.ts'
-import { isAct, type ActName } from './fx.ts'
+import { isAct, isTaking, type ActName } from './fx.ts'
 import { imageKey, isShown, mountOf, standOf, type Sizes } from './layout.ts'
 import { nameKey } from './names.ts'
 import { pathAt } from './camera.ts'
-import type { Clip, TimelineScene } from './timeline.ts'
+import { clipEnd, type Clip, type TimelineScene } from './timeline.ts'
 
 interface Shift { dx: number; dy: number; rotate: number }
 /** Hiệu ứng đồ vật đang làm gì với một hình: dời theo phần của khung, xoay theo độ. */
@@ -21,6 +21,8 @@ const PULL = { shake: 0.55, grab: 1.15 }
 /** Tay người ở bấy nhiêu phần chiều cao, và ra trước người bấy nhiêu. */
 const HAND = { y: 0.34, x: 0.2 }
 const LEAN = 24
+/** Giữa thân người ở bấy nhiêu phần chiều cao. */
+const BODY = 0.32
 
 const same = (clip: Clip, name: string | undefined) => name !== undefined && (clip.track === 'actor' ? clip.ref === name : clip.track === 'prop' && nameKey(clip.ref ?? '') === nameKey(name))
 const personAt = (scene: TimelineScene, who: string | undefined, t: number) => {
@@ -30,7 +32,7 @@ const personAt = (scene: TimelineScene, who: string | undefined, t: number) => {
 
 /** Khối hiệu ứng này có điều khiển hình đó không. Bay lên thì người và vật cưỡi đi cùng nhau. */
 function moves(fx: Clip, name: ActName, clip: Clip, scene: TimelineScene): boolean {
-  if (name === 'nho-len') return clip.track === 'prop' && same(clip, fx.foe)
+  if (isTaking(name)) return clip.track === 'prop' && same(clip, fx.foe)
   if (name !== 'bay-len') return clip.track === 'prop' && same(clip, fx.who)
   const mount = mountOf(clip, scene)
   return same(clip, fx.who) || (mount !== undefined && same(mount, fx.who)) || scene.clips.some((c) => c.track === 'actor' && same(c, fx.who) && mountOf(c, scene) === clip)
@@ -43,7 +45,8 @@ export function actAt(clip: Clip, scene: TimelineScene, input: Sizes, t: number)
   const waiting = mine[0]?.ref === 'roi-xuong' && t < mine[0].start
   if (waiting) return { dx: 0, dy: 0, rotate: 0, hidden: true }
   const fx = mine.findLast((c) => isShown(c, t))
-  if (!fx) return undefined
+  // Đã bay khuất, đã mặc vào người thì không quay lại, dù cảnh còn chạy tiếp.
+  if (!fx) return mine.some((c) => (c.ref === 'bay-len' || c.ref === 'mac-vao') && t >= clipEnd(c) - 1e-6) ? { dx: 0, dy: 0, rotate: 0, hidden: true } : undefined
   const x = t - fx.start
   const at = standOf(clip, scene, input)
   if (fx.ref === 'gay-doi') {
@@ -68,6 +71,15 @@ export function actAt(clip: Clip, scene: TimelineScene, input: Sizes, t: number)
     const walk = pathAt(by, t - by.start)
     const goal = { x: stand.x + walk.dx + (dir * HAND.x * stand.scale * input.height) / input.width, y: stand.y - HAND.y * stand.scale + 0.3 * at.scale }
     return { dx: (goal.x - at.x) * p, dy: -0.02 + (goal.y - at.y + 0.02) * p - 0.5 * p * (1 - p), rotate: dir * LEAN * p }
+  }
+  if (fx.ref === 'mac-vao') {
+    const by = personAt(scene, fx.who, t)
+    if (!by) return undefined
+    const p = easeBoth(part(x, 0, fx.duration))
+    const stand = standOf(by, scene, input)
+    // Giữa món đồ tới giữa thân người, bay vòng lên một chút.
+    const goal = { x: stand.x + pathAt(by, t - by.start).dx, y: stand.y - BODY * stand.scale + 0.5 * at.scale }
+    return { dx: (goal.x - at.x) * p, dy: (goal.y - at.y) * p - 0.5 * p * (1 - p), rotate: 16 * Math.sin(Math.PI * p) }
   }
   if (fx.ref === 'roi-xuong') {
     const from = personAt(scene, fx.foe, t)

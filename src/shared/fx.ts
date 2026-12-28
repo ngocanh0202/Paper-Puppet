@@ -40,6 +40,7 @@ export const FX = {
   'don-quet': fx('strike', 'Quét ngã cả đám', 0, 'go-gay', 'một nhát quét, mọi người phía trước ngã hết'),
   'gay-doi': fx('act', 'Gãy đôi', 0, 'go-gay', 'vũ khí gãy, đồ vật hỏng; hai nửa văng ra rồi nằm đó'),
   'nho-len': fx('act', 'Nhổ lên', 0, 'go-keu-cot-ket', 'nhổ cây, giật lấy một món đồ rồi cầm trên tay'),
+  'mac-vao': fx('act', 'Mặc vào', 0.8, 'mo-thu', 'mặc áo, đội mũ, khoác giáp: món đồ bay vào người rồi biến mất; ngay sau đó đổi sang nhân vật đã mặc'),
   'roi-xuong': fx('act', 'Rơi xuống', 0.8, 'plop', 'cởi giáp, tụt mất đồ, đánh rơi; đồ vật chưa hiện trước lúc rơi'),
   'bay-len': fx('act', 'Bay lên trời', 0, 'gio', 'bay về trời, cả người lẫn vật đang cưỡi'),
 } satisfies Record<string, Fx>
@@ -50,14 +51,16 @@ export const isTransition = (name: string | undefined) => isFx(name) && FX[name]
 export type StrikeName = Extract<FxName, `don-${string}`>
 /** Đòn đánh: `who` đánh `foe`. */
 export const isStrike = (name: string | undefined): name is StrikeName => isFx(name) && FX[name].group === 'strike'
-export type ActName = Extract<FxName, 'gay-doi' | 'nho-len' | 'roi-xuong' | 'bay-len'>
+export type ActName = Extract<FxName, 'gay-doi' | 'nho-len' | 'mac-vao' | 'roi-xuong' | 'bay-len'>
 /** Đồ vật tự chuyển động. `who` là đồ vật (gãy, rơi, bay) hoặc người (nhổ, bay); `foe` là đồ vật bị nhổ, hoặc người làm rơi. */
 export const isAct = (name: string | undefined): name is ActName => isFx(name) && FX[name].group === 'act'
+/** Hiệu ứng mà `who` là người, `foe` là đạo cụ người đó lấy. */
+export const isTaking = (name: string | undefined) => name === 'nho-len' || name === 'mac-vao'
 /** Sai chỗ nào thì nói cần gì, đúng thì trả về `undefined`. */
 export function actProblem(name: ActName, { who, foe }: { who?: string; foe?: string }, isPerson: (x: string) => boolean, isThing: (x: string) => boolean): string | undefined {
   const label = `Hiệu ứng "${FX[name].name}"`
-  if (name === 'nho-len') {
-    if (!who || !isPerson(who)) return `${label} cần who là người nhổ đang có trong cảnh`
+  if (isTaking(name)) {
+    if (!who || !isPerson(who)) return `${label} cần who là người ${name === 'nho-len' ? 'nhổ' : 'mặc'} đang có trong cảnh`
     return foe && isThing(foe) ? undefined : `${label} cần foe là tên một đạo cụ trong cảnh`
   }
   if (name === 'bay-len') {

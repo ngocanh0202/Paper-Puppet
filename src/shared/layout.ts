@@ -1,4 +1,7 @@
 import { nameKey } from './names.ts'
+import { flameKeys } from './flame.ts'
+import { gaitKeys } from './gait.ts'
+import { blinks } from './motion.ts'
 import { poseNow } from './paper/stance.ts'
 import { BEHIND, DEFAULT_TURN } from './paper/turn.ts'
 import { sameProp, seatOf, type Seat } from './seats.ts'
@@ -20,8 +23,8 @@ export function imageKey(clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn
 }
 /** Đổi hướng thì như lật một tờ giấy: mỏng dần tới lúc đổi rồi mở ra, mỗi nửa bấy nhiêu giây. */
 const FLIP = 0.12
-/** Cưỡi thì phải nhìn sang bên: không có hình cưỡi ngựa nhìn thẳng ra. */
-const sideways = <C extends Pick<Clip, 'turn' | 'face' | 'poses'>>(clip: C): C => (clip.poses?.some((p) => p.pose === 'cuoi') && (clip.turn ?? FRONT) === FRONT ? { ...clip, turn: DEFAULT_TURN } : clip)
+/** Cưỡi và bò thì phải nhìn sang bên: không có hình nhìn thẳng ra. */
+const sideways = <C extends Pick<Clip, 'turn' | 'face' | 'poses'>>(clip: C): C => (clip.poses?.some((p) => p.pose === 'cuoi' || p.pose === 'bo') && (clip.turn ?? FRONT) === FRONT ? { ...clip, turn: DEFAULT_TURN } : clip)
 /** Hướng của người đó ở giây `t` của khối; `spin` là bề ngang lúc đang lật. */
 export function facingAt(clip: Pick<Clip, 'turn' | 'face' | 'faces' | 'poses'>, t: number): Pick<Clip, 'turn' | 'face'> & { spin: number } {
   let now: Pick<Clip, 'turn' | 'face'> = { turn: clip.turn, face: clip.face }
@@ -39,8 +42,8 @@ export const posesOf = (clip: Clip): Clip[] => [clip, ...(clip.faces ?? []).map(
 /** Đổi dáng hoặc đi lại thì cần bộ rối có chân gập được. */
 export const needsLegs = ({ poses, path, from, fighting }: Pick<Clip, 'poses' | 'path' | 'from' | 'fighting'>) => Boolean(fighting || path || from || poses?.some((p) => p.pose !== 'dung'))
 /** Khóa của bộ rối tay rời, chỉ có ở người đang có cử chỉ, đổi dáng hoặc đi lại. */
-export const puppetKey = (clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn' | 'gestures' | 'poses' | 'path' | 'from' | 'fighting'>): string | null =>
-  (clip.track === 'actor' && (clip.gestures?.length || needsLegs(clip)) ? `puppet:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}${needsLegs(clip) ? '+chan' : ''}` : null)
+export const puppetKey = (clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn' | 'gestures' | 'poses' | 'path' | 'from' | 'fighting'> & { effects?: Clip['effects'] }): string | null =>
+  (clip.track === 'actor' && (clip.gestures?.length || needsLegs(clip) || blinks(clip.effects)) ? `puppet:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}${needsLegs(clip) ? '+chan' : ''}${blinks(clip.effects) ? '+mat' : ''}` : null)
 /** Nền và tờ mảnh rối thì dán nguyên; người và đạo cụ thì cắt viền, thêm bóng. */
 export const isCutout = (key: string) => !key.startsWith('bg:') && !key.startsWith('puppet:')
 /** Hình có bị lật ngang không. Người đang quay mặt thì theo hướng nhìn, còn lại theo nút lật. */
@@ -49,8 +52,10 @@ export const isFlipped = (clip: Pick<Clip, 'track' | 'turn' | 'face'>, { flip }:
 export const frontKey = (key: string) => (key.startsWith('actor:') ? key.replace(/@[^:]*/, '') : key)
 /** Các tờ vẽ to của nền làm từ bộ khung giấy: tờ xa và tờ gần, hoặc một tờ liền. Chưa có thì dùng hình đã duyệt. */
 export const sheetKeys = (clip: Pick<Clip, 'ref'>) => { const key = `bg:${nameKey(clip.ref ?? '')}`; return { far: `${key}#xa`, near: `${key}#gan`, side: `${key}#ben`, whole: `${key}#lien` } }
+/** Mọi tờ của một nền, kèm các dáng lửa của tờ có đồ vật. */
+const backdropKeys = (clip: Pick<Clip, 'ref'>) => { const { far, near, side, whole } = sheetKeys(clip); return [far, side, ...flameKeys(near), ...flameKeys(whole)] }
 export const imageKeys = ({ scenes }: Pick<Timeline, 'scenes'>): string[] => [...new Set(scenes.flatMap((s) =>
-  s.clips.flatMap((c) => (c.track === 'background' && s.framed ? [imageKey(c)!, ...Object.values(sheetKeys(c))] : c.track === 'actor' ? posesOf(c).flatMap((p) => [imageKey(p)!, imageKey(p, 'open')!, ...(puppetKey(p) ? [puppetKey(p)!] : [])]) : imageKey(c) ?? []))))]
+  s.clips.flatMap((c) => (c.track === 'background' && s.framed ? [imageKey(c)!, ...backdropKeys(c)] : c.track === 'actor' ? posesOf(c).flatMap((p) => [imageKey(p)!, imageKey(p, 'open')!, ...(puppetKey(p) ? [puppetKey(p)!] : [])]) : c.track === 'prop' && gallops(c, s) ? [imageKey(c)!, ...gaitKeys(imageKey(c)!)] : c.track === 'prop' && c.ref ? flameKeys(imageKey(c)!) : imageKey(c) ?? []))))]
 
 export const isTall = ({ width, height }: { width: number; height: number }) => height > width
 const TALL_SPLIT = { actor: 0.46, prop: 0.18, propY: 0.33 }
@@ -84,6 +89,8 @@ export const mountOf = (clip: Clip, { clips }: Pick<TimelineScene, 'clips'>): Cl
 }
 /** Người đang ở trên đồ vật này, lúc `t` nếu có. */
 export const riderOf = (prop: Clip, scene: Pick<TimelineScene, 'clips'>, t?: number): Clip | undefined => (prop.track === 'prop' ? scene.clips.find((c) => c.on && (t === undefined || isShown(c, t)) && mountOf(c, scene) === prop) : undefined)
+/** Con vật này có lúc tự đi, hoặc chở người đi, nên cần chân rời. */
+export const gallops = (prop: Clip, scene: Pick<TimelineScene, 'clips'>): boolean => prop.track === 'prop' && [prop, ...scene.clips.filter((c) => mountOf(c, scene) === prop)].some((c) => c.path || c.from)
 const ridden = (clip: Clip, scene: TimelineScene) => riderOf(clip, scene) !== undefined
 /** Chỗ ngồi, theo khung đồ vật: `x`, `y` là bao nhiêu phần bề ngang và chiều cao. */
 export const seatFor = ({ on }: Clip): Seat => { const { x, y, rim } = on!; const seat = seatOf(on!.prop); return { ...seat, ...(x !== undefined && { x }), ...(y !== undefined && { y }), ...(rim !== undefined && { rim }) } }
@@ -128,4 +135,4 @@ export function standOf(clip: Clip, scene: TimelineScene, input: Sizes): Place {
 }
 
 export const layerOf = (c: Clip) => c.layer ?? (c.track === 'actor' ? 20 : 10)
-export const isShown = (c: Clip, t: number) => t >= c.start - 1e-6 && t < clipEnd(c)
+export const isShown = (c: Clip, t: number) => t >= c.start - 1e-6 && t < clipEnd(c) - 1e-6

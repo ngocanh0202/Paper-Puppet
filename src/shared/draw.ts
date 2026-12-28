@@ -4,12 +4,15 @@ import { NARRATOR } from './episode.ts'
 import { FX, SIGN_TEXT, isAct, isFx, isPast, isPlaced, isStrike, isTransition, type FxName } from './fx.ts'
 import { blowAt, boutOf, hitSpot, moveOf } from './fight.ts'
 import { actAt } from './acts.ts'
+import { burning } from './flame.ts'
+import { drawGait, gaitKey } from './gait.ts'
+import { isBlinking } from './motion.ts'
 import { BEHIND } from './paper/turn.ts'
-import { stanceAt } from './paper/stance.ts'
+import { poseNow, stanceAt } from './paper/stance.ts'
 import { WHOLE, backdropWidth, cameraAt, pathAt, shoulderOf, strideAt, toScreen, toWorld, type View } from './camera.ts'
 import { PLACEHOLDER, SAFE, aspect, facingAt, imageKey, isFlipped, isShown, isTall, layerOf, lieAt, mountFlip, mountOf, puppetKey, riderOf, seatFor, sheetKeys, standOf, type Images, type Sizes } from './layout.ts'
 import type { Context2D, Layers, Sprite } from './sprite.ts'
-import type { Gesture } from './paper/gesture.ts'
+import { TALK, type Gesture } from './paper/gesture.ts'
 import { armsAt, drawPuppet as drawRig, type Puppet } from './puppet.ts'
 import { clipEnd, layoutTimes, type Clip, type Effect, type Place, type Timeline, type TimelineScene } from './timeline.ts'
 import { MOUTH_FPS } from './voice.ts'
@@ -78,6 +81,10 @@ export function effectAt(effects: Effect[], t: number, clipSeconds: number): { d
     } else if (name === 'shake') {
       out.dx += Math.sin(x * 47) * 0.006 * active
       out.dy += Math.sin(x * 61) * 0.006 * active
+    } else if (name === 'bap-bung' && x >= 0 && x < length) {
+      const beat = Math.floor(x * 8)
+      out.scale *= 1 + Math.sin(beat * 2.4) * 0.07
+      out.rotate += Math.sin(beat * 3.7 + 1) * 4
     } else if (name === 'tilt') out.rotate += Math.sin((x * Math.PI * 2) / 1.6) * 4 * active
   }
   // Cộng trừ số thực để lại sai số cực nhỏ, và -0.
@@ -319,7 +326,7 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
       ctx.drawImage(sprite.source, -sprite.width / 2, -sprite.height / 2)
     } else {
       const keys = sheetKeys(clip)
-      const [far, near] = [images.get(keys.far), images.get(keys.near)]
+      const [far, near] = [images.get(keys.far), burning(images, keys.near, t)]
       const paste = (sheet: Sprite, drift: number, beside?: Sprite) => {
         const k = (zoom * sprite.width) / sheet.width
         ctx.save()
@@ -334,7 +341,7 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
       if (far && near) {
         paste(far, (view.x - 0.5) * (1 - FAR), images.get(keys.side))
         paste(near, 0)
-      } else paste(images.get(keys.whole) ?? sprite, 0)
+      } else paste(burning(images, keys.whole, t) ?? sprite, 0)
     }
   } else {
     ctx.fillStyle = tint(clip.ref ?? '')
@@ -374,6 +381,11 @@ function drawHalves(ctx: Context2D, sprite: Sprite, halves: NonNullable<ReturnTy
   })
 }
 
+/** Đang bò thì hai tay chống đất, trừ khi được đặt cử chỉ khác. */
+const crawls = (clip: Clip, t: number) => poseNow(clip.poses, t) === 'bo' && !clip.gestures?.some((g) => g.id !== TALK && t >= g.start && (!g.duration || t < g.start + g.duration))
+const handsOf = (clip: Clip, t: number) => (crawls(clip, t) ? [{ id: 'bo', start: -10, duration: 1000 }] : clip.gestures ?? [])
+/** Bò tại chỗ thì tay đứng yên. */
+const handsTime = (clip: Clip, t: number) => (crawls(clip, t) && !strideAt(clip, t) ? 0 : t)
 const PUPPET_PAGE = 40
 /** `from`: chỉ vẽ phần từ mức này (theo chiều cao, tính từ chân) trở xuống, là phần đồ vật che trước người ngồi trong nó. */
 function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number, from?: number): void {
@@ -390,7 +402,9 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
   const [dx, dy, rotate] = [push.dx + walk.dx, push.dy + walk.dy, push.rotate + walk.rotate]
   if (alpha <= 0 || act?.hidden) return
   const open = clip.track === 'actor' && isSpeaking(clip, scene, input.mouths, sceneT)
-  const sprite = images.get(imageKey(clip, open ? 'open' : 'closed')!)
+  const still = images.get(imageKey(clip, open ? 'open' : 'closed')!)
+  // Lửa cao thấp thì khung bao đổi theo: giữ khung của hình gốc để món đồ không phập phồng.
+  const sprite = still && clip.track === 'prop' ? { ...still, source: burning(images, imageKey(clip)!, sceneT)!.source } : still
   if (!sprite && !draft) throw missing(clip, names)
   const place = placeOf(whole, scene, input)
   const h = place.scale * scale * height
@@ -442,7 +456,7 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
     // Đặt trùng khít với hình liền, nên cỡ và chỗ đứng không đổi.
     on.translate(pad - (box.x + box.w / 2) - puppet.view.x * puppet.scale, pad - (box.y + box.h) - puppet.view.y * puppet.scale)
     on.scale(puppet.scale, puppet.scale)
-    drawRig(on, sheet, puppet, blow?.gesture ? armsAt(puppet, [blow.gesture], input.gestures, blow.t, 60) : armsAt(puppet, clip.gestures ?? [], input.gestures, t, clip.duration), open, stance)
+    drawRig(on, sheet, puppet, blow?.gesture ? armsAt(puppet, [blow.gesture], input.gestures, blow.t, 60) : armsAt(puppet, handsOf(clip, t), input.gestures, handsTime(clip, t), clip.duration), open, stance, isBlinking(whole.effects, t, whole.duration))
     on.restore()
     if (page) {
       on.restore()
@@ -467,8 +481,11 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
       for (const [x, y] of [[-1, -from], [1, -from], [1, 1], [-1, 1]] as const) ctx.lineTo(x * sprite.width, y * box.h)
       ctx.clip()
     }
+    // Con vật đang đi, hoặc chở người đi, thì chân tự bước.
+    const mover = rider ?? whole
+    const stride = whole.track === 'prop' && from === undefined ? strideAt(mover, sceneT - mover.start) : undefined
     if (act?.halves) drawHalves(ctx, sprite, act.halves, k, width, height)
-    else ctx.drawImage(sprite.source, -(box.x + box.w / 2), -(box.y + box.h))
+    else if (!stride || !drawGait(ctx, (name) => images.get(gaitKey(imageKey(whole)!, name)), sprite, stride)) ctx.drawImage(sprite.source, -(box.x + box.w / 2), -(box.y + box.h))
   } else {
     ctx.scale(Math.abs(spin), 1)
     placeholder(ctx, clip, names[clip.ref ?? ''] ?? clip.ref ?? '', h * PLACEHOLDER[clip.track as 'actor'], h, open)

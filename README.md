@@ -140,6 +140,7 @@ Agent chỉ điều khiển được khi app đang mở. Nối xong, thử nhắ
 | `/paper-puppet:nhan-vat` | Chọn style, vẽ nhân vật, tạo cử chỉ |
 | `/paper-puppet:dao-dien` | Xem lại cốt truyện, nhịp cắt, tiếng động |
 | `/paper-puppet:dung-video` | Đọc giọng, dựng và xuất video |
+| `/paper-puppet:lien-mach` | Rà cả tập: nền, đạo cụ, nhân vật, lời có khớp nhau không |
 | `/paper-puppet:tu-dong` | Làm nguyên một tập, không chờ duyệt từng bước |
 
 Muốn giao việc ngay thì viết thêm phía sau, trong dấu ngoặc kép: `/paper-puppet:kich-ban "viết tập trận Chi Lăng"`. Để trống thì agent hỏi bạn muốn làm gì. Trong Claude Code, tên lệnh là `/mcp__paper-puppet__kich-ban`. Agent nào không hiện các lệnh này thì nhắn: *đọc read_guide script rồi viết kịch bản tập mới*.

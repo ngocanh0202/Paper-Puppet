@@ -3,7 +3,7 @@ import { BEHIND, DEFAULT_TURN } from '../../shared/paper/turn.ts'
 import type { Gesture } from '../../shared/paper/gesture.ts'
 import { isTurned } from '../../shared/draw.ts'
 import { ADULT } from '../../shared/camera.ts'
-import { isAct, isStrike, FX, type ActName, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
+import { isAct, isStrike, isTaking, FX, type ActName, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
 import type { Sound } from '../../shared/sound.ts'
 import { BED_SECONDS, FRAME, FRONT, arrange, clipEnd, fillsScene, isFree, isLoop, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
 
@@ -190,8 +190,8 @@ export function actParts(name: ActName, { clips }: Pick<TimelineScene, 'clips'>,
   const pick = (from: string[], now?: string) => (now !== undefined && from.includes(now) ? now : from[0])
   if (name === 'bay-len') return { who: pick([...people!, ...things!], who), foe: undefined }
   if (!things!.length) throw new Error('Hiệu ứng này cần một đạo cụ trong cảnh. Thêm đạo cụ trước')
-  if (name === 'nho-len') {
-    if (!people!.length) throw new Error('Cần một người trong cảnh để nhổ đồ vật lên')
+  if (isTaking(name)) {
+    if (!people!.length) throw new Error('Cần một người trong cảnh để nhổ hoặc mặc món đồ này')
     return { who: pick(people!, who), foe: pick(things!, foe) }
   }
   return { who: pick(things!, who), foe: name === 'roi-xuong' ? pick(people!, foe) : undefined }

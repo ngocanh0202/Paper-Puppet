@@ -3,7 +3,8 @@ import { matchPart } from './match.ts'
 import { gatherOwns, keepOwns, ownArt, ownOf, ownThings, type Owns } from './own.ts'
 import { n, svg } from './paint.ts'
 import { readColor } from './person.ts'
-import { THINGS } from './things.ts'
+import type { GaitPiece } from '../gait.ts'
+import { GAITS, THINGS } from './things.ts'
 
 export interface PropRecipe { thing?: string; color?: string; trim?: string; svg?: string; own?: Owns }
 const SIZE = 800
@@ -20,7 +21,9 @@ export function readProp({ thing, color, trim, svg: art, own, ...rest }: PropRec
 }
 
 /** Món có sẵn được phóng vừa khung vuông; hình tự vẽ nằm trên. */
-export function propSvg({ thing, color, trim, svg: art, own }: PropRecipe, size: number, grain?: number | null): string {
+export const hasGait = ({ thing, own }: PropRecipe) => thing !== undefined && Object.hasOwn(GAITS, thing) && !ownOf(own, thing)
+/** `piece`: chỉ vẽ một mảnh của con vật có chân rời. */
+export function propSvg({ thing, color, trim, svg: art, own }: PropRecipe, size: number, grain?: number | null, piece?: GaitPiece): string {
   let body = ''
   const known = { ...THINGS, ...ownThings(own) }
   // Hình cũ có thể dùng món mà bộ khung không còn.
@@ -31,9 +34,9 @@ export function propSvg({ thing, color, trim, svg: art, own }: PropRecipe, size:
     const [main, second] = [color ?? t.colors[0], trim ?? t.colors[1]]
     const place = ([left, top]: readonly number[]) => `translate(${n(400 - (left! + w / 2) * k)} ${n(400 - (top! + h / 2) * k)}) scale(${n(k)})`
     const mine = ownOf(own, thing)
-    body = mine ? placeArt(ownArt(mine, main, second), place(mine.box)) : `<g transform="${place([x, y])}">${t.draw(main, second)}</g>`
+    body = mine ? placeArt(ownArt(mine, main, second), place(mine.box)) : `<g transform="${place([x, y])}">${piece ? GAITS[thing]!(main, second)[piece] : t.draw(main, second)}</g>`
   }
-  return svg(PROP_VIEW, size, size, body + (art ? cleanArt(art, { w: SIZE, h: SIZE }) : ''), grain)
+  return svg(PROP_VIEW, size, size, body + (art && (!piece || piece === 'than') ? cleanArt(art, { w: SIZE, h: SIZE }) : ''), grain)
 }
 
 /** Món khớp với tên, không khớp thì tìm trong mô tả. Không có thì undefined: phải vẽ riêng. */

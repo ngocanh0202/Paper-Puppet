@@ -116,7 +116,7 @@ test('dấu và chuyển cảnh không cắt đôi được, chuyển cảnh kh�
 
 test('mọi hiệu ứng có tên, lời chỉ dẫn và tiếng đi kèm nằm trong bộ tiếng của app', async () => {
   const pack: { slug: string }[] = (await import('../assets/sounds/pack.json', { with: { type: 'json' } })).default
-  expect(FX_NAMES).toHaveLength(28)
+  expect(FX_NAMES).toHaveLength(29)
   for (const name of FX_NAMES) {
     expect(FX[name].when.length, name).toBeGreaterThan(15)
     expect(pack.some((p) => `pack-${p.slug}` === FX[name].sound), name).toBe(true)

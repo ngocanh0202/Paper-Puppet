@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { imageKey, isTurned, placeOf } from '../../shared/draw.ts'
-import { FX, FX_GROUPS, FX_NAMES, FX_TEXT, isAct, isFx, isPlaced, isStrike, isTransition, type FxGroup, type FxName } from '../../shared/fx.ts'
+import { FX, FX_GROUPS, FX_NAMES, FX_TEXT, isAct, isFx, isPlaced, isStrike, isTaking, isTransition, type FxGroup, type FxName } from '../../shared/fx.ts'
 import { sameProp, seatOf } from '../../shared/seats.ts'
 import { STANCES, STANCE_NAMES, type PoseUse, type StanceName } from '../../shared/paper/stance.ts'
 import { EFFECTS, type EffectName } from '../../shared/motion.ts'
@@ -129,10 +129,10 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
           <p className="dim">Trúng đòn ở giây {(clip.start + moveOf(clip).hit).toFixed(1).replace('.', ',')} của cảnh. Kéo khối để dời cả đòn.</p>
         </>}
         {isAct(clip.ref) && <>
-          {field('who', clip.ref === 'nho-len' ? 'Ai nhổ' : clip.ref === 'bay-len' ? 'Ai, cái gì bay' : 'Đồ vật nào', <select value={clip.who} onChange={(e) => set({ who: e.target.value })}>
-            {(clip.ref === 'nho-len' ? people : clip.ref === 'bay-len' ? [...people, ...things] : things).map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}
+          {field('who', isTaking(clip.ref) ? 'Ai làm' : clip.ref === 'bay-len' ? 'Ai, cái gì bay' : 'Đồ vật nào', <select value={clip.who} onChange={(e) => set({ who: e.target.value })}>
+            {(isTaking(clip.ref) ? people : clip.ref === 'bay-len' ? [...people, ...things] : things).map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}
           </select>)}
-          {clip.ref === 'nho-len' && field('foe', 'Nhổ cái gì', <select value={clip.foe} onChange={(e) => set({ foe: e.target.value })}>{things.map((p) => <option key={p}>{p}</option>)}</select>)}
+          {isTaking(clip.ref) && field('foe', 'Lấy cái gì', <select value={clip.foe} onChange={(e) => set({ foe: e.target.value })}>{things.map((p) => <option key={p}>{p}</option>)}</select>)}
           {clip.ref === 'roi-xuong' && people.length > 0 && field('foe', 'Rơi từ ai', <select value={clip.foe} onChange={(e) => set({ foe: e.target.value })}>{people.map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}</select>)}
         </>}
         {FX[clip.ref].group === 'mark' && people.length > 0 && field('who', 'Nhấn vào ai', <select value={clip.who ?? ''} onChange={(e) => set({ who: e.target.value })}>

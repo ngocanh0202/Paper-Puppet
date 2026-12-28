@@ -99,7 +99,7 @@ export function turnedLayers(recipe: PersonRecipe, { angle, move = {} }: Turn): 
   const area = { x: FACE_AREA.x - far, y: FACE_AREA.y - far, w: FACE_AREA.w + 90 * k + far * 2, h: FACE_AREA.h + far * 2 }
   return {
     view: VIEW, under, over: top,
-    face: (mood, mouth) => onHead(to('mat', face(drawEyes(style, mood))) + to('mieng', face(drawMouth(style, mood, mouth)))),
+    face: (mood, mouth, shut) => onHead(to('mat', face(drawEyes(style, mood, shut))) + to('mieng', face(drawMouth(style, mood, mouth)))),
     brows: (mood) => onHead(to('mat', face(drawBrows(style, mood)))),
     faceArea: { x: x0 + area.x * b.head, y: y0 + area.y * b.head, w: area.w * b.head, h: area.h * b.head },
     rig: () => ({

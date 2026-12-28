@@ -37,10 +37,15 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 | zoom vào, lùi ra, lia, cận cảnh | sửa `shot` của khối `camera`: `{size, move}`, `who` là người được nhìn. Tốt nhất là ghi từ lúc chia cảnh |
 | đổi cỡ cảnh giữa chừng | thêm khối `{track: "camera", set: {start, duration, shot, who}}`; khối bắt đầu sau thì thắng |
 | đi tới, bỏ chạy, ra khỏi khung | `path` của khối nhân vật: `{x, start, duration}`; `x` 0-1 là trong khung, 1.25 là ra khỏi bên phải |
-| ngồi, quỳ, nằm, ngã, xuống tấn, đá | `poses` của khối nhân vật: `[{start, pose}]`, mỗi dòng là từ giây nào ở dáng nào; gửi lên là thay cả danh sách. Đi và chạy thì chân tự bước |
+| ngồi, quỳ, nằm, ngã, bò, xuống tấn, đá | `poses` của khối nhân vật: `[{start, pose}]`, mỗi dòng là từ giây nào ở dáng nào; gửi lên là thay cả danh sách. Đi và chạy thì chân tự bước |
 | cưỡi ngựa, nằm nôi, ngồi thuyền | `on: {prop: "<tên đạo cụ trong cảnh>"}` ở khối nhân vật; đồ vật đi theo người. Ngồi lệch thì chỉnh `x`, `y`; `prop: ""` là thôi. Đừng đặt người đứng sau đồ vật để giả cưỡi |
 | đánh, chém trúng, húc, quét ngã | khối `fx` `don-chem`, `don-dam`, `don-do`, `don-huc`, `don-quet` với `who`, `foe`, `fall`. Trúng ở giây 0.8 của khối (`don-huc` 1.1). Tiếng va, rung, văng ra tự có, đừng thêm. Người ngã nằm tới hết cảnh, nên để `tail` khoảng 1 giây |
 | gãy, nhổ lên, rơi ra, bay lên trời | khối `fx` `gay-doi`, `nho-len`, `roi-xuong`, `bay-len`; `who`, `foe` là người hay đạo cụ nào thì xem bảng ở skill `paper-puppet-director`. Đừng giả bằng `slide-up`, `fade-out` |
+| lửa cháy | lửa trong nền và đạo cụ của bộ khung (`lua-trai`, `noi-lau`, `gia-nen`) tự bập bùng. Lửa tự vẽ bằng `svg` thì thêm hiệu ứng `bap-bung`, `duration` 0 |
+| chớp mắt | `chop-mat` ở khối nhân vật: `duration` 0.3 là một cái, 1 giây là chớp mấy cái liền. Đừng làm mí mắt bằng đạo cụ, nó sẽ lệch khi người nhúc nhích |
+| mặc áo, đội mũ | khối `fx` `mac-vao` (`who` là người, `foe` là đạo cụ áo); đúng giây khối hết thì cắt khối người, nửa sau đổi sang nhân vật đã mặc |
+| chọc em bé, ú òa | cử chỉ `u-oa` |
+| ngựa chạy | cho người cưỡi `on` con ngựa và có `path` hay `from`: chân ngựa tự bước. Muốn người luôn ở giữa màn hình thì camera `theo` |
 | hiện dần, biến mất | `fade-in`, `fade-out` |
 | đạo cụ xuất hiện giữa chừng | dời `start` của đạo cụ tới lúc câu nhắc tới nó |
 | đổi sắc mặt ở câu chốt | cắt khối nhân vật làm hai, nửa sau đổi `expression` |
@@ -66,7 +71,8 @@ Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc v
 4. Xem lại bằng `view_motion`, rồi `answer_video_note` nói đã đổi gì. Không làm được cũng trả lời và nói vì sao. Chủ kênh bấm *Được rồi* hay *Chưa được*; đừng tự đóng ghi chú.
 
 ## 5. Xuất
-1. `check_render`. `blockers` là hình chưa duyệt, chặn bản thật; bản nháp vẫn xuất được, có khung thế chỗ và chữ NHÁP. `warnings` có ghi phút giây những chỗ hình đứng yên lâu, người ở cảnh trước bỗng biến mất, con vật trong nền quá to: xem từng chỗ bằng `view_motion`, sửa chỗ nào không cố ý.
+0. Rà liền mạch bằng skill `paper-puppet-continuity`.
+1. `check_render`. `blockers` là hình chưa duyệt, chặn bản thật; bản nháp vẫn xuất được, có khung thế chỗ và chữ NHÁP. `warnings` có ghi phút giây những chỗ hình đứng yên lâu, người ở cảnh trước bỗng biến mất, đổi nền không có chuyển cảnh, đang nằm bỗng đứng, đạo cụ trùng với nền, con vật trong nền quá to: xem từng chỗ bằng `view_motion`, sửa chỗ nào không cố ý.
 2. `start_render` với `draft: true` cho video dài và từng short, xem `list_renders`. Video 12 phút mất khoảng 10-15 phút, chủ kênh vẫn dùng trang bình thường.
 3. ✋ Dừng. Mời chủ kênh xem bản nháp, nói rõ còn thiếu gì trong `warnings`.
 4. Chủ kênh đồng ý rồi mới xuất `draft: false`. `outdated: true` nghĩa là có gì đó đã đổi sau khi xuất: xuất lại trước khi họ đăng.

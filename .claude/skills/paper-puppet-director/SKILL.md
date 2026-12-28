@@ -61,8 +61,10 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 - **Không quá ba cảnh liền cùng một cỡ.** Mắt người xem mỏi vì khung hình không đổi trước khi mỏi vì chuyện.
 - **Camera mặc định đứng yên, và phần lớn cảnh nên đứng yên.** `day-vao` khi căng dần hoặc sắp tới câu chốt; `lui-ra` để lộ ra điều nằm ngoài khung; `lia-trai`, `lia-phai` để đi qua một dãy người, một quang cảnh; `theo` chỉ khi có người chạy; `phong-nhanh` là cú lao vào mặt gây cười, cả tập một hai lần, ngay sau câu sốc; `nghieng` khi chuyện hỏng, loạn.
 - **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Đạo cụ đứng yên và bị bỏ lại phía sau, trừ thứ người đó đang cưỡi (`on`): cưỡi ngựa phi ra trận là `on: "<tên con ngựa>"`, `go: "out-right"`, `run: true`. Cảnh dài 3-6 giây là vừa.
-- **Dáng kể chuyện trước lời** (`pose`): quỳ khi lạy hay van xin, ngồi bệt khi nản, `tan` khi sắp đánh, `nga` khi sốc. Ai ngồi, nằm, cưỡi trên đồ vật thì đặt `on`, đừng cho đứng phía sau đồ vật.
+- **Dáng kể chuyện trước lời** (`pose`): quỳ khi lạy hay van xin, ngồi bệt khi nản, `tan` khi sắp đánh, `nga` khi sốc, `bo` khi trốn hoặc lết đi vì sợ (có `go` hay `enter` thì tay chân tự bò). Ai ngồi, nằm, cưỡi trên đồ vật thì đặt `on`, đừng cho đứng phía sau đồ vật.
 - **Một trận đánh** cần ít nhất ba cảnh: `toan` hoặc `qua-vai` cho thấy hai bên và ai mạnh hơn; đòn (`don-...`) ở `toan` hoặc `trung` để thấy cả người đánh lẫn người ngã; rồi `can` vào mặt người vừa trúng hoặc người đứng xem. Cả tập dành một `don-quet` cho cú lớn nhất. Cái cười nằm ở sau đòn, nên để yên khoảng 1 giây.
+- **Một người đánh cả đám thì hạ từng người một.** Mỗi kẻ địch một khối `don-...` riêng, cách nhau 1,5-2 giây; kẻ sau `enter` lao vào khi kẻ trước vừa ngã. Mỗi khối kéo tới hết cảnh thì người ngã nằm yên. Đổi đòn cho khỏi lặp, và để lại một kẻ cuối cùng chưa bị đánh đã tự ngã vì sợ.
+- **Vũ khí gãy thì gãy lúc đang đánh trúng:** `gay-doi` đặt đúng giây chạm của đòn, trong cùng cảnh.
 - **Chạy vào báo tin, rồi chạy ra.** Trò diễn tốt nhất để đưa tin xấu vào giữa cảnh. Người nghe (tướng, vua) đứng `right` hoặc `center`, quay mặt về khán giả để thấy họ biến sắc; người báo tin `enter` từ một bên, đứng nghiêng nhìn người nghe (mặc định, đừng đặt `look: "lung"`: người xem mất mặt người đang nói), `go` ra đúng bên vừa vào, `goAt` là câu người nghe đáp lại, `run: true`. App tự quay người: chạy vào thì nhìn theo hướng chạy, tới nơi nhìn người nghe, nghe xong quay đầu chạy ra. Cảnh cần ít nhất hai câu, dài 4 giây trở lên. Thêm tiếng chân ở đầu cảnh; người dừng thì tiếng tự dừng. Cảnh không ai đi lại thì đừng đặt tiếng chân.
 - **Quay lưng thì mất mặt.** Dùng khi cái cười nằm ở mặt người nghe, khi giấu chuyện, khi bỏ đi, khi lính đứng xem tướng cãi nhau. Đừng để ai quay lưng lúc nói câu chốt, đừng để host quay lưng lúc kể với khán giả, và không quá một người quay lưng trong một cảnh. Chỉ nhân vật bộ khung giấy có hình quay lưng.
 - **Host là cầu nối với khán giả.** Lúc họ quay ra than thì `trung` hoặc `can` với `who` là host, người khác vẫn làm việc phía sau. Lúc chuyện lớn diễn ra thì họ nhỏ ở góc `toan`.
@@ -104,6 +106,7 @@ Ghi ý đồ vào `motion` và `action` của cảnh để lúc dựng còn nh�
 | | `don-huc`, `don-quet` | húc văng; quét ngã cả đám phía trước |
 | Đồ vật tự chuyển động | `gay-doi` (`who` là đạo cụ) | vũ khí gãy, hai nửa văng ra |
 | | `nho-len` (`who` là người, `foe` là đạo cụ) | nhổ cây, giật lấy đồ rồi cầm trên tay |
+| | `mac-vao` (`who` là người, `foe` là áo, mũ, giáp) | món đồ bay vào người; ngay sau đó đổi người sang bản đã mặc |
 | | `roi-xuong` (`who` là đạo cụ, `foe` là người làm rơi) | cởi giáp, tụt quần, đánh rơi |
 | | `bay-len` (`who` là người hoặc đạo cụ) | bay về trời, người cưỡi và ngựa bay cùng nhau |
 | Nhấn nhân vật | `cham-hoi`, `bong-den` | giật mình; nghĩ ra kế |
@@ -148,6 +151,7 @@ Mốc thời gian là sự kiện lịch sử thì phải đúng tư liệu; m�
 4. `build_timeline` tự đặt tiếng đúng câu, thu lại giọng thì tiếng đi theo. Chỗ chủ kênh đã kéo hoặc xóa thì giữ nguyên.
 
 ## 4. Xem lại trước khi mời chủ kênh
+- Rà liền mạch bằng skill `paper-puppet-continuity` (`read_guide continuity`): từng cặp cảnh liền nhau có nối được không, nền có hợp chuyện không.
 - Tắt tiếng trong đầu, chỉ nhìn hình qua `view_frame`: có hiểu đại ý không?
 - Chỉ đọc lời, không nhìn hình: có chỗ nào hình đang nói lại y hệt lời không? Hình nên thêm điều lời chưa nói.
 - Bản short: câu đầu và hình đầu đứng một mình có gây tò mò không?
