@@ -9,6 +9,7 @@ import { EpisodeService } from './episodes.ts'
 import { FillService } from './fill.ts'
 import { FrameService } from './frames.ts'
 import { JobQueue } from './jobs.ts'
+import { MomentService } from './moments.ts'
 import { LibraryService } from './library.ts'
 import { OwnerActions } from './ownerActions.ts'
 import { PartService } from './parts.ts'
@@ -65,6 +66,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const timeline = new TimelineService(store, script, board, voice, sounds, turns, gestures, characters, library)
   const frames = new FrameService(store, script, characters, library, voice, timeline, shorts, sounds, turns, gestures, backdrops)
   const renders = new RenderService(store, script, board, voice, timeline, shorts, frames, sounds)
+  const moments = new MomentService(store, script, frames, renders, sounds, gestures)
   const auto = new AutoService(store, DEFAULT_CHANNEL.slug, episodes, research, script, board, review, shorts, characters, library, voice, timeline, renders, styles, profiles)
   const ownerActions = new OwnerActions(store)
   const start = async () => {
@@ -88,6 +90,6 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
   const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
-  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, ownerActions, auto, start }
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, ownerActions, auto, start }
 }
 export type Services = ReturnType<typeof createServices>

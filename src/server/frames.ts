@@ -1,4 +1,6 @@
 import { drawFrame, imageKey, imageKeys, isTurned, posesOf, puppetKey, scenesNear, sheetKeys } from '../shared/draw.ts'
+import type { Canvas } from '@napi-rs/canvas'
+import { oversized, type SceneRecipe } from '../shared/paper/scene.ts'
 import { nameKey } from '../shared/names.ts'
 import type { Puppet } from '../shared/puppet.ts'
 import { forShort, type Timeline } from '../shared/timeline.ts'
@@ -91,17 +93,36 @@ export class FrameService {
   }
 
   /** Hình PNG của một khung nháp, đúng như trong video. */
-  async snapshot(slug: string, { at, shortId, width: wanted }: { at: number; shortId?: string; width?: number }): Promise<Buffer> {
+  async snapshot(slug: string, { at, ...opts }: { at: number; shortId?: string; width?: number }): Promise<Buffer> {
+    return (await this.shots(slug, [at], opts))[0]!.encode('png')
+  }
+
+  /** Con vật quá to trong các nền mà `cut` dùng, kèm cảnh đầu tiên thấy nó. */
+  async oversized(cut: Timeline): Promise<{ sceneId: string; background: string; name: string; times: number }[]> {
+    const first = new Map<string, string>()
+    for (const s of cut.scenes) for (const c of s.clips) if (c.track === 'background' && c.ref && !first.has(nameKey(c.ref))) first.set(nameKey(c.ref), s.id)
+    return (await this.library.list('background')).flatMap(({ name, options }) => {
+      const sceneId = first.get(nameKey(name))
+      const recipe = options.find((o) => o.status === 'approved')?.recipe as SceneRecipe | undefined
+      return sceneId && Array.isArray(recipe?.things) ? oversized(recipe.things, recipe.own).map((x) => ({ sceneId, background: name, ...x })) : []
+    })
+  }
+
+  /** Nhiều khung ở các giây `times` (tăng dần), nạp hình một lần. */
+  async shots(slug: string, times: number[], { shortId, width: wanted }: { shortId?: string; width?: number }): Promise<Canvas[]> {
     const timeline = await this.timeline(slug, shortId)
     // Chỉ đợi hình quay mặt của cảnh đang chụp, không đợi cả tập.
-    const near = scenesNear(timeline, at, at)
+    const near = scenesNear(timeline, times[0]!, times.at(-1)!)
     const assets = await this.assets(slug, { ...timeline, scenes: near }, true)
     const width = Math.round((wanted ?? (shortId ? 540 : 960)) / 2) * 2
     const height = Math.round((shortId ? (width * 16) / 9 : (width * 9) / 16) / 2) * 2
     const files = Object.fromEntries(Object.entries(assets.images).map(([k, f]) => [k, this.store.mediaPath(f)]))
     const images = await loadSprites(files, imageKeys({ scenes: near }))
-    const canvas = newCanvas(width, height)
-    drawFrame(contextOf(canvas), { timeline, images, mouths: assets.mouths, names: assets.names, puppets: assets.puppets, gestures: assets.gestures, width, height, draft: true, layer: layers() }, at)
-    return canvas.encode('png')
+    const layer = layers()
+    return times.map((at) => {
+      const canvas = newCanvas(width, height)
+      drawFrame(contextOf(canvas), { timeline, images, mouths: assets.mouths, names: assets.names, puppets: assets.puppets, gestures: assets.gestures, width, height, draft: true, layer }, at)
+      return canvas
+    })
   }
 }

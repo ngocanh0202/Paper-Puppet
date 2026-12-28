@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MarkSchema } from './moment.ts'
 
 export const RenderSchema = z.object({
   rev: z.number(),
@@ -16,9 +17,11 @@ export const RenderSchema = z.object({
   /** Băm của timeline, hình và giọng lúc bấm xuất. Khác hiện tại nghĩa là bản này đã cũ. */
   basis: z.string(),
   createdAt: z.string(),
+  /** Cảnh và câu nào nằm ở giây nào trong file này. Bản xuất từ trước 0.15 không có. */
+  marks: z.array(MarkSchema).optional(),
 })
 export type Render = z.infer<typeof RenderSchema>
-export type RenderView = Omit<Render, 'basis' | 'rev'> & { outdated: boolean }
+export type RenderView = Omit<Render, 'basis' | 'rev' | 'marks'> & { outdated: boolean }
 /** `go`: nơi trên trang để sửa. */
 export interface RenderIssue { message: string; go?: 'script' | 'voice' | 'library' | 'timeline'; sceneId?: string }
 export interface RenderCheck { blockers: RenderIssue[]; warnings: RenderIssue[] }

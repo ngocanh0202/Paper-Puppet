@@ -24,9 +24,9 @@ Các công cụ của chủ kênh trong những bước này bỏ trống `owner
 | Cảnh | Đổi cỡ cảnh, đừng ba cảnh liền giống nhau. Tiếng và hiệu ứng ít mà đúng chỗ |
 | Hình | `draw_missing` với `paper`, trừ khi kênh đang dùng ComfyUI. `view_image` từng hình rồi mới duyệt: đúng nhân vật, không lỗi, các nhân vật phân biệt được với nhau |
 | Giọng | `speak_lines` với `start: true`, tự bật giọng AI nếu đang tắt. Xem `check_voice` tới khi xong, không còn câu lỗi. Bạn không nghe được, nên ghi `unsure` là cần nghe lại |
-| Dựng | `build_timeline`, rồi `view_frame` ở giữa **mọi cảnh**, và thêm đầu, cuối ở cảnh có người đi hay camera chạy. Tìm: người bị cắt mất mặt, đè lên nhau, đứng lơ lửng, sai cỡ, nhìn sai phía, chữ bị che. Sửa bằng `edit_timeline` |
+| Dựng | `build_timeline`, rồi `view_frame` ở giữa **mọi cảnh**, và thêm đầu, cuối ở cảnh có người đi hay camera chạy. Tìm: người bị cắt mất mặt, đè lên nhau, đứng lơ lửng, sai cỡ, nhìn sai phía, chữ bị che. Cảnh có chuyển động thì xem bằng `view_motion`. Sửa bằng `edit_timeline` |
 | Short | 2-4 bản, mỗi bản tự đứng được. Xem khung dọc bằng `view_frame` có `short` |
-| Xuất | `check_render` không còn `blockers`, xử lý hết `warnings` sửa được, rồi xuất bản thật (`draft: false`) video dài và mọi short |
+| Xuất | `check_render` không còn `blockers`, xử lý hết `warnings` sửa được (hình đứng yên, người bỗng biến mất, con vật quá to: xem từng chỗ, cố ý thì để), rồi xuất bản thật (`draft: false`) video dài và mọi short |
 
 **Mỗi bước sửa nhiều nhất 3 vòng.** Vẫn chưa vừa ý thì giữ bản tốt nhất và ghi `unsure`. App chặn khi một phần đổi quá 5 lần.
 

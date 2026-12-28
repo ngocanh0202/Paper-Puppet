@@ -16,7 +16,9 @@ const Bodies = {
   speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), voice: z.string().optional(), start: z.boolean().optional() }),
   edit: z.object({ patches: z.array(ClipPatchSchema).min(1), rev: Rev }),
   rev: z.object({ rev: Rev }),
-  frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional() }),
+  moment: z.object({ at: z.coerce.number().min(0), short: z.string().optional(), render: z.string().optional() }),
+  strip: z.object({ from: z.coerce.number().min(0), to: z.coerce.number().min(0), count: z.coerce.number().int().min(2).max(12).default(8), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(100).max(640).optional() }),
+  frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional() }),
   short: z.object({ short: z.string().optional() }),
   render: z.object({ shortId: z.string().optional(), draft: z.boolean(), width: z.number().int().min(160).max(1920).optional() }),
   sound: SoundAboutSchema,
@@ -26,7 +28,7 @@ const Bodies = {
 
 
 export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { voice, tts, speech, voiceHost, timeline, frames, renders, sounds } = services
+  const { voice, tts, speech, voiceHost, timeline, frames, renders, moments, sounds } = services
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
@@ -76,13 +78,21 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
   app.get<Slug>(cut, (req) => timeline.get(req.params.slug).then((v) => v ?? { timeline: null }))
   app.get<Slug>('/api/episodes/:slug/assets', (req) => frames.assets(req.params.slug))
   app.get<Slug>('/api/episodes/:slug/frame', async (req, reply) => {
-    const { at, short, width } = Bodies.frame.parse(req.query)
-    return reply.type('image/png').send(await frames.snapshot(req.params.slug, { at, shortId: short, width }))
+    const { at, short, render, width } = Bodies.frame.parse(req.query)
+    return reply.type('image/png').send(await moments.frame(req.params.slug, { at, shortId: short, renderId: render, width }))
+  })
+  app.get<Slug>('/api/episodes/:slug/strip', async (req, reply) => {
+    const { short, render, ...span } = Bodies.strip.parse(req.query)
+    return reply.type('image/png').send(await moments.strip(req.params.slug, { ...span, shortId: short, renderId: render }))
+  })
+  app.get<Slug>('/api/episodes/:slug/moment', (req) => {
+    const { at, short, render } = Bodies.moment.parse(req.query)
+    return moments.get(req.params.slug, { at, shortId: short, renderId: render })
   })
   app.get<Slug>('/api/episodes/:slug/renders', (req) => renders.list(req.params.slug))
   app.get<Slug>('/api/episodes/:slug/render-check', (req) => renders.check(req.params.slug, Bodies.short.parse(req.query).short))
   app.post<Slug>('/api/episodes/:slug/renders', async (req) => {
-    const { basis, rev, ...render } = await renders.start(req.params.slug, Bodies.render.parse(req.body))
+    const { basis, rev, marks, ...render } = await renders.start(req.params.slug, Bodies.render.parse(req.body))
     return render
   })
   app.post<Item>('/api/episodes/:slug/renders/:id/cancel', async (req) => {

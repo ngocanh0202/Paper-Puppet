@@ -19,6 +19,7 @@ const Bodies = {
   fact: z.object({ text: z.string().optional(), citations: z.array(CitationSchema).optional(), disputed: z.boolean().optional() }),
   angle: z.object({ angleId: z.string(), replace: z.boolean().optional(), rev: Rev }),
   beats: z.object({ beats: z.array(z.object({ id: z.string().optional(), idea: z.string(), factIds: z.array(z.string()) })), rev: Rev }),
+  cast: z.object({ cast: z.array(CastMemberSchema.partial({ slug: true })).min(1).max(20) }),
   stagings: z.object({ stagings: z.array(StagingInputSchema), cast: z.array(CastMemberSchema).optional(), answeredNote: z.string().optional() }),
   sceneProposal: z.object({ scenes: z.array(SceneInputSchema), answeredNote: z.string().optional() }),
   choose: z.object({ stagingId: z.string(), discardEdits: z.boolean().optional(), rev: Rev }),
@@ -93,6 +94,7 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     const { angleId, replace, rev } = Bodies.angle.parse(req.body)
     return script.start(req.params.slug, angleId, { replace }, rev)
   })
+  app.post<Slug>('/api/episodes/:slug/cast', (req) => script.addCast(req.params.slug, Bodies.cast.parse(req.body).cast))
   app.post<Slug>('/api/episodes/:slug/beats', AUTO('beats'), (req) => {
     const { beats, rev } = Bodies.beats.parse(req.body)
     return script.setBeats(req.params.slug, beats, rev)

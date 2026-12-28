@@ -249,6 +249,17 @@ export function sceneSvg(recipe: SceneRecipe, width: number, height: number, gra
   return svg(SCENE_VIEW, width, height, (indoors ? drawRoom(q.room, sky, next) : outdoors()) + (only === 'far' || only === 'side' ? '' : things + (q.svg ? cleanArt(q.svg, { w: W, h: H }) : '')), grain)
 }
 
+/** Con vật trong nền to hơn cỡ thật quá bấy nhiêu lần thì trông như quái vật. */
+const TOO_BIG = 1.6
+export function oversized(things: Placed[], own?: Owns): { name: string; times: number }[] {
+  return things.flatMap(({ what, size }) => {
+    const [thing, real] = [THINGS[what], THING_SIZES[what]]
+    if (!thing || !real || thing.group !== 'Con vật' || ownThings(own)[what]) return []
+    const times = (thing.box[3] * size * 0.55) / (0.5 * H) / real
+    return times > TOO_BIG ? [{ name: thing.name, times: Math.round(times * 10) / 10 }] : []
+  })
+}
+
 /** Món hay đi cùng từng loại cảnh, đặt hai bên để chừa giữa cho nhân vật. */
 const SETS: Record<string, string[]> = {
   song: ['thuyen-nhe', 'lau-say', 'coc-go', 'da-tang'], 'bai-coc': ['thuyen-chien', 'thuyen-nhe', 'da-tang'], bien: ['thuyen-chien', 'thuyen-nhe', 'chim'], 'bai-cat': ['cay-dua', 'da-tang', 'thuyen-nhe'], 'dong-co': ['cay-tron', 'bui-co', 'da-tang', 'cay-tre'], 'dong-lua': ['trau', 'cay-tre', 'nha-tranh', 'dong-rom'],

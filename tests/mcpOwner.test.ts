@@ -174,6 +174,15 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   const movie = await json('start_render', { slug, draft: true, width: 160 })
   await kit.renders.idle()
   expect((await json('list_renders', { slug }))[0]).toMatchObject({ id: movie.id, state: 'done' })
+  const moment = await json('get_moment', { slug, at: 0.5, renderId: movie.id })
+  expect(moment).toMatchObject({ found: 'same', asked: { renderId: movie.id }, now: { scene: { number: 1 }, people: expect.any(Array), lines: expect.any(Array) } })
+  for (const more of [{}, { renderId: movie.id }]) {
+    const strip = (await client.callTool({ name: 'view_motion', arguments: { slug, from: 0, to: 1, count: 3, ...more } })) as { content: { type: string }[] }
+    expect(strip.content[0]).toMatchObject({ type: 'image' })
+    const still = (await client.callTool({ name: 'view_frame', arguments: { slug, at: 0.5, ...more } })) as { content: { type: string }[] }
+    expect(still.content[0]).toMatchObject({ type: 'image' })
+  }
+  expect((await json('add_cast', { slug, cast: [{ name: 'Linh hồn ông cụ', description: 'a ghost' }] })).cast).toContainEqual(expect.objectContaining({ slug: 'linh-hon-ong-cu' }))
   await json('cancel_render', { slug, id: movie.id })
   // Style và nhân vật
   await json('check_comfyui')

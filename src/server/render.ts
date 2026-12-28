@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { imageKeys } from '../shared/draw.ts'
 import { soundParts } from '../shared/mix.ts'
+import { clock, marksOf } from '../shared/moment.ts'
+import { lostPeople, stillParts, type LostPerson } from '../shared/watch.ts'
 import { RenderSchema, type Render, type RenderCheck, type RenderIssue, type RenderView } from '../shared/render.ts'
 import type { Sound } from '../shared/sound.ts'
 import { FPS, clipEnd, forShort, layoutTimes, totalSeconds, type Timeline } from '../shared/timeline.ts'
@@ -93,8 +95,20 @@ export class RenderService {
     if (shortId) for (const name of lostSounds(view.timeline, scenes, await this.sounds.all())) {
       warnings.push({ message: `Âm thanh "${name}" bắt đầu ở cảnh không có trong bản short này nên short sẽ không có nó`, go: 'timeline' })
     }
+    warnings.push(...await this.watch(cut, assets))
     for (const { sceneId, message } of view.overlaps) if (scenes.has(sceneId)) warnings.push({ message, sceneId, go: 'timeline' })
     return { blockers, warnings }
+  }
+
+  /** Những lỗi chỉ thấy khi xem phim: hình đứng yên, người tự nhiên biến mất, con vật trong nền quá to. */
+  private async watch(cut: Timeline, { names, gestures }: VideoAssets): Promise<RenderIssue[]> {
+    const lost = new Map<string, LostPerson[]>()
+    for (const l of lostPeople(cut)) lost.set(l.sceneId, [...(lost.get(l.sceneId) ?? []), l])
+    return [
+      ...stillParts(cut, gestures).map(({ sceneId, start, seconds }): RenderIssue => ({ message: `${clock(start)}: hình đứng yên ${seconds.toFixed(1).replace('.', ',')} giây, dễ tưởng video bị treo. Cho người cử động, hoặc cho camera tiến vào`, sceneId, go: 'timeline' })),
+      ...[...lost].map(([sceneId, all]): RenderIssue => ({ message: `${clock(all[0]!.start)}: ${all.map(({ who }) => names[who] ?? who).join(', ')} đang ở cảnh trước bỗng biến mất, dù vẫn chỗ đó. Nếu không cố ý thì thêm lại vào cảnh, hoặc cho đi ra`, sceneId, go: 'timeline' })),
+      ...(await this.frames.oversized(cut)).map(({ sceneId, background, name, times }): RenderIssue => ({ message: `Nền "${background}": ${name.toLowerCase()} to gấp ${String(times).replace('.', ',')} lần cỡ thật. Vẽ lại nền với size nhỏ hơn`, sceneId, go: 'library' })),
+    ]
   }
 
   async start(slug: string, { shortId, draft, width: wanted }: { shortId?: string; draft: boolean; width?: number }, speed: { chunkSeconds?: number; threads?: number } = {}): Promise<Render> {
@@ -109,7 +123,7 @@ export class RenderService {
     const id = newId()
     const render = await this.store.write<Render>(this.path(slug, id), {
       rev: 0, id, shortId, title, draft, state: 'waiting', progress: 0, width, height, seconds: totalSeconds(timeline),
-      basis: basisOf(timeline, assets), createdAt: new Date().toISOString(),
+      basis: basisOf(timeline, assets), createdAt: new Date().toISOString(), marks: marksOf(timeline, await this.said(slug)),
     }, 0)
     const absolute = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([k, f]) => [k, this.store.mediaPath(f)]))
     this.tasks.push({
@@ -125,9 +139,21 @@ export class RenderService {
   async list(slug: string): Promise<RenderView[]> {
     const saved = await this.saved(slug)
     const now = saved.length ? await this.currentBasis(slug) : () => null
-    return saved.map(({ basis, rev, ...r }) => ({
+    return saved.map(({ basis, rev, marks, ...r }) => ({
       ...r, progress: this.tasks.find((t) => t.render.id === r.id)?.render.progress ?? r.progress, outdated: basis !== now(r.shortId),
     }))
+  }
+
+  /** Một bản xuất kèm mốc cảnh. Nhận cả tên file, vì đó là thứ chủ kênh nhìn thấy. */
+  async one(slug: string, id: string): Promise<Render & { outdated: boolean }> {
+    const found = (await this.saved(slug)).find((r) => r.id === id.replace(/\.mp4$/i, ''))
+    if (!found) throw new NotFoundError(`Không có bản xuất "${id}". Xem id ở list_renders`)
+    return { ...found, outdated: found.basis !== (await this.currentBasis(slug))(found.shortId) }
+  }
+
+  private async said(slug: string): Promise<Record<string, { text: string; speaker: string }>> {
+    const script = await this.script.get(slug)
+    return Object.fromEntries((script?.beats ?? []).flatMap((b) => b.lines.map(({ id, text, speaker }) => [id, { text, speaker }])))
   }
 
   async cancel(slug: string, id: string): Promise<void> {

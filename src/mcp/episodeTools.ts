@@ -83,6 +83,9 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     const { facts } = await post(at(slug, `/facts/${encodeURIComponent(id)}`), change)
     return facts.find((f: { id: string }) => f.id === id)
   })
+  tool('add_cast', 'Thêm nhân vật vào tập mà không đổi lời: dùng khi muốn cho ai đó đứng trong cảnh dù họ không nói (linh hồn, người qua đường, con vật). Thêm xong thì create_character, rồi cho vào cảnh.', {
+    slug: Slug, cast: z.array(CastMemberSchema.partial({ slug: true })).min(1).describe('name là tên tiếng Việt; description tả ngoại hình bằng tiếng Anh; bỏ trống slug để app tự đặt'),
+  }, false, async ({ slug, cast }) => ({ cast: (await post(at(slug, '/cast'), { cast })).cast }))
   tool('propose_stagings', 'Đề xuất 1-3 cách diễn cho một ý. Không đổi lời đang dùng. Khi được chọn, câu chép y hệt câu đang dùng thì giữ nguyên id, giọng đã thu. Trả về các id cách diễn của ý.', {
     slug: Slug, beat: Beat, stagings: z.array(StagingInputSchema),
     cast: z.array(CastMemberSchema).optional().describe('Nhân vật mới trong lời thoại; description tả ngoại hình bằng tiếng Anh'), answeredNote: AnsweredNote,

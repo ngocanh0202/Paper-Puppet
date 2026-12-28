@@ -20,7 +20,8 @@ Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu,
 - Chỉ dùng giọng của chính chủ kênh hoặc giọng được phép dùng. Không nhân bản giọng người khác.
 - Giọng AI chạy trên máy này: gọi check_voice trước speak_lines. Đọc chạy nền, xem tiến độ bằng check_voice. Tắt thì báo chủ kênh cách bật, không tự cài hay tải model.
 - build_timeline dựng nháp từ cảnh và giọng, gọi lại được bất cứ lúc nào: mọi chỗ đã chỉnh vẫn giữ. Chưa có giọng thì dùng độ dài ước tính.
-- Chỉnh xong thì xem lại bằng view_frame ở đầu, giữa và cuối cảnh.
+- Chủ kênh nhắc tới một phút giây ("khúc 1:48") thì gọi get_moment trước, đừng tự dò timeline. Họ đang xem file nào thì đưa renderId của file đó; không rõ thì lấy bản xong mới nhất trong list_renders, rồi nói lại câu đang đọc ở đó để chắc là đúng đoạn.
+- Chỉnh xong thì xem lại bằng view_frame ở đầu, giữa và cuối cảnh; có người đi, cử chỉ hay camera chạy thì dùng view_motion để thấy chuyển động.
 - Đọc chỉ dẫn action, motion trong storyboard rồi chỉnh bằng edit_timeline. Trường trong locked là chủ kênh đã tự chỉnh, đừng đụng tới.
 - Camera là khối ở track camera: shot là {size, move}; size: ${list(SHOT_SIZES)}; move: ${list(CAMERA_MOVES)}. who là slug người được nhìn. Đặt trong shot của cảnh lúc propose_scenes là tốt nhất. Đổi cỡ giữa cảnh thì thêm một khối camera nữa, khối bắt đầu sau thắng. place (x, y là tâm, scale là độ phóng từ 1) và to đặt khung đầu, khung cuối bằng tay; unlock place, to để về theo cỡ cảnh.
 - place của hình tính theo toàn cảnh: người lớn cao 0.5, chân ở y 0.95. Muốn cận cảnh thì đổi camera, đừng phóng to hình. Cỡ người và đạo cụ sai thì set_size rồi build_timeline.
@@ -90,6 +91,10 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     const view = await get(at(slug, 'timeline'))
     return view.timeline ? timelineView(view, sceneId) : { message: 'Chưa dựng timeline. Gọi build_timeline.' }
   })
+  tool('get_moment', 'Ở phút giây này đang có gì: cảnh nào, câu nào của ai và đọc nhanh chậm ra sao, ai đang có mặt, nét mặt, cử chỉ, hướng nhìn, đạo cụ, tiếng, hiệu ứng, camera, kèm clipId để sửa. Dùng ngay khi chủ kênh nói "khúc 1:48...". Họ xem file đã xuất thì đưa renderId (list_renders): giờ trong file cũ được đổi sang đúng chỗ của timeline bây giờ, xem found và note.', {
+    slug: Slug, at: z.number().min(0).describe('Giây tính từ đầu video: 1:48 là 108'), shortId: ShortId, renderId: z.string().optional().describe('id hoặc tên file của bản đã xuất mà chủ kênh đang xem'),
+  }, true, ({ slug, at: second, shortId, renderId }) =>
+    get(at(slug, `moment?${new URLSearchParams({ at: String(second), ...(shortId && { short: shortId }), ...(renderId && { render: renderId }) })}`)))
   tool('get_video_assets', 'Hình đã duyệt và giọng đang dùng của tập, và danh sách hình video còn thiếu.', { slug: Slug }, true, async ({ slug }) => {
     const { missing, images, voices } = await get(at(slug, 'assets'))
     return { missing, images, voices }
@@ -101,7 +106,7 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     const { timeline, overlaps }: TimelineView = await post(at(slug, 'timeline/edit'), body)
     return { saved: true, rev: timeline.rev, overlaps }
   })
-  tool('check_render', 'Xem trước khi xuất: blockers chặn bản thật, warnings chỉ để biết. Có shortId thì kiểm tra bản short đó.', { slug: Slug, shortId: ShortId }, true, ({ slug, shortId }) =>
+  tool('check_render', 'Xem trước khi xuất: blockers chặn bản thật, warnings chỉ để biết, trong đó có những lỗi chỉ thấy khi xem: hình đứng yên lâu, người ở cảnh trước bỗng biến mất, con vật trong nền quá to. Có shortId thì kiểm tra bản short đó.', { slug: Slug, shortId: ShortId }, true, ({ slug, shortId }) =>
     get(at(slug, `render-check${shortId ? `?short=${encodeURIComponent(shortId)}` : ''}`)))
   tool('start_render', 'Xuất MP4: video dài 1920x1080, hoặc bản short dọc 1080x1920 nếu có shortId. draft: true cho phép thiếu hình và có chữ NHÁP. Chạy nền, mỗi lần một video; xem tiến độ bằng list_renders.', {
     slug: Slug, shortId: ShortId, draft: z.boolean(), width: z.number().int().min(160).max(1920).optional().describe('Bề ngang nhỏ hơn thì xuất nháp nhanh hơn'),

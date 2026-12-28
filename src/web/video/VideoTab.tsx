@@ -8,6 +8,7 @@ import { MOUTH_FPS } from '../../shared/voice.ts'
 import type { Act, Data, Go } from '../App.tsx'
 import { api } from '../api.ts'
 import { minutes } from '../script/common.tsx'
+import { clock } from '../../shared/moment.ts'
 import { useLive } from '../useLive.ts'
 import { isAudio, useDrop } from '../drop.ts'
 import { useSplit } from '../Splitter.tsx'
@@ -206,6 +207,12 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
               <optgroup label="Đạo cụ">{data.library.prop.map((x) => <option key={x.slug} value={`prop:${x.name}`}>{x.name}</option>)}</optgroup>
               <optgroup label="Nền">{data.library.background.map((x) => <option key={x.slug} value={`background:${x.name}`}>{x.name}</option>)}</optgroup>
             </select>}
+            {player && <CopyMark player={player} make={(t) => {
+              const i = Math.max(0, layoutTimes(timeline).findLastIndex((x) => x.start <= t + 1e-6))
+              const local = t - layoutTimes(timeline)[i]!.start
+              const said = timeline.scenes[i]!.clips.find((c) => c.track === 'caption' && c.text && c.start <= local && local < c.start + c.duration)?.text
+              return `Tập "${episode.title}", ${short ? `short "${short.title}"` : 'video dài'}, lúc ${clock(t)}, cảnh ${i + 1}${said ? `, câu "${said}"` : ''}`
+            }} />}
             {!editable && <small className="dim">Đang xem short, cắt từ video dài. Muốn đổi giờ hay cắt khối thì chuyển sang Video dài.</small>}
           </div>
           <TimelineBoard timeline={timeline} player={player} selected={chosen ?? null} select={select} preview={preview} save={save} overlaps={cut.view!.overlaps}
@@ -224,6 +231,16 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
       )}
     </main>
   )
+}
+
+/** Chép chỗ đang xem thành một câu, để dán vào khung chat khi nhờ AI sửa. */
+function CopyMark({ player, make }: { player: Player; make: (t: number) => string }) {
+  const [copied, setCopied] = useState(false)
+  return <button title="Chép phút giây, cảnh và câu đang đọc, để dán vào khung chat khi nhờ AI sửa" onClick={async () => {
+    await navigator.clipboard.writeText(make(player.time))
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }}>{copied ? 'Đã chép' : 'Chép mốc này'}</button>
 }
 
 /** Vị trí của cảnh đang phát. */

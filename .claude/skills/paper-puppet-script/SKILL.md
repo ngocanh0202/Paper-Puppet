@@ -69,7 +69,7 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
 2. Mỗi ý viết 2-3 cách diễn khác nhau về **tình huống**, theo khung: sự kiện → tình huống có nhân vật và mâu thuẫn → câu chốt.
 3. Tự hỏi trước khi gửi: Ai muốn gì? Ai cản? Câu chốt có bất ngờ không, và có nằm ở cuối không? Đọc to lên có gượng không? Bỏ hết câu giải thích thì còn vui không? Trả lời không được thì viết lại.
 4. `invented: true` cho mọi câu thêm vào để gây cười. `false` nghĩa là "đây là sự thật, có sự kiện chứng minh". Câu đùa không được làm người xem hiểu sai kết quả hay nguyên nhân thật.
-5. `narration` luôn do `nguoi-dan-chuyen` nói. Nhân vật khác nói bằng `dialogue`, và phải có trong `cast`. `slug` là tên viết thường không dấu, nối bằng gạch ngang; `description` tả ngoại hình bằng tiếng Anh để vẽ.
+5. `narration` luôn do `nguoi-dan-chuyen` nói. Nhân vật khác nói bằng `dialogue`, và phải có trong `cast`. `slug` là tên viết thường không dấu, nối bằng gạch ngang; `description` tả ngoại hình bằng tiếng Anh để vẽ. Muốn thêm người chỉ đứng trong cảnh, không nói câu nào, thì dùng `add_cast` (MCP), không cần gửi cách diễn mới.
 6. `pup ep stage <tập> <ý> --file <file>`. Tổng thời lượng ước tính nằm ở `script.seconds`; `script.tooShort` là true khi dưới 10 phút, lúc đó nói cho chủ kênh biết. Không có mức tối đa. Một ý có thể dài 2 phút (tối đa 40 câu); cứ 20-30 giây cần một chuyện mới xảy ra hoặc một câu chốt nhỏ.
 7. ✋ Dừng. Mời chủ kênh chọn, sửa và duyệt lời.
 8. Mọi ý đã có lời thì đọc skill `paper-puppet-director` (MCP: `read_guide` `director`), xem lại cả tập và gửi góp ý trước khi chia cảnh.

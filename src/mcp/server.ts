@@ -154,12 +154,21 @@ export function createMcpServer(baseUrl: string): McpServer {
   addOwnerTools(tool, { get, post })
 
   server.registerTool('view_frame', {
-    description: 'Xem một khung hình nháp của video, đúng như lúc xuất: vị trí, chữ, biểu cảm, hiệu ứng. Hình chưa vẽ thì có khung thế chỗ. at là giây tính từ đầu video hoặc đầu bản short.',
-    inputSchema: { slug: Id, at: z.number().min(0), shortId: z.string().optional().describe('Có thì xem bản dọc của short này'), width: z.number().int().min(160).max(1920).optional() },
+    description: 'Xem một khung hình nháp của video, đúng như lúc xuất: vị trí, chữ, biểu cảm, hiệu ứng. Hình chưa vẽ thì có khung thế chỗ. at là giây tính từ đầu video hoặc đầu bản short. Có renderId thì lấy hình trong file đã xuất.',
+    inputSchema: { slug: Id, at: z.number().min(0), shortId: z.string().optional().describe('Có thì xem bản dọc của short này'), renderId: z.string().optional().describe('id hoặc tên file của bản đã xuất (list_renders): lấy hình ngay trong file đó, đúng thứ chủ kênh đang xem'), width: z.number().int().min(160).max(1920).optional() },
     annotations: { readOnlyHint: true },
-  }, async ({ slug, at: second, shortId, width }) => {
-    const query = new URLSearchParams({ at: String(second), ...(shortId && { short: shortId }), ...(width && { width: String(width) }) })
+  }, async ({ slug, at: second, shortId, renderId, width }) => {
+    const query = new URLSearchParams({ at: String(second), ...(shortId && { short: shortId }), ...(renderId && { render: renderId }), ...(width && { width: String(width) }) })
     const image = await requestBinary(`${baseUrl}/api/episodes/${encodeURIComponent(slug)}/frame?${query}`)
+    return { content: [{ type: 'image' as const, data: image.toString('base64'), mimeType: 'image/png' }] }
+  })
+  server.registerTool('view_motion', {
+    description: 'Xem nhiều khung cách đều trong một khoảng, ghép thành một hình có ghi giờ: thấy được người đi, cử chỉ, camera, chớp mắt, và chỗ hình đứng yên. Mỗi lần tối đa 60 giây; muốn soi cử chỉ thì lấy 1-3 giây.',
+    inputSchema: { slug: Id, from: z.number().min(0), to: z.number().min(0), count: z.number().int().min(2).max(12).optional().describe('Bỏ trống là 8'), shortId: z.string().optional().describe('Có thì xem bản dọc của short này'), renderId: z.string().optional().describe('id hoặc tên file của bản đã xuất (list_renders): lấy hình ngay trong file đó, đúng thứ chủ kênh đang xem'), width: z.number().int().min(100).max(640).optional().describe('Bề ngang mỗi khung') },
+    annotations: { readOnlyHint: true },
+  }, async ({ slug, shortId, renderId, ...span }) => {
+    const query = new URLSearchParams(Object.entries({ ...span, short: shortId, render: renderId }).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])))
+    const image = await requestBinary(`${baseUrl}/api/episodes/${encodeURIComponent(slug)}/strip?${query}`)
     return { content: [{ type: 'image' as const, data: image.toString('base64'), mimeType: 'image/png' }] }
   })
   server.registerTool('view_image', {

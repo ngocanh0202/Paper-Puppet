@@ -49,12 +49,14 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 - Trường nằm trong `locked` là chủ kênh đã chỉnh, đừng đụng tới. Cả lô bị từ chối thì bỏ khối đó ra rồi gửi lại.
 
 ## 4. Xem lại
-Mỗi cảnh vừa chỉnh: `view_frame` ở đầu, giữa và cuối. Soi: người có che nhau không, chữ có đè mặt không, đạo cụ có bị che không, biểu cảm có hợp câu không. Có short thì xem lại cả ở `shortId`; bố cục dọc chỉnh bằng `tall`, không đổi `place`.
+**Chủ kênh nói một phút giây** ("khúc 1:48 nhanh quá"): `get_moment` với `at: 108` trước khi sửa. Họ xem file đã xuất thì đưa `renderId` của file đó (`list_renders`; không rõ file nào thì lấy bản xong mới nhất), vì timeline có thể đã đổi từ lúc xuất. `found` là `line` hay `same` thì đúng đoạn; `scene`, `guess`, `gone` thì đọc `note`, mở hình trong file bằng `view_frame` có `renderId` và nói lại câu đang đọc ở đó để chủ kênh xác nhận. Trong kết quả có `clipId` để đưa vào `edit_timeline`, và `wordsPerSecond`: giọng thường khoảng 4-5, trên 5,5 là nghe vội.
+
+Mỗi cảnh vừa chỉnh: `view_frame` ở đầu, giữa và cuối. Có người đi, cử chỉ hay camera chạy thì `view_motion` cả đoạn: một khung không cho thấy hình đang đứng yên hay đang động. Soi: người có che nhau không, chữ có đè mặt không, đạo cụ có bị che không, biểu cảm có hợp câu không. Có short thì xem lại cả ở `shortId`; bố cục dọc chỉnh bằng `tall`, không đổi `place`.
 
 Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc và tiếng khác: `list_sounds`, `add_sound` kèm mô tả. Nhịp cắt, cỡ cảnh, khoảng lặng: skill `paper-puppet-director`. Chỉ dùng file được phép dùng cho video kiếm tiền, ghi đúng nguồn và giấy phép. Nhạc nền để `volume` khoảng 0.2, thêm `fade-in` và `fade-out`.
 
 ## 5. Xuất
-1. `check_render`. `blockers` là hình chưa duyệt, chặn bản thật; bản nháp vẫn xuất được, có khung thế chỗ và chữ NHÁP.
+1. `check_render`. `blockers` là hình chưa duyệt, chặn bản thật; bản nháp vẫn xuất được, có khung thế chỗ và chữ NHÁP. `warnings` có ghi phút giây những chỗ hình đứng yên lâu, người ở cảnh trước bỗng biến mất, con vật trong nền quá to: xem từng chỗ bằng `view_motion`, sửa chỗ nào không cố ý.
 2. `start_render` với `draft: true` cho video dài và từng short, xem `list_renders`. Video 12 phút mất khoảng 10-15 phút, chủ kênh vẫn dùng trang bình thường.
 3. ✋ Dừng. Mời chủ kênh xem bản nháp, nói rõ còn thiếu gì trong `warnings`.
 4. Chủ kênh đồng ý rồi mới xuất `draft: false`. `outdated: true` nghĩa là có gì đó đã đổi sau khi xuất: xuất lại trước khi họ đăng.

@@ -197,6 +197,8 @@ Làm được cả khi chưa vẽ hình: chỗ thiếu có khung thế chỗ.
    - Muốn chỉnh kỹ hơn thì kéo, đổi độ to hay xóa khối tiếng trong *Dựng video*. Dựng lại không đụng tới chỗ bạn đã chỉnh.
 6. **Xuất video:** *Xuất nháp* lúc nào cũng được. *Xuất thật* cần đủ hình đã duyệt. Xong thì bấm *Mở thư mục* để lấy file.
 
+Muốn sửa một chỗ: dừng ở đó, bấm *Chép mốc này* rồi dán vào khung chat kèm điều muốn đổi. Đang xem file đã xuất thì chỉ cần nói phút giây và tên file, agent tự tìm ra đúng cảnh dù timeline đã đổi. Trước khi xuất, mục *điều nên xem lại* chỉ ra chỗ hình đứng yên lâu, người bỗng biến mất và con vật trong nền quá to.
+
 Nhờ agent thì nhắn: *dựng video tập Bạch Đằng*, *cảnh 3 cho rung lúc hô xung phong*, *xuất nháp cả tập và các short*.
 
 ## Phím tắt
