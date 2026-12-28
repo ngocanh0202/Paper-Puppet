@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { duplicateClip, latestView, moveClip, placeClip, previewEdit, removeClip, saveEdit, snap, splitClip, trimClip } from '../src/web/video/edits.ts'
+import { duplicateClip, fighters, latestView, moveClip, placeClip, previewEdit, removeClip, saveEdit, snap, splitClip, trimClip } from '../src/web/video/edits.ts'
 import { effectAt } from '../src/shared/draw.ts'
 import { soundKey } from '../src/shared/mix.ts'
 import { ClipPatchSchema, FRAME, clipEnd, type Clip, type ClipPatch, type Timeline, type Track } from '../src/shared/timeline.ts'
@@ -145,4 +145,21 @@ test('cắt đôi lúc đang nghiêng người: hai nửa nối liền, không b
     for (const at of [0.01, 0.9, 1.1, 2]) expect(effectAt(second!.set!.effects!, at, 3.2).rotate).toBeCloseTo(effectAt(lean, 1.8 + at, 5).rotate)
     expect(ClipPatchSchema.safeParse(second).success).toBe(true)
   }
+})
+
+describe('người ở trên đồ vật và đánh nhau', () => {
+  const place = (x: number) => ({ x, y: 0.95, scale: 0.5, rotate: 0, flip: false })
+  const stage = (): Timeline => ({ ...cut(), scenes: [scene('s1', [
+    clip('ngua', 'prop', 0, 5, { ref: 'ngựa sắt', place: place(0.3) }), clip('g', 'actor', 0, 5, { ref: 'giong', place: place(0.3), on: { prop: 'ngựa sắt' } }), clip('t', 'actor', 0, 5, { ref: 'giac', place: place(0.7) }),
+  ])] })
+  test('kéo người cưỡi thì đồ vật đi theo', () => {
+    const [patch, ...rest] = placeClip(stage(), 'g', { x: 0.45 }, false, place(0.3))
+    expect(rest).toEqual([])
+    expect(patch).toMatchObject({ id: 'ngua' })
+    expect((patch as { set: Partial<Clip> }).set.place!.x).toBeCloseTo(0.45)
+  })
+  test('thêm đòn đánh thì chọn sẵn hai người khác nhau', () => {
+    const { who, foe } = fighters(stage().scenes[0]!)
+    expect(new Set([who, foe])).toEqual(new Set(['giong', 'giac']))
+  })
 })

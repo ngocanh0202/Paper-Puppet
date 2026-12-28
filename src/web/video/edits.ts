@@ -1,8 +1,9 @@
+import { mountOf } from '../../shared/layout.ts'
 import { BEHIND, DEFAULT_TURN } from '../../shared/paper/turn.ts'
 import type { Gesture } from '../../shared/paper/gesture.ts'
 import { isTurned } from '../../shared/draw.ts'
 import { ADULT } from '../../shared/camera.ts'
-import { FX, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
+import { isStrike, FX, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
 import type { Sound } from '../../shared/sound.ts'
 import { BED_SECONDS, FRAME, FRONT, arrange, clipEnd, fillsScene, isFree, isLoop, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
 
@@ -94,8 +95,8 @@ export function splitClip(t: Timeline, id: string, at: number, own?: Record<stri
   const fields = fieldsOf(clip)
   // Ghi rõ đi hết bao lâu, để cả hai nửa cùng nhịp với lúc chưa cắt.
   const path = clip.path && { ...clip.path, duration: clip.path.duration || Math.max(FRAME, clip.duration - clip.path.start) }
-  const faces = clip.faces && { faces: clip.faces.filter((f) => f.start < cut) }
-  const later = { ...(clip.from && { from: { ...clip.from, start: clip.from.start - cut } }), ...(clip.faces && { faces: clip.faces.map((f) => ({ ...f, start: f.start - cut })) }) }
+  const faces = { ...(clip.faces && { faces: clip.faces.filter((f) => f.start < cut) }), ...(clip.poses && { poses: clip.poses.filter((p) => p.start < cut) }) }
+  const later = { ...(clip.from && { from: { ...clip.from, start: clip.from.start - cut } }), ...(clip.faces && { faces: clip.faces.map((f) => ({ ...f, start: f.start - cut })) }), ...(clip.poses && { poses: clip.poses.map((p) => ({ ...p, start: p.start - cut })) }) }
   const half = (from: number, to: number) => effectsIn(clip.effects, from, to, clip.duration)
   // Đã quay phắt ở nửa đầu thì nửa sau bắt đầu từ phía mới.
   if (clip.effects.filter((e) => e.name === 'spin' && e.start < cut).length % 2) {
@@ -134,7 +135,13 @@ export const unlockClip = (t: Timeline, id: string, field: string): ClipPatch[] 
 
 /** Đổi vị trí. Đang xem khung dọc thì chỉ ghi vào `tall`, khung ngang giữ nguyên. */
 export function placeClip(t: Timeline, id: string, change: Partial<Place>, tall: boolean, base: Place = NEW_PLACE): ClipPatch[] {
-  const { clip } = need(t, id)
+  const { clip, scene } = need(t, id)
+  // Kéo người đang cưỡi thì cả đồ vật đi theo.
+  const mount = tall ? undefined : mountOf(clip, scene)
+  if (mount && (change.x !== undefined || change.y !== undefined)) {
+    const under = mount.place ?? NEW_PLACE
+    return placeClip(t, mount.id, { ...(change.x !== undefined && { x: under.x + change.x - base.x }), ...(change.y !== undefined && { y: under.y + change.y - base.y }) }, false)
+  }
   return setClip(t, id, tall ? { tall: { ...clip.tall, ...change } } : { place: { ...(clip.place ?? base), ...change } })
 }
 
@@ -169,11 +176,21 @@ export function addClip(t: Timeline, track: Track, at: number, set: Partial<Clip
 export const fxFields = (name: FxName, rest: number): Partial<ClipFields> =>
   (lastsScene(name) ? { ref: name, duration: Math.max(FRAME, rest), fill: true } : { ref: name, duration: Math.max(FRAME, Math.min(FX[name].seconds, rest)) })
 
+/** Ai đánh ai khi vừa thêm đòn: giữ người đã chọn, không thì hai người đứng trong cảnh. */
+export function fighters({ clips }: Pick<TimelineScene, 'clips'>, { who, foe }: Pick<ClipFields, 'who' | 'foe'> = {}): Pick<ClipFields, 'who' | 'foe'> {
+  const people = [...new Set(clips.filter((c) => c.track === 'actor').map((c) => c.ref!))]
+  if (people.length < 2) throw new Error('Đòn đánh cần hai người trong cảnh')
+  const by = who && people.includes(who) ? who : people[0]!
+  return { who: by, foe: foe && foe !== by && people.includes(foe) ? foe : people.find((p) => p !== by)! }
+}
+
 /** Hiệu ứng mới ở giây `at` của cả video, kèm tiếng hợp với nó nếu kho đang có. */
 export function addFx(t: Timeline, name: FxName, at: number, sounds: Sound[]): ClipPatch[] {
   const [patch] = addClip(t, 'fx', at, {})
   const { start, duration } = patch!.set as ClipFields
   const from = isTransition(name) ? 0 : start
+  // Đòn đánh tự có tiếng vung và tiếng va.
+  if (isStrike(name)) return [{ ...patch!, set: { ...patch!.set, ...fxFields(name, start + duration), start, ...fighters(t.scenes.find((s) => s.id === patch!.sceneId)!) } }]
   const sound = sounds.find((s) => s.id === FX[name].sound)
   const bed = lastsScene(name)
   // Tiếng nền dài đi với hiệu ứng ngắn thì tắt dần ngay sau nó.

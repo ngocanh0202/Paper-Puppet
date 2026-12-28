@@ -3,7 +3,7 @@ import { GOLD, INK, L, RIM, e, limb, line, n, p, r, shade, type Part } from './p
 
 const C = 420
 /** Số đo thân: nửa vai, nửa eo, nửa gấu; `top` là vai, `belt` là thắt lưng; chân luôn đứng ở y=1150. */
-export interface Build extends Part { sh: number; w: number; hem: number; top: number; belt: number; head: number; belly?: number; lean?: number; arm?: number; /** Đang quay sang phải: hai mũi chân cùng hướng. */ turned?: boolean }
+export interface Build extends Part { sh: number; w: number; hem: number; top: number; belt: number; head: number; belly?: number; lean?: number; arm?: number; /** Đang quay sang phải: hai mũi chân cùng hướng. */ turned?: boolean; /** Chỉ vẽ một chiếc giày, ở giữa hình, mũi sang phải. */ single?: true }
 export const BUILDS: Record<string, Build> = {
   thuong: { name: 'Bình thường', words: '', sh: 142, w: 146, hem: 190, top: 590, belt: 800, head: 1 },
   gay: { name: 'Gầy nhom', words: 'gầy|gầy gò|gầy nhom|scrawny|skinny|=thin|slim|ốm', sh: 104, w: 92, hem: 128, top: 580, belt: 800, head: 0.96, arm: 0.86 },
@@ -23,18 +23,18 @@ export const torso = (m: Build, grow = 0) => {
   const b = m.belly ?? 0
   return `M${C - s} ${m.top + 6} Q${C} ${m.top - 36} ${C + s} ${m.top + 6} Q${C + s + (w > s ? 8 : -4)} ${(m.top + m.belt) / 2} ${C + w} ${m.belt - b} Q${C + w * 0.8} ${m.belt + 30} ${C} ${m.belt + 34} Q${C - w * 0.8} ${m.belt + 30} ${C - w} ${m.belt - b} Q${C - s - (w > s ? 8 : -4)} ${(m.top + m.belt) / 2} ${C - s} ${m.top + 6} Z`
 }
-const skirt = (m: Build, end: number, flare = 1) => `M${C - m.w + 8} ${m.belt - 40} Q${C - m.hem * flare} ${(m.belt + end) / 2} ${C - m.hem * flare} ${end} Q${C} ${end + 44} ${C + m.hem * flare} ${end} Q${C + m.hem * flare} ${(m.belt + end) / 2} ${C + m.w - 8} ${m.belt - 40} Z`
-const hemBand = (m: Build, end: number, flare = 1, h = 46) => { const x = m.hem * flare; return `M${C - x} ${end - h} Q${C} ${end - h + 44} ${C + x} ${end - h} L${C + x} ${end} Q${C} ${end + 44} ${C - x} ${end} Z` }
+export const skirt = (m: Build, end: number, flare = 1) => `M${C - m.w + 8} ${m.belt - 40} Q${C - m.hem * flare} ${(m.belt + end) / 2} ${C - m.hem * flare} ${end} Q${C} ${end + 44} ${C + m.hem * flare} ${end} Q${C + m.hem * flare} ${(m.belt + end) / 2} ${C + m.w - 8} ${m.belt - 40} Z`
+export const HEM = (m: Build, end: number, flare = 1, h = 46) => { const x = m.hem * flare; return `M${C - x} ${end - h} Q${C} ${end - h + 44} ${C + x} ${end - h} L${C + x} ${end} Q${C} ${end + 44} ${C - x} ${end} Z` }
 const belt = (m: Build, c: string, h = 52) => { const y = m.belt - (m.belly ?? 0); return p(`M${C - m.w - 5} ${y - h / 2} Q${C} ${y + 34} ${C + m.w + 5} ${y - h / 2} L${C + m.w + 5} ${y + h / 2} Q${C} ${y + h / 2 + 36} ${C - m.w - 5} ${y + h / 2} Z`, c) }
 const buckle = (m: Build) => m.belt - (m.belly ?? 0) + 18
 /** Vị trí hai chân. */
-const feet = (m: Build): [number, number] => { const d = Math.max(36, Math.min(74, m.w * 0.42)); return [C - d, C + d] }
-const both = (m: Build, f: (x: number, side: -1 | 1) => string) => { const [a, b] = feet(m); return f(a, m.turned ? 1 : -1) + f(b, 1) }
+export const feet = (m: Build): [number, number] => { const d = Math.max(36, Math.min(74, m.w * 0.42)); return [C - d, C + d] }
+const both = (m: Build, f: (x: number, side: -1 | 1) => string) => { if (m.single) return f(C, 1); const [a, b] = feet(m); return f(a, m.turned ? 1 : -1) + f(b, 1) }
 
 /** Phần mặc dưới. `legs`: có lộ chân trần hay không. */
 export const LOWERS: Record<string, Part & { draw: (m: Build, c: string, d: string, skin: string) => string }> = {
-  'vay-dai': { name: 'Tà dài chấm gót', words: 'long robe|robe|ao dai|gown', draw: (m, c, d) => L(p(skirt(m, 1070), c)) + L(p(hemBand(m, 1070), d, 6)) },
-  'vay-xoe': { name: 'Váy xòe', words: 'vay xoe|dress|skirt|wide skirt|ball gown', draw: (m, c, d) => L(p(skirt(m, 1090, 1.3), c)) + L(line(`M${C - m.w * 0.5} ${m.belt} L${C - m.hem * 0.72} 1080 M${C} ${m.belt + 20} V1100 M${C + m.w * 0.5} ${m.belt} L${C + m.hem * 0.72} 1080`, shade(c, -0.2), 7)) + L(p(hemBand(m, 1090, 1.3, 30), d, 6)) },
+  'vay-dai': { name: 'Tà dài chấm gót', words: 'long robe|robe|ao dai|gown', draw: (m, c, d) => L(p(skirt(m, 1070), c)) + L(p(HEM(m, 1070), d, 6)) },
+  'vay-xoe': { name: 'Váy xòe', words: 'vay xoe|dress|skirt|wide skirt|ball gown', draw: (m, c, d) => L(p(skirt(m, 1090, 1.3), c)) + L(line(`M${C - m.w * 0.5} ${m.belt} L${C - m.hem * 0.72} 1080 M${C} ${m.belt + 20} V1100 M${C + m.w * 0.5} ${m.belt} L${C + m.hem * 0.72} 1080`, shade(c, -0.2), 7)) + L(p(HEM(m, 1090, 1.3, 30), d, 6)) },
   'ta-ngan': { name: 'Vạt ngắn, quần bó', words: 'tunic|short tunic|ta ngan|soldier|lính|peasant', draw: (m, c, d) => L(both(m, (x) => r(x - 28, m.belt, 56, 1095 - m.belt, d))) + L(both(m, (x) => line(`M${x - 24} 1010 h48 M${x - 24} 1048 h48`, shade(d, -0.3), 7))) + L(p(skirt(m, Math.min(950, m.belt + 140), 0.94), c)) },
   'vat-rach': { name: 'Vạt rách tả tơi', words: 'ragged|rách|tattered|beggar|ăn mày|torn', draw: (m, c, d, s) => { const y = Math.min(960, m.belt + 150); const h = m.hem; return L(both(m, (x) => r(x - 25, m.belt, 50, 1100 - m.belt, s))) + L(p(`M${C - m.w + 6} ${m.belt - 40} L${C - h} ${y} L${C - h * 0.66} ${y - 28} L${C - h * 0.42} ${y + 18} L${C - h * 0.14} ${y - 22} L${C + h * 0.12} ${y + 24} L${C + h * 0.38} ${y - 20} L${C + h * 0.7} ${y + 14} L${C + h} ${y - 14} L${C + m.w - 6} ${m.belt - 40} Z`, c)) + L(r(C + h * 0.26, y - 92, 48, 44, d, 5), line(`M${C + h * 0.26 - 6} ${y - 84} h12 M${C + h * 0.26 + 42} ${y - 62} h12`, INK, 5)) } },
   'quan-dai': { name: 'Quần dài ống đứng', words: 'trousers|pants|quần dài|worker|modern', draw: (m, c, d) => L(p(`M${C - m.w} ${m.belt - 30} L${C - m.w * 0.96} 1090 H${C - 14} L${C} ${m.belt + 110} L${C + 14} 1090 H${C + m.w * 0.96} L${C + m.w} ${m.belt - 30} Z`, d)) + L(line(`M${C - m.w * 0.5} ${m.belt + 90} V1060 M${C + m.w * 0.5} ${m.belt + 90} V1060`, shade(d, -0.2), 6)) },
@@ -165,7 +165,7 @@ export function armRig(m: Build, side: -1 | 1, pose: Pose, holds: boolean, dx = 
   }
 }
 /** Một khúc tay thẳng: khớp ở gốc tọa độ, đầu kia ở (0, len). Hai đầu tròn để gập kiểu nào cũng kín. */
-const bone = (len: number, a: number, b: number, fill: string) => p(`M${n(-a)} 0 A${n(a)} ${n(a)} 0 0 1 ${n(a)} 0 L${n(b)} ${n(len)} A${n(b)} ${n(b)} 0 0 1 ${n(-b)} ${n(len)} Z`, fill)
+export const bone = (len: number, a: number, b: number, fill: string) => p(`M${n(-a)} 0 A${n(a)} ${n(a)} 0 0 1 ${n(a)} 0 L${n(b)} ${n(len)} A${n(b)} ${n(b)} 0 0 1 ${n(-b)} ${n(len)} Z`, fill)
 export type ArmPiece = 'upper' | 'fore' | Hand
 /** Các mảnh tay rời. Bàn tay hướng xuống, gốc là cổ tay. Bóng để lúc ráp mới vẽ, vì mảnh giấy còn xoay. */
 export function armPieces(m: Build, sleeve: Outfit['sleeve'], cloth: string, skin: string): Record<ArmPiece, string> {

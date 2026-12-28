@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ArtError } from './art.ts'
+import type { LegRig } from './legs.ts'
 
 export const HANDS = { nam: 'Nắm', xoe: 'Xòe', chi: 'Chỉ' } as const
 export type Hand = keyof typeof HANDS
@@ -64,6 +65,9 @@ export const GESTURES: Record<string, NamedGesture> = {
   vay: { name: 'Vẫy chào', when: 'chào, tạm biệt', gesture: { frames: [one(0), one(0.35, pose(115, 20, 'xoe')), one(0.6, pose(115, 80, 'xoe')), one(0.85, pose(115, 20, 'xoe')), one(1.1, pose(115, 80, 'xoe')), one(1.35, pose(115, 20, 'xoe')), one(1.8)] } },
   'chi-tay': { name: 'Chỉ tay ra lệnh', when: 'ra lệnh, buộc tội, chỉ đường', gesture: { frames: [one(0), one(0.3, pose(70, 105, 'chi')), one(0.48, pose(88, 4, 'chi')), one(1.5, pose(88, 0, 'chi')), one(1.9)] } },
   chem: { name: 'Chém', when: 'đánh nhau, dọa dẫm; tay đang cầm vũ khí', gesture: { item: true, frames: [one(0), one(0.45, pose(150, 45, 'nam', -10)), one(0.65, pose(155, 52, 'nam', -20)), one(0.8, pose(62, -14, 'nam', 40)), one(1.15, pose(56, -14, 'nam', 46)), one(1.6)] } },
+  dam: { name: 'Đấm', when: 'đấm thẳng một cú', gesture: { frames: [{ at: 0 }, { at: 0.4, left: to(60, 60), right: pose(-50, 120) }, { at: 0.65, left: to(60, 60), right: pose(-58, 128) }, { at: 0.8, left: to(60, 90), right: pose(92, 0) }, { at: 1.1, left: to(60, 90), right: pose(88, 4) }, { at: 1.5 }] } },
+  'do-don': { name: 'Giơ lên đỡ', when: 'đỡ đòn, che đầu', gesture: { item: true, frames: [{ at: 0 }, { at: 0.55, left: pose(110, 60), right: pose(120, 62, 'nam', 60) }, { at: 0.8, left: pose(104, 72), right: pose(112, 74, 'nam', 60) }, { at: 1.2, left: pose(110, 60), right: pose(120, 62, 'nam', 60) }, { at: 1.6 }] } },
+  'trung-don': { name: 'Trúng đòn', when: 'bị đánh trúng, tay văng lên', gesture: { frames: [{ at: 0.0 }, { at: 0.78 }, both(1.06, pose(138, 22, 'xoe')), both(1.35, pose(118, 30, 'xoe')), { at: 2 }] } },
   'ho-xung-phong': { name: 'Hô xung phong', when: 'xông trận, hô khẩu hiệu, thắng trận', gesture: { item: true, frames: [one(0), one(0.3, pose(165, 8)), one(0.5, pose(140, 36)), one(0.7, pose(168, 4)), one(0.9, pose(140, 36)), one(1.1, pose(168, 4)), one(1.6)] } },
   'xua-tay': { name: 'Xua tay', when: 'từ chối, chối tội, bảo thôi', gesture: { frames: [one(0), one(0.3, pose(55, 75, 'xoe')), one(0.5, pose(62, 25, 'xoe')), one(0.7, pose(55, 75, 'xoe')), one(0.9, pose(62, 25, 'xoe')), one(1.1, pose(55, 75, 'xoe')), one(1.5)] } },
   'nhun-vai': { name: 'Nhún vai', when: 'chịu thua, không biết, mỉa mai', gesture: { frames: [{ at: 0 }, both(0.3, pose(24, 86, 'xoe')), both(1.2, pose(27, 80, 'xoe')), { at: 1.6 }] } },
@@ -111,7 +115,7 @@ export interface ArmRest { shoulder: number; elbow: number; hand: Hand; item: nu
 /** Vai ở (x, y); hai khúc tay dài `upper` và `fore`. */
 export interface ArmRig { x: number; y: number; upper: number; fore: number; rest: ArmRest }
 /** `arms` là tay bên trái hình rồi tay bên phải hình. (cx, chin) là cằm. */
-export interface RigBody { cx: number; chin: number; head: number; turned: boolean; /** Quay lưng: hai tay ở phía xa, luôn khuất sau thân. */ behind?: boolean; arms: [ArmRig, ArmRig] }
+export interface RigBody { cx: number; chin: number; head: number; turned: boolean; /** Quay lưng: hai tay ở phía xa, luôn khuất sau thân. */ behind?: boolean; arms: [ArmRig, ArmRig]; /** Có khi bộ rối tách được chân. */ legs?: LegRig }
 export type Depth = 'behind' | 'body' | 'top'
 export interface ArmPose { shoulder: number; elbow: number; wrist: number; item: number; hand: Hand; depth: Depth; holds: boolean }
 export interface GestureUse { id: string; start: number; duration: number }

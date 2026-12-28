@@ -1,9 +1,12 @@
-import { drawBehind, drawCover, drawMark, drawTurn, joltAt } from './drawFx.ts'
+import { drawBehind, drawCover, drawStrike, drawMark, drawTurn, joltAt } from './drawFx.ts'
 import { drawPast, drawSign, yearPages } from './drawPast.ts'
 import { NARRATOR } from './episode.ts'
-import { FX, SIGN_TEXT, isFx, isPast, isPlaced, isTransition, type FxName } from './fx.ts'
-import { WHOLE, backdropWidth, cameraAt, pathAt, toScreen, toWorld, type View } from './camera.ts'
-import { PLACEHOLDER, SAFE, aspect, facingAt, imageKey, isFlipped, isShown, isTall, layerOf, puppetKey, sheetKeys, standOf, type Images, type Sizes } from './layout.ts'
+import { FX, SIGN_TEXT, isFx, isPast, isPlaced, isStrike, isTransition, type FxName } from './fx.ts'
+import { blowAt, boutOf, hitSpot, moveOf } from './fight.ts'
+import { BEHIND } from './paper/turn.ts'
+import { stanceAt } from './paper/stance.ts'
+import { WHOLE, backdropWidth, cameraAt, pathAt, shoulderOf, strideAt, toScreen, toWorld, type View } from './camera.ts'
+import { PLACEHOLDER, SAFE, aspect, facingAt, imageKey, isFlipped, isShown, isTall, layerOf, lieAt, mountFlip, mountOf, puppetKey, riderOf, seatFor, sheetKeys, standOf, type Images, type Sizes } from './layout.ts'
 import type { Context2D, Layers, Sprite } from './sprite.ts'
 import type { Gesture } from './paper/gesture.ts'
 import { armsAt, drawPuppet as drawRig, type Puppet } from './puppet.ts'
@@ -315,7 +318,8 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
         ctx.save()
         ctx.translate(drift * width, 0)
         const middle = view.x - place.x - drift
-        const seen = [middle - 0.5 / view.zoom, middle + 0.5 / view.zoom].map((x) => ((place.flip ? -x : x) * width) / k).sort((a, b) => a - b)
+        const half = (view.tilt ? 0.56 : 0.5) / view.zoom
+        const seen = [middle - half, middle + half].map((x) => ((place.flip ? -x : x) * width) / k).sort((a, b) => a - b)
         ctx.scale(place.flip ? -k : k, k)
         drawSheet(ctx, sheet, seen as [number, number], beside)
         ctx.restore()
@@ -339,12 +343,17 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
 }
 
 const PUPPET_PAGE = 40
-function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number): void {
+/** `from`: chỉ vẽ phần từ mức này (theo chiều cao, tính từ chân) trở xuống, là phần đồ vật che trước người ngồi trong nó. */
+function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number, from?: number): void {
   const { width, height, images, draft, names } = input
   const { scale, alpha, spin: flick, ...push } = effectAt(whole.effects, t, whole.duration)
   const { spin: turning, ...facing } = facingAt(whole, t)
-  const [clip, spin] = [whole.faces ? { ...whole, ...facing } : whole, flick * turning]
-  const walk = moved(clip, sceneT, input)
+  const [clip, spin] = [whole.track === 'actor' ? { ...whole, ...facing } : whole, flick * turning]
+  // Đồ vật có người ngồi thì đi theo người đó.
+  const rider = riderOf(whole, scene, sceneT)
+  const steps = moved(rider ?? clip, sceneT, input)
+  const blow = blowAt(rider ?? whole, scene, input, sceneT)
+  const walk = blow ? { dx: steps.dx + blow.dx, dy: steps.dy + blow.dy, rotate: steps.rotate + blow.rotate } : steps
   const [dx, dy, rotate] = [push.dx + walk.dx, push.dy + walk.dy, push.rotate + walk.rotate]
   if (alpha <= 0) return
   const open = clip.track === 'actor' && isSpeaking(clip, scene, input.mouths, sceneT)
@@ -352,8 +361,29 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
   if (!sprite && !draft) throw missing(clip, names)
   const place = placeOf(whole, scene, input)
   const h = place.scale * scale * height
+  const mount = mountOf(whole, scene)
+  const under = mount && placeOf(mount, scene, input)
   const stand = (on: Context2D) => {
     on.save()
+    if (mount && under) {
+      // Ngồi trên đồ vật thì nhún, nghiêng cùng nó, quanh chân của nó.
+      const jolt = effectAt(mount.effects, sceneT - mount.start, mount.duration)
+      const seat = seatFor(whole)
+      const tallness = under.scale * height
+      on.translate((under.x + jolt.dx + walk.dx) * width, (under.y + jolt.dy + walk.dy) * height)
+      on.rotate(((under.rotate + jolt.rotate + walk.rotate) * Math.PI) / 180)
+      if (seat.rim !== undefined) {
+        // Ngồi trong nôi thì chân không thò ra dưới đáy nôi.
+        const far = 4 * Math.max(width, height)
+        const floor = -seat.rim * 0.5 * tallness
+        on.beginPath()
+        for (const [x, y] of [[-far, -far], [far, -far], [far, floor], [-far, floor]] as const) on.lineTo(x, y)
+        on.clip()
+      }
+      on.translate((mountFlip(mount, under, whole, sceneT) ? -1 : 1) * seat.x * tallness * aspect(mount, images) + push.dx * width, -seat.y * tallness + push.dy * height)
+      on.rotate(((place.rotate + push.rotate) * Math.PI) / 180)
+      return
+    }
     on.translate((place.x + dx) * width, (place.y + dy) * height)
     on.rotate(((place.rotate + rotate) * Math.PI) / 180)
   }
@@ -371,12 +401,15 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
       on.save()
       on.setTransform(ctx.getTransform())
     }
+    const { legs, turned } = puppet.body
+    const stance = legs && (blow?.poses && !mount ? stanceAt(legs, blow.poses, blow.t, turned, false, blow.stride) : stanceAt(legs, clip.poses, t, turned, Boolean(mount), mount ? undefined : strideAt(clip, t)))
     stand(on)
+    if (mount && stance && under) on.translate(0, -(lieAt(seatFor(whole)) - seatFor(whole).y) * Math.min(1, Math.abs(stance.tilt) / 90) * under.scale * height)
     on.scale((isFlipped(clip, place) ? -k : k) * spin, k)
     // Đặt trùng khít với hình liền, nên cỡ và chỗ đứng không đổi.
     on.translate(pad - (box.x + box.w / 2) - puppet.view.x * puppet.scale, pad - (box.y + box.h) - puppet.view.y * puppet.scale)
     on.scale(puppet.scale, puppet.scale)
-    drawRig(on, sheet, puppet, armsAt(puppet, clip.gestures!, input.gestures, t, clip.duration), open)
+    drawRig(on, sheet, puppet, blow?.gesture ? armsAt(puppet, [blow.gesture], input.gestures, blow.t, 60) : armsAt(puppet, clip.gestures ?? [], input.gestures, t, clip.duration), open, stance)
     on.restore()
     if (page) {
       on.restore()
@@ -389,16 +422,45 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
     return
   }
   stand(ctx)
+  // Hình liền một khối thì cả người đổ xuống.
+  if (blow?.fallen && !rider) ctx.rotate((blow.dir * 82 * blow.fallen * Math.PI) / 180)
   ctx.globalAlpha = alpha
   if (sprite) {
     const { box } = sprite
     const k = h / box.h
-    ctx.scale((isFlipped(clip, place) ? -k : k) * spin, k)
+    ctx.scale(((rider ? mountFlip(whole, place, rider, sceneT) : isFlipped(clip, place)) ? -k : k) * spin, k)
+    if (from !== undefined) {
+      ctx.beginPath()
+      for (const [x, y] of [[-1, -from], [1, -from], [1, 1], [-1, 1]] as const) ctx.lineTo(x * sprite.width, y * box.h)
+      ctx.clip()
+    }
     ctx.drawImage(sprite.source, -(box.x + box.w / 2), -(box.y + box.h))
   } else {
     ctx.scale(Math.abs(spin), 1)
     placeholder(ctx, clip, names[clip.ref ?? ''] ?? clip.ref ?? '', h * PLACEHOLDER[clip.track as 'actor'], h, open)
   }
+  ctx.restore()
+}
+
+/** Cái vai ở mép khung: dính vào khung chứ không theo camera, to và bị cắt ở dưới. */
+function drawShoulder(ctx: Context2D, { clip, side }: { clip: Clip; side: -1 | 1 }, scene: TimelineScene, input: FrameInput, local: number): void {
+  const { width, height, images } = input
+  const back: Clip = { ...clip, turn: BEHIND, face: side < 0 ? 'phai' : 'trai' }
+  const sprite = images.get(imageKey(back)!) ?? images.get(imageKey({ ...back, turn: undefined })!)
+  if (!sprite) return
+  const tall = isTall(input)
+  const ratio = Math.min(1.2, Math.max(0.75, standOf(clip, scene, input).scale / (tall ? 0.62 : 0.5)))
+  const h = height * (tall ? 0.72 : 1.3) * ratio
+  const { box } = sprite
+  const k = h / box.h
+  const { dy, rotate } = effectAt(clip.effects.filter((e) => e.name === 'bob' || e.name === 'shake'), local - clip.start, clip.duration)
+  // Đầu ngang ngực người kia; người thấp thì đầu thấp hơn.
+  const top = tall ? 0.44 : 0.26 + (1.2 - ratio) * 0.25
+  ctx.save()
+  ctx.translate(width * (0.5 + side * (tall ? 0.36 : 0.37)), (top + dy) * height + h)
+  ctx.rotate(((rotate - side * 3) * Math.PI) / 180)
+  ctx.scale(side > 0 ? -k : k, k)
+  ctx.drawImage(sprite.source, -(box.x + box.w / 2), -(box.y + box.h))
   ctx.restore()
 }
 
@@ -408,6 +470,13 @@ function drawFx(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameIn
   const name = clip.ref as FxName
   if (FX[name].group === 'past') return
   const t = local - clip.start
+  if (isStrike(name)) {
+    const bout = pass === 'mark' ? boutOf(clip, scene) : undefined
+    if (!bout) return
+    const { x, y, from, size, landings } = hitSpot(bout, scene, input)
+    drawStrike(ctx, name, t, { x: x * width, y: y * height, from: from * width, size: size * height, dir: bout.dir, hit: bout.move.hit, landings: landings.map((l) => ({ x: l.x * width, y: l.y * height, at: l.at })) })
+    return
+  }
   if (!isPlaced(name)) {
     if (pass === 'cover') drawCover(ctx, name, FX[name].seconds ? t : local, width, height)
     return
@@ -420,7 +489,8 @@ function drawFx(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameIn
   const follow = { dx: 0, dy: 0 }
   if (target && !(isTall(input) ? clip.tall : clip.place) && (name !== 'khoi' || clip.who)) {
     const [push, walk, from] = [effectAt(target.effects, local - target.start, target.duration), moved(target, local, input), moved(target, clip.start, input)]
-    Object.assign(follow, { dx: push.dx + walk.dx - from.dx, dy: push.dy + walk.dy })
+    const blow = blowAt(target, scene, input, local)
+    Object.assign(follow, { dx: push.dx + walk.dx - from.dx + (blow?.dx ?? 0), dy: push.dy + walk.dy + (blow?.dy ?? 0) })
   }
   ctx.save()
   ctx.translate((place.x + follow.dx) * width, (place.y + follow.dy) * height)
@@ -445,7 +515,7 @@ function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, loca
   ctx.globalAlpha = 1
   ctx.fillStyle = PAPER
   ctx.fillRect(0, 0, width, height)
-  const jolt = fx.reduce((sum, c) => sum + (c.ref === 'khoi' ? joltAt(local - c.start) : 0), 0)
+  const jolt = fx.reduce((sum, c) => sum + (c.ref === 'khoi' ? joltAt(local - c.start) : isStrike(c.ref) && boutOf(c, scene) ? joltAt(local - c.start - moveOf(c).hit) * 0.8 : 0), 0)
   if (jolt) {
     // Rung thì phóng thêm một chút để không lộ mép.
     const zoom = 1 + 2.2 * Math.abs(jolt)
@@ -459,6 +529,7 @@ function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, loca
     if (view === WHOLE) return draw(on)
     on.save()
     on.translate(width / 2, height / 2)
+    if (view.tilt) on.rotate((view.tilt * Math.PI) / 180)
     on.scale(view.zoom, view.zoom)
     on.translate(-view.x * width, -view.y * height)
     draw(on)
@@ -469,11 +540,26 @@ function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, loca
     for (const c of clips) if (c.track === 'background') drawBackground(on, c, scene, input, local - c.start, view)
     pass(on, 'behind')
   })
-  const puppets = through((on) => {
-    for (const c of clips.filter((x) => x.track === 'actor' || x.track === 'prop').sort((a, b) => layerOf(a) - layerOf(b))) {
-      drawPuppet(on, c, scene, input, local - c.start, local)
+  const shoulder = view === WHOLE ? undefined : shoulderOf(scene, local)
+  const people = through((on) => {
+    const seen = clips.filter((x) => x.track === 'actor' || x.track === 'prop').sort((a, b) => layerOf(a) - layerOf(b))
+    const one = (c: Clip, from?: number) => drawPuppet(on, c, scene, input, local - c.start, local, from)
+    for (const c of seen) {
+      if (c === shoulder?.clip) continue
+      const mount = mountOf(c, scene)
+      if (mount && seen.includes(mount)) continue
+      one(c)
+      // Người ngồi trong nôi, trong thuyền thì thành nôi, mạn thuyền che phía trước.
+      const inside = seen.filter((x) => mountOf(x, scene) === c)
+      inside.forEach((x) => one(x))
+      const rim = inside.map((x) => seatFor(x).rim).find((r) => r !== undefined)
+      if (rim !== undefined) one(c, rim)
     }
   })
+  const puppets = (on: Context2D) => {
+    people(on)
+    if (shoulder && isShown(shoulder.clip, local)) drawShoulder(on, shoulder, scene, input, local)
+  }
   const marks = through((on) => pass(on, 'mark'))
   const front = (on: Context2D) => {
     pass(on, 'cover')

@@ -5,8 +5,9 @@ import { FACE_AREA, drawBrows, drawEyes, drawMouth } from './face.ts'
 import { CX, EARS, NOSES } from './head.ts'
 import { HELD } from './held.ts'
 import { ownArt, ownOf } from './own.ts'
+import { legArt } from './legs.ts'
 import { L, n, svg, type View } from './paint.ts'
-import { HEMMED, VIEW, dress, heldPieces, mendPerson, personLayers, type PersonLayers, type PersonRecipe, type Spot } from './person.ts'
+import { VIEW, dress, heldPieces, legWear, lowerColorsOf, mendPerson, personLayers, type PersonLayers, type PersonRecipe, type Spot } from './person.ts'
 import { slideOf, type Turn, type TurnPart } from './turn.ts'
 import { warpArt } from './warp.ts'
 
@@ -71,14 +72,16 @@ export function turnedLayers(recipe: PersonRecipe, { angle, move = {} }: Turn): 
   const trailing = Boolean(hairBack) || q.hair === 'xoa-dai'
 
   const style = { skin: q.skin, hair: q.hairColor, eyes: q.eyes, brows: q.brows, ...(head.cut && { cut: head.w }) }
-  const lowerColors = [bare ? q.lowerColor : q.outfitColor, bare || HEMMED.has(q.lower) ? q.outfitTrim : q.lowerColor] as const
+  const lowerColors = lowerColorsOf(q)
   const behind = [
     back, shift(onBody(extra('lung')), -34 * k), trailing ? behindHead : '', onHead(to('mu', shift(bone(sheet(hat.back?.(q.hatColor, q.hatTrim, w))), -14 * k))),
   ].join('')
-  const middle = [
-    shift(SHOES[q.shoes]!.draw(m, q.shoesColor, q.skin), 22 * k), body(LOWERS[q.lower]!.draw(m, ...lowerColors, q.skin)),
-    shift(neck(b, q.skin), 6 * k), to('than', shirt), onTop ? '' : over, body(onBody(extra('than'))),
-  ].join('')
+  const trunk = [shift(neck(b, q.skin), 6 * k), to('than', shirt), onTop ? '' : over, body(onBody(extra('than')))].join('')
+  const middle = shift(SHOES[q.shoes]!.draw(m, q.shoesColor, q.skin), 22 * k) + body(LOWERS[q.lower]!.draw(m, ...lowerColors, q.skin)) + trunk
+  const legs = () => {
+    const { rig, pieces, skirt, lap } = legArt(m, legWear(q), lowerColors)
+    return { rig: { ...rig, hips: rig.hips.map((x) => x + 14 * k) as [number, number] }, pieces, skirt: body(skirt), lap: body(lap) }
+  }
   const front = [
     onTop ? over : '',
     trailing || (hair.up && hat.covers) ? '' : behindHead,
@@ -100,7 +103,7 @@ export function turnedLayers(recipe: PersonRecipe, { angle, move = {} }: Turn): 
     brows: (mood) => onHead(to('mat', face(drawBrows(style, mood)))),
     faceArea: { x: x0 + area.x * b.head, y: y0 + area.y * b.head, w: area.w * b.head, h: area.h * b.head },
     rig: () => ({
-      back: behind, middle, front, pieces: { ...armPieces(m, outfit.sleeve, cloth, q.skin), ...heldPieces(held) },
+      back: behind, middle, front, legged: { back: behind, trunk, art: legs() }, pieces: { ...armPieces(m, outfit.sleeve, cloth, q.skin), ...heldPieces(held) },
       body: { cx: CX + (b.lean ?? 0) * 0.6 + 40 * k * b.head, chin: b.top - 60, head: b.head, turned: true, arms: [rigOf(-1), rigOf(1)] },
     }),
   }

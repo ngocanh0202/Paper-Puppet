@@ -52,7 +52,7 @@ test.each(['dark', 'light'] as const)('chữ đọc được và viền thấy �
 })
 
 test('chữ trên các khối timeline và trên giấy đọc được', () => {
-  for (const kind of ['background', 'prop', 'actor', 'fx', 'caption', 'voice', 'sound']) expect(contrast(fixed['clip-ink']!, fixed[`clip-${kind}`]!), kind).toBeGreaterThan(4.5)
+  for (const kind of ['background', 'prop', 'actor', 'fx', 'caption', 'voice', 'sound', 'music', 'note', 'note-answered', 'note-done']) expect(contrast(fixed['clip-ink']!, fixed[`clip-${kind}`]!), kind).toBeGreaterThan(4.5)
   expect(contrast(fixed['ink-dim']!, fixed.paper!)).toBeGreaterThan(4.5)
 })
 

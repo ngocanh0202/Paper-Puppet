@@ -6,11 +6,13 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { imageKeys } from '../shared/draw.ts'
-import { soundParts } from '../shared/mix.ts'
+import { musicSpans, soundParts } from '../shared/mix.ts'
 import { clock, marksOf } from '../shared/moment.ts'
-import { lostPeople, stillParts, type LostPerson } from '../shared/watch.ts'
+import { lostPeople, sameLooking, stillParts, type LostPerson } from '../shared/watch.ts'
 import { RenderSchema, type Render, type RenderCheck, type RenderIssue, type RenderView } from '../shared/render.ts'
+import { creditOf } from '../shared/music.ts'
 import type { Sound } from '../shared/sound.ts'
+import { heardIn } from '../shared/fight.ts'
 import { FPS, clipEnd, forShort, layoutTimes, totalSeconds, type Timeline } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
 import { mutate } from './assets.ts'
@@ -32,13 +34,13 @@ const THREADS = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 3)))
 const TSX = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href
 const DIED = 'Server đã tắt giữa chừng. Hãy xuất lại'
 
-interface Task { slug: string; render: Render; input: WorkerInput; voices: Record<string, string>; sounds: Record<string, string>; chunkSeconds: number; threads: number; abort: AbortController; saving: Promise<void> }
+interface Task { slug: string; render: Render; input: WorkerInput; voices: Record<string, string>; sounds: Record<string, string>; soundSeconds?: Record<string, number>; soundLevels?: Record<string, number>; chunkSeconds: number; threads: number; abort: AbortController; saving: Promise<void> }
 
 const linesOf = (t: Timeline) => new Set(t.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'voice').map((c) => c.ref)))
 /** Chỉ tính hình và giọng mà timeline này thật sự dùng. */
 function basisOf(timeline: Timeline, { images, voices, sounds, gestures }: VideoAssets): string {
   const pick = (all: Record<string, string>, keys: Iterable<string | undefined>) => [...keys].map((k) => all[k ?? ''] ?? null)
-  return hash([timeline.scenes, pick(images, imageKeys(timeline)), pick(voices, linesOf(timeline)), pick(sounds, timeline.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'sound').map((c) => c.ref))), ...(Object.keys(gestures).length ? [gestures] : [])])
+  return hash([timeline.scenes, pick(images, imageKeys(timeline)), pick(voices, linesOf(timeline)), pick(sounds, timeline.scenes.flatMap((s) => heardIn(s).filter((c) => c.track === 'sound').map((c) => c.ref))), ...(Object.keys(gestures).length ? [gestures] : []), ...(timeline.music?.length ? [timeline.music, pick(sounds, timeline.music.map((m) => m.sound))] : [])])
 }
 
 /** Âm thanh kéo dài qua các cảnh của short, nhưng thuộc về một cảnh đứng trước không được chọn. */
@@ -84,8 +86,10 @@ export class RenderService {
     warn(lines.filter((l) => !l.chosen).length, '# câu chưa có giọng', 'voice')
     warn(lines.filter((l) => l.stale).length, '# câu có giọng đã cũ, không khớp lời hiện tại', 'voice')
     warn(lines.filter((l) => chosenTake(l)?.nonCommercial).length, 'Có # câu dùng giọng không được phép kiếm tiền', 'voice')
-    const heard = new Set(cut.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'sound').map((c) => c.ref)))
-    for (const s of await this.sounds.all()) if (heard.has(s.id) && s.nonCommercial) warnings.push({ message: `Âm thanh "${s.name}" không được phép kiếm tiền (${s.license})`, go: 'timeline' })
+    const heard = await this.heard(cut)
+    for (const s of heard) if (s.nonCommercial) warnings.push({ message: `Âm thanh "${s.name}" không được phép kiếm tiền (${s.license})`, go: 'timeline' })
+    const owed = heard.filter(creditOf)
+    if (owed.length) warnings.push({ message: `Video dùng ${owed.length} âm thanh phải ghi nguồn. Chép phần ghi nguồn vào mô tả lúc đăng` })
     const beats = new Set(cut.scenes.map((s) => s.beatId))
     warn(script!.beats.filter((b) => beats.has(b.id) && !b.approved).length, '# ý có lời chưa duyệt', 'script')
     warn(board.beats.filter((b) => beats.has(b.beatId) && !b.approved).length, '# ý có cảnh chưa duyệt', 'script')
@@ -100,6 +104,18 @@ export class RenderService {
     return { blockers, warnings }
   }
 
+  /** Nhạc và tiếng động mà video này thật sự dùng. */
+  private async heard(cut: Timeline): Promise<Sound[]> {
+    const used = new Set([...cut.scenes.flatMap((s) => heardIn(s).filter((c) => c.track === 'sound').map((c) => c.ref)), ...musicSpans(cut).map(({ cue }) => cue.sound)])
+    return (await this.sounds.all()).filter((s) => used.has(s.id))
+  }
+
+  /** Phần phải ghi ở mô tả khi đăng video; trống là không phải ghi gì. */
+  async credits(slug: string, shortId?: string): Promise<{ text: string; sounds: string[] }> {
+    const owed = (await this.heard(await this.frames.timeline(slug, shortId))).filter(creditOf)
+    return { text: owed.length ? `Nhạc và âm thanh:\n${[...new Set(owed.map(creditOf))].join('\n\n')}` : '', sounds: owed.map((s) => s.name) }
+  }
+
   /** Những lỗi chỉ thấy khi xem phim: hình đứng yên, người tự nhiên biến mất, con vật trong nền quá to. */
   private async watch(cut: Timeline, { names, gestures }: VideoAssets): Promise<RenderIssue[]> {
     const lost = new Map<string, LostPerson[]>()
@@ -107,6 +123,7 @@ export class RenderService {
     return [
       ...stillParts(cut, gestures).map(({ sceneId, start, seconds }): RenderIssue => ({ message: `${clock(start)}: hình đứng yên ${seconds.toFixed(1).replace('.', ',')} giây, dễ tưởng video bị treo. Cho người cử động, hoặc cho camera tiến vào`, sceneId, go: 'timeline' })),
       ...[...lost].map(([sceneId, all]): RenderIssue => ({ message: `${clock(all[0]!.start)}: ${all.map(({ who }) => names[who] ?? who).join(', ')} đang ở cảnh trước bỗng biến mất, dù vẫn chỗ đó. Nếu không cố ý thì thêm lại vào cảnh, hoặc cho đi ra`, sceneId, go: 'timeline' })),
+      ...sameLooking(cut).map(({ sceneId, start, count }): RenderIssue => ({ message: `${clock(start)}: ${count} cảnh liền nhau cùng cỡ khung, cùng chỗ đứng, xem dễ chán. Đổi vài cảnh sang cận cảnh, qua vai, hoặc cho người đứng gần, đứng xa`, sceneId, go: 'timeline' })),
       ...(await this.frames.oversized(cut)).map(({ sceneId, background, name, times }): RenderIssue => ({ message: `Nền "${background}": ${name.toLowerCase()} to gấp ${String(times).replace('.', ',')} lần cỡ thật. Vẽ lại nền với size nhỏ hơn`, sceneId, go: 'library' })),
     ]
   }
@@ -127,7 +144,7 @@ export class RenderService {
     }, 0)
     const absolute = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([k, f]) => [k, this.store.mediaPath(f)]))
     this.tasks.push({
-      slug, render, voices: absolute(assets.voices), sounds: absolute(assets.sounds), abort: new AbortController(), saving: Promise.resolve(), threads: speed.threads ?? THREADS, chunkSeconds: speed.chunkSeconds ?? CHUNK_SECONDS,
+      slug, render, voices: absolute(assets.voices), sounds: absolute(assets.sounds), soundSeconds: assets.soundSeconds, soundLevels: assets.soundLevels, abort: new AbortController(), saving: Promise.resolve(), threads: speed.threads ?? THREADS, chunkSeconds: speed.chunkSeconds ?? CHUNK_SECONDS,
       input: { timeline, files: absolute(assets.images), mouths: assets.mouths, names: assets.names, puppets: assets.puppets, gestures: assets.gestures, width, height, draft },
     })
     const saved = structuredClone(render)

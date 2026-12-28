@@ -100,3 +100,18 @@ test('thêm nhân vật vào tập mà không phải viết lại lời', async 
   expect(beats).toEqual(before.beats)
   await expect(kit.script.addCast(kit.slug, [{ name: ' ' }])).rejects.toThrow('tên')
 })
+
+test('đặt người lên ngựa thì tự cưỡi, xuống ngựa thì đứng lại', async () => {
+  const { timeline } = (await kit.timeline.get(kit.slug))!
+  const target = timeline.scenes[1]!
+  const rider = target.clips.find((c) => c.track === 'actor')!
+  const seconds = rider.duration
+  await kit.timeline.edit(kit.slug, [{ sceneId: target.id, track: 'prop', set: { ref: 'ngựa sắt', start: 0, duration: seconds } }], timeline.rev, 'agent')
+  const next = (await kit.timeline.get(kit.slug))!.timeline
+  await kit.timeline.edit(kit.slug, [{ sceneId: target.id, id: rider.id, set: { on: { prop: 'ngựa sắt' } } }], next.rev, 'agent')
+  const { now } = await kit.moments.get(kit.slug, { at: (await startOf(1)) + 0.2 })
+  expect(now!.people[0]).toMatchObject({ pose: 'Cưỡi', on: 'ngựa sắt' })
+  const last = (await kit.timeline.get(kit.slug))!.timeline
+  await kit.timeline.edit(kit.slug, [{ sceneId: target.id, id: rider.id, set: { on: { prop: '' } } }], last.rev, 'agent')
+  expect((await kit.moments.get(kit.slug, { at: (await startOf(1)) + 0.2 })).now!.people[0]).toMatchObject({ pose: 'Đứng' })
+})

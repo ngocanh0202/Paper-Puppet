@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { layers, newCanvas } from '../src/server/canvas.ts'
 import { boundsOf, drawFrame, scenesNear } from '../src/shared/draw.ts'
-import { FX, FX_NAMES, type FxName } from '../src/shared/fx.ts'
+import { FX, isStrike, FX_NAMES, type FxName } from '../src/shared/fx.ts'
 import { yearPages } from '../src/shared/drawPast.ts'
 import type { Clip, Timeline, TimelineScene } from '../src/shared/timeline.ts'
 
@@ -28,10 +28,11 @@ const differ = (a: Buffer, b: Buffer) => {
 
 describe.each([['ngang', 320, 180], ['dọc', 180, 320]] as const)('khung %s', (_, w, h) => {
   test.each(FX_NAMES)('%s: hiện ra, cùng giờ cho cùng hình, hết giờ thì trả lại cảnh như cũ', (name) => {
-    const plain = film(scene('A', actor('a')), scene('B', actor('b')))
+    const pair = isStrike(name) ? [actor('b', 0.3), actor('c', 0.7)].map((c) => ({ ...c, fighting: true })) : [actor('b')]
+    const plain = film(scene('A', actor('a')), scene('B', ...pair))
     const start = FX[name].group === 'transition' ? 0 : 0.5
     const long = FX[name].seconds || 2
-    const drawn = film(plain.scenes[0]!, scene('B', actor('b'), fx(name, { start, duration: long })))
+    const drawn = film(plain.scenes[0]!, scene('B', ...pair, fx(name, { start, duration: long, ...(isStrike(name) && { who: 'b', foe: 'c' }) })))
     const mid = 4 + start + long * 0.45
     expect(differ(render(plain, mid, w, h), render(drawn, mid, w, h))).toBeGreaterThan(0.004)
     expect(render(drawn, mid, w, h).equals(render(drawn, mid, w, h))).toBe(true)

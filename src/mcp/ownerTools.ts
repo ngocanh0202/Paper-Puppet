@@ -79,6 +79,15 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void 
   owner('decide_story_point', 'Chọn sửa (fix), bỏ qua (skip) hoặc để lại sau (open) một góp ý cho cả tập. rev lấy ở phần review.', {
     slug: Slug, id: Id.describe('id của góp ý'), decision: StoryPointSchema.shape.decision,
   }, ({ slug, id: point, decision }) => [at(slug, `review/${id(point)}/decide`), { decision }], 'episode')
+  tool('add_video_note', 'Ghi hộ chủ kênh một ghi chú vào một khoảng trong video, khi họ bảo ghi lại để sửa sau. Giờ tính theo timeline bây giờ (đổi từ file đã xuất bằng get_moment).', {
+    slug: Slug, shortId: z.string().optional(), from: z.number().min(0), to: z.number().min(0), text: Id.describe('Chép đúng ý chủ kênh'), ownerSaid: OwnerSaid,
+  }, false, async ({ slug, ownerSaid, ...note }) => ({ saved: true, rev: (await post(at(slug, 'video-notes'), note, ownerSaid)).rev }))
+  owner('edit_video_note', 'Sửa chữ hoặc khoảng giờ của một ghi chú trên video. Ghi chú quay về trạng thái chưa làm.', {
+    slug: Slug, id: Id, text: z.string().optional(), from: z.number().min(0).optional(), to: z.number().min(0).optional(),
+  }, ({ slug, id: note, rev, ...change }) => [at(slug, `video-notes/${id(note)}/edit`), change])
+  owner('settle_video_note', 'Chủ kênh đã xem phần sửa theo ghi chú: ok true là được rồi, false là chưa được, làm lại.', { slug: Slug, id: Id, ok: z.boolean() },
+    ({ slug, id: note, ok }) => [at(slug, `video-notes/${id(note)}/settle`), { ok }])
+  owner('remove_video_note', 'Xóa một ghi chú trên video.', { slug: Slug, id: Id }, ({ slug, id: note }) => [at(slug, `video-notes/${id(note)}/remove`), {}])
   owner('edit_sound', 'Sửa tên, mô tả, nhóm, nguồn hoặc giấy phép của một âm thanh trong kho. Chỉ gửi trường cần đổi.', {
     id: Id, ...SoundAboutSchema.partial().shape,
   }, ({ id: sound, rev, ...change }) => [`/api/sounds/${id(sound)}/edit`, change])

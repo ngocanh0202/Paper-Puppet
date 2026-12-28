@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { SoundAboutSchema } from '../shared/sound.ts'
+import { MusicInputSchema } from '../shared/music.ts'
 import { ClipPatchSchema } from '../shared/timeline.ts'
 import { isAgent, ownerSaid } from './actor.ts'
 import { OWNER_MAY, OWNER_ONLY } from './episodeRoutes.ts'
@@ -15,7 +16,13 @@ const Bodies = {
   take: z.object({ source: z.enum(['record', 'upload']).default('upload'), text: z.string().optional() }),
   speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), voice: z.string().optional(), start: z.boolean().optional() }),
   edit: z.object({ patches: z.array(ClipPatchSchema).min(1), rev: Rev }),
+  music: z.object({ music: z.array(MusicInputSchema).max(100), rev: Rev }),
   rev: z.object({ rev: Rev }),
+  notes: z.object({ brief: z.enum(['1']).optional(), all: z.enum(['1']).optional() }),
+  addNote: z.object({ shortId: z.string().optional(), from: z.number().min(0), to: z.number().min(0), text: z.string().max(2000) }),
+  editNote: z.object({ from: z.number().min(0).optional(), to: z.number().min(0).optional(), text: z.string().max(2000).optional(), rev: Rev }),
+  settleNote: z.object({ ok: z.boolean(), rev: Rev }),
+  answerNote: z.object({ reply: z.string().max(2000) }),
   moment: z.object({ at: z.coerce.number().min(0), short: z.string().optional(), render: z.string().optional() }),
   strip: z.object({ from: z.coerce.number().min(0), to: z.coerce.number().min(0), count: z.coerce.number().int().min(2).max(12).default(8), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(100).max(640).optional() }),
   frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional() }),
@@ -28,7 +35,7 @@ const Bodies = {
 
 
 export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { voice, tts, speech, voiceHost, timeline, frames, renders, moments, sounds } = services
+  const { voice, tts, speech, voiceHost, timeline, frames, renders, moments, notes, sounds } = services
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
@@ -89,8 +96,25 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
     const { at, short, render } = Bodies.moment.parse(req.query)
     return moments.get(req.params.slug, { at, shortId: short, renderId: render })
   })
+  const noted = '/api/episodes/:slug/video-notes'
+  app.get<Slug>(noted, (req) => {
+    const { brief, all } = Bodies.notes.parse(req.query)
+    return brief ? notes.brief(req.params.slug, Boolean(all)) : notes.get(req.params.slug)
+  })
+  app.post<Slug>(noted, OWNER_ONLY, (req) => notes.add(req.params.slug, Bodies.addNote.parse(req.body)))
+  app.post<Item>(`${noted}/:id/edit`, OWNER_ONLY, (req) => {
+    const { rev, ...change } = Bodies.editNote.parse(req.body)
+    return notes.edit(req.params.slug, req.params.id, change, rev)
+  })
+  app.post<Item>(`${noted}/:id/settle`, OWNER_ONLY, (req) => {
+    const { ok, rev } = Bodies.settleNote.parse(req.body)
+    return notes.settle(req.params.slug, req.params.id, ok, rev)
+  })
+  app.post<Item>(`${noted}/:id/remove`, OWNER_ONLY, (req) => notes.remove(req.params.slug, req.params.id, Bodies.rev.parse(req.body).rev))
+  app.post<Item>(`${noted}/:id/answer`, (req) => notes.answer(req.params.slug, req.params.id, Bodies.answerNote.parse(req.body).reply))
   app.get<Slug>('/api/episodes/:slug/renders', (req) => renders.list(req.params.slug))
   app.get<Slug>('/api/episodes/:slug/render-check', (req) => renders.check(req.params.slug, Bodies.short.parse(req.query).short))
+  app.get<Slug>('/api/episodes/:slug/credits', (req) => renders.credits(req.params.slug, Bodies.short.parse(req.query).short))
   app.post<Slug>('/api/episodes/:slug/renders', async (req) => {
     const { basis, rev, marks, ...render } = await renders.start(req.params.slug, Bodies.render.parse(req.body))
     return render
@@ -103,6 +127,10 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
   app.post<Slug>(`${cut}/edit`, OWNER_MAY, (req) => {
     const { patches, rev } = Bodies.edit.parse(req.body)
     return timeline.edit(req.params.slug, patches, rev, isAgent(req) && !ownerSaid(req.headers) ? 'agent' : 'owner')
+  })
+  app.post<Slug>(`${cut}/music`, OWNER_MAY, (req) => {
+    const { music, rev } = Bodies.music.parse(req.body)
+    return timeline.setMusic(req.params.slug, music, rev, isAgent(req) && !ownerSaid(req.headers) ? 'agent' : 'owner')
   })
   app.post<Slug>(`${cut}/undo`, OWNER_ONLY, (req) => timeline.undo(req.params.slug, Bodies.rev.parse(req.body).rev))
   app.post<Slug>(`${cut}/redo`, OWNER_ONLY, (req) => timeline.redo(req.params.slug, Bodies.rev.parse(req.body).rev))

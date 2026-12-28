@@ -4,8 +4,9 @@ import { FACE_AREA } from './face.ts'
 import { CX, EARS, fitW } from './head.ts'
 import { HELD } from './held.ts'
 import { ownArt, ownOf } from './own.ts'
+import { legArt } from './legs.ts'
 import { L, line, n, p, shade } from './paint.ts'
-import { HEMMED, VIEW, dress, heldPieces, mendPerson, type PersonLayers, type PersonRecipe, type Spot } from './person.ts'
+import { VIEW, dress, heldPieces, legWear, lowerColorsOf, mendPerson, type PersonLayers, type PersonRecipe, type Spot } from './person.ts'
 
 /** Đồ đeo lệch một bên thì từ sau nhìn sang bên kia. */
 const mirrored = (s: string) => (s ? `<g transform="translate(${CX * 2} 0) scale(-1 1)">${s}</g>` : '')
@@ -56,7 +57,8 @@ export function behindLayers(recipe: PersonRecipe): PersonLayers {
 
   const shaved = q.hair === 'hoi-dau' ? L(fitW(w, p('M246 356 Q420 410 594 356 Q604 476 566 512 Q420 548 274 512 Q236 476 246 356 Z', q.hairColor)))
     : SHAVED.has(q.hair) ? '' : L(fitW(w, p(NAPE, q.hairColor)))
-  const back = SHOES[q.shoes]!.draw(m, q.shoesColor, q.skin) + LOWERS[q.lower]!.draw(m, bare ? q.lowerColor : q.outfitColor, bare || HEMMED.has(q.lower) ? q.outfitTrim : q.lowerColor, q.skin)
+  const lowerColors = lowerColorsOf(q)
+  const back = SHOES[q.shoes]!.draw(m, q.shoesColor, q.skin) + LOWERS[q.lower]!.draw(m, ...lowerColors, q.skin)
   const front = [
     neck(m, q.skin), shirt(m, cloth, q.outfitTrim, !LOOSE.has(q.outfit), bare),
     q.over === 'khan-quang' ? scarf(m, q.overColor) : AROUND.has(q.over) ? mirrored(OVERS[q.over]!.draw(m, q.overColor, q.outfitTrim)) : '',
@@ -73,7 +75,7 @@ export function behindLayers(recipe: PersonRecipe): PersonLayers {
     face: () => '', brows: () => '',
     faceArea: { x: x + FACE_AREA.x * m.head, y: y + FACE_AREA.y * m.head, w: FACE_AREA.w * m.head, h: FACE_AREA.h * m.head },
     rig: () => ({
-      back, middle: '', front, pieces: { ...armPieces(m, outfit.sleeve, cloth, q.skin), ...heldPieces(held) },
+      back, middle: '', front, legged: { back: '', trunk: '', art: legArt(m, legWear(q), lowerColors) }, pieces: { ...armPieces(m, outfit.sleeve, cloth, q.skin), ...heldPieces(held) },
       body: { cx: CX + m.lean! * 0.6, chin: m.top - 60, head: m.head, turned: false, behind: true, arms: [armRig(m, -1, poses[0], Boolean(held[0])), armRig(m, 1, poses[1], Boolean(held[1]))] },
     }),
   }

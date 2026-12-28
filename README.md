@@ -96,7 +96,11 @@ Nhân vật lắp từ bộ khung giấy có tay bẻ được ở vai, khuỷu 
 - **Chỉnh giờ:** bấm vào nhân vật ở tab **Dựng video**, phần *Cử chỉ của tay*. Thêm bao nhiêu cử chỉ cũng được; đặt lúc bắt đầu và độ dài.
 - **Tạo cử chỉ của bạn:** tab **Kho** → *Cử chỉ*. Chọn một mốc, kéo bàn tay hoặc khuỷu tới dáng muốn có, thêm mốc sau rồi bấm *Diễn thử*. Muốn nhanh thì bấm *Tạo cử chỉ mới từ đây* ở một cử chỉ có sẵn. Một cử chỉ dùng được cho mọi nhân vật ở mọi tập. Agent cũng tạo được, bạn duyệt rồi mới dùng.
 
-Nhân vật vẽ bằng ComfyUI có tay dính liền trong ảnh nên không cử động tay được. Tập đã dựng từ trước thì bấm cập nhật timeline để người nói bắt đầu khua tay; chỗ bạn đã chỉnh vẫn giữ.
+**Chân và dáng:** nhân vật bộ khung giấy tự bước khi đi, sải chân khi chạy. Ở *Sửa cảnh* hoặc khi bấm vào nhân vật trong **Dựng video**, bạn chọn được ngồi, cưỡi, nằm, quỳ, ngã, xuống tấn, đá, và cho họ ở trên một đồ vật: cưỡi ngựa, nằm nôi, ngồi thuyền. Kéo người thì đồ vật đi theo.
+
+**Đánh nhau:** thêm hiệu ứng *Đánh nhau* (chém, đấm, bị đỡ, húc, quét ngã cả đám), chọn ai đánh ai và có ngã không. App tự lo lấy đà, trúng đòn, văng ra và tiếng va.
+
+Nhân vật vẽ bằng ComfyUI có tay chân dính liền trong ảnh nên không làm được những việc này. Tập đã dựng từ trước thì bấm cập nhật timeline để người nói bắt đầu khua tay; chỗ bạn đã chỉnh vẫn giữ.
 
 ### Cỡ thật, cỡ cảnh và camera
 
@@ -192,12 +196,15 @@ Làm được cả khi chưa vẽ hình: chỗ thiếu có khung thế chỗ.
    `S` cắt đôi, `Delete` xóa, `Ctrl+D` nhân bản, `Ctrl+Z` hoàn tác; bấm chuột phải lên khối cũng có các việc này. Chỗ bạn đã chỉnh có dấu *Đã chỉnh*: agent không đổi được, và thu lại giọng cũng không làm mất.
 4. **Khung dọc:** chọn một short ở đầu trang. Dời hình lúc này chỉ đổi khung dọc, video dài giữ nguyên.
 5. **Nhạc và tiếng động:** kho nằm ở tab **Kho**, phần *Âm thanh*. Kéo file vào đó để thêm, ghi tên, nguồn, giấy phép và **mô tả**: nghe thấy gì, hợp lúc nào. AI không nghe được nên nó chọn tiếng theo mô tả. App có sẵn 41 tiếng CC0 (bước chân, quân đội, kiếm, sấm, mưa, sóng, tiếng gây cười…), dùng được cho video kiếm tiền.
+   - **Nhạc nền:** thêm bài vào kho (nhóm nhạc), rồi bấm *Nhạc nền* ở **Dựng video** và chọn chạy từ cảnh nào tới cảnh nào. Bài ngắn thì tự lặp, có người nói thì tự nhỏ lại. Bài nào bắt ghi nguồn thì app soạn sẵn đoạn chữ để bạn dán vào mô tả video.
    - Agent đặt tiếng ngay khi chia cảnh. Bạn đổi ở bước *Cảnh* → *Sửa cảnh* → *+ Tiếng động*. Dựng video thì tiếng tự vào đúng câu, nhỏ hơn giọng.
 6. **Hiệu ứng cắt giấy:** 19 cái, gồm chuyển cảnh (lật trang, xé giấy, màn giấy, khép lỗ tròn), phủ lên cảnh (mưa, chớp, khói, lá rơi), hồi tưởng (vào bằng gợn sóng, lật ngược năm hoặc cháy giấy; hình giấy ố, ảnh trong album hoặc rối bóng; bảng thời gian tự gõ chữ) và nhấn nhân vật ("!?", tia giấy, sao choáng, ý tưởng). Thêm ở bước *Cảnh* → *Sửa cảnh* → *+ Hiệu ứng*, hoặc ở tab Dựng video → *Thêm vào đầu phát*. Thêm ở tab Dựng video thì có luôn tiếng hợp với nó. Hồi tưởng dài nhiều cảnh thì đặt kiểu hình quá khứ ở từng cảnh; cảnh đầu tiên về lại hiện tại đặt một chuyển cảnh hồi tưởng thì nó tự chạy ngược.
    - Muốn chỉnh kỹ hơn thì kéo, đổi độ to hay xóa khối tiếng trong *Dựng video*. Dựng lại không đụng tới chỗ bạn đã chỉnh.
 6. **Xuất video:** *Xuất nháp* lúc nào cũng được. *Xuất thật* cần đủ hình đã duyệt. Xong thì bấm *Mở thư mục* để lấy file.
 
-Muốn sửa một chỗ: dừng ở đó, bấm *Chép mốc này* rồi dán vào khung chat kèm điều muốn đổi. Đang xem file đã xuất thì chỉ cần nói phút giây và tên file, agent tự tìm ra đúng cảnh dù timeline đã đổi. Trước khi xuất, mục *điều nên xem lại* chỉ ra chỗ hình đứng yên lâu, người bỗng biến mất và con vật trong nền quá to.
+**Ghi chú cho AI:** đang xem mà thấy chỗ chưa ưng thì bấm *Ghi chú* (hoặc phím N), hay kéo một khoảng ở hàng *Ghi chú* trên timeline, rồi viết muốn đổi gì. Ghi xong bảo agent *sửa theo ghi chú của tập Bạch Đằng*. Sửa xong agent trả lời ngay dưới ghi chú, bạn bấm *Được rồi* hoặc *Chưa được*. Video có thay đổi thì ghi chú vẫn đi theo đúng câu nó nói tới.
+
+Muốn nhắn nhanh một chỗ: dừng ở đó, bấm *Chép mốc này* rồi dán vào khung chat kèm điều muốn đổi. Đang xem file đã xuất thì chỉ cần nói phút giây và tên file, agent tự tìm ra đúng cảnh dù timeline đã đổi. Trước khi xuất, mục *điều nên xem lại* chỉ ra chỗ hình đứng yên lâu, người bỗng biến mất và con vật trong nền quá to.
 
 Nhờ agent thì nhắn: *dựng video tập Bạch Đằng*, *cảnh 3 cho rung lúc hô xung phong*, *xuất nháp cả tập và các short*.
 

@@ -1,4 +1,5 @@
-import { drawFrame, imageKey, imageKeys, isTurned, posesOf, puppetKey, scenesNear, sheetKeys } from '../shared/draw.ts'
+import { levelOf } from '../shared/music.ts'
+import { drawFrame, imageKey, imageKeys, isTurned, needsLegs, posesOf, puppetKey, scenesNear, sheetKeys } from '../shared/draw.ts'
 import type { Canvas } from '@napi-rs/canvas'
 import { oversized, type SceneRecipe } from '../shared/paper/scene.ts'
 import { nameKey } from '../shared/names.ts'
@@ -67,7 +68,7 @@ export class FrameService {
     const acting = new Map(cut.scenes.flatMap((s) => s.clips.flatMap(posesOf)).filter((c) => puppetKey(c) && images[imageKey(c)!]).map((c) => [puppetKey(c)!, c]))
     const puppets: Record<string, Puppet> = {}
     await Promise.all([...acting].map(async ([key, c]) => {
-      const made = await this.gestures.puppet(c.ref!, c.expression!, isTurned(c) ? c.turn : undefined, wait)
+      const made = await this.gestures.puppet(c.ref!, c.expression!, isTurned(c) ? c.turn : undefined, wait, needsLegs(c))
       if (!made) return
       images[key] = made.file
       puppets[key] = made.puppet
@@ -88,7 +89,7 @@ export class FrameService {
     return {
       names, images, puppets, gestures, missing: [...new Set(missing.values())],
       mouths: Object.fromEntries(takes.map(([id, t]) => [id, t.mouth])), voices: Object.fromEntries(takes.map(([id, t]) => [id, t.file])), 
-      sounds: Object.fromEntries(sounds.map((s) => [s.id, s.file])),
+      sounds: Object.fromEntries(sounds.map((s) => [s.id, s.file])), soundSeconds: Object.fromEntries(sounds.map((s) => [s.id, s.seconds])), soundLevels: Object.fromEntries(sounds.map((s) => [s.id, levelOf(s)])),
     }
   }
 

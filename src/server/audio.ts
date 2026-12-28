@@ -163,11 +163,26 @@ export async function toWav(input: Buffer): Promise<{ wav: Buffer; seconds: numb
 }
 
 /** Nhạc và tiếng động: stereo, giữ nguyên độ dài và khoảng lặng. */
-export async function toSound(input: Buffer): Promise<{ wav: Buffer; seconds: number }> {
+export async function toSound(input: Buffer): Promise<{ wav: Buffer; seconds: number; loudness: number }> {
   const pcm = await decode(input, MAX_SOUND_SECONDS + 1, 2)
   const seconds = pcm.length / 2 / RATE
   if (seconds > MAX_SOUND_SECONDS) throw new InvalidError('Âm thanh dài tối đa 10 phút')
-  return { wav: wavFile(Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength), 2), seconds }
+  return { wav: wavFile(Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength), 2), seconds, loudness: loudnessOf(pcm, RATE * 2 * 0.4) }
+}
+
+/** Độ to trung bình tính bằng dB, bỏ qua những quãng im hoặc nhỏ hơn hẳn phần còn lại. */
+function loudnessOf(pcm: Int16Array, block: number): number {
+  const powers: number[] = []
+  for (let i = 0; i < pcm.length; i += block) {
+    const part = pcm.subarray(i, i + block)
+    let sum = 0
+    for (const v of part) sum += (v / 32768) ** 2
+    powers.push(sum / part.length)
+  }
+  const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length)
+  const heard = powers.filter((p) => p > 1e-7)
+  const level = mean(heard.filter((p) => p >= mean(heard) / 10))
+  return Math.round(10 * Math.log10(Math.max(level, 1e-7)) * 10) / 10
 }
 
 const HEADER = 44

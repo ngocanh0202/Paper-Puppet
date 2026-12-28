@@ -1,7 +1,8 @@
+import { STANCE_NAMES } from './paper/stance.ts'
 import { z } from 'zod'
 import type { AutoView } from './auto.ts'
 import { SceneFxSchema } from './fx.ts'
-import { GoSchema, SceneShotSchema } from './shot.ts'
+import { DepthSchema, GoSchema, SceneShotSchema } from './shot.ts'
 
 export const NARRATOR = 'nguoi-dan-chuyen'
 
@@ -119,6 +120,12 @@ export const SceneActorSchema = z.object({
   /** Đi tới đâu trong cảnh, và bắt đầu từ câu nào; không có câu là từ đầu cảnh. */
   go: GoSchema.optional(),
   goAt: z.string().optional(),
+  /** Dáng cả người. Có `on` mà bỏ trống thì theo đồ vật: ngựa thì cưỡi, nôi thì nằm, ghế thì ngồi. */
+  pose: z.enum(STANCE_NAMES).optional(),
+  /** Đứng gần ống kính hay xa phía sau hàng thường. */
+  depth: DepthSchema.optional(),
+  /** Ở trên đạo cụ nào của cảnh, viết đúng tên trong `props`. */
+  on: z.string().optional(),
   /** Vào cảnh từ ngoài khung, bên nào; bỏ trống là trượt vào như thường. */
   enter: z.enum(['left', 'right']).optional(),
   /** Vào và ra bằng cách chạy thay vì đi. */

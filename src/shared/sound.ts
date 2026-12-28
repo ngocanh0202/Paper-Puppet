@@ -14,11 +14,15 @@ export const SoundSchema = z.object({
   kind: SoundKindSchema.default('other'),
   file: z.string(),
   seconds: z.number(),
+  /** Độ to đo được lúc thêm, tính bằng dB. Tiếng thêm từ bản app cũ thì không có. */
+  loudness: z.number().optional(),
   /** Lấy từ đâu: đường dẫn hoặc tên người làm. */
   source: z.string(),
   license: z.string(),
   /** Giấy phép ghi là không được dùng để kiếm tiền. */
   nonCommercial: z.boolean(),
+  /** Nguyên văn phần phải ghi ở mô tả video, nếu trang nguồn yêu cầu. */
+  credit: z.string().optional(),
   createdAt: z.string(),
   /** Đã bỏ khỏi kho. File vẫn giữ vì có thể còn video dùng nó. */
   removed: z.boolean().optional(),
@@ -27,11 +31,11 @@ export type Sound = z.infer<typeof SoundSchema>
 export const SoundsSchema = z.object({ rev: z.number(), sounds: z.array(SoundSchema) })
 export type SoundsView = z.infer<typeof SoundsSchema>
 
-export const SoundAboutSchema = z.object({ name: z.string(), source: z.string(), license: z.string(), description: z.string().optional(), kind: SoundKindSchema.optional() })
+export const SoundAboutSchema = z.object({ name: z.string(), source: z.string(), license: z.string(), description: z.string().optional(), kind: SoundKindSchema.optional(), credit: z.string().optional() })
 export type SoundAbout = z.infer<typeof SoundAboutSchema>
 
 /** Một tiếng trong bộ đi kèm app. */
-export const PackSchema = z.array(SoundAboutSchema.required().extend({ slug: z.string().regex(/^[a-z0-9-]+$/), file: z.string() }))
+export const PackSchema = z.array(SoundAboutSchema.required({ description: true, kind: true }).extend({ slug: z.string().regex(/^[a-z0-9-]+$/), file: z.string() }))
 
 const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
 /** Tìm theo tên và mô tả, không phân biệt dấu; phải có đủ mọi từ đã gõ. */

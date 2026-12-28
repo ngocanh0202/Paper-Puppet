@@ -1,4 +1,7 @@
 import { nameKey } from './names.ts'
+import { poseNow } from './paper/stance.ts'
+import { BEHIND, DEFAULT_TURN } from './paper/turn.ts'
+import { sameProp, seatOf, type Seat } from './seats.ts'
 import type { Sprite } from './sprite.ts'
 import { FRONT, clipEnd, type Clip, type Place, type Timeline, type TimelineScene } from './timeline.ts'
 
@@ -17,8 +20,10 @@ export function imageKey(clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn
 }
 /** Đổi hướng thì như lật một tờ giấy: mỏng dần tới lúc đổi rồi mở ra, mỗi nửa bấy nhiêu giây. */
 const FLIP = 0.12
+/** Cưỡi thì phải nhìn sang bên: không có hình cưỡi ngựa nhìn thẳng ra. */
+const sideways = <C extends Pick<Clip, 'turn' | 'face' | 'poses'>>(clip: C): C => (clip.poses?.some((p) => p.pose === 'cuoi') && (clip.turn ?? FRONT) === FRONT ? { ...clip, turn: DEFAULT_TURN } : clip)
 /** Hướng của người đó ở giây `t` của khối; `spin` là bề ngang lúc đang lật. */
-export function facingAt(clip: Pick<Clip, 'turn' | 'face' | 'faces'>, t: number): Pick<Clip, 'turn' | 'face'> & { spin: number } {
+export function facingAt(clip: Pick<Clip, 'turn' | 'face' | 'faces' | 'poses'>, t: number): Pick<Clip, 'turn' | 'face'> & { spin: number } {
   let now: Pick<Clip, 'turn' | 'face'> = { turn: clip.turn, face: clip.face }
   let spin = 1
   for (const { start, turn, face } of clip.faces ?? []) {
@@ -27,13 +32,15 @@ export function facingAt(clip: Pick<Clip, 'turn' | 'face' | 'faces'>, t: number)
     if (start > t) break
     now = { turn, face }
   }
-  return { ...now, spin }
+  return { ...sideways({ ...now, poses: clip.poses }), spin }
 }
 /** Khối này lần lượt ở từng hướng, để biết cần những hình nào. */
-export const posesOf = (clip: Clip): Clip[] => [clip, ...(clip.faces ?? []).map(({ turn, face }) => ({ ...clip, turn, face }))]
-/** Khóa của bộ rối tay rời, chỉ có ở người đang có cử chỉ. */
-export const puppetKey = (clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn' | 'gestures'>): string | null =>
-  (clip.track === 'actor' && clip.gestures?.length ? `puppet:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}` : null)
+export const posesOf = (clip: Clip): Clip[] => [clip, ...(clip.faces ?? []).map(({ turn, face }) => ({ ...clip, turn, face }))].map(sideways).concat(clip.shoulder ? [{ ...clip, turn: BEHIND }] : [])
+/** Đổi dáng hoặc đi lại thì cần bộ rối có chân gập được. */
+export const needsLegs = ({ poses, path, from, fighting }: Pick<Clip, 'poses' | 'path' | 'from' | 'fighting'>) => Boolean(fighting || path || from || poses?.some((p) => p.pose !== 'dung'))
+/** Khóa của bộ rối tay rời, chỉ có ở người đang có cử chỉ, đổi dáng hoặc đi lại. */
+export const puppetKey = (clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn' | 'gestures' | 'poses' | 'path' | 'from' | 'fighting'>): string | null =>
+  (clip.track === 'actor' && (clip.gestures?.length || needsLegs(clip)) ? `puppet:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}${needsLegs(clip) ? '+chan' : ''}` : null)
 /** Nền và tờ mảnh rối thì dán nguyên; người và đạo cụ thì cắt viền, thêm bóng. */
 export const isCutout = (key: string) => !key.startsWith('bg:') && !key.startsWith('puppet:')
 /** Hình có bị lật ngang không. Người đang quay mặt thì theo hướng nhìn, còn lại theo nút lật. */
@@ -58,9 +65,10 @@ const TALL_GROW = 1.44 * 0.92
 const TALL_TOP = 0.68
 /** Các chỗ đứng từ trái sang phải. Một người bị cắt thành nhiều khối nối nhau vẫn chỉ chiếm một chỗ. */
 function rowOf(track: Clip['track'], scene: TimelineScene): Clip[][] {
+  // Đồ vật đang có người ngồi thì chiếm một chỗ trong hàng người, người ngồi thì không.
   const x = (c: Clip) => c.place?.x ?? 0.5
   const row: Clip[][] = []
-  for (const c of scene.clips.filter((o) => o.track === track).sort((a, b) => x(a) - x(b) || (a.id < b.id ? -1 : 1))) {
+  for (const c of scene.clips.filter((o) => (track === 'actor' ? (o.track === 'actor' && !mountOf(o, scene)) || ridden(o, scene) : o.track === track && !ridden(o, scene))).sort((a, b) => x(a) - x(b) || (a.id < b.id ? -1 : 1))) {
     const same = row.find((spot) => spot[0]!.ref === c.ref && spot.every((o) => clipEnd(o) <= c.start + 0.001 || clipEnd(c) <= o.start + 0.001))
     if (same) same.push(c)
     else row.push([c])
@@ -68,27 +76,55 @@ function rowOf(track: Clip['track'], scene: TimelineScene): Clip[][] {
   return row
 }
 
+/** Đồ vật mà người này đang ở trên. */
+export const mountOf = (clip: Clip, { clips }: Pick<TimelineScene, 'clips'>): Clip | undefined => {
+  if (clip.track !== 'actor' || !clip.on) return undefined
+  const same = clips.filter((c) => c.track === 'prop' && sameProp(c.ref, clip.on!.prop))
+  return same.find((c) => isShown(c, clip.start)) ?? same[0]
+}
+/** Người đang ở trên đồ vật này, lúc `t` nếu có. */
+export const riderOf = (prop: Clip, scene: Pick<TimelineScene, 'clips'>, t?: number): Clip | undefined => (prop.track === 'prop' ? scene.clips.find((c) => c.on && (t === undefined || isShown(c, t)) && mountOf(c, scene) === prop) : undefined)
+const ridden = (clip: Clip, scene: TimelineScene) => riderOf(clip, scene) !== undefined
+/** Chỗ ngồi, theo khung đồ vật: `x`, `y` là bao nhiêu phần bề ngang và chiều cao. */
+export const seatFor = ({ on }: Clip): Seat => { const { x, y, rim } = on!; const seat = seatOf(on!.prop); return { ...seat, ...(x !== undefined && { x }), ...(y !== undefined && { y }), ...(rim !== undefined && { rim }) } }
+/** Vật cưỡi vẽ đầu hướng sang phải, nên quay theo người cưỡi. */
+export const mountFlip = (prop: Clip, place: Pick<Place, 'flip'>, rider: Clip | undefined, t: number): boolean =>
+  (rider && poseNow(rider.poses, t - rider.start) === 'cuoi' ? place.flip !== (facingAt(rider, t - rider.start).face === 'trai') : place.flip)
+/** Nằm trong đồ vật có thành thì nằm cao gần bằng thành, không thì chỉ thấy cái búi tóc. */
+export const lieAt = ({ y, rim }: Seat) => (rim === undefined ? y : Math.max(y, rim * 0.93))
+/** Lúc ngồi, bàn chân ở dưới mông bấy nhiêu phần chiều cao người. */
+const HIP = 0.27
+
 /** Chỗ đứng của nền, người, đạo cụ trong cảnh, chưa qua camera. Khung dọc tự xếp lại cho vừa bề ngang, trừ những gì đã chỉnh trong `tall`. */
 export function standOf(clip: Clip, scene: TimelineScene, input: Sizes): Place {
   const base = clip.place ?? (clip.track === 'background' || clip.track === 'caption'
     ? { x: 0.5, y: 0.5, scale: 1, rotate: 0, flip: false } : { x: 0.5, y: 0.95, scale: 0.5, rotate: 0, flip: false })
+  const mount = mountOf(clip, scene)
+  if (mount) {
+    const under = standOf(mount, scene, input)
+    const scale = clip.place && mount.place ? (base.scale * under.scale) / mount.place.scale : base.scale
+    const seat = seatFor(clip)
+    const flip = mountFlip(mount, under, clip, clip.start) ? -1 : 1
+    return { ...base, x: under.x + (flip * seat.x * under.scale * input.height * aspect(mount, input.images)) / input.width, y: under.y - seat.y * under.scale + HIP * scale, scale }
+  }
   if (!isTall(input)) return base
   if (clip.track !== 'actor' && clip.track !== 'prop') return { ...base, ...clip.tall }
-  const row = rowOf(clip.track, scene)
-  const has = (track: Clip['track']) => scene.clips.some((c) => c.track === track)
+  const track = ridden(clip, scene) ? 'actor' : clip.track
+  const row = rowOf(track, scene)
+  const has = (kind: Clip['track']) => rowOf(kind, scene).length > 0
   const slot = 1 / row.length
   // Có cả người lẫn đạo cụ thì đạo cụ nằm phía trên, người thấp lại, để không che nhau.
-  const mixed = clip.track === 'prop' ? has('actor') : has('prop')
+  const mixed = track === 'prop' ? has('actor') : has('prop')
   const widest = (c: Clip, spots: number) => (((1 / spots) * 0.9 * input.width) / (aspect(c, input.images) * input.height))
   const fit = () => {
-    if (!scene.framed) return Math.min(clip.track === 'actor' ? Math.min(base.scale * 0.92, mixed ? TALL_SPLIT.actor : 1) : Math.min(base.scale * 0.6, TALL_SPLIT.prop), widest(clip, row.length))
+    if (!scene.framed) return Math.min(track === 'actor' ? Math.min(base.scale * 0.92, mixed ? TALL_SPLIT.actor : 1) : Math.min(base.scale * 0.6, TALL_SPLIT.prop), widest(clip, row.length))
     // Mọi người co theo cùng một hệ số, để trẻ con vẫn thấp hơn người lớn; đạo cụ co theo người.
     const people = rowOf('actor', scene)
     const want = (c: Clip) => (c.place?.scale ?? 0.5) * TALL_GROW
     const shrink = Math.min(1, ...people.flat().map((c) => Math.min(has('prop') ? TALL_SPLIT.actor : TALL_TOP, widest(c, people.length)) / want(c)))
-    return clip.track === 'actor' ? want(clip) * shrink : Math.min(want(clip) * shrink, TALL_SPLIT.prop, widest(clip, row.length))
+    return track === 'actor' ? want(clip) * shrink : Math.min(want(clip) * shrink, TALL_SPLIT.prop, widest(clip, row.length))
   }
-  return { ...base, x: (row.findIndex((spot) => spot.includes(clip)) + 0.5) * slot, y: mixed && clip.track === 'prop' ? TALL_SPLIT.propY : SAFE.tall.bottom, scale: fit(), ...clip.tall }
+  return { ...base, x: (row.findIndex((spot) => spot.includes(clip)) + 0.5) * slot, y: mixed && track === 'prop' ? TALL_SPLIT.propY : SAFE.tall.bottom, scale: fit(), ...clip.tall }
 }
 
 export const layerOf = (c: Clip) => c.layer ?? (c.track === 'actor' ? 20 : 10)

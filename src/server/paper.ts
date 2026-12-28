@@ -127,10 +127,10 @@ export async function drawPair(recipe: PersonRecipe, mood: string, turn?: Turn) 
 const GUTTER = 4
 const SHEET_WIDTH = 2048
 /** Bộ rối của một biểu cảm: thân thiếu tay và các mảnh tay, xếp chung một tờ. Các mảnh thân dùng cùng khung nhìn với hình liền nên khớp từng điểm ảnh. */
-export async function drawPuppetSheet(recipe: PersonRecipe, mood: string, turn?: Turn): Promise<{ sheet: Buffer; puppet: Puppet }> {
+export async function drawPuppetSheet(recipe: PersonRecipe, mood: string, turn?: Turn, legs = false): Promise<{ sheet: Buffer; puppet: Puppet }> {
   const layers = layersFor(recipe, turn)
   const { view } = layers
-  const { body, parts } = puppetParts(layers, mood)
+  const { body, parts } = puppetParts(layers, mood, legs)
   const scale = SIZE.width / view.w
   const cuts = (await Promise.all(parts.map(async ({ name, art, at }) => {
     const raw = await paperGrain(await renderRaw(svg(view, SIZE.width, SIZE.height, art, null)), view, SIZE.width, SIZE.height, GRAIN.person)

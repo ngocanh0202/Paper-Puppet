@@ -24,7 +24,7 @@ function motionOf(clip: Clip, scene: TimelineScene, own: Record<string, Gesture>
       return [at(start, duration || (isLoop(clip, id, own) || !gesture ? clip.duration : gestureSeconds(gesture)))]
     }),
     ...[clip.from, clip.path].flatMap((way) => (way ? [at(way.start, way.duration || clip.duration)] : [])),
-    ...(clip.faces ?? []).map(({ start }) => at(start, 0)),
+    ...(clip.faces ?? []).map(({ start }) => at(start, 0)), ...(clip.poses ?? []).map(({ start }) => at(start, SNAP)),
     // Người đang nói thì miệng mấp máy.
     ...(clip.track === 'actor' ? scene.clips.filter((v) => v.track === 'voice' && v.speaker === clip.ref).map((v): Span => [Math.max(v.start, clip.start), Math.min(clipEnd(v), clipEnd(clip))]) : []),
   ].filter(([from, to]) => to >= from) as Span[]
@@ -47,6 +47,30 @@ export function stillParts(timeline: Timeline, own: Record<string, Gesture> = {}
   })
 }
 
+/** Từ bấy nhiêu cảnh liền nhau trở lên mà khung hình như nhau thì mắt bắt đầu mỏi. */
+const SAME = 4
+/** Cỡ cảnh, cách camera chạy, nền, và chỗ đứng của mọi người. Ai đi lại, đánh nhau thì khung hình đã khác. */
+function lookOf(scene: TimelineScene): string {
+  const camera = scene.clips.filter((c) => c.track === 'camera').map((c) => [c.shot?.size, c.shot?.move, c.shot?.size === 'can' || c.shot?.size === 'dac-ta' ? c.who : undefined, c.place])
+  const people = scene.clips.filter((c) => c.track === 'actor')
+  const busy = people.some((c) => c.from || c.path || c.fighting) ? scene.id : ''
+  return JSON.stringify([backOf(scene), camera, busy, people.map((c) => Math.round((c.place?.x ?? 0.5) * 10)).sort((a, b) => a - b)])
+}
+export interface SameRun { sceneId: string; start: number; count: number }
+/** Những đoạn nhiều cảnh liền nhau nhìn y như nhau. */
+export function sameLooking(timeline: Timeline): SameRun[] {
+  const times = layoutTimes(timeline)
+  const looks = timeline.scenes.map(lookOf)
+  const runs: SameRun[] = []
+  for (let i = 0; i < looks.length;) {
+    let count = 1
+    while (looks[i + count] === looks[i]) count++
+    if (count >= SAME) runs.push({ sceneId: timeline.scenes[i]!.id, start: times[i]!.start, count })
+    i += count
+  }
+  return runs
+}
+
 const backOf = (s: TimelineScene) => s.clips.find((c) => c.track === 'background')?.ref
 const isOut = (x: number) => x < 0 || x > 1
 /** Người còn đứng đó khi cảnh kết thúc: chưa đi ra, chưa mờ đi. */
@@ -59,7 +83,7 @@ export function lostPeople(timeline: Timeline): LostPerson[] {
   const times = layoutTimes(timeline)
   return timeline.scenes.flatMap((scene, i) => {
     const before = timeline.scenes[i - 1]
-    if (!before || backOf(before) !== backOf(scene) || scene.clips.some((c) => (c.track === 'fx' && isTransition(c.ref)) || (c.track === 'camera' && c.shot?.size === 'can'))) return []
+    if (!before || backOf(before) !== backOf(scene) || scene.clips.some((c) => (c.track === 'fx' && isTransition(c.ref)) || (c.track === 'camera' && ['can', 'dac-ta', 'qua-vai'].includes(c.shot?.size ?? '')))) return []
     const people = (s: TimelineScene) => s.clips.filter((c) => c.track === 'actor').map((c) => c.ref)
     const here = new Set(people(scene))
     const rest = timeline.scenes.slice(i + 1)

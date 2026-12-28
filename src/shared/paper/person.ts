@@ -4,6 +4,7 @@ import type { RigBody } from './gesture.ts'
 import { FACE_AREA, MOODS, drawBrows, drawFace } from './face.ts'
 import { BEARDS, BROWS, CX, EARS, EYES, HAIR, HATS, HEADS, MARKS, NOSES, fitW, sideburns } from './head.ts'
 import { HELD } from './held.ts'
+import { legArt, type LegArt } from './legs.ts'
 import { hasWord, matchPart } from './match.ts'
 import { gatherOwns, keepOwns, ownArt, ownBack, ownOf, ownParts, type OwnKind, type Owns } from './own.ts'
 import { COLORS, L, fold, hash, isKeyColor, n, p, randomFrom, svg, toHex, type Part, type View } from './paint.ts'
@@ -148,7 +149,7 @@ export function dress(q: PersonRecipe, side = false) {
 
 export interface PersonLayers { view: View; under: string; over: string; face: (mood: string, mouth: 'closed' | 'open') => string; brows: (mood: string) => string; faceArea: { x: number; y: number; w: number; h: number }; rig: () => PuppetLayers }
 /** Con rối: thân thiếu hai tay, chia làm ba lớp ở đúng chỗ tay chen vào, và các mảnh tay rời. `front` còn thiếu mắt miệng và tóc mũ. */
-export interface PuppetLayers { body: RigBody; back: string; middle: string; front: string; pieces: Record<string, string> }
+export interface PuppetLayers { body: RigBody; back: string; middle: string; front: string; pieces: Record<string, string>; /** Khi chân gập được: `back` và `trunk` thay cho `back` và `middle`, chân và tà là mảnh rời. */ legged: { back: string; trunk: string; art: LegArt } }
 /** Bốn lớp từ dưới lên: thân và đầu, mắt miệng, tóc mũ kính, lông mày. Chỉ lớp mặt và lông mày đổi theo biểu cảm. */
 export function personLayers(recipe: PersonRecipe): PersonLayers {
   const q = mendPerson(recipe)
@@ -176,10 +177,9 @@ export function personLayers(recipe: PersonRecipe): PersonLayers {
   const back = [
     backItem ? onBody(backItem.art) : BACKS[q.back]!.draw(m, q.backColor, q.outfitTrim), onBody(extra('lung')), trailing, onHead(sheet(hat.back?.(q.hatColor, q.hatTrim, w))),
   ].join('')
-  const middle = [
-    SHOES[q.shoes]!.draw(m, q.shoesColor, q.skin), LOWERS[q.lower]!.draw(m, bare ? q.lowerColor : q.outfitColor, bare || HEMMED.has(q.lower) ? q.outfitTrim : q.lowerColor, q.skin),
-    neck(m, q.skin), outfit.draw(m, cloth, q.outfitTrim), onTop ? '' : over, onBody(extra('than')),
-  ].join('')
+  const lowerColors = lowerColorsOf(q)
+  const trunk = [neck(m, q.skin), outfit.draw(m, cloth, q.outfitTrim), onTop ? '' : over, onBody(extra('than'))].join('')
+  const middle = SHOES[q.shoes]!.draw(m, q.shoesColor, q.skin) + LOWERS[q.lower]!.draw(m, ...lowerColors, q.skin) + trunk
   const front = [
     onTop ? over : '',
     trailing || (hair.up && hat.covers) ? '' : onHead(sheet(hair.back?.(q.hairColor, q.hatTrim, w))),
@@ -194,7 +194,7 @@ export function personLayers(recipe: PersonRecipe): PersonLayers {
     face: (mood, mouth) => onHead(drawFace(style, mood, mouth)), brows: (mood) => onHead(drawBrows(style, mood)),
     faceArea: { x: x + FACE_AREA.x * m.head, y: y + FACE_AREA.y * m.head, w: FACE_AREA.w * m.head, h: FACE_AREA.h * m.head },
     rig: () => ({
-      back, middle, front, pieces: { ...armPieces(m, outfit.sleeve, cloth, q.skin), ...heldPieces(held) },
+      back, middle, front, legged: { back, trunk, art: legArt(m, legWear(q), lowerColors) }, pieces: { ...armPieces(m, outfit.sleeve, cloth, q.skin), ...heldPieces(held) },
       body: { cx: CX + (m.lean ?? 0) * 0.6, chin: m.top - 60, head: m.head, turned: false, arms: [armRig(m, -1, poses[0], Boolean(held[0])), armRig(m, 1, poses[1], Boolean(held[1]))] },
     }),
   }
@@ -202,6 +202,9 @@ export function personLayers(recipe: PersonRecipe): PersonLayers {
 export const heldPieces = ([left, right]: readonly [string, string]) => ({ ...(left && { left }), ...(right && { right }) })
 /** Tà dài liền áo thì màu thứ hai là gấu; các kiểu khác là quần. */
 export const HEMMED = new Set(['vay-dai', 'vay-xoe'])
+/** Cởi trần thì khố và quần lấy màu quần; còn lại vạt áo cùng màu áo. */
+export const lowerColorsOf = (q: PersonRecipe): readonly [string, string] => { const bare = q.outfit === 'coi-tran'; return [bare ? q.lowerColor : q.outfitColor, bare || HEMMED.has(q.lower) ? q.outfitTrim : q.lowerColor] }
+export const legWear = ({ lower, shoes, shoesColor, skin, lowerColor }: PersonRecipe) => ({ lower, shoes, shoesColor, skin, under: lowerColor })
 
 export function personSvg(recipe: PersonRecipe, width: number, height: number, mood = 'tinh-bo', mouth: 'closed' | 'open' = 'closed', grain?: number): string {
   const v = personLayers(recipe)

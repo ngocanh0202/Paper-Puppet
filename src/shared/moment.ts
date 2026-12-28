@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import { cameraAt, pathAt } from './camera.ts'
-import { FX, isFx } from './fx.ts'
-import { facingAt, isShown, standOf } from './layout.ts'
+import { moveOf } from './fight.ts'
+import { FX, isFx, isStrike } from './fx.ts'
+import { STANCES, poseNow } from './paper/stance.ts'
+import { facingAt, isShown, mountOf, standOf } from './layout.ts'
 import { GESTURES, gestureSeconds, type Gesture } from './paper/gesture.ts'
 import { CAMERA_MOVES, SHOT_SIZES } from './shot.ts'
 import { FRONT, clipEnd, isLoop, layoutTimes, type Clip, type Timeline } from './timeline.ts'
@@ -81,7 +83,7 @@ export function momentOf(timeline: Timeline, at: number, known: MomentNames) {
       const x = (standOf(c, scene, input).x + pathAt(c, local, known.tall).dx - view.x) * view.zoom + 0.5
       const ways = [c.from, c.path].filter((w) => w && local >= w.start && local < w.start + (w.duration || c.duration))
       return {
-        slug: c.ref!, name: nameOf(c.ref), clipId: c.id, expression: known.expressions[c.expression ?? ''] ?? c.expression ?? '', speaking: speaking.includes(c.ref), gestures: doing(c),
+        slug: c.ref!, name: nameOf(c.ref), clipId: c.id, expression: known.expressions[c.expression ?? ''] ?? c.expression ?? '', speaking: speaking.includes(c.ref), gestures: doing(c), pose: STANCES[poseNow(c.poses, local)].name, ...(mountOf(c, scene) && { on: mountOf(c, scene)!.ref }),
         effects: c.effects.filter((e) => local >= e.start && local < e.start + (e.duration || Infinity)).map((e) => e.name), moving: ways.length > 0,
         turn: turn ?? FRONT, ...(turn && known.turns[turn] && { turnName: known.turns[turn] }), ...(face && { face }),
         /** Chỗ đứng trên màn hình, 0 là mép trái, 1 là mép phải. */
@@ -90,7 +92,7 @@ export function momentOf(timeline: Timeline, at: number, known: MomentNames) {
     }),
     props: shown.filter((c) => c.track === 'prop').map((c) => ({ name: c.ref ?? '', clipId: c.id })),
     sounds: shown.filter((c) => c.track === 'sound').map((c) => ({ name: known.sounds[c.ref ?? ''] ?? c.ref ?? '', clipId: c.id, volume: c.volume ?? 1 })),
-    effects: shown.filter((c) => c.track === 'fx').map((c) => ({ id: c.ref ?? '', name: isFx(c.ref) ? FX[c.ref].name : c.ref ?? '', clipId: c.id })),
+    effects: shown.filter((c) => c.track === 'fx').map((c) => ({ id: c.ref ?? '', name: isFx(c.ref) ? FX[c.ref].name : c.ref ?? '', clipId: c.id, ...(isStrike(c.ref) && { who: nameOf(c.who), foe: nameOf(c.foe), hitAt: round(start + c.start + moveOf(c).hit) }) })),
   }
 }
 export type Moment = ReturnType<typeof momentOf>

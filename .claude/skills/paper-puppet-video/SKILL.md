@@ -37,6 +37,9 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 | zoom vào, lùi ra, lia, cận cảnh | sửa `shot` của khối `camera`: `{size, move}`, `who` là người được nhìn. Tốt nhất là ghi từ lúc chia cảnh |
 | đổi cỡ cảnh giữa chừng | thêm khối `{track: "camera", set: {start, duration, shot, who}}`; khối bắt đầu sau thì thắng |
 | đi tới, bỏ chạy, ra khỏi khung | `path` của khối nhân vật: `{x, start, duration}`; `x` 0-1 là trong khung, 1.25 là ra khỏi bên phải |
+| ngồi, quỳ, nằm, ngã, xuống tấn, đá | `poses` của khối nhân vật: `[{start, pose}]`, mỗi dòng là từ giây nào ở dáng nào; gửi lên là thay cả danh sách. Đi và chạy thì chân tự bước |
+| cưỡi ngựa, nằm nôi, ngồi thuyền | `on: {prop: "<tên đạo cụ trong cảnh>"}` ở khối nhân vật; đồ vật đi theo người. Ngồi lệch thì chỉnh `x`, `y`; `prop: ""` là thôi. Đừng đặt người đứng sau đồ vật để giả cưỡi |
+| đánh, chém trúng, húc, quét ngã | khối `fx` `don-chem`, `don-dam`, `don-do`, `don-huc`, `don-quet` với `who`, `foe`, `fall`. Trúng ở giây 0.8 của khối (`don-huc` 1.1). Tiếng va, rung, văng ra tự có, đừng thêm. Người ngã nằm tới hết cảnh, nên để `tail` khoảng 1 giây |
 | hiện dần, biến mất | `fade-in`, `fade-out` |
 | đạo cụ xuất hiện giữa chừng | dời `start` của đạo cụ tới lúc câu nhắc tới nó |
 | đổi sắc mặt ở câu chốt | cắt khối nhân vật làm hai, nửa sau đổi `expression` |
@@ -53,7 +56,13 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 
 Mỗi cảnh vừa chỉnh: `view_frame` ở đầu, giữa và cuối. Có người đi, cử chỉ hay camera chạy thì `view_motion` cả đoạn: một khung không cho thấy hình đang đứng yên hay đang động. Soi: người có che nhau không, chữ có đè mặt không, đạo cụ có bị che không, biểu cảm có hợp câu không. Có short thì xem lại cả ở `shortId`; bố cục dọc chỉnh bằng `tall`, không đổi `place`.
 
-Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc và tiếng khác: `list_sounds`, `add_sound` kèm mô tả. Nhịp cắt, cỡ cảnh, khoảng lặng: skill `paper-puppet-director`. Chỉ dùng file được phép dùng cho video kiếm tiền, ghi đúng nguồn và giấy phép. Nhạc nền để `volume` khoảng 0.2, thêm `fade-in` và `fade-out`.
+Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc và tiếng khác: `list_sounds`, `add_sound` kèm mô tả. Nhịp cắt, cỡ cảnh, khoảng lặng: skill `paper-puppet-director`. Chỉ dùng file được phép dùng cho video kiếm tiền, ghi đúng nguồn và giấy phép. Nhạc nền chạy qua nhiều cảnh thì `set_music` (tự lặp, tự nhỏ lại khi có người nói), đừng thêm khối `sound` dài. Chủ kênh sắp đăng thì đưa họ `get_credits`.
+
+**Sửa theo ghi chú trên video.** Chủ kênh đánh dấu từng khoảng và viết ghi chú ở tab Dựng video. Khi họ bảo sửa theo ghi chú:
+1. `get_video_notes`: mỗi ghi chú có khoảng giờ theo timeline bây giờ và mọi thứ đang có ở từng cảnh trong đó. Đọc hết trước khi sửa, vì hai ghi chú có thể đụng cùng một cảnh.
+2. Sửa đúng điều ghi chú nói, đừng tiện tay đổi chỗ khác. Đổi lời, đổi giọng hay việc nào khác của chủ kênh thì vẫn theo luật `ownerSaid`: ghi chú là lời họ viết, nên chép nguyên văn ghi chú đó.
+3. `replies` có sẵn nghĩa là lần trước họ chưa ưng: làm khác đi. Ghi chú mơ hồ thì hỏi, đừng đoán.
+4. Xem lại bằng `view_motion`, rồi `answer_video_note` nói đã đổi gì. Không làm được cũng trả lời và nói vì sao. Chủ kênh bấm *Được rồi* hay *Chưa được*; đừng tự đóng ghi chú.
 
 ## 5. Xuất
 1. `check_render`. `blockers` là hình chưa duyệt, chặn bản thật; bản nháp vẫn xuất được, có khung thế chỗ và chữ NHÁP. `warnings` có ghi phút giây những chỗ hình đứng yên lâu, người ở cảnh trước bỗng biến mất, con vật trong nền quá to: xem từng chỗ bằng `view_motion`, sửa chỗ nào không cố ý.

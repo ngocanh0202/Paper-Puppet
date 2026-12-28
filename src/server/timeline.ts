@@ -1,3 +1,4 @@
+import { sameProp, seatOf } from '../shared/seats.ts'
 import { z } from 'zod'
 import { NARRATOR, type BoardView, type Scene, type SceneActor, type ScriptView } from '../shared/episode.ts'
 import {
@@ -5,10 +6,11 @@ import {
   type Clip, type ClipFields, type ClipPatch, type Effect, type Overlap, type Place, type Timeline, type TimelineScene, type TimelineView, type Track,
 } from '../shared/timeline.ts'
 import { ADULT, FOOT, MEDIUM, cameraAt, toWorld } from '../shared/camera.ts'
-import { FX, FX_NAMES, isFx } from '../shared/fx.ts'
+import { FX, FX_NAMES, isFx, isStrike, type FxName } from '../shared/fx.ts'
 import { nameKey } from '../shared/names.ts'
 import { sizeOfCharacter, sizeOfProp } from '../shared/size.ts'
 import type { Sound } from '../shared/sound.ts'
+import { MUSIC_VOLUME, MusicCueSchema, keepMusic, type MusicCue, type MusicInput } from '../shared/music.ts'
 import type { VoiceView } from '../shared/voice.ts'
 import type { CharacterService } from './characters.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
@@ -29,6 +31,8 @@ const SLIDE = 0.4
 /** Chỗ trên khung trung cảnh đổi ra chỗ trong toàn cảnh. */
 const spread = (x: number) => 0.5 + (x - 0.5) / MEDIUM
 const X = { left: spread(0.22), center: 0.5, right: spread(0.78) }
+/** Đứng gần ống kính thì to hơn, chân ra dưới khung; đứng xa thì nhỏ, chân cao lên và nằm sau đạo cụ. */
+const DEPTH = { gan: { y: 1.1, k: 1.45, layer: 40 }, thuong: { y: FOOT, k: 1, layer: 20 }, xa: { y: 0.85, k: 0.7, layer: 2 } }
 /** Hai người cùng đứng một chỗ thì đứng cách nhau bấy nhiêu. */
 const CROWD = 0.14 / MEDIUM
 /** Hình to nhất cũng không cao quá khung. */
@@ -40,7 +44,7 @@ const VOLUME = { bed: 0.2, hit: 0.6 }
 const ENTER = { left: 'slide-left', center: 'slide-up', right: 'slide-right' } as const
 
 /** Nội dung các cảnh trước và sau một lần chỉnh. */
-const StepSchema = z.object({ before: z.array(TimelineSceneSchema), after: z.array(TimelineSceneSchema) })
+const StepSchema = z.object({ before: z.array(TimelineSceneSchema), after: z.array(TimelineSceneSchema), music: z.object({ before: z.array(MusicCueSchema), after: z.array(MusicCueSchema) }).optional() })
 type Step = z.infer<typeof StepSchema>
 const DocSchema = TimelineSchema.extend({ undo: z.array(StepSchema), redo: z.array(StepSchema) })
 type Doc = z.infer<typeof DocSchema>
@@ -92,9 +96,38 @@ export class TimelineService {
         for (const { id } of patch.set?.gestures ?? []) checkGesture(id, gestures, moving)
       }
       for (const patch of patches) apply(doc, patch, by, draft.takes)
+      for (const { sceneId, set } of patches) {
+        const people = doc.scenes.find((s) => s.id === sceneId)?.clips.filter((c) => c.track === 'actor').map((c) => c.ref) ?? []
+        for (const c of doc.scenes.find((s) => s.id === sceneId)?.clips ?? []) {
+          if (!set || c.track !== 'fx' || !isStrike(c.ref) || !(set.ref === c.ref || set.who === c.who || set.foe === c.foe)) continue
+          if (!people.includes(c.who)) throw new InvalidError(`Đòn "${FX[c.ref].name}" cần who là người ra đòn đang có trong cảnh`)
+          if (c.foe === c.who || (c.foe === undefined ? c.ref !== 'don-quet' : !people.includes(c.foe))) throw new InvalidError(`Đòn "${FX[c.ref].name}" cần foe là một người khác đang có trong cảnh`)
+        }
+        if (set?.on?.prop && !doc.scenes.find((s) => s.id === sceneId)?.clips.some((c) => c.track === 'prop' && sameProp(c.ref, set.on!.prop))) throw new InvalidError(`Cảnh này không có đạo cụ "${set.on.prop}" để ngồi lên. Thêm khối đạo cụ trước`)
+      }
       const next = patches.some((p) => p.unlock?.length) ? (isOld(doc) ? mergeOnly(doc, draft, ids) : merge(doc, draft)) : { ...doc, scenes: doc.scenes.map((s) => (ids.has(s.id) ? arrange(s, doc.pause) : s)) }
       const after = structuredClone(next.scenes.filter((s) => ids.has(s.id)))
       return { ...next, undo: [...doc.undo, { before, after }].slice(-MAX_UNDO), redo: [] }
+    })
+  }
+
+  /** Đặt lại cả danh sách nhạc nền. Đoạn chủ kênh đã đặt thì agent phải giữ nguyên. */
+  async setMusic(slug: string, cues: MusicInput[], rev: number, by: EditedBy): Promise<TimelineView> {
+    const stock = new Set((await this.sounds.all()).filter((s) => !s.removed).map((s) => s.id))
+    return this.change(slug, rev, (doc) => {
+      const before = doc.music ?? []
+      const order = doc.scenes.map((s) => s.id)
+      const after = cues.map(({ id, sound, from, to = from, volume = MUSIC_VOLUME }): MusicCue => {
+        const old = before.find((m) => m.id === id)
+        if (!stock.has(sound) && old?.sound !== sound) throw new InvalidError(`Không có bản nhạc "${sound}" trong kho. Xem id ở list_sounds`)
+        for (const scene of [from, to]) if (!order.includes(scene)) throw new InvalidError(`Không có cảnh "${scene}" trong timeline`)
+        if (order.indexOf(to) < order.indexOf(from)) throw new InvalidError('Đoạn nhạc phải kết thúc sau khi bắt đầu, nhưng cảnh "to" đang đứng trước cảnh "from"')
+        const next = { id: old?.id ?? newId(), sound, from, to, volume }
+        return isSame(old, next) ? old! : { ...next, ...(by === 'owner' && { owner: true }) }
+      })
+      if (new Set(after.map((m) => m.id)).size < after.length) throw new InvalidError('Hai đoạn nhạc trùng id. Đoạn mới thì bỏ trống id')
+      if (by === 'agent' && before.some((m) => m.owner && !after.includes(m))) throw new InvalidError('Đoạn nhạc này do chủ kênh đặt. Gửi lại y nguyên, chỉ đổi khi chủ kênh bảo')
+      return { ...doc, music: after, undo: [...doc.undo, { before: [], after: [], music: { before, after } }].slice(-MAX_UNDO), redo: [] }
     })
   }
 
@@ -102,7 +135,7 @@ export class TimelineService {
     return this.change(slug, rev, (doc, draft) => {
       const step = doc.undo.at(-1)
       if (!step) throw new InvalidError('Không còn gì để hoàn tác')
-      return { ...restore(doc, step.before, draft), undo: doc.undo.slice(0, -1), redo: [...doc.redo, step] }
+      return { ...restore(doc, step.before, draft, step.music?.before), undo: doc.undo.slice(0, -1), redo: [...doc.redo, step] }
     })
   }
 
@@ -110,7 +143,7 @@ export class TimelineService {
     return this.change(slug, rev, (doc, draft) => {
       const step = doc.redo.at(-1)
       if (!step) throw new InvalidError('Không có gì để làm lại')
-      return { ...restore(doc, step.after, draft), undo: [...doc.undo, step], redo: doc.redo.slice(0, -1) }
+      return { ...restore(doc, step.after, draft, step.music?.after), undo: [...doc.undo, step], redo: doc.redo.slice(0, -1) }
     })
   }
 
@@ -234,16 +267,19 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
   add('camera', 'may-quay', { shot: { size, move }, ...(who && { who }) })
   add('background', scene.background.trim())
   const tallness = (times: number) => Math.min(TALLEST, ADULT * times)
-  const spots = freeSpots(scene.actors.map((a) => X[a.position]), scene.props.length)
-  scene.props.forEach((prop, i) => add('prop', prop.trim(), { place: place(spots[i]!, FOOT, tallness(sizes.prop(prop))), layer: 10 }))
   const stands = scene.actors.map(({ position }, i) => {
     const group = scene.actors.filter((a) => a.position === position)
     const order = scene.actors.slice(0, i).filter((a) => a.position === position).length
     return X[position] + (order - (group.length - 1) / 2) * CROWD
   })
+  const spots = freeSpots(scene.actors.map((a) => X[a.position]), scene.props.length)
+  // Đồ vật có người ngồi thì nằm ở chỗ người đó.
+  const seated = (prop: string) => scene.actors.findIndex((a) => sameProp(a.on, prop))
+  scene.props.forEach((prop, i) => add('prop', prop.trim(), { place: place(seated(prop) < 0 ? spots[i]! : stands[seated(prop)]!, FOOT, tallness(sizes.prop(prop))), layer: 10 }))
   for (const [i, actor] of scene.actors.entries()) {
     const { character, expression, position } = actor
     const x = stands[i]!
+    const depth = DEPTH[actor.on ? 'thuong' : actor.depth ?? 'thuong']
     const goal = goalOf(actor, x, move === 'theo')
     // Có vào từ ngoài, hoặc nói rõ hướng nhìn lúc đứng chờ, thì tới lúc đi mới quay theo hướng đi.
     const staged = Boolean(actor.enter || (actor.look && actor.goAt))
@@ -251,8 +287,8 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const entering = actor.enter && { x: 0.5 + (actor.enter === 'right' ? 1 : -1) * (0.5 + OUT.past), ...(actor.run && { fast: true }) }
     const going = goal === undefined ? undefined : { x: goal, ...(actor.goAt && { lineId: actor.goAt }), run: move === 'theo' && goal !== X[actor.go as 'left'], ...(actor.run && { fast: true }), ...(staged && { turns: true }) }
     // Vào cảnh là đi ngay thì không trượt vào nữa.
-    const effects: Effect[] = before.includes(character) || entering || (going && !going.lineId) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
-    add('actor', character, { expression, ...(look === 'lung' ? { turn: BEHIND } : look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(entering && { entering }), ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture) } }), ...(going && { going }), place: place(x, FOOT, tallness(sizes.person(character)), position === 'right'), layer: 20 + i + (look === 'lung' ? 10 : 0), effects })
+    const effects: Effect[] = before.includes(character) || entering || actor.on || (going && !going.lineId) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
+    add('actor', character, { expression, ...(look === 'lung' ? { turn: BEHIND } : look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(entering && { entering }), ...(actor.on && { on: { prop: actor.on.trim() } }), ...((actor.pose ?? actor.on) && { posing: actor.pose ?? seatOf(actor.on!).pose }), ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture) } }), ...(going && { going }), place: place(x, depth.y, Math.min(TALLEST, tallness(sizes.person(character)) * depth.k), position === 'right'), layer: depth.layer + i + (look === 'lung' ? 10 : 0), effects })
   }
   for (const { lineId, seconds, speaker, chosen } of lines) add('voice', lineId, { duration: seconds, speaker: speaker === NARRATOR ? teller : speaker, volume: 1, take: chosen ?? '' })
   for (const { lineId, text, speaker } of lines) add('caption', lineId, { text, ...(speaker !== NARRATOR && { speaker }) })
@@ -262,21 +298,22 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const { seconds } = found
     add('sound', sound, { duration: Math.max(FRAME, seconds), volume: volume ?? (seconds > BED_SECONDS ? VOLUME.bed : VOLUME.hit), anchor: { ...(lineId && { lineId }), at, seconds } }, `${sound}.${lineId ?? ''}.${at}`)
   }
-  for (const { name, lineId, at = 'start', who, text } of scene.fx ?? []) {
+  for (const { name, lineId, at = 'start', who, foe, fall, text } of scene.fx ?? []) {
     const line = lines.find((l) => l.lineId === lineId)
     if (lineId && !line) continue
     // Không nói rõ nhấn ai thì nhấn người đang nói, nếu họ có trong cảnh.
     const target = who ?? scene.actors.find((a) => a.character === line?.speaker)?.character
     const { seconds } = FX[name]
-    add('fx', name, { duration: Math.max(1, seconds), ...(target && { who: target }), ...(text && { text }), anchor: { ...(lineId && { lineId }), at, seconds } }, `${name}.${lineId ?? ''}.${at}`)
+    add('fx', name, { duration: Math.max(1, seconds), ...(target && { who: target }), ...(foe && { foe }), ...(fall !== undefined && { fall }), ...(text && { text }), anchor: { ...(lineId && { lineId }), at, seconds } }, `${name}.${lineId ?? ''}.${at}`)
   }
   return { id: scene.id, beatId, tail, framed: true, clips, removed: [], locked: [], kept: [] }
 }
 
 /** Ghép bản nháp mới với những gì đã chỉnh trong bản cũ. */
 function merge(doc: Doc, { scenes, basis, pause }: Draft): Doc {
+  const music = keepMusic(doc.music, doc.scenes.map((s) => s.id), scenes.map((s) => s.id))
   return {
-    ...doc, basis, pause,
+    ...doc, basis, pause, ...(music && { music }),
     scenes: scenes.map((fresh) => {
       const before = doc.scenes.find((s) => s.id === fresh.id)
       if (!before) return fresh
@@ -316,8 +353,12 @@ function hold(next: TimelineScene, before: TimelineScene, fresh: TimelineScene):
 const isCut = ({ track, locked, kept }: Clip) => track === 'voice' && [...locked, ...kept].some((f) => f === 'duration' || f === 'offset')
 const take = (clip: Clip, fields: string[]): Partial<ClipFields> => Object.fromEntries(fields.map((f) => [f, clip[f as keyof Clip]]))
 
-function restore(doc: Doc, scenes: TimelineScene[], draft: Draft): Doc {
-  const back = { ...doc, scenes: doc.scenes.map((s) => scenes.find((x) => x.id === s.id) ?? s) }
+const isSame = (a: MusicCue | undefined, b: MusicCue) => a !== undefined && (['sound', 'from', 'to', 'volume'] as const).every((k) => a[k] === b[k])
+
+function restore(doc: Doc, scenes: TimelineScene[], draft: Draft, music = doc.music): Doc {
+  const ids = doc.scenes.map((s) => s.id)
+  // Cảnh có thể đã bị bỏ từ lần đặt nhạc đó.
+  const back = { ...doc, ...(music && { music: music.filter((m) => ids.includes(m.from) && ids.includes(m.to)) }), scenes: doc.scenes.map((s) => scenes.find((x) => x.id === s.id) ?? s) }
   return isOld(doc) ? back : merge(back, draft)
 }
 /** Trả một trường về tự động ở tập cũ thì chỉ cảnh đó theo bản nháp mới. */
@@ -353,8 +394,13 @@ function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy, takes: Draft['ta
   }
   if (patch.id === undefined) {
     if (!patch.set && patch.tail !== undefined) return
+    if (patch.track === 'fx') known(patch.track, patch.set?.ref)
+    // Hiệu ứng có độ dài vốn có; loại kéo tới hết cảnh và đòn đánh ngã thì theo cảnh.
+    if (patch.track === 'fx' && patch.set && patch.set.duration === undefined) {
+      const { seconds } = FX[patch.set.ref as FxName]
+      patch = { ...patch, set: { ...patch.set, duration: seconds || 1, ...((!seconds || patch.set.fall) && { fill: true }) } }
+    }
     if (!patch.track || patch.set?.start === undefined || patch.set.duration === undefined) throw new InvalidError('Khối mới cần có track, start và duration')
-    known(patch.track, patch.set.ref)
     if (patch.track === 'camera' && !scene.framed) throw new InvalidError('Cảnh này dựng từ bản chưa có camera. Bấm Cập nhật timeline (build_timeline) rồi thêm lại')
     const clip: Clip = { effects: [], ...patch.set, start: patch.set.start, duration: patch.set.duration, id: newId(), track: patch.track, auto: false, locked: [], kept: [], ...(patch.track === 'voice' && { take: takes.get(patch.set.ref ?? '') }) }
     mark(clip, Object.keys(patch.set))
@@ -378,7 +424,7 @@ function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy, takes: Draft['ta
   if (clip.track === 'voice' && fields.some((f) => f === 'duration' || f === 'offset')) clip.take = takes.get(clip.ref ?? '')
   mark(clip, fields)
   // Khối tự thêm không có bản tự động; bỏ khung đã kéo thì camera tính lại theo cỡ cảnh, bỏ đường đi thì đứng yên.
-  if (patch.unlock && !clip.auto) for (const f of patch.unlock) if (f === 'to' || f === 'path' || f === 'from' || f === 'faces' || (clip.track === 'camera' && (f === 'place' || f === 'tall'))) delete clip[f]
+  if (patch.unlock && !clip.auto) for (const f of patch.unlock) if (f === 'to' || f === 'path' || f === 'from' || f === 'faces' || f === 'poses' || f === 'on' || (clip.track === 'camera' && (f === 'place' || f === 'tall'))) delete clip[f]
   if (patch.unlock && clip.auto) {
     // `fill` đi cùng độ dài và không có nút riêng; độ dài của hiệu ứng thì đi cùng kiểu của nó.
     const back = [...patch.unlock]

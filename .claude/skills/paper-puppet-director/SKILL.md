@@ -55,9 +55,14 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 - **Toàn cảnh** (`toan`) để người xem biết đang ở đâu: mở ý mới, đổi chỗ, hoặc cho thấy một người bé xíu trước chuyện quá lớn. Mỗi ý mở bằng một cảnh `toan`.
 - **Trung cảnh** (`trung`) cho đối thoại.
 - **Cận cảnh** (`can`, kèm `who`) cho phản ứng, cho lúc nhận ra mình sai. Mỗi ý một, hai lần thôi; dùng nhiều thì hết tác dụng. Ở `can` đạo cụ và người khác thường ra khỏi khung, nên câu nào cần thấy đạo cụ thì đừng dùng.
+- **Đặc tả** (`dac-ta`, kèm `who` là người hoặc tên đạo cụ): đôi mắt trước câu chốt, cái nồi sắp trào. Cả tập ba bốn lần. Đừng đặc tả đồ vật mà câu không nhắc tới.
+- **Qua vai** (`qua-vai`, `who` là người đối diện ống kính): hai người căng với nhau. Đổi `who` qua lại theo người đang nói, thay cho hai người đứng ngang hàng mãi. Cần đúng hai người ở hai bên.
+- **Gần và xa** (`depth`): `gan` cho người nghe lén, `xa` cho đám đông, người bị bỏ quên. Một hàng ngang mãi thì phẳng.
 - **Không quá ba cảnh liền cùng một cỡ.** Mắt người xem mỏi vì khung hình không đổi trước khi mỏi vì chuyện.
-- **Camera mặc định đứng yên, và phần lớn cảnh nên đứng yên.** `day-vao` khi căng dần hoặc sắp tới câu chốt; `lui-ra` để lộ ra điều nằm ngoài khung; `lia-trai`, `lia-phai` để đi qua một dãy người, một quang cảnh; `theo` chỉ khi có người chạy.
-- **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Đạo cụ đứng yên và bị bỏ lại phía sau, nên chưa cưỡi ngựa chạy được. Cảnh dài 3-6 giây là vừa.
+- **Camera mặc định đứng yên, và phần lớn cảnh nên đứng yên.** `day-vao` khi căng dần hoặc sắp tới câu chốt; `lui-ra` để lộ ra điều nằm ngoài khung; `lia-trai`, `lia-phai` để đi qua một dãy người, một quang cảnh; `theo` chỉ khi có người chạy; `phong-nhanh` là cú lao vào mặt gây cười, cả tập một hai lần, ngay sau câu sốc; `nghieng` khi chuyện hỏng, loạn.
+- **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Đạo cụ đứng yên và bị bỏ lại phía sau, trừ thứ người đó đang cưỡi (`on`): cưỡi ngựa phi ra trận là `on: "<tên con ngựa>"`, `go: "out-right"`, `run: true`. Cảnh dài 3-6 giây là vừa.
+- **Dáng kể chuyện trước lời** (`pose`): quỳ khi lạy hay van xin, ngồi bệt khi nản, `tan` khi sắp đánh, `nga` khi sốc. Ai ngồi, nằm, cưỡi trên đồ vật thì đặt `on`, đừng cho đứng phía sau đồ vật.
+- **Một trận đánh** cần ít nhất ba cảnh: `toan` hoặc `qua-vai` cho thấy hai bên và ai mạnh hơn; đòn (`don-...`) ở `toan` hoặc `trung` để thấy cả người đánh lẫn người ngã; rồi `can` vào mặt người vừa trúng hoặc người đứng xem. Cả tập dành một `don-quet` cho cú lớn nhất. Cái cười nằm ở sau đòn, nên để yên khoảng 1 giây.
 - **Chạy vào báo tin, rồi chạy ra.** Trò diễn tốt nhất để đưa tin xấu vào giữa cảnh. Người nghe (tướng, vua) đứng `right` hoặc `center`, quay mặt về khán giả để thấy họ biến sắc; người báo tin `enter` từ một bên, `look: "lung"` lúc bẩm báo, `go` ra đúng bên vừa vào, `goAt` là câu người nghe đáp lại, `run: true`. App tự quay người: chạy vào thì nhìn theo hướng chạy, tới nơi quay lưng, nghe xong quay mặt chạy ra. Cảnh cần ít nhất hai câu, dài 4 giây trở lên. Thêm tiếng chân ở đầu cảnh.
 - **Quay lưng thì mất mặt.** Dùng khi cái cười nằm ở mặt người nghe, khi giấu chuyện, khi bỏ đi, khi lính đứng xem tướng cãi nhau. Đừng để ai quay lưng lúc nói câu chốt, đừng để host quay lưng lúc kể với khán giả, và không quá một người quay lưng trong một cảnh. Chỉ nhân vật bộ khung giấy có hình quay lưng.
 - **Host là cầu nối với khán giả.** Lúc họ quay ra than thì `trung` hoặc `can` với `who` là host, người khác vẫn làm việc phía sau. Lúc chuyện lớn diễn ra thì họ nhỏ ở góc `toan`.
@@ -65,7 +70,7 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 - **Giữ trái phải:** hai phe đối đầu thì mỗi phe một bên suốt cả tập, để người xem không lạc.
 - **Hướng mặt kể ai đang nghe ai.** Mặc định mọi người nhìn vào nhau. Cho một người `look: "thang"` khi họ nói với khán giả hay đơ ra vì câu vừa nghe; quay mặt đi khỏi người kia khi giận hoặc giấu chuyện. Quay phắt (`spin`) đúng một lần, ngay chữ gây sốc.
 - **Đứng yên cũng là một lựa chọn.** Mọi thứ đang nhún nhảy mà một người đứng im thì mắt nhìn vào người đó.
-- Hình là giấy cắt: trượt, nhún, rung, nghiêng, phóng to, cử chỉ của tay (`gesture`, xem `list_gestures`) và các hiệu ứng ở mục dưới. Đánh nhau thì kể bằng `chem`, rung, tiếng va và cắt nhanh; người đi ngang được bằng `go`, `enter` nhưng chân chưa bước. Người nói đã tự khua tay, nên cử chỉ riêng để dành cho lúc cần: ra lệnh, chối, đắc ý. Cảnh nào cũng vung tay thì chỗ gây cười hết nổi.
+- Hình là giấy cắt: trượt, nhún, rung, nghiêng, phóng to, cử chỉ của tay (`gesture`, xem `list_gestures`) và các hiệu ứng ở mục dưới. Người đi, chạy bằng `go`, `enter` thì chân tự bước. Người nói đã tự khua tay, nên cử chỉ riêng để dành cho lúc cần: ra lệnh, chối, đắc ý. Cảnh nào cũng vung tay thì chỗ gây cười hết nổi.
 
 Ghi ý đồ vào `motion` và `action` của cảnh để lúc dựng còn nhớ. Máy không đọc hai ô đó: muốn camera hay người di chuyển thật thì phải có `shot`, `go`. Muốn đổi cỡ giữa một cảnh thì sau khi dựng nháp thêm khối `camera` bằng `edit_timeline`, xem lại bằng `view_frame`.
 
@@ -94,6 +99,9 @@ Ghi ý đồ vào `motion` và `action` của cảnh để lúc dựng còn nh�
 | | `trang-album` | kỷ niệm, chuyện xưa kể cho vui |
 | | `roi-bong` | truyền thuyết; mất nét mặt nên đừng dùng khi câu đùa nằm ở mặt |
 | | `bang-gio` | bảng ghi mốc, chữ ở `text` |
+| Đánh nhau (`who` đánh `foe`, `fall` là có ngã không) | `don-chem`, `don-dam` | trúng một người |
+| | `don-do` | bị đỡ, ngang sức |
+| | `don-huc`, `don-quet` | húc văng; quét ngã cả đám phía trước |
 | Nhấn nhân vật | `cham-hoi`, `bong-den` | giật mình; nghĩ ra kế |
 | | `tia-sang`, `sao-choang` | oai phong hoặc oai giả; thua đau |
 
@@ -125,6 +133,7 @@ Mốc thời gian là sự kiện lịch sử thì phải đúng tư liệu; m�
 `lineId` là câu nó đi kèm, bỏ trống là đầu cảnh. `at`: `start` cùng lúc với câu, `end` ngay khi đọc xong. `volume` để trống thì tiếng động là 0,6 và tiếng nền dài hơn 6 giây là 0,2; giọng luôn là 1.
 
 - **Mỗi tiếng phải có lý do:** cho biết đang ở đâu (sóng, gió), nhấn một hành động (kiếm va, cửa đóng), hoặc tự nó là câu đùa. Không trả lời được thì bỏ.
+- **Nhạc nền** đặt sau khi dựng bằng `set_music`, chọn bài theo mô tả. Mỗi đoạn một không khí, 3-5 đoạn cả tập, đổi bài khi chuyện đổi hướng. Dừng nhạc trước câu chốt lớn nhất. Kho chưa có bài hợp thì nói cần bài thế nào, đừng tự tải.
 - Khoảng 1-3 tiếng mỗi cảnh, nhiều cảnh không cần tiếng nào. Tiếng nào cũng kêu thì không tiếng nào đáng nghe.
 - Tiếng nhấn cho câu chốt đặt `at: "end"`, đừng để đè lên chữ quan trọng nhất.
 - **Im lặng trước câu chốt:** cảnh ngay trước đó không đặt tiếng nền, tăng `tail` lên 0,6-1 giây. Tiếng nền tắt đột ngột là cách báo "có chuyện".

@@ -1,3 +1,4 @@
+import type { MusicInput } from '../shared/music.ts'
 import type { Look, BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView, StoryPoint, StoryReviewsView } from '../shared/episode.ts'
 import type { AutoStatus } from '../shared/auto.ts'
 import type { AssetStatus, Character, FaceBox, ImageAsset, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
@@ -7,6 +8,7 @@ import type { OwnPart, OwnPartsView } from '../shared/paper/own.ts'
 import type { RenderCheck, RenderView } from '../shared/render.ts'
 import type { AgentName, AgentView } from '../shared/agents.ts'
 import type { SettingsView, UpdateView } from '../shared/settings.ts'
+import type { VideoNotesView } from '../shared/notes.ts'
 import type { SoundAbout, SoundsView } from '../shared/sound.ts'
 import type { ClipPatch, TimelineView } from '../shared/timeline.ts'
 import type { TtsView, VoiceHostView, VideoAssets, VoiceView } from '../shared/voice.ts'
@@ -119,8 +121,15 @@ export const api = {
   timeline: (slug: string) => call<TimelineView | { timeline: null }>(episode(slug, '/timeline')),
   buildTimeline: (slug: string) => call<TimelineView>(episode(slug, '/timeline/build'), {}),
   editTimeline: (slug: string, patches: ClipPatch[], rev: number) => call<TimelineView>(episode(slug, '/timeline/edit'), { patches, rev }),
+  setMusic: (slug: string, music: MusicInput[], rev: number) => call<TimelineView>(episode(slug, '/timeline/music'), { music, rev }),
+  credits: (slug: string, shortId?: string) => call<{ text: string; sounds: string[] }>(episode(slug, `/credits${shortId ? `?${new URLSearchParams({ short: shortId })}` : ''}`)),
   undoTimeline: (slug: string, rev: number) => call<TimelineView>(episode(slug, '/timeline/undo'), { rev }),
   redoTimeline: (slug: string, rev: number) => call<TimelineView>(episode(slug, '/timeline/redo'), { rev }),
+  videoNotes: (slug: string) => call<VideoNotesView>(episode(slug, '/video-notes')),
+  addVideoNote: (slug: string, note: { shortId?: string; from: number; to: number; text: string }) => call<VideoNotesView>(episode(slug, '/video-notes'), note),
+  editVideoNote: (slug: string, id: string, change: { from: number; to: number; text: string }, rev: number) => call<VideoNotesView>(episode(slug, `/video-notes/${id}/edit`), { ...change, rev }),
+  settleVideoNote: (slug: string, id: string, ok: boolean, rev: number) => call<VideoNotesView>(episode(slug, `/video-notes/${id}/settle`), { ok, rev }),
+  removeVideoNote: (slug: string, id: string, rev: number) => call<VideoNotesView>(episode(slug, `/video-notes/${id}/remove`), { rev }),
   renders: (slug: string) => call<RenderView[]>(episode(slug, '/renders')),
   renderCheck: (slug: string, shortId?: string) => call<RenderCheck>(episode(slug, `/render-check${shortId ? `?${new URLSearchParams({ short: shortId })}` : ''}`)),
   startRender: (slug: string, what: { shortId?: string; draft: boolean }) => call<RenderView>(episode(slug, '/renders'), what),

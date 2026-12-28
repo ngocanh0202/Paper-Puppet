@@ -43,9 +43,9 @@ export class SoundService {
 
   edit(id: string, change: Partial<SoundAbout>, rev: number): Promise<SoundsView> {
     return this.change(id, rev, (sound) => {
-      const { name, source, license, description, kind } = sound
+      const { name, source, license, description, kind, credit } = sound
       const given = Object.fromEntries(Object.entries(change).filter(([, v]) => v !== undefined))
-      Object.assign(sound, check({ name, source, license, description, kind, ...given }))
+      Object.assign(sound, check({ name, source, license, description, kind, credit, ...given }))
     })
   }
 
@@ -54,8 +54,8 @@ export class SoundService {
   }
 
   private async save(id: string, audio: Buffer, about: ReturnType<typeof check>): Promise<void> {
-    const { wav, seconds } = await toSound(audio)
-    const sound: Sound = { id, ...about, file: `library/sounds/${id}.wav`, seconds, createdAt: new Date().toISOString() }
+    const { wav, seconds, loudness } = await toSound(audio)
+    const sound: Sound = { id, ...about, file: `library/sounds/${id}.wav`, seconds, loudness, createdAt: new Date().toISOString() }
     await this.store.saveMedia(sound.file, wav).catch((e) => {
       if (e.code !== 'EEXIST') throw e // lần chép trước bị ngắt ngay sau khi ghi file này
     })
@@ -78,5 +78,5 @@ export class SoundService {
 function check(about: SoundAbout) {
   const [name, source, license] = [about.name, about.source, about.license].map((s) => s.trim()) as [string, string, string]
   if (!name || !source || !license) throw new InvalidError('Cần ghi tên, nguồn và giấy phép của âm thanh')
-  return { name, source, license, description: about.description?.trim() ?? '', kind: about.kind ?? 'other' as const, nonCommercial: FORBIDS_MONEY.test(license) }
+  return { name, source, license, description: about.description?.trim() ?? '', kind: about.kind ?? 'other' as const, nonCommercial: FORBIDS_MONEY.test(license), credit: about.credit?.trim() || undefined }
 }

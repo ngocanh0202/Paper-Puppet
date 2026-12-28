@@ -163,6 +163,10 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect(beep).toMatchObject({ name: 'Bíp', kind: 'comic' })
   expect((await json('list_sounds', { text: 'bip ngan' })).sounds[0]).toMatchObject({ id: beep.id, description: 'Tiếng bíp ngắn, cao', license: 'CC0', nonCommercial: false })
   expect((await json('list_sounds', { kind: 'battle' })).sounds).toEqual([])
+  const scored = await json('set_music', { slug, music: [{ sound: beep.id, from: sceneId }], rev: (await json('get_timeline', { slug })).rev })
+  expect((await json('get_timeline', { slug })).music).toEqual(scored.music)
+  expect(await json('get_credits', { slug })).toEqual({ text: '', sounds: [] })
+  await json('set_music', { slug, music: [], rev: scored.rev, ownerSaid })
   await json('edit_sound', { id: beep.id, description: 'Bíp như máy tính', rev: (await json('list_sounds')).rev, ownerSaid })
   expect((await json('list_sounds')).sounds[0]).toMatchObject({ name: 'Bíp', description: 'Bíp như máy tính' })
   await json('remove_sound', { id: beep.id, rev: (await json('list_sounds')).rev, ownerSaid })
@@ -182,6 +186,18 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
     const still = (await client.callTool({ name: 'view_frame', arguments: { slug, at: 0.5, ...more } })) as { content: { type: string }[] }
     expect(still.content[0]).toMatchObject({ type: 'image' })
   }
+  await json('add_video_note', { slug, from: 0, to: 0.5, text: 'Chậm lại', ownerSaid })
+  let noted = await json('get_video_notes', { slug })
+  expect(noted.notes).toMatchObject([{ text: 'Chậm lại', state: 'open', clock: '0:00.0 - 0:00.5', scenes: [{ scene: { number: 1 } }] }])
+  const noteId = noted.notes[0].id
+  expect((await call('answer_video_note', { slug, id: 'khong-co', reply: 'a' })).isError).toBe(true)
+  expect(await json('answer_video_note', { slug, id: noteId, reply: 'Đã thêm khoảng nghỉ' })).toEqual({ saved: true, left: 0 })
+  expect((await json('get_video_notes', { slug })).notes).toEqual([])
+  await json('settle_video_note', { slug, id: noteId, ok: false, rev: (await json('get_video_notes', { slug })).rev, ownerSaid })
+  await json('edit_video_note', { slug, id: noteId, text: 'Chậm nữa', rev: (await json('get_video_notes', { slug })).rev, ownerSaid })
+  noted = await json('get_video_notes', { slug, all: true })
+  expect(noted.notes).toMatchObject([{ text: 'Chậm nữa', state: 'open', replies: ['Đã thêm khoảng nghỉ'] }])
+  await json('remove_video_note', { slug, id: noteId, rev: noted.rev, ownerSaid })
   expect((await json('add_cast', { slug, cast: [{ name: 'Linh hồn ông cụ', description: 'a ghost' }] })).cast).toContainEqual(expect.objectContaining({ slug: 'linh-hon-ong-cu' }))
   await json('cancel_render', { slug, id: movie.id })
   // Style và nhân vật

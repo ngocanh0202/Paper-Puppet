@@ -1,6 +1,6 @@
 import { RIM, TAU, box, byHand, chance, clipped, cut, disc, easeBoth, easeOut, part, poly, spring, type Point, type Shape } from './cut.ts'
 import { drawBurn, drawWave, drawYears } from './drawPast.ts'
-import type { FxName } from './fx.ts'
+import type { FxName, StrikeName } from './fx.ts'
 import type { Context2D, Layers } from './sprite.ts'
 
 /** Các hiệu ứng cắt giấy, vẽ thẳng bằng nét nên không cần file hình. Cùng giờ luôn cho cùng hình. */
@@ -298,4 +298,36 @@ export function drawMark(c: Context2D, name: FxName, t: number, seconds: number,
   c.restore()
 }
 /** Cả cảnh rung khi khói bốc lên, theo phần của khung. */
+/** Vệt vung, sao trúng đòn, bụi lúc rơi xuống. `spot` tính bằng điểm ảnh; `t` là giây của đòn. */
+export function drawStrike(c: Context2D, name: StrikeName, t: number, { x, y, from, size, dir, hit, landings }: { x: number; y: number; from: number; size: number; dir: number; hit: number; landings: { x: number; y: number; at: number }[] }): void {
+  const u = size / 180
+  const burst = (px: number, py: number, r: number, n: number, color: string, seed: number) => cut(c, poly(Array.from({ length: n * 2 }, (_, i): Point => {
+    const a = (i / (n * 2)) * TAU + seed
+    const long = r * (i % 2 ? 0.46 : 0.86 + chance(i + seed * 9) * 0.3)
+    return [px + Math.cos(a) * long, py + Math.sin(a) * long]
+  })), color, 2.5 * u, 3 * u)
+  if (name !== 'don-dam' && name !== 'don-huc' && t > hit - 0.14 && t < hit + 0.2) {
+    // Vệt lưỡi: vung từ sau đầu xuống trước mặt, rồi mỏng dần.
+    const [head, tail] = [easeOut(part(t, hit - 0.14, hit + 0.02)), part(t, hit, hit + 0.2)]
+    const wide = name === 'don-quet' ? 1.45 : 1
+    const r = 118 * u * wide
+    const angle = (p: number) => -2.2 + p * 2.5
+    const arc = Array.from({ length: 13 }, (_, i) => angle(tail + ((head - tail) * i) / 12))
+    const at = (a: number, long: number): Point => [from + dir * Math.cos(a) * long, y + 6 * u + Math.sin(a) * long]
+    if (head > tail + 0.02) cut(c, poly([...arc.map((a) => at(a, r)), ...arc.toReversed().map((a, i) => at(a, r - 30 * u * Math.sin((Math.PI * i) / 12) * (1 - tail)))]), '#f7f1e1', 2 * u, 3 * u)
+  }
+  if (t >= hit && t < hit + 0.38) {
+    const k = spring(part(t, hit, hit + 0.1)) * (1 - part(t, hit + 0.26, hit + 0.38))
+    const seed = Math.floor((t - hit) * 12) * 0.35
+    if (k > 0.02) {
+      burst(x, y, 50 * u * k, name === 'don-do' ? 7 : 10, name === 'don-do' ? '#dfe7ea' : '#f2b632', seed)
+      burst(x, y, 24 * u * k, 8, RIM, seed + 0.2)
+    }
+  }
+  for (const { x: px, y: py, at } of landings) {
+    const p = part(t, at, at + 0.5)
+    if (p <= 0 || p >= 1) continue
+    for (const side of [-1, 1]) for (const i of [0, 1, 2]) cut(c, disc(px + side * (18 + i * 13 + 34 * easeOut(p)) * u, py - (4 + i * 5 * easeOut(p)) * u, (11 - i * 2) * u * (1 - p)), '#e6dcc4', 1.5 * u, 2 * u)
+  }
+}
 export const joltAt = (t: number) => (t >= 0 && t < 0.4 ? Math.sin(t * 70) * 0.008 * (1 - t / 0.4) : 0)

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { BeatView, BoardView, EpisodeDetail, Look, Scene, SceneActor, SceneSound, ScriptView } from '../../shared/episode.ts'
-import { FX, FX_TEXT, isTransition, type FxName, type SceneFx } from '../../shared/fx.ts'
-import { FxOptions } from '../video/Inspector.tsx'
+import { FX, FX_TEXT, isStrike, isTransition, type FxName, type SceneFx } from '../../shared/fx.ts'
+import { FxOptions, StanceOptions } from '../video/Inspector.tsx'
 import type { Act, Data } from '../App.tsx'
 import { SOUND_KINDS, type Sound, type SoundKind } from '../../shared/sound.ts'
 import { useLive } from '../useLive.ts'
@@ -13,7 +13,9 @@ import { GestureOptions } from '../paper/Gestures.tsx'
 import { TurnOptions } from '../paper/Turns.tsx'
 import { DraftText, Status, runSettled, type Run } from './common.tsx'
 import { Review } from './Review.tsx'
-import { CAMERA_MOVES, GO, SHOT_SIZES, type CameraMove, type ShotSize } from '../../shared/shot.ts'
+import { STANCES, type StanceName } from '../../shared/paper/stance.ts'
+import { sameProp } from '../../shared/seats.ts'
+import { CAMERA_MOVES, DEPTHS, GO, SHOT_SIZES, type CameraMove, type ShotSize } from '../../shared/shot.ts'
 import { dropScene, fitLines, hasKept, moveLine, newScene, settle, tidy } from './drafts.ts'
 
 const POSITIONS = { left: 'Trái', center: 'Giữa', right: 'Phải' }
@@ -145,8 +147,9 @@ export function Frame({ scene, beat, script, data, tall, only, sounds }: { sound
         {scene.actors.some((a) => a.go || a.enter || a.look === 'lung') && <small>{scene.actors.filter((a) => a.go || a.enter || a.look === 'lung').map((a) => `${nameOf(a.character)} ${[
           a.enter && `${a.run ? 'chạy' : 'đi'} vào từ bên ${a.enter === 'left' ? 'trái' : 'phải'}`, a.look === 'lung' && 'quay lưng', a.go && `${a.run ? 'chạy' : 'đi'}: ${GO[a.go].toLowerCase()}`,
         ].filter(Boolean).join(', ')}`).join('; ')}</small>}
+        {scene.actors.some((a) => a.pose || a.on || a.depth) && <small>{scene.actors.filter((a) => a.pose || a.on || a.depth).map((a) => `${nameOf(a.character)} ${[a.pose && STANCES[a.pose].name.toLowerCase(), a.on && `ở trên ${a.on}`, a.depth && `đứng ${DEPTHS[a.depth].toLowerCase()}`].filter(Boolean).join(', ')}`).join('; ')}</small>}
         {scene.motion && <small>Chuyển động: {scene.motion}</small>}
-        {sounds && scene.fx?.map((f, i) => <small key={i}>Hiệu ứng: {FX[f.name].name}{f.text && ` “${f.text}”`}{f.who && ` (${nameOf(f.who)})`}{!isTransition(f.name) && `, ${cueText(f, beat).toLowerCase()}`}</small>)}
+        {sounds && scene.fx?.map((f, i) => <small key={i}>Hiệu ứng: {FX[f.name].name}{f.text && ` “${f.text}”`}{f.who && ` (${nameOf(f.who)}${f.foe ? ` đánh ${nameOf(f.foe)}` : ''})`}{!isTransition(f.name) && `, ${cueText(f, beat).toLowerCase()}`}</small>)}
         {sounds && scene.sounds?.map((cue, i) => <small key={i}>Tiếng: {soundName(sounds, cue.sound)}, {cueText(cue, beat).toLowerCase()}</small>)}
       </figcaption>
     </figure>
@@ -197,20 +200,28 @@ function WhenSelect({ label, cue: { lineId, at }, scene, beat, change }: { label
 
 /** Chọn hiệu ứng, lúc hiện và người được nhấn. Độ dài và chỗ đứng thì chỉnh ở tab Dựng video. */
 function FxRow({ item, scene, beat, script, change, remove }: { item: SceneFx; scene: Scene; beat: BeatView; script: ScriptView; change: (item: SceneFx) => void; remove: () => void }) {
-  const { name, who, text } = item
+  const { name, who, foe, fall, text } = item
+  const nameOf = (slug: string) => script.cast.find((c) => c.slug === slug)?.name ?? slug
+  const people = [...new Set(scene.actors.map((a) => a.character))]
   return (
     <div className="cue">
       <select aria-label="Hiệu ứng" title={`Hợp lúc ${FX[name].when}`} value={name} onChange={(e) => {
         const next = e.target.value as FxName
-        const { text: _, ...rest } = item
-        change(isTransition(next) ? { name: next } : { ...rest, name: next })
+        const { text: _, foe: _f, fall: _l, ...rest } = item
+        const by = who && people.includes(who) ? who : people[0]
+        change(isTransition(next) ? { name: next } : isStrike(next) ? { ...rest, name: next, who: by, foe: foe && foe !== by ? foe : people.find((p) => p !== by) } : { ...rest, name: next })
       }}><FxOptions /></select>
       {isTransition(name) ? <span className="dim">Từ cảnh trước sang cảnh này</span>
-        : <WhenSelect label="Hiện lúc nào" cue={item} scene={scene} beat={beat} change={(when) => change({ name, ...(who && { who }), ...(text && { text }), ...when })} />}
+        : <WhenSelect label="Hiện lúc nào" cue={item} scene={scene} beat={beat} change={(when) => change({ name, ...(who && { who }), ...(foe && { foe }), ...(fall !== undefined && { fall }), ...(text && { text }), ...when })} />}
       {FX_TEXT[name] && <input aria-label={name === 'lat-nam' ? 'Từ năm nào về năm nào' : 'Chữ trên bảng'} placeholder={FX_TEXT[name]} maxLength={40} value={text ?? ''} onChange={(e) => {
         const { text: _, ...rest } = item
         change(e.target.value ? { ...rest, text: e.target.value } : rest)
       }} />}
+      {isStrike(name) && <>
+        <select aria-label="Ai ra đòn" value={who ?? ''} onChange={(e) => change({ ...item, who: e.target.value, ...(e.target.value === foe && { foe: who }) })}>{people.map((p) => <option key={p} value={p}>{nameOf(p)} đánh</option>)}</select>
+        <select aria-label="Đánh ai" value={foe ?? ''} onChange={(e) => change({ ...item, foe: e.target.value, ...(e.target.value === who && { who: foe }) })}>{people.map((p) => <option key={p} value={p}>{nameOf(p)}</option>)}</select>
+        <label className="check"><input type="checkbox" checked={fall ?? FX[name].seconds === 0} onChange={(e) => change({ ...item, fall: e.target.checked })} /> Ngã</label>
+      </>}
       {FX[name].group === 'mark' && scene.actors.length > 1 && (
         <select aria-label="Nhấn vào ai" value={who ?? ''} onChange={(e) => {
           const { who: _, ...rest } = item
@@ -238,12 +249,12 @@ function SceneEditor({ group, scene, index, count, beat, sounds, script, data, s
   return (
     <div className="editor">
       <DraftText group={group} id={`${scene.id}-bg`} label={`Nền cảnh ${index + 1}`} placeholder="Nền" saved={scene.background} save={(background) => patch({ background })} />
-      <DraftText group={group} clean={(text) => cleanList(text).join(', ')} id={`${scene.id}-props`} label={`Đạo cụ cảnh ${index + 1}`} placeholder="Đạo cụ, cách nhau bằng dấu phẩy" saved={scene.props.join(', ')} save={(text) => patch({ props: cleanList(text) })} />
+      <DraftText group={group} clean={(text) => cleanList(text).join(', ')} id={`${scene.id}-props`} label={`Đạo cụ cảnh ${index + 1}`} placeholder="Đạo cụ, cách nhau bằng dấu phẩy" saved={scene.props.join(', ')} save={(text) => patch((s) => { const props = cleanList(text); return { props, actors: s.actors.map((a) => (a.on && !props.some((p) => sameProp(p, a.on)) ? { ...a, on: undefined } : a)) } })} />
       <DraftText group={group} id={`${scene.id}-motion`} label={`Chuyển động cảnh ${index + 1}`} placeholder="Chuyển động" saved={scene.motion ?? ''} save={(motion) => patch({ motion })} />
       <div className="cue">
-        <select aria-label="Cỡ cảnh" value={shot?.size ?? ''} onChange={(e) => patch((s) => ({ shot: e.target.value ? { ...s.shot, size: e.target.value as ShotSize } : undefined }))}><option value="">Cỡ cảnh: tự chọn</option>{Object.entries(SHOT_SIZES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+        <select aria-label="Cỡ cảnh" value={shot?.size ?? ''} onChange={(e) => patch((s) => ({ shot: e.target.value ? { ...s.shot, size: e.target.value as ShotSize, ...(e.target.value === 'qua-vai' && !s.actors.some((a) => a.character === s.shot?.who) && { who: s.actors[0]?.character }) } : undefined }))}><option value="">Cỡ cảnh: tự chọn</option>{Object.entries(SHOT_SIZES).filter(([id]) => id !== 'qua-vai' || scene.actors.length > 1).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
         {shot && <select aria-label="Camera" value={shot.move ?? 'yen'} onChange={(e) => patch((s) => ({ shot: { ...s.shot!, move: e.target.value as CameraMove } }))}>{Object.entries(CAMERA_MOVES).filter(([id]) => id !== 'theo' || scene.actors.length).map(([id, name]) => <option key={id} value={id}>Camera: {name.toLowerCase()}</option>)}</select>}
-        {shot && scene.actors.length > 0 && <select aria-label="Nhìn vào ai" value={shot.who ?? ''} onChange={(e) => patch((s) => ({ shot: { ...s.shot!, who: e.target.value || undefined } }))}><option value="">Nhìn người nói trước</option>{scene.actors.map((a) => <option key={a.character} value={a.character}>Nhìn {script.cast.find((c) => c.slug === a.character)?.name ?? a.character}</option>)}</select>}
+        {shot && (scene.actors.length > 0 || scene.props.length > 0) && <select aria-label="Nhìn vào ai" value={shot.who ?? ''} onChange={(e) => patch((s) => ({ shot: { ...s.shot!, who: e.target.value || undefined } }))}><option value="">Nhìn người nói trước</option>{scene.actors.map((a) => <option key={a.character} value={a.character}>Nhìn {script.cast.find((c) => c.slug === a.character)?.name ?? a.character}</option>)}{(shot.size === 'can' || shot.size === 'dac-ta') && scene.props.map((p) => <option key={p} value={p}>Nhìn {p}</option>)}</select>}
       </div>
       {scene.actors.map((a, i) => (
         <div key={i} className="speech">
@@ -253,6 +264,9 @@ function SceneEditor({ group, scene, index, count, beat, sounds, script, data, s
           <select aria-label="Hướng mặt" value={a.look ?? ''} onChange={(e) => actor(i, { look: (e.target.value || undefined) as SceneActor['look'] })}><option value="">Nhìn nhau</option>{Object.entries(LOOKS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
           {a.look !== 'thang' && a.look !== 'lung' && <select aria-label="Kiểu quay" value={a.turn ?? ''} onChange={(e) => actor(i, { turn: e.target.value || undefined })}><option value="">Kiểu thường</option><TurnOptions inUse={a.turn} /></select>}
           <select aria-label="Cử chỉ" value={a.gesture ?? ''} onChange={(e) => actor(i, { gesture: e.target.value || undefined })}><option value="">Khua tay khi nói</option><option value={STILL}>Đứng yên tay</option><GestureOptions inUse={a.gesture} /></select>
+          <select aria-label="Dáng" title={a.pose && `Hợp lúc ${STANCES[a.pose].when}`} value={a.pose ?? ''} onChange={(e) => actor(i, { pose: (e.target.value || undefined) as StanceName | undefined })}><option value="">Dáng: tự chọn</option><StanceOptions /></select>
+          {scene.props.length > 0 && <select aria-label="Ở trên đồ vật" value={scene.props.find((p) => sameProp(p, a.on)) ?? ''} onChange={(e) => actor(i, { on: e.target.value || undefined })}><option value="">Dưới đất</option>{scene.props.map((p) => <option key={p} value={p}>Trên {p}</option>)}</select>}
+          <select aria-label="Đứng gần hay xa" value={a.depth ?? ''} onChange={(e) => actor(i, { depth: (e.target.value || undefined) as SceneActor['depth'] })}><option value="">Hàng thường</option>{Object.entries(DEPTHS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
           <select aria-label="Vào cảnh" value={a.enter ?? ''} onChange={(e) => actor(i, { enter: (e.target.value || undefined) as SceneActor['enter'] })}><option value="">Vào: trượt vào</option><option value="left">Vào từ ngoài bên trái</option><option value="right">Vào từ ngoài bên phải</option></select>
           <select aria-label="Đi tới" value={a.go ?? ''} onChange={(e) => actor(i, { go: (e.target.value || undefined) as SceneActor['go'] })}><option value="">Đứng một chỗ</option>{Object.entries(GO).map(([id, name]) => <option key={id} value={id}>Đi: {name.toLowerCase()}</option>)}</select>
           {a.go && <select aria-label="Đi từ lúc nào" value={a.goAt ?? ''} onChange={(e) => actor(i, { goAt: e.target.value || undefined })}><option value="">Từ đầu cảnh</option>{scene.lineIds.map((id) => <option key={id} value={id}>{cueText({ lineId: id }, beat)}</option>)}</select>}

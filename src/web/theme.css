@@ -20,5 +20,6 @@
 /* Màu của hình */ :root {
   --paper: #f5ecd6; --paper-hover: #fff7e2; --ink: #222222; --ink-dim: #6b6250; --figure: #cfc4a8;
   --clip-ink: #16191b; --clip-camera: #c3c7cc; --clip-background: #8fb7a0; --clip-prop: #d3b878; --clip-actor: #d99a83; --clip-caption: #d9d5c8; --clip-voice: #91abd0; --clip-sound: #b79ccb; --clip-fx: #e6c35c;
+  --clip-music: #86c5c9; --clip-note: #f2a65a; --clip-note-answered: #8fd0a4; --clip-note-done: #a3a8ab;
   --wrong: #c0271b; --screen: #000000; --knob: #ffffff; --halo: #ffffff88;
 }

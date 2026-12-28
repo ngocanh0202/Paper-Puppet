@@ -52,17 +52,18 @@ function Fields({ about, set }: { about: Required<SoundAbout>; set: (change: Par
       <label>Nhóm<select value={about.kind} onChange={(e) => set({ kind: e.target.value as SoundKind })}>{KINDS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
       {text('source', 'Nguồn', 'Đường dẫn hoặc tên người làm')}
       {text('license', 'Giấy phép', 'CC0, tự thu')}
+      <label>Phần phải ghi khi đăng video<textarea rows={2} value={about.credit} placeholder="Chép từ trang nguồn, nếu họ yêu cầu ghi tên" onChange={(e) => set({ credit: e.target.value })} /></label>
     </>
   )
 }
 const isReady = ({ name, source, license }: SoundAbout) => [name, source, license].every((v) => v.trim())
-const EMPTY: Required<SoundAbout> = { name: '', description: '', kind: 'other', source: '', license: '' }
+const EMPTY: Required<SoundAbout> = { name: '', description: '', kind: 'other', source: '', license: '', credit: '' }
 const nameOf = (file: File) => file.name.replace(/\.\w+$/, '')
 
 /** Mẫu thêm âm thanh. `dropped` là file vừa kéo thả vào trang. */
-export function NewSound({ act, onSounds, dropped, onDone }: { act: Act; onSounds: (all: SoundsView) => void; dropped: File | null; onDone: () => void }) {
+export function NewSound({ act, onSounds, dropped, onDone, kind = 'other' }: { kind?: SoundKind; act: Act; onSounds: (all: SoundsView) => void; dropped: File | null; onDone: () => void }) {
   const [file, setFile] = useState<File | null>(dropped)
-  const [about, setAbout] = useState({ ...EMPTY, name: dropped ? nameOf(dropped) : '' })
+  const [about, setAbout] = useState({ ...EMPTY, kind, name: dropped ? nameOf(dropped) : '' })
   const [busy, setBusy] = useState(false)
   const form = useRef<HTMLDetailsElement>(null)
   useEffect(() => { if (dropped) form.current?.scrollIntoView({ block: 'nearest' }) }, [dropped])
@@ -74,7 +75,7 @@ export function NewSound({ act, onSounds, dropped, onDone }: { act: Act; onSound
         setBusy(true)
         if (await act(async () => onSounds(await api.addSound(file!, about)))) {
           setFile(null)
-          setAbout(EMPTY)
+          setAbout({ ...EMPTY, kind })
           onDone()
         }
         setBusy(false)
@@ -94,7 +95,7 @@ export function NewSound({ act, onSounds, dropped, onDone }: { act: Act; onSound
 
 function EditSound({ sound, rev, act, onSounds, onDone }: { sound: Sound; rev: number; act: Act; onSounds: (all: SoundsView) => void; onDone: () => void }) {
   // So với lúc mở mẫu, không so với bản vừa tải lại: chỗ người khác mới sửa thì không gửi đè.
-  const [opened] = useState<Required<SoundAbout>>({ name: sound.name, description: sound.description, kind: sound.kind, source: sound.source, license: sound.license })
+  const [opened] = useState<Required<SoundAbout>>({ name: sound.name, description: sound.description, kind: sound.kind, source: sound.source, license: sound.license, credit: sound.credit ?? '' })
   const [about, setAbout] = useState(opened)
   const [asking, setAsking] = useState(false)
   const changed = changedFields(opened, about)

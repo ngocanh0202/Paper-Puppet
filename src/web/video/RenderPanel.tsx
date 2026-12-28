@@ -20,6 +20,7 @@ export function RenderPanel({ slug, rev, shorts, shortId, act, go, jump }: {
   const { value: check, reload: recheck } = useLive(() => api.renderCheck(slug, id), 5000, [slug, id])
   useEffect(() => void recheck(), [rev])
   const { value: renders, reload } = useLive(() => api.renders(slug), 1000, [slug])
+  const { value: credits } = useLive(() => api.credits(slug, id), 5000, [slug, id, rev])
   const start = (draft: boolean, ids: (string | undefined)[]) => act(async () => {
     for (const x of ids) await api.startRender(slug, { shortId: x, draft })
     await reload()
@@ -43,6 +44,7 @@ export function RenderPanel({ slug, rev, shorts, shortId, act, go, jump }: {
       </div>
       {check && check.blockers.length > 0 && <><p className="warning">Chưa xuất thật được. Bản nháp vẫn xuất được, chỗ thiếu hình có khung thế chỗ:</p><ul>{check.blockers.map(issue)}</ul></>}
       {check && check.warnings.length > 0 && <details open={check.warnings.length < 6}><summary>{check.warnings.length} điều nên xem lại</summary><ul>{check.warnings.map(issue)}</ul></details>}
+      {credits?.text && <Credits text={credits.text} />}
       {renders?.map((r) => (
         <div key={r.id} className="made">
           <b>{r.title}{r.draft ? ' (nháp)' : ''}</b>
@@ -56,5 +58,15 @@ export function RenderPanel({ slug, rev, shorts, shortId, act, go, jump }: {
         </div>
       ))}
     </section>
+  )
+}
+
+function Credits({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <details className="credits"><summary>Phần ghi nguồn nhạc: dán vào mô tả video khi đăng</summary>
+      <pre>{text}</pre>
+      <button onClick={async () => { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000) }}>{copied ? 'Đã chép' : 'Chép phần ghi nguồn'}</button>
+    </details>
   )
 }

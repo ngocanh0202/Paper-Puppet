@@ -1,10 +1,12 @@
 import { NARRATOR } from './episode.ts'
-import { SAFE, imageKey, isShown, isTall, standOf, type Sizes } from './layout.ts'
+import { nameKey } from './names.ts'
+import { SAFE, aspect, facingAt, imageKey, isShown, isTall, lieAt, mountOf, seatFor, standOf, type Sizes } from './layout.ts'
+import { poseNow, type Stride } from './paper/stance.ts'
 import type { Shot } from './shot.ts'
 import { clipEnd, type Clip, type Place, type TimelineScene } from './timeline.ts'
 
 /** Khung nhìn: tâm (theo bề rộng và chiều cao khung) và độ phóng; 1 là thấy hết nền. */
-export interface View { x: number; y: number; zoom: number }
+export interface View { x: number; y: number; zoom: number; /** Máy nghiêng bao nhiêu độ. */ tilt?: number }
 export const WHOLE: View = { x: 0.5, y: 0.5, zoom: 1 }
 
 /** Trong tọa độ của cảnh toàn: người lớn cao bấy nhiêu, chân ở `FOOT`; trung cảnh phóng lên thì ra đúng cỡ 0,72. */
@@ -15,6 +17,13 @@ export const MEDIUM = 1.44
 const BUST = 0.55
 /** Người lớn phóng tối đa 3 lần; trẻ con nhỏ hơn nên phóng thêm, miễn hình trên màn hình không to hơn người lớn lúc cận cảnh. */
 const CLOSE = { min: 1.2, tallest: 1.5, max: 4.5, tall: 2.2 }
+/** Đặc tả: thấy bấy nhiêu phần chiều cao của người. */
+const FACE = { part: 0.3, middle: 0.76, max: 5 }
+/** Qua vai: thấy bấy nhiêu phần trên của người, và dời họ khỏi giữa khung. */
+const OVER = { part: 0.8, aside: 0.13 }
+/** Phóng nhanh: đứng yên rồi lao vào trong bấy nhiêu giây. */
+const CRASH = { wait: 0.45, seconds: 0.22 }
+const TILT = { degrees: 5, zoom: 1.17 }
 const PUSH = 1.15
 const PAN = 0.12
 /** Camera chạy theo trễ bấy nhiêu giây. */
@@ -56,9 +65,28 @@ export function pathAt(clip: Pick<Clip, 'path' | 'from' | 'place' | 'duration'>,
   return out
 }
 
+/** Từ mức này trở lên (bề ngang khung mỗi giây) là chạy. */
+const RUNS = 0.5
+/** Người đang đi thì đã bước mấy bước, để chân khớp với quãng đường. */
+export function strideAt(clip: Pick<Clip, 'path' | 'from' | 'place' | 'duration'>, t: number): Stride | undefined {
+  const home = clip.place?.x ?? 0.5
+  for (const way of [clip.from, clip.path]) {
+    if (!way || Math.abs(way.x - home) < 0.001) continue
+    const [x, length] = [t - way.start, Math.max(0.001, way.duration || clip.duration - way.start)]
+    if (x <= 0 || x >= length) continue
+    const speed = Math.abs(way.x - home) / length
+    const run = speed >= RUNS
+    const heights = (speed * 16) / 9 / (clip.place?.scale ?? ADULT)
+    return { steps: x * clamp(heights / (run ? 0.62 : 0.4), 1.8, run ? 5 : 3.6), run, level: Math.min(1, x / 0.15, (length - x) / 0.15) }
+  }
+  return undefined
+}
+
 /** Người mà camera nhìn vào. Không nói rõ thì là người nói câu đầu, không có thì người đứng gần giữa nhất. */
-function subjectOf(who: string | undefined, scene: TimelineScene, near: number): string | undefined {
+function subjectOf(who: string | undefined, scene: Pick<TimelineScene, 'clips'>, near: number): string | undefined {
   const actors = scene.clips.filter((c) => c.track === 'actor')
+  const thing = who && scene.clips.find((c) => c.track === 'prop' && nameKey(c.ref ?? '') === nameKey(who))
+  if (thing && !actors.some((c) => c.ref === who)) return thing.ref
   if (who) return actors.find((c) => c.ref === who)?.ref
   const voices = scene.clips.filter((c) => c.track === 'voice' && c.speaker !== NARRATOR && actors.some((a) => a.ref === c.speaker))
   if (voices.length) return voices.reduce((a, b) => (b.start < a.start ? b : a)).speaker
@@ -69,7 +97,21 @@ function subjectOf(who: string | undefined, scene: TimelineScene, near: number):
 /** Khối của người đó lúc `t`; đang khuất thì lấy khối gần nhất. */
 function clipOf(who: string, scene: TimelineScene, t: number): Clip {
   const away = (c: Clip) => Math.max(0, c.start - t, t - clipEnd(c))
-  return scene.clips.filter((c) => c.track === 'actor' && c.ref === who).reduce((a, b) => (away(b) < away(a) ? b : a))
+  return scene.clips.filter((c) => (c.track === 'actor' || c.track === 'prop') && c.ref === who).reduce((a, b) => (away(b) < away(a) ? b : a))
+}
+
+/** Người nằm thì đầu ở một bên và thấp: dời chỗ đứng sao cho camera vẫn nhìn đúng mặt. */
+function lyingOf(clip: Clip, scene: TimelineScene, t: number, place: Place, input: Sizes): Pick<Place, 'x' | 'y' | 'scale'> {
+  if (!['nam', 'nga'].includes(poseNow(clip.poses, t - clip.start))) return place
+  const { face } = facingAt(clip, t - clip.start)
+  const away = face === 'trai' ? 1 : -1
+  const wide = (away * place.scale * input.height) / input.width
+  const mount = mountOf(clip, scene)
+  if (mount) {
+    const under = standOf(mount, scene, input)
+    return { x: under.x + 0.28 * wide, y: under.y - lieAt(seatFor(clip)) * under.scale + 0.68 * place.scale, scale: place.scale }
+  }
+  return { x: place.x + 0.42 * wide, y: place.y + 0.6 * place.scale, scale: place.scale }
 }
 
 /** Giữ khung nhìn trong nền. `half` là nửa bề ngang nền dùng được, tính theo khung. */
@@ -85,11 +127,28 @@ export function backdropWidth(scene: TimelineScene, { images, width, height }: S
   return Math.max(1, ((sprite ? sprite.width / sprite.height : 16 / 9) * height) / width)
 }
 
+const cameraClip = (scene: Pick<TimelineScene, 'clips'>, t: number): Clip | undefined => {
+  const cameras = scene.clips.filter((c) => c.track === 'camera').toSorted((a, b) => a.start - b.start)
+  return cameras.findLast((c) => isShown(c, t)) ?? cameras.findLast((c) => c.start <= t) ?? cameras[0]
+}
+/** Khối camera qua vai đang nhìn ai, và ai là người quay lưng ở mép khung: người đứng gần người kia nhất. `side` là mép trái (-1) hay phải (1). */
+function shoulderFor(camera: Clip, scene: Pick<TimelineScene, 'clips'>): { clip: Clip; side: -1 | 1 } | undefined {
+  if (camera.shot?.size !== 'qua-vai') return undefined
+  const who = subjectOf(camera.who, scene, camera.start)
+  const target = scene.clips.find((c) => c.track === 'actor' && c.ref === who)
+  if (!target) return undefined
+  const x = (c: Clip) => c.place?.x ?? 0.5
+  const clip = scene.clips.filter((c) => c.track === 'actor' && c.ref !== who && c.start < clipEnd(camera) && clipEnd(c) > camera.start).toSorted((a, b) => Math.abs(x(a) - x(target)) - Math.abs(x(b) - x(target)))[0]
+  return clip && { clip, side: x(clip) <= x(target) ? -1 : 1 }
+}
+export const shoulderOf = (scene: Pick<TimelineScene, 'clips'>, t: number) => { const camera = cameraClip(scene, t); return camera && shoulderFor(camera, scene) }
+/** Những khối người có lúc làm cái vai ở mép khung, nên cần hình quay lưng. */
+export const shouldersIn = (scene: Pick<TimelineScene, 'clips'>): Set<Clip> => new Set(scene.clips.filter((c) => c.track === 'camera').flatMap((c) => shoulderFor(c, scene)?.clip ?? []))
+
 /** Khung nhìn của cảnh ở giây `t`. Chỉ phụ thuộc `t`, nên tua tới đâu cũng ra đúng khung đó. */
 export function cameraAt(scene: TimelineScene, input: Sizes, t: number): View {
   if (!scene.framed) return WHOLE
-  const cameras = scene.clips.filter((c) => c.track === 'camera').toSorted((a, b) => a.start - b.start)
-  const clip = cameras.findLast((c) => isShown(c, t)) ?? cameras.findLast((c) => c.start <= t) ?? cameras[0]
+  const clip = cameraClip(scene, t)
   return clip ? viewOf(clip, scene, input, t) : WHOLE
 }
 
@@ -97,23 +156,49 @@ export function cameraAt(scene: TimelineScene, input: Sizes, t: number): View {
 export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number): View {
   const tall = isTall(input)
   const { size, move } = clip.shot ?? DEFAULT_SHOT
+  if (move === 'phong-nhanh') {
+    const still = { ...clip, shot: { size: size === 'can' || size === 'dac-ta' ? 'trung' as const : size, move: 'yen' as const } }
+    const p = smooth(clamp((t - clip.start - CRASH.wait) / CRASH.seconds))
+    const from = viewOf(still, scene, input, t)
+    if (!p) return from
+    const to = viewOf({ ...clip, place: undefined, to: undefined, shot: { size: size === 'dac-ta' ? 'dac-ta' : 'can', move: 'yen' } }, scene, input, t)
+    return { x: lerp(from.x, to.x, p), y: lerp(from.y, to.y, p), zoom: lerp(from.zoom, to.zoom, p) }
+  }
+  if (move === 'nghieng') {
+    const flat = viewOf({ ...clip, shot: { size, move: 'yen' } }, scene, input, t)
+    const p = smooth(clamp((t - clip.start) / clip.duration))
+    const tilt = TILT.degrees * lerp(0.7, 1, p) * (flat.x > 0.5 ? -1 : 1)
+    const zoom = Math.min(6, flat.zoom * TILT.zoom)
+    // Nghiêng thì góc khung thò ra ngoài hơn, nên phải lùi khỏi mép nền.
+    const a = (Math.abs(tilt) * Math.PI) / 180
+    const room = Math.max(0, 0.5 - (0.5 / zoom) * (Math.cos(a) + (input.width / input.height) * Math.sin(a)))
+    return { x: flat.x, y: clamp(flat.y, 0.5 - room, 0.5 + room), zoom, tilt }
+  }
   const foot = tall ? SAFE.tall.bottom : FOOT
   const p = smooth(clamp((t - clip.start) / clip.duration))
   const who = subjectOf(clip.who, scene, clip.start)
   const stand = (at: number) => {
     const actor = clipOf(who!, scene, at)
-    const { x, y, scale } = standOf(actor, scene, input)
+    const { x, y, scale } = lyingOf(actor, scene, at, standOf(actor, scene, input), input)
     // Camera không chạy theo thì đợi sẵn ở chỗ người đó sẽ đứng.
     return { x: x + pathAt(move === 'theo' ? actor : { ...actor, from: undefined }, at - actor.start, tall).dx, y, scale }
   }
   const start = who === undefined ? undefined : stand(clip.start)
-  const close = size === 'can' && start
+  const close = (size === 'can' || size === 'dac-ta' || size === 'qua-vai') && start
+  const thing = scene.clips.find((c) => c.track === 'prop' && c.ref === who)
+  const over = size === 'qua-vai' ? shoulderFor(clip, scene) : undefined
   const roams = move === 'theo' || move === 'lia-trai' || move === 'lia-phai'
   const grow = move === 'day-vao' ? lerp(1, PUSH, p) : move === 'lui-ra' ? lerp(PUSH, 1, p) : 1
   /** Độ phóng đặt bằng tay là của khung đầu, nên lúc bắt đầu chưa nhân gì. */
   const since = move === 'lui-ra' ? grow / PUSH : grow
 
   const zoomOf = () => {
+    if (close && thing) {
+      const [high, wide] = [start.scale, (start.scale * input.height * aspect(thing, input.images)) / input.width]
+      return clamp((size === 'can' ? 0.6 : 0.85) / Math.max(high, wide), 1, tall ? 3 : FACE.max)
+    }
+    if (close && size === 'dac-ta') return clamp(1 / (FACE.part * start.scale), CLOSE.min, tall ? 3 : FACE.max)
+    if (close && size === 'qua-vai') return clamp(1 / (OVER.part * start.scale), CLOSE.min, tall ? 1.8 : 3)
     if (close) return clamp(1 / (BUST * start.scale), CLOSE.min, tall ? CLOSE.tall : Math.min(CLOSE.max, CLOSE.tallest / start.scale))
     if (tall) return roams ? 1.15 : 1
     if (size === 'toan') return roams ? 1.25 : 1
@@ -124,7 +209,9 @@ export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number
   const zoom = placed ? placed.scale * since : zoomOf() * grow
   const top = tall ? 0.16 : 0.08
   let view: View = placed ? { x: placed.x, y: placed.y, zoom }
-    : close ? { x: start.x, y: start.y - start.scale + (0.5 - top) / zoom, zoom }
+    : close && thing ? { x: start.x, y: start.y - start.scale / 2, zoom }
+    : close && size === 'dac-ta' ? { x: start.x, y: start.y - start.scale * FACE.middle, zoom }
+    : close ? { x: start.x + ((over?.side ?? 0) * OVER.aside) / zoom, y: start.y - start.scale + (0.5 - top) / zoom, zoom }
       // Chân đứng yên một chỗ trong khung dù phóng bao nhiêu.
       : { x: 0.5, y: foot - (foot - 0.5) / zoom, zoom }
   if (!placed && !close && start && clip.who) {

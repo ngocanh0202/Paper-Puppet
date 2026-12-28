@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import type { MusicCue, MusicInput } from '../../shared/music.ts'
 import type { TimelineView } from '../../shared/timeline.ts'
 import type { Act } from '../App.tsx'
 import { api } from '../api.ts'
@@ -38,6 +39,7 @@ export function useCut(slug: string, act: Act) {
       return fresh.timeline
     },
   })), [slug, run, show])
+  const music = useCallback((make: (now: MusicCue[]) => MusicInput[]) => run((now) => api.setMusic(slug, make(now.timeline.music ?? []), now.timeline.rev)), [slug, run])
   const undo = useCallback(() => run((now) => api.undoTimeline(slug, now.timeline.rev)), [slug, run])
   const redo = useCallback(() => run((now) => api.redoTimeline(slug, now.timeline.rev)), [slug, run])
 
@@ -53,6 +55,6 @@ export function useCut(slug: string, act: Act) {
   }, [slug, act, show])
   const stale = Boolean(view?.stale)
   useEffect(() => { if (stale) void build() }, [stale, view?.timeline.rev])
-  return { loaded: loaded !== null, view, build, edit, undo, redo }
+  return { loaded: loaded !== null, view, build, edit, music, undo, redo }
 }
 export type Cut = ReturnType<typeof useCut>

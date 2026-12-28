@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { imageKey, isTurned, placeOf } from '../../shared/draw.ts'
-import { FX, FX_GROUPS, FX_NAMES, FX_TEXT, isFx, isPlaced, isTransition, type FxGroup, type FxName } from '../../shared/fx.ts'
+import { FX, FX_GROUPS, FX_NAMES, FX_TEXT, isFx, isPlaced, isStrike, isTransition, type FxGroup, type FxName } from '../../shared/fx.ts'
+import { sameProp, seatOf } from '../../shared/seats.ts'
+import { STANCES, STANCE_NAMES, type PoseUse, type StanceName } from '../../shared/paper/stance.ts'
 import { EFFECTS, type EffectName } from '../../shared/motion.ts'
 import type { Sound, SoundsView } from '../../shared/sound.ts'
 import type { GestureUse } from '../../shared/paper/gesture.ts'
@@ -13,7 +15,8 @@ import { NumberInput } from '../NumberInput.tsx'
 import { GestureOptions, useGestures } from '../paper/Gestures.tsx'
 import { TurnOptions, recipeOf } from '../paper/Turns.tsx'
 import { BEHIND, DEFAULT_TURN } from '../../shared/paper/turn.ts'
-import { addClip, findClip, fxFields, isSounding, lookOf, opposite, placeClip, turnPatches, type LookTo, setClip, unlockClip, type Make } from './edits.ts'
+import { addClip, fighters, findClip, fxFields, isSounding, lookOf, opposite, placeClip, turnPatches, type LookTo, setClip, unlockClip, type Make } from './edits.ts'
+import { moveOf } from '../../shared/fight.ts'
 import { DEFAULT_SHOT } from '../../shared/camera.ts'
 import { CAMERA_MOVES, SHOT_SIZES, type CameraMove, type ShotSize } from '../../shared/shot.ts'
 import type { Player } from './player.ts'
@@ -42,6 +45,27 @@ function Facings({ clip, now, save }: { clip: Clip; now: () => number; save: (fa
     </>
   )
 }
+
+/** Các lần đổi dáng của một người trong khối. */
+function Poses({ clip, now, save }: { clip: Clip; now: () => number; save: (poses: PoseUse[]) => void }) {
+  const poses = clip.poses ?? []
+  const put = (next: PoseUse[]) => save(next.toSorted((a, b) => a.start - b.start))
+  const change = (i: number, set: Partial<PoseUse>) => put(poses.map((p, k) => (k === i ? { ...p, ...set } : p)))
+  return (
+    <>
+      {poses.map((p, i) => (
+        <div key={i} className="line">
+          <label>Từ giây<NumberInput value={p.start} save={(start) => change(i, { start })} step={0.1} min={0} /></label>
+          <select aria-label={`Dáng thứ ${i + 1}`} title={`Hợp lúc ${STANCES[p.pose].when}`} value={p.pose} onChange={(e) => change(i, { pose: e.target.value as StanceName })}><StanceOptions /></select>
+          <button aria-label={`Bỏ lần đổi dáng ${i + 1}`} onClick={() => put(poses.filter((_, k) => k !== i))}>✕</button>
+        </div>
+      ))}
+        <button onClick={() => put([{ start: 0, pose: 'ngoi' }, ...poses.filter((p) => p.start > 0)])}>Đổi dáng từ đầu</button>
+        <button onClick={() => put([...poses, { start: Math.round(Math.min(clip.duration, Math.max(0, now())) * 100) / 100, pose: 'quy' }])}>Đổi dáng ở đầu phát</button>
+    </>
+  )
+}
+export const StanceOptions = () => STANCE_NAMES.map((id) => <option key={id} value={id}>{STANCES[id].name}</option>)
 
 export interface InspectorProps {
   timeline: Timeline; selected: string | null; save: (make: Make) => void; act: Act; data: Data; assets: VideoAssets
@@ -79,6 +103,7 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
   const move = (change: Partial<Place>) => save((t) => placeClip(t, clip.id, change, tall, place))
   const placed = looks || (clip.track === 'fx' && isPlaced(clip.ref))
   const people = [...new Set(scene.clips.filter((c) => c.track === 'actor').map((c) => c.ref!))]
+  const things = [...new Set(scene.clips.filter((c) => c.track === 'prop').map((c) => c.ref!))]
   const known = clip.track === 'actor' && data.characters.find((c) => c.slug === clip.ref)
   // Chưa có hình thì cứ cho chọn kiểu, vì có thể sẽ lắp từ bộ khung.
   const kit = !known || !known.baseId || Boolean(recipeOf(known))
@@ -91,11 +116,18 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
       {clip.track === 'fx' && isFx(clip.ref) && <>
         {field('ref', 'Kiểu', <select value={clip.ref} onChange={(e) => {
           const name = e.target.value as FxName
-          set(fxFields(name, sceneSeconds(scene) - (isTransition(name) ? 0 : clip.start)))
+          set({ ...fxFields(name, sceneSeconds(scene) - (isTransition(name) ? 0 : clip.start)), ...(isStrike(name) && fighters(scene, clip)) })
         }}><FxOptions /></select>)}
         <p className="dim">Hợp lúc {FX[clip.ref].when}.{isTransition(clip.ref) && ' Luôn nằm ở đầu cảnh, chuyển từ cảnh trước sang cảnh này.'}</p>
         {FX_TEXT[clip.ref] && field('text', clip.ref === 'lat-nam' ? 'Từ năm nào về năm nào' : 'Chữ trên bảng', <TextInput value={clip.text ?? ''} save={(text) => set({ text })} />)}
         {FX_TEXT[clip.ref] && <p className="dim">Ví dụ: {FX_TEXT[clip.ref]}</p>}
+        {isStrike(clip.ref) && <>
+          {field('who', 'Ai ra đòn', <select value={clip.who} onChange={(e) => set({ who: e.target.value, ...(e.target.value === clip.foe && { foe: clip.who }) })}>{people.map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}</select>)}
+          {clip.ref !== 'don-quet' && field('foe', 'Đánh ai', <select value={clip.foe} onChange={(e) => set({ foe: e.target.value, ...(e.target.value === clip.who && { who: clip.foe }) })}>{people.map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}</select>)}
+          {field('fall', 'Người bị đánh', <select value={String(clip.fall ?? FX[clip.ref].seconds === 0)} onChange={(e) => { const fall = e.target.value === 'true'; set({ fall, ...(fall ? { duration: Math.max(1, sceneSeconds(scene) - clip.start), fill: true } : { duration: 1.9 }) }) }}><option value="false">Loạng choạng rồi đứng lại</option><option value="true">Ngã, nằm tới hết khối</option></select>)}
+          {field('volume', 'Tiếng vung và va chạm', <Slider value={clip.volume ?? 0.6} min={0} max={2} save={(v) => set({ volume: v })} />)}
+          <p className="dim">Trúng đòn ở giây {(clip.start + moveOf(clip).hit).toFixed(1).replace('.', ',')} của cảnh. Kéo khối để dời cả đòn.</p>
+        </>}
         {FX[clip.ref].group === 'mark' && people.length > 0 && field('who', 'Nhấn vào ai', <select value={clip.who ?? ''} onChange={(e) => set({ who: e.target.value })}>
           {!people.includes(clip.who ?? '') && <option value={clip.who ?? ''}>Người đứng trước nhất</option>}
           {people.map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}
@@ -109,7 +141,9 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
         {people.length > 0 && field('who', 'Nhìn vào ai', <select value={clip.who ?? ''} onChange={(e) => reshoot({ who: e.target.value })}>
           <option value="">Người nói trước</option>
           {people.map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}
+          {things.length > 0 && (shot.size === 'can' || shot.size === 'dac-ta') && <optgroup label="Đạo cụ">{things.map((p) => <option key={p} value={p}>{p}</option>)}</optgroup>}
         </select>)}
+        {shot.size === 'qua-vai' && <p className="dim">{people.length < 2 ? 'Qua vai cần hai người trong cảnh.' : 'Người đứng gần người được nhìn nhất sẽ quay lưng ở mép khung.'}</p>}
         <p className="dim">Khung đỏ trên hình là khung camera thấy lúc đầu; khung nét đứt là lúc cuối. Kéo để dời, kéo góc để phóng.</p>
         {moved.length > 0 && <button onClick={() => save((t) => [{ sceneId: findClip(t, clip.id)!.scene.id, id: clip.id, unlock: moved }])}>Bỏ khung đã kéo, theo cỡ cảnh</button>}
       </>}
@@ -147,6 +181,17 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
           : <p className="dim">Hình ComfyUI vốn vẽ hơi quay sang phải, nên chỉ lật trái phải.</p>)}
       </>)}
       {clip.track === 'actor' && !tall && field('faces', 'Đổi hướng giữa chừng', <Facings clip={clip} now={() => player.time - layoutTimes(timeline)[timeline.scenes.indexOf(scene)]!.start - clip.start} save={(faces) => set({ faces })} />)}
+      {clip.track === 'actor' && !tall && kit && field('poses', 'Dáng', <Poses clip={clip} now={() => player.time - layoutTimes(timeline)[timeline.scenes.indexOf(scene)]!.start - clip.start} save={(poses) => set({ poses })} />)}
+      {clip.track === 'actor' && !tall && kit && (things.length > 0 || clip.on) && field('on', 'Ở trên đồ vật', <>
+        <select value={things.find((p) => sameProp(p, clip.on?.prop)) ?? ''} onChange={(e) => { const prop = e.target.value; set({ on: { prop }, poses: prop ? [{ start: 0, pose: seatOf(prop).pose }] : [] }) }}>
+          <option value="">Đứng dưới đất</option>
+          {things.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+        {clip.on?.prop && <div className="grid">
+          {number('Lệch ngang %', (clip.on.x ?? seatOf(clip.on.prop).x) * 100, (v) => set({ on: { ...clip.on!, x: v / 100 } }), { step: 1, min: -100, max: 100 })}
+          {number('Ngồi cao %', (clip.on.y ?? seatOf(clip.on.prop).y) * 100, (v) => set({ on: { ...clip.on!, y: v / 100 } }), { step: 1, min: -50, max: 150 })}
+        </div>}
+      </>)}
       {clip.track === 'actor' && !tall && field('gestures', 'Cử chỉ của tay', kit
         ? <Gestures clip={clip} now={() => player.time - layoutTimes(timeline)[timeline.scenes.indexOf(scene)]!.start - clip.start} save={(gestures) => set({ gestures })} />
         : <p className="dim">Hình ComfyUI có tay dính liền nên không cử động được.</p>)}

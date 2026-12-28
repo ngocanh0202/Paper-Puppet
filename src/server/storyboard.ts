@@ -1,11 +1,12 @@
 import { approvedNow, stillToRedo } from '../shared/takes.ts'
 import type { ItemKind } from '../shared/schema.ts'
 import { StoryboardSchema, type BeatView, type BoardBeat, type BoardView, type Needs, type Scene, type SceneInput, type ScriptView, type Storyboard } from '../shared/episode.ts'
-import { FX_TEXT, isTransition } from '../shared/fx.ts'
+import { FX_TEXT, isStrike, isTransition } from '../shared/fx.ts'
 import type { Sound } from '../shared/sound.ts'
 import { mutate } from './assets.ts'
 import type { CharacterService } from './characters.ts'
 import { sameName } from '../shared/names.ts'
+import { sameProp } from '../shared/seats.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import type { LibraryService } from './library.ts'
 import { EXPRESSIONS } from './prompts.ts'
@@ -28,7 +29,7 @@ const empty = (): Storyboard => ({ rev: 0, beats: {} })
 /** `free`: chủ kênh tự sửa thì không giới hạn số tiếng và hiệu ứng, vì dồn câu hay bỏ cảnh có thể làm chúng nhiều lên. */
 function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: ScriptView, sounds: { id: string }[], { turns, gestures }: Moves, inUse: Set<string | undefined> = new Set(), free = false): void {
   if (!scenes.length || scenes.length > MAX_SCENES) throw new InvalidError(`Mỗi ý cần từ 1 đến ${MAX_SCENES} cảnh`)
-  for (const { background, actors, lineIds, sounds: cues = [], fx = [], shot } of scenes) {
+  for (const { background, props, actors, lineIds, sounds: cues = [], fx = [], shot } of scenes) {
     if (!background.trim()) throw new InvalidError('Mỗi cảnh cần mô tả nền')
     if (actors.length > MAX_ACTORS) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_ACTORS} nhân vật`)
     if (!free && cues.length > MAX_SOUNDS) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_SOUNDS} tiếng động`)
@@ -38,19 +39,26 @@ function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: Script
     }
     if (!free && fx.length > MAX_FX) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_FX} hiệu ứng`)
     if (fx.filter((f) => isTransition(f.name)).length > 1) throw new InvalidError('Mỗi cảnh chỉ có một hiệu ứng chuyển cảnh')
-    for (const { name, lineId, who, text } of fx) {
+    for (const { name, lineId, who, foe, fall, text } of fx) {
+      if (!isStrike(name) && (foe !== undefined || fall !== undefined)) throw new InvalidError(`"${name}" không phải đòn đánh nên không có foe, fall`)
+      if (isStrike(name) && who === undefined) throw new InvalidError(`Đòn "${name}" cần who là người ra đòn`)
+      if (isStrike(name) && name !== 'don-quet' && foe === undefined) throw new InvalidError(`Đòn "${name}" cần foe là người bị đánh`)
+      if (foe !== undefined && (foe === who || !actors.some((a) => a.character === foe))) throw new InvalidError(`foe "${foe}" phải là một người khác đang có trong cảnh`)
       if (text !== undefined && !FX_TEXT[name]) throw new InvalidError(`Hiệu ứng "${name}" không có chữ. Chỉ ${Object.keys(FX_TEXT).join(', ')} mới dùng text`)
       if (lineId !== undefined && isTransition(name)) throw new InvalidError(`"${name}" là chuyển cảnh nên luôn ở đầu cảnh, đừng gắn vào câu`)
       if (lineId !== undefined && !lineIds.includes(lineId)) throw new InvalidError(`Hiệu ứng gắn vào câu "${lineId}" không thuộc cảnh đó`)
       if (who !== undefined && !actors.some((a) => a.character === who)) throw new InvalidError(`Hiệu ứng nhắm vào "${who}" nhưng người này không có trong cảnh`)
     }
-    if (shot?.who !== undefined && !actors.some((a) => a.character === shot.who)) throw new InvalidError(`Camera nhìn vào "${shot.who}" nhưng người này không có trong cảnh`)
+    if (shot?.size === 'qua-vai' && (actors.length < 2 || !actors.some((a) => a.character === shot.who))) throw new InvalidError('Qua vai cần ít nhất hai người trong cảnh, và who là người được nhìn. Người kia tự quay lưng ở mép khung')
+    const things = shot?.size === 'can' || shot?.size === 'dac-ta' ? props : []
+    if (shot?.who !== undefined && !actors.some((a) => a.character === shot.who) && !things.some((p) => sameProp(p, shot.who))) throw new InvalidError(`Camera nhìn vào "${shot.who}" nhưng người này không có trong cảnh`)
     if (shot?.move === 'theo' && !actors.length) throw new InvalidError('Camera "theo" cần có người trong cảnh để chạy theo')
     for (const { character, go, goAt } of actors) {
       if (goAt === undefined) continue
       if (!go) throw new InvalidError(`"${character}" có goAt nhưng chưa có go. go là chỗ người đó đi tới`)
       if (!lineIds.includes(goAt)) throw new InvalidError(`"${character}" bắt đầu đi ở câu "${goAt}" không thuộc cảnh đó`)
     }
+    for (const { character, on } of actors) if (on !== undefined && !props.some((p) => sameProp(p, on))) throw new InvalidError(`"${character}" ngồi trên "${on}" nhưng cảnh không có đạo cụ này. Thêm vào props, viết đúng cùng một tên`)
     for (const { character, expression, turn, gesture } of actors) {
       checkTurn(turn, turns, inUse)
       checkGesture(gesture, gestures, inUse, true)

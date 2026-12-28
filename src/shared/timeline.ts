@@ -1,7 +1,12 @@
 import { z } from 'zod'
-import { FX, isFx, isTransition, lastsScene } from './fx.ts'
+import { shouldersIn } from './camera.ts'
+import { boutsOf, fightFaces } from './fight.ts'
+import { FX, isFx, isStrike, isTransition, lastsScene } from './fx.ts'
 import { EFFECT_NAMES } from './motion.ts'
+import { MusicCueSchema, keepMusic } from './music.ts'
 import { ShotSchema } from './shot.ts'
+import { STANCE_NAMES, type PoseUse, type StanceName } from './paper/stance.ts'
+import { seatOf } from './seats.ts'
 import { DEFAULT_TURN } from './paper/turn.ts'
 import { GESTURES, STILL, TALK, type Gesture, type GestureUse } from './paper/gesture.ts'
 
@@ -15,6 +20,8 @@ const FADE = 0.5
 const EPSILON = 0.005
 /** Hiệu ứng đặt ở cuối cảnh thì lùi lại để còn hiện ít nhất bấy nhiêu giây. */
 const LEAST_FX = 0.8
+/** Đòn đánh cần đủ giờ để thấy trúng và ngã. */
+const LEAST_STRIKE = 1.7
 
 /** x, y tính theo khung (0-1), điểm tựa là chân hình. `scale` là chiều cao so với khung. */
 export const PlaceSchema = z.object({
@@ -34,6 +41,10 @@ export const FRONT = 'thang'
 /** Đi ngang tới `x`. `start` tính từ đầu khối, âm là đã đi từ trước; `duration` 0 là đi tới hết khối. */
 export const PathSchema = z.object({ x: z.number().min(-1).max(2), start: z.number().min(-3600), duration: z.number().min(0) })
 export type Path = z.infer<typeof PathSchema>
+/** Từ `start` (tính từ đầu khối) người đó đổi sang dáng này, giữ tới lần đổi sau. */
+export const PoseUseSchema = z.object({ start: z.number().min(-3600), pose: z.enum(STANCE_NAMES) })
+/** Ở trên đồ vật nào của cảnh. `prop` trống là không ở trên gì, dù cảnh có ghi. `x`, `y`, `rim` thay cho chỗ ngồi app tự đoán (xem `Seat`). */
+export const OnSchema = z.strictObject({ prop: z.string(), x: z.number().min(-1).max(1).optional(), y: z.number().min(-0.5).max(1.5).optional(), rim: z.number().min(0).max(1).optional() })
 /** Từ giây `start` của khối thì đổi sang hướng này, giữ tới lần đổi sau. */
 export const FacingSchema = z.object({ start: z.number().min(-3600), turn: z.string(), face: z.enum(['trai', 'phai']).optional() })
 export type Facing = z.infer<typeof FacingSchema>
@@ -52,6 +63,9 @@ export const ClipFieldsSchema = z.strictObject({
   speaker: z.string().optional(),
   /** Nhân vật được hiệu ứng nhấn vào, hoặc được camera nhìn vào. */
   who: z.string().optional(),
+  /** Đòn đánh: ai bị đánh, và có ngã không (bỏ trống là theo từng đòn). */
+  foe: z.string().optional(),
+  fall: z.boolean().optional(),
   expression: z.string().optional(),
   /** Kiểu quay mặt. Không có, hoặc `thang`, là nhìn thẳng. */
   turn: z.string().optional(),
@@ -71,6 +85,9 @@ export const ClipFieldsSchema = z.strictObject({
   from: PathSchema.optional(),
   /** Những lần đổi hướng giữa khối, theo thứ tự giờ. Trước lần đầu tiên thì theo `turn` và `face`. */
   faces: z.array(FacingSchema).max(20).optional(),
+  /** Dáng cả người, theo thứ tự giờ; trước lần đầu là đứng. */
+  poses: z.array(PoseUseSchema).max(30).optional(),
+  on: OnSchema.optional(),
   /** Cỡ chữ so với mặc định. */
   size: z.number().min(0.3).max(3).optional(),
   volume: z.number().min(0).max(2).optional(),
@@ -98,6 +115,12 @@ export const ClipSchema = z.object({
   acting: z.object({ id: z.string(), loop: z.boolean() }).optional(),
   /** Cảnh bảo người này đi tới `x`: từ câu nào (không có là đầu cảnh); `run` là chạy tới hết cảnh. */
   going: z.object({ x: z.number(), lineId: z.string().optional(), run: z.boolean(), fast: z.boolean().optional(), turns: z.boolean().optional() }).optional(),
+  /** Có lúc làm cái vai ở mép khung (camera qua vai), nên cần hình quay lưng. Tự tính khi xếp lại cảnh. */
+  shoulder: z.boolean().optional(),
+  /** Có đòn đánh trong lúc này, nên cần bộ rối có chân. Tự tính khi xếp lại cảnh. */
+  fighting: z.boolean().optional(),
+  /** Dáng cảnh chọn cho người này. */
+  posing: z.enum(STANCE_NAMES).optional(),
   /** Cảnh bảo người này vào từ ngoài khung, ở `x`. */
   entering: z.object({ x: z.number(), fast: z.boolean().optional() }).optional(),
   /** Khối tiếng hoặc hiệu ứng do cảnh đặt: đi theo câu nào (không có là đầu cảnh), và tự nó dài bao nhiêu giây. */
@@ -118,7 +141,7 @@ export const TimelineSceneSchema = z.object({
   kept: z.array(z.string()),
 })
 export type TimelineScene = z.infer<typeof TimelineSceneSchema>
-export const TimelineSchema = z.object({ rev: z.number(), basis: z.string(), pause: z.number(), scenes: z.array(TimelineSceneSchema) })
+export const TimelineSchema = z.object({ rev: z.number(), basis: z.string(), pause: z.number(), scenes: z.array(TimelineSceneSchema), music: z.array(MusicCueSchema).optional() })
 export type Timeline = z.infer<typeof TimelineSchema>
 
 /** Không có `id` là thêm khối mới, khi đó cần `track` và đủ `set`. `unlock` trả trường về tự động. `tail` sửa khoảng nghỉ của cảnh. */
@@ -174,7 +197,7 @@ export const isLoop = (clip: Clip, id: string, own?: Record<string, Gesture>) =>
 export const isFree = (clip: Clip, field: string) => clip.auto && !clip.locked.includes(field) && !clip.kept.includes(field)
 
 /** Hình tự kéo dài tới hết cảnh, chưa bị ai đặt độ dài. */
-export const fillsScene = (clip: Clip) => !['voice', 'sound', 'caption'].includes(clip.track) && (Boolean(clip.fill) || (isFree(clip, 'duration') && (clip.track !== 'fx' || lastsScene(clip.ref))))
+export const fillsScene = (clip: Clip) => !['voice', 'sound', 'caption'].includes(clip.track) && (Boolean(clip.fill) || (isFree(clip, 'duration') && (clip.track !== 'fx' || lastsScene(clip.ref) || Boolean(clip.fall))))
 /** Những gì thay đổi khi đặt `set` lên một khối đã có. */
 export const withFill = (set: Partial<ClipFields>): Partial<ClipFields> => (set.duration !== undefined && set.fill === undefined ? { ...set, fill: undefined } : set)
 
@@ -195,13 +218,21 @@ const strideOf = (distance: number, fast?: boolean) => Math.max(fast ? 0.4 : 0.6
 const comeIn = ({ x, fast }: NonNullable<Clip['entering']>, { place, duration }: Clip): Path =>
   ({ x, start: 0, duration: Math.max(FRAME, Math.min(duration * 0.6, strideOf((place?.x ?? 0.5) - x, fast))) })
 /** Vào thì nhìn theo hướng đi, tới nơi thì quay về dáng đứng của cảnh, lúc đi tiếp thì quay theo hướng đi. */
-function facesFor({ from, path, going, turn, face, place }: Clip): Facing[] {
+function facesFor({ from, path, going, turn, face, place, posing }: Clip): Facing[] {
   const x = place?.x ?? 0.5
   const toward = (start: number, goal: number, here: number): Facing => ({ start, turn: DEFAULT_TURN, face: goal > here ? 'phai' : 'trai' })
   return [
-    ...(from ? [toward(from.start, x, from.x), { start: from.start + from.duration, turn: turn ?? FRONT, ...(face && { face }) }] : []),
+    ...(from ? [toward(from.start, x, from.x), { start: from.start + from.duration, turn: turn ?? (posing === 'cuoi' ? DEFAULT_TURN : FRONT), ...(face && { face }) }] : []),
     ...(path && going?.turns ? [toward(path.start, path.x, x)] : []),
   ]
+}
+/** Tới nơi mới vào dáng, lúc đi tiếp thì đứng dậy. Cưỡi thì cưỡi suốt. */
+/** Dáng của người này: theo cảnh, không thì theo chỗ ngồi của đồ vật họ ở trên. Đã xuống khỏi đồ vật thì không cưỡi nữa. */
+const heldBy = ({ posing, on }: Clip): StanceName | undefined => (on?.prop === '' && posing === 'cuoi' ? undefined : posing ?? (on?.prop ? seatOf(on.prop).pose : undefined))
+function posesFor({ from, path }: Clip, held: StanceName): PoseUse[] {
+  const stand: StanceName = 'dung'
+  if (held === 'cuoi') return [{ start: 0, pose: held }]
+  return [...(from ? [{ start: 0, pose: stand }] : []), { start: from ? from.start + from.duration : 0, pose: held }, ...(path ? [{ start: path.start, pose: stand }] : [])]
 }
 function pathFor({ going, start, duration, place, from }: Clip, voices: Clip[]): Path | undefined {
   if (!going) return undefined
@@ -244,7 +275,7 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
       if (isTransition(clip.ref)) clip.start = 0
       else if (isFree(clip, 'start') && clip.anchor && spoken.length) {
         const start = clip.anchor.at === 'end' ? Math.max(...spoken.map(clipEnd)) : Math.min(...spoken.map((v) => v.start))
-        clip.start = Math.max(0, Math.min(start, seconds - LEAST_FX))
+        clip.start = Math.max(0, Math.min(start, seconds - (isStrike(clip.ref) ? LEAST_STRIKE : LEAST_FX)))
       }
       if (fillsScene(clip)) clip.duration = Math.max(FRAME, seconds - clip.start)
       else if (isFree(clip, 'duration') && isFx(clip.ref)) clip.duration = Math.max(FRAME, Math.min(FX[clip.ref].seconds, seconds - clip.start))
@@ -258,13 +289,31 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
       }
       if (clip.entering && isFree(clip, 'from')) clip.from = comeIn(clip.entering, clip)
       if (clip.going && isFree(clip, 'path')) clip.path = pathFor(clip, voices)
-      if ((clip.entering || clip.going?.turns) && isFree(clip, 'faces')) clip.faces = facesFor(clip)
+      if (clip.track === 'actor' && isFree(clip, 'poses')) {
+        const held = heldBy(clip)
+        if (held) clip.poses = posesFor(clip, held)
+        else if (clip.on) delete clip.poses
+      }
       if (clip.track === 'actor' && isFree(clip, 'gestures')) {
         const gestures = gesturesFor(clip, voices.filter((v) => v.speaker === clip.ref))
         if (gestures.length) clip.gestures = gestures
         else delete clip.gestures
       }
     }
+  }
+  // Đợi mọi khối có giờ rồi mới biết ai đang đánh ai.
+  const bouts = boutsOf(next)
+  const shoulders = shouldersIn(next)
+  for (const clip of clips.filter((c) => c.track === 'actor')) {
+    const fights = fightFaces(clip, bouts)
+    if (shoulders.has(clip)) clip.shoulder = true
+    else delete clip.shoulder
+    if (fights.length) clip.fighting = true
+    else delete clip.fighting
+    if (!isFree(clip, 'faces')) continue
+    const faces = [...(clip.entering || clip.going?.turns ? facesFor(clip) : []), ...fights].sort((a, b) => a.start - b.start)
+    if (faces.length) clip.faces = faces
+    else delete clip.faces
   }
   return next
 }
@@ -355,7 +404,8 @@ function shortScene(scene: TimelineScene, wanted: Set<string>): TimelineScene | 
     const path = clip.path && cutPath(clip.path, shift)
     const from = clip.from && cutPath(clip.from, shift)
     const faces = clip.faces?.map((f) => ({ ...f, start: shift(f.start) }))
-    return [{ ...clip, start, duration: stop - start, effects, ...(gestures && { gestures }), ...(path && { path }), ...(from && { from }), ...(faces && { faces }) }]
+    const poses = clip.poses?.map((p) => ({ ...p, start: shift(p.start) }))
+    return [{ ...clip, start, duration: stop - start, effects, ...(gestures && { gestures }), ...(path && { path }), ...(from && { from }), ...(faces && { faces }), ...(poses && { poses }) }]
   })
   return { ...scene, clips }
 }
@@ -366,6 +416,8 @@ export function forShort(t: Timeline, lineIds: string[]): Timeline {
   const scenes = t.scenes.flatMap((s) => shortScene(s, wanted) ?? [])
   // Cảnh mở đầu short không còn cảnh trước để chuyển từ đó sang.
   const [first, ...rest] = scenes
-  if (!first || first.id === t.scenes[0]!.id) return { ...t, scenes }
-  return { ...t, scenes: [{ ...first, clips: first.clips.filter((c) => c.track !== 'fx' || !isTransition(c.ref)) }, ...rest] }
+  const music = keepMusic(t.music, t.scenes.map((s) => s.id), scenes.map((s) => s.id))
+  const cut = { ...t, scenes, ...(music && { music }) }
+  if (!first || first.id === t.scenes[0]!.id) return cut
+  return { ...cut, scenes: [{ ...first, clips: first.clips.filter((c) => c.track !== 'fx' || !isTransition(c.ref)) }, ...rest] }
 }

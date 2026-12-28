@@ -169,7 +169,7 @@ export class Player {
       const when = Math.max(this.audio.currentTime, origin.clock + part.at - origin.at)
       const source = this.audio.createBufferSource()
       const gain = this.audio.createGain()
-      const steps = Math.max(2, Math.min(200, Math.ceil(length * 20)))
+      const steps = Math.max(2, Math.min(20_000, Math.ceil(length * 20)))
       gain.gain.setValueCurveAtTime(Float32Array.from({ length: steps }, (_, i) => part.gain(late + (i / (steps - 1)) * length)), when, length)
       source.buffer = buffer
       source.connect(gain).connect(this.audio.destination)

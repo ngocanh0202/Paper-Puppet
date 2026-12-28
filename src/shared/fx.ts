@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const FX_GROUPS = { transition: 'Chuyển cảnh', overlay: 'Phủ lên cảnh', past: 'Hồi tưởng', mark: 'Nhấn nhân vật' } as const
+export const FX_GROUPS = { transition: 'Chuyển cảnh', overlay: 'Phủ lên cảnh', past: 'Hồi tưởng', mark: 'Nhấn nhân vật', strike: 'Đánh nhau' } as const
 export type FxGroup = keyof typeof FX_GROUPS
 interface Fx {
   name: string
@@ -33,11 +33,19 @@ export const FX = {
   'tia-sang': fx('mark', 'Tia giấy sau lưng', 3, 'cong-1', 'oai phong, hoặc oai giả'),
   'sao-choang': fx('mark', 'Sao quay choáng váng', 2.8, 'xoong-noi', 'bị đánh, tính sai, thua đau'),
   'bong-den': fx('mark', 'Nảy ra ý tưởng', 2.4, 'chuong', 'nghĩ ra kế hay, hoặc kế dở'),
+  'don-chem': fx('strike', 'Chém', 1.9, 'kiem-va-2', 'một nhát chém, người kia loạng choạng'),
+  'don-dam': fx('strike', 'Đấm', 1.9, 'boing', 'đấm một cú, người kia bật ra'),
+  'don-do': fx('strike', 'Đánh bị đỡ', 1.9, 'kiem-va-1', 'đánh nhưng bị đỡ, hai bên ngang sức'),
+  'don-huc': fx('strike', 'Húc văng', 0, 'dong-cua', 'cưỡi ngựa hoặc chạy lao vào, người kia bay đi'),
+  'don-quet': fx('strike', 'Quét ngã cả đám', 0, 'go-gay', 'một nhát quét, mọi người phía trước ngã hết'),
 } satisfies Record<string, Fx>
 export type FxName = keyof typeof FX
 export const FX_NAMES = Object.keys(FX) as [FxName, ...FxName[]]
 export const isFx = (name: string | undefined): name is FxName => name !== undefined && Object.hasOwn(FX, name)
 export const isTransition = (name: string | undefined) => isFx(name) && FX[name].group === 'transition'
+export type StrikeName = Extract<FxName, `don-${string}`>
+/** Đòn đánh: `who` đánh `foe`. */
+export const isStrike = (name: string | undefined): name is StrikeName => isFx(name) && FX[name].group === 'strike'
 /** Đổi cả hình của cảnh sang kiểu quá khứ. */
 export const isPast = (name: string | undefined): name is FxName => isFx(name) && FX[name].group === 'past' && name !== 'bang-gio'
 /** Những hiệu ứng có chữ riêng, và chữ gợi ý. */
@@ -48,6 +56,6 @@ export const lastsScene = (name: string | undefined) => isFx(name) && FX[name].s
 /** Những hiệu ứng có chỗ đứng riêng nên dời và phóng to được. */
 export const isPlaced = (name: string | undefined) => isFx(name) && (FX[name].group === 'mark' || name === 'khoi')
 
-/** Hiệu ứng của cảnh. Không có `lineId` là đầu cảnh; `at: 'end'` là ngay khi đọc xong câu; `who` là người được nhấn; `text` là chữ trên bảng thời gian, hoặc hai năm của "lat-nam" như "938-934". */
-export const SceneFxSchema = z.object({ name: z.enum(FX_NAMES), lineId: z.string().optional(), at: z.enum(['start', 'end']).optional(), who: z.string().optional(), text: z.string().trim().min(1).max(40).optional() })
+/** Hiệu ứng của cảnh. Không có `lineId` là đầu cảnh; `at: 'end'` là ngay khi đọc xong câu; `who` là người được nhấn, hoặc người ra đòn; `foe` là người bị đánh, `fall` là có ngã hay không; `text` là chữ trên bảng thời gian, hoặc hai năm của "lat-nam" như "938-934". */
+export const SceneFxSchema = z.object({ name: z.enum(FX_NAMES), lineId: z.string().optional(), at: z.enum(['start', 'end']).optional(), who: z.string().optional(), foe: z.string().optional(), fall: z.boolean().optional(), text: z.string().trim().min(1).max(40).optional() })
 export type SceneFx = z.infer<typeof SceneFxSchema>

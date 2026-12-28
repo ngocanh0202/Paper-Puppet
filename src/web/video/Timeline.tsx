@@ -2,6 +2,8 @@ import { memo, useEffect, useMemo, useRef, useState, type PointerEvent } from 'r
 import { clipEnd, layoutTimes, totalSeconds, type Clip, type Overlap, type Timeline, type TimelineScene, type Track } from '../../shared/timeline.ts'
 import { minutes } from '../script/common.tsx'
 import { findClip, moveClip, snap, trimClip, type Make } from './edits.ts'
+import { MUSIC_ROW, MusicRow } from './Music.tsx'
+import { NOTE_ROW, NotesRow, type Band } from './Notes.tsx'
 import type { Player } from './player.ts'
 
 const ROWS: { track: Track; name: string; height: number }[] = [
@@ -12,14 +14,14 @@ const ROWS: { track: Track; name: string; height: number }[] = [
   { track: 'fx', name: 'Hiệu ứng', height: 22 },
   { track: 'caption', name: 'Chữ thoại', height: 24 },
   { track: 'voice', name: 'Giọng kể', height: 24 },
-  { track: 'sound', name: 'Tiếng động, nhạc', height: 22 },
+  { track: 'sound', name: 'Tiếng động', height: 22 },
 ]
 const RULER = 24
 /** Kéo quá bấy nhiêu điểm ảnh mới tính là kéo, để bấm chọn không làm xê dịch khối. */
 const DRAG_PX = 3
 
 /** Khối trùng giờ trong cùng một hàng thì nằm ở làn khác nhau. */
-function lanesOf(timeline: Timeline) {
+function lanesOf(timeline: Timeline, noteLanes: number) {
   const times = layoutTimes(timeline)
   const lane = new Map<string, number>()
   const count: Record<string, number> = {}
@@ -34,13 +36,14 @@ function lanesOf(timeline: Timeline) {
     }
     count[track] = Math.max(1, ends.length)
   }
-  let top = RULER
+  const music = RULER + noteLanes * NOTE_ROW + 6
+  let top = music + MUSIC_ROW + 6
   const rows = ROWS.map((r) => {
     const row = { ...r, top, lanes: count[r.track]! }
     top += row.lanes * r.height + 6
     return row
   })
-  return { lane, rows, height: top }
+  return { lane, rows, music, height: top }
 }
 type Lanes = ReturnType<typeof lanesOf>
 
@@ -49,7 +52,7 @@ const NAMES_PX = 118
 
 interface Drag { id: string; mode: 'move' | 'start' | 'end'; x: number; from: number; duration: number; sceneStart: number; points: number[]; make: Make | null }
 
-export function TimelineBoard({ timeline, player, selected, select, preview, save, overlaps, readOnly, label, fileSeconds, flash, onMenu }: {
+export function TimelineBoard({ timeline, player, selected, select, preview, save, overlaps, readOnly, label, fileSeconds, flash, onMenu, notes, music }: {
   timeline: Timeline; player: Player | null; selected: string | null; select: (id: string | null) => void
   /** Xem thử trong lúc kéo; null là thôi. */
   preview: (make: Make | null) => void
@@ -57,9 +60,11 @@ export function TimelineBoard({ timeline, player, selected, select, preview, sav
   overlaps: Overlap[]; readOnly: boolean; label: (clip: Clip) => string; fileSeconds: (clip: Clip) => number
   /** Các khối vừa đổi do hoàn tác hoặc làm lại. */
   flash: Set<string>; onMenu?: (at: { x: number; y: number }) => void
+  music: Omit<Parameters<typeof MusicRow>[0], 'timeline' | 'top' | 'px' | 'total' | 'readOnly'>
+  notes: { bands: Band[]; lanes: number; current: string | null; change: Parameters<typeof NotesRow>[0]['change']; open: (id: string) => void }
 }) {
   const [px, setPx] = useState(28)
-  const lanes = useMemo(() => lanesOf(timeline), [timeline])
+  const lanes = useMemo(() => lanesOf(timeline, notes.lanes), [timeline, notes.lanes])
   const times = useMemo(() => layoutTimes(timeline), [timeline])
   const wrong = useMemo(() => new Set(overlaps.flatMap((o) => o.clipIds)), [overlaps])
   /** Vùng cuộn, gồm cả cột tên bên trái đứng yên. */
@@ -142,6 +147,8 @@ export function TimelineBoard({ timeline, player, selected, select, preview, sav
     <div className="board">
       <div ref={box} className="lanes">
       <div className="names" style={{ height: lanes.height }}>
+        <span style={{ top: RULER }}>Ghi chú</span>
+        <span style={{ top: lanes.music }}>Nhạc nền</span>
         {lanes.rows.map((r) => <span key={r.track} style={{ top: r.top }}>{r.name}</span>)}
       </div>
       <div className="tracks" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={(e) => {
@@ -156,6 +163,8 @@ export function TimelineBoard({ timeline, player, selected, select, preview, sav
             <SceneClips key={s.id} scene={s} left={times[i]!.start * px} width={times[i]!.seconds * px} time={times[i]!.start} px={px} lanes={lanes} wrong={wrong} label={label}
               selected={s.clips.some((c) => c.id === selected) ? selected : null} readOnly={readOnly} flash={flash} />
           ))}
+          <NotesRow {...notes} top={RULER} px={px} total={totalSeconds(timeline)} player={player} />
+          <MusicRow {...music} timeline={timeline} top={lanes.music} px={px} total={totalSeconds(timeline)} readOnly={readOnly} />
           <div ref={head} className="head" />
         </div>
       </div>
