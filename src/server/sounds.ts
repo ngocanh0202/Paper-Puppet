@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { extname, join } from 'node:path'
 import { PackSchema, SoundsSchema, type Sound, type SoundAbout, type SoundsView } from '../shared/sound.ts'
 import { mutate } from './assets.ts'
 import { toSound } from './audio.ts'
@@ -36,7 +36,7 @@ export class SoundService {
     for (const { slug, file, ...about } of pack) {
       const id = `pack-${slug}`
       if (known.has(id)) continue
-      await readFile(join(folder, file)).then((audio) => this.save(id, audio, check(about))).catch((e: Error) => failed.push(`${slug}: ${e.message}`))
+      await readFile(join(folder, file)).then((audio) => this.save(id, audio, check(about), about.kind === 'music' ? extname(file) : undefined)).catch((e: Error) => failed.push(`${slug}: ${e.message}`))
     }
     if (failed.length) throw new Error(failed.join('; '))
   }
@@ -53,10 +53,11 @@ export class SoundService {
     return this.change(id, rev, (sound) => { sound.removed = true })
   }
 
-  private async save(id: string, audio: Buffer, about: ReturnType<typeof check>): Promise<void> {
+  /** `packed`: đuôi file, khi giữ nguyên bản nén. Mười tám bài nhạc dài mà đổi hết sang WAV thì mất nửa GB. */
+  private async save(id: string, audio: Buffer, about: ReturnType<typeof check>, packed?: string): Promise<void> {
     const { wav, seconds, loudness } = await toSound(audio)
-    const sound: Sound = { id, ...about, file: `library/sounds/${id}.wav`, seconds, loudness, createdAt: new Date().toISOString() }
-    await this.store.saveMedia(sound.file, wav).catch((e) => {
+    const sound: Sound = { id, ...about, file: `library/sounds/${id}${packed ?? '.wav'}`, seconds, loudness, createdAt: new Date().toISOString() }
+    await this.store.saveMedia(sound.file, packed ? audio : wav).catch((e) => {
       if (e.code !== 'EEXIST') throw e // lần chép trước bị ngắt ngay sau khi ghi file này
     })
     await mutate(this.store, PATH, SoundsSchema, ({ sounds }) => { if (!sounds.some((s) => s.id === id)) sounds.push(sound) }, { rev: 0, sounds: [] })

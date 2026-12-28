@@ -189,15 +189,16 @@ const HEADER = 44
 /** Độ to đổi theo từng bước nhỏ 5 mili giây. */
 const GAIN_STEP = RATE / 200
 
-/** Đọc file WAV do chính tool ghi ra. */
-async function readWav(file: string): Promise<{ pcm: Int16Array; channels: number }> {
+/** Đọc file WAV do chính tool ghi ra, hoặc nhạc đi kèm app còn ở dạng nén. */
+async function readSound(file: string): Promise<{ pcm: Int16Array; channels: number }> {
   const data = await readFile(file)
+  if (!file.endsWith('.wav')) return { channels: 2, pcm: await decode(data, MAX_SOUND_SECONDS, 2) }
   return { channels: data.readUInt16LE(22), pcm: new Int16Array(data.buffer.slice(data.byteOffset + HEADER, data.byteOffset + data.length)) }
 }
 
 /** Trộn mọi mẩu tiếng thành một file AAC dài đúng `seconds`, chuẩn hóa độ to -14 LUFS như YouTube. */
 export async function mixAudio(parts: SoundPart[], seconds: number, out: string, signal?: AbortSignal): Promise<void> {
-  const files = new Map(await Promise.all([...new Set(parts.map((p) => p.file))].map(async (f) => [f, await readWav(f)] as const)))
+  const files = new Map(await Promise.all([...new Set(parts.map((p) => p.file))].map(async (f) => [f, await readSound(f)] as const)))
   const total = Math.round(seconds * RATE)
   const placed = parts.map((p) => ({ ...files.get(p.file)!, gain: p.gain, from: Math.round(p.at * RATE), skip: Math.round(p.offset * RATE), length: Math.round(p.duration * RATE) }))
   function* blocks() {

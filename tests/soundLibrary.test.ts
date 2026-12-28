@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ConflictError } from '../src/server/store.ts'
 import { PackSchema, findSounds } from '../src/shared/sound.ts'
 import { createApp } from '../src/server/app.ts'
-import { ffmpeg } from '../src/server/audio.ts'
+import { ffmpeg, mixAudio } from '../src/server/audio.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { sound } from './sounds.ts'
 
@@ -110,13 +110,30 @@ test('chép bộ tiếng bị ngắt giữa chừng: lần sau chép tiếp; m�
   expect((await kit.sounds.list()).map((s) => s.name)).toEqual(['a', 'c'])
 })
 
-test('bộ tiếng đi kèm app: file nào cũng có, chỉ CC0, đủ mô tả và nguồn', async () => {
+test('nhạc đi kèm app giữ nguyên dạng nén trong kho, nghe được và trộn được', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'pup-pack-'))
+  const ogg = await ffmpeg(['-f', 'lavfi', '-i', 'sine=440:duration=3', '-ac', '2', '-c:a', 'libopus', '-f', 'ogg', '-'])
+  await writeFile(join(folder, 'nhac.ogg'), ogg)
+  await writeFile(join(folder, 'pack.json'), JSON.stringify([{ slug: 'nhac', file: 'nhac.ogg', name: 'Nhạc', description: 'mô tả', kind: 'music', source: 'https://example.org', license: 'CC BY 4.0', credit: 'Ghi tên tôi' }]))
+  await kit.sounds.installPack(folder)
+  const [music] = await kit.sounds.list()
+  expect(music).toMatchObject({ id: 'pack-nhac', file: 'library/sounds/pack-nhac.ogg', credit: 'Ghi tên tôi' })
+  expect(music!.seconds).toBeCloseTo(3, 1)
+  expect(await readFile(kit.store.mediaPath(music!.file))).toEqual(ogg)
+  const out = join(folder, 'ra.m4a')
+  await mixAudio([{ file: kit.store.mediaPath(music!.file), at: 0, offset: 0, duration: 3, gain: () => 1 }], 3, out)
+  const pcm = await ffmpeg(['-i', out, '-ac', '1', '-f', 's16le', '-'])
+  expect(Math.max(...new Int16Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + 96_000)))).toBeGreaterThan(1000)
+})
+
+test('bộ tiếng đi kèm app: file nào cũng có, chỉ CC0 hoặc nhạc CC BY kèm phần ghi nguồn, đủ mô tả', async () => {
   const folder = new URL('../assets/sounds/', import.meta.url)
   const pack = PackSchema.parse(JSON.parse(await readFile(new URL('pack.json', folder), 'utf8')))
-  expect(pack.length).toBeGreaterThanOrEqual(41)
+  expect(pack.length).toBeGreaterThanOrEqual(59)
   expect(new Set(pack.map((p) => p.slug)).size).toBe(pack.length)
   for (const p of pack) {
-    expect(p.license, p.slug).toBe('CC0')
+    expect(p.license, p.slug).toBe(p.credit ? 'CC BY 4.0' : 'CC0')
+    if (p.credit) expect([p.kind, p.credit.includes(p.name), p.credit.includes('creativecommons.org')], p.slug).toEqual(['music', true, true])
     expect(p.source, p.slug).toMatch(/^https:\/\//)
     expect(p.description.length, p.slug).toBeGreaterThan(15)
     expect((await readFile(new URL(p.file, folder))).length, p.slug).toBeGreaterThan(500)

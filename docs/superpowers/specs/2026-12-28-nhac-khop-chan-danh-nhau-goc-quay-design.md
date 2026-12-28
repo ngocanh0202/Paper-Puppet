@@ -9,7 +9,7 @@ Chủ kênh yêu cầu ngày 28/12/2026, sau khi xem tập Thánh Gióng: muốn
 - 65 trên 112 khối camera đứng yên; 170 trên 201 lượt người đứng đúng ba chỗ mặc định, chân cùng một hàng.
 
 ## Không làm
-- Không tự tải hay tự gắn nhạc chủ kênh chưa nghe. Bộ đi kèm app chỉ nhận bài họ đã chọn.
+- Không tự tải hay tự gắn nhạc chủ kênh chưa chọn. Bộ đi kèm app chỉ nhận bài họ đã chọn.
 - Không quay vòng quanh người, không nhìn từ trên xuống: hình là giấy phẳng.
 - Nhân vật ComfyUI không có khớp chân, vì chân dính liền trong ảnh.
 - Chân không mượt như phim hoạt hình: bước theo nhịp giật của con rối giấy.
@@ -19,6 +19,7 @@ Chủ kênh yêu cầu ngày 28/12/2026, sau khi xem tập Thánh Gióng: muốn
 - Nhạc ngắn hơn đoạn thì lặp, nối chồng nhau. Hai đoạn chồng nhau thì đoạn bắt đầu sau thắng. Có người nói thì tự nhỏ lại.
 - Đoạn chủ kênh đặt thì `owner: true`: agent không đổi, không bỏ.
 - Âm thanh có `credit`; giấy phép CC BY thì video phải ghi nguồn. App soạn sẵn phần ghi nguồn cho từng video.
+- Bộ đi kèm app có 18 bài chủ kênh bảo thêm hết (28/12/2026): 14 bài CC BY của Kevin MacLeod có sẵn phần ghi nguồn, 4 bài CC0. Kho giữ chúng ở dạng nén (`.ogg`), lúc trộn mới giải nén.
 
 Cách khác đã cân nhắc: để nhạc là khối `sound` kéo dài qua nhiều cảnh. Bỏ, vì khối thuộc về một cảnh: xóa cảnh đó là mất nhạc, và short không có cảnh đầu thì mất nhạc.
 

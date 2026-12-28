@@ -24,7 +24,7 @@ import { TtsOfflineError } from './tts.ts'
 import { videoRoutes } from './videoRoutes.ts'
 
 const DIST = fileURLToPath(new URL('../../dist/', import.meta.url))
-const MEDIA = new Set(['.png', '.wav', '.mp4'])
+const MEDIA = new Set(['.png', '.wav', '.ogg', '.mp4'])
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
 const isLocal = (url: string) => URL.canParse(url) && LOCAL_HOSTS.has(new URL(url).hostname)
 

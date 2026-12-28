@@ -133,7 +133,7 @@ Mốc thời gian là sự kiện lịch sử thì phải đúng tư liệu; m�
 `lineId` là câu nó đi kèm, bỏ trống là đầu cảnh. `at`: `start` cùng lúc với câu, `end` ngay khi đọc xong. `volume` để trống thì tiếng động là 0,6 và tiếng nền dài hơn 6 giây là 0,2; giọng luôn là 1.
 
 - **Mỗi tiếng phải có lý do:** cho biết đang ở đâu (sóng, gió), nhấn một hành động (kiếm va, cửa đóng), hoặc tự nó là câu đùa. Không trả lời được thì bỏ.
-- **Nhạc nền** đặt sau khi dựng bằng `set_music`, chọn bài theo mô tả. Mỗi đoạn một không khí, 3-5 đoạn cả tập, đổi bài khi chuyện đổi hướng. Dừng nhạc trước câu chốt lớn nhất. Kho chưa có bài hợp thì nói cần bài thế nào, đừng tự tải.
+- **Nhạc nền** đặt sau khi dựng bằng `set_music`, chọn bài theo mô tả (`list_sounds` với `kind: "music"`, app có sẵn 18 bài). Bài CC BY thì nhắc chủ kênh dán `get_credits` vào mô tả video. Mỗi đoạn một không khí, 3-5 đoạn cả tập, đổi bài khi chuyện đổi hướng. Dừng nhạc trước câu chốt lớn nhất. Kho chưa có bài hợp thì nói cần bài thế nào, đừng tự tải.
 - Khoảng 1-3 tiếng mỗi cảnh, nhiều cảnh không cần tiếng nào. Tiếng nào cũng kêu thì không tiếng nào đáng nghe.
 - Tiếng nhấn cho câu chốt đặt `at: "end"`, đừng để đè lên chữ quan trọng nhất.
 - **Im lặng trước câu chốt:** cảnh ngay trước đó không đặt tiếng nền, tăng `tail` lên 0,6-1 giây. Tiếng nền tắt đột ngột là cách báo "có chuyện".
