@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { imageKey, isTurned, placeOf } from '../../shared/draw.ts'
-import { FX, FX_GROUPS, FX_NAMES, FX_TEXT, isFx, isPlaced, isStrike, isTransition, type FxGroup, type FxName } from '../../shared/fx.ts'
+import { FX, FX_GROUPS, FX_NAMES, FX_TEXT, isAct, isFx, isPlaced, isStrike, isTransition, type FxGroup, type FxName } from '../../shared/fx.ts'
 import { sameProp, seatOf } from '../../shared/seats.ts'
 import { STANCES, STANCE_NAMES, type PoseUse, type StanceName } from '../../shared/paper/stance.ts'
 import { EFFECTS, type EffectName } from '../../shared/motion.ts'
@@ -15,7 +15,7 @@ import { NumberInput } from '../NumberInput.tsx'
 import { GestureOptions, useGestures } from '../paper/Gestures.tsx'
 import { TurnOptions, recipeOf } from '../paper/Turns.tsx'
 import { BEHIND, DEFAULT_TURN } from '../../shared/paper/turn.ts'
-import { addClip, fighters, findClip, fxFields, isSounding, lookOf, opposite, placeClip, turnPatches, type LookTo, setClip, unlockClip, type Make } from './edits.ts'
+import { addClip, actParts, fighters, findClip, fxFields, isSounding, lookOf, opposite, placeClip, turnPatches, type LookTo, setClip, unlockClip, type Make } from './edits.ts'
 import { moveOf } from '../../shared/fight.ts'
 import { DEFAULT_SHOT } from '../../shared/camera.ts'
 import { CAMERA_MOVES, SHOT_SIZES, type CameraMove, type ShotSize } from '../../shared/shot.ts'
@@ -116,7 +116,7 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
       {clip.track === 'fx' && isFx(clip.ref) && <>
         {field('ref', 'Kiểu', <select value={clip.ref} onChange={(e) => {
           const name = e.target.value as FxName
-          set({ ...fxFields(name, sceneSeconds(scene) - (isTransition(name) ? 0 : clip.start)), ...(isStrike(name) && fighters(scene, clip)) })
+          set({ ...fxFields(name, sceneSeconds(scene) - (isTransition(name) ? 0 : clip.start)), ...(isStrike(name) && fighters(scene, clip)), ...(isAct(name) && actParts(name, scene, clip)) })
         }}><FxOptions /></select>)}
         <p className="dim">Hợp lúc {FX[clip.ref].when}.{isTransition(clip.ref) && ' Luôn nằm ở đầu cảnh, chuyển từ cảnh trước sang cảnh này.'}</p>
         {FX_TEXT[clip.ref] && field('text', clip.ref === 'lat-nam' ? 'Từ năm nào về năm nào' : 'Chữ trên bảng', <TextInput value={clip.text ?? ''} save={(text) => set({ text })} />)}
@@ -127,6 +127,13 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
           {field('fall', 'Người bị đánh', <select value={String(clip.fall ?? FX[clip.ref].seconds === 0)} onChange={(e) => { const fall = e.target.value === 'true'; set({ fall, ...(fall ? { duration: Math.max(1, sceneSeconds(scene) - clip.start), fill: true } : { duration: 1.9 }) }) }}><option value="false">Loạng choạng rồi đứng lại</option><option value="true">Ngã, nằm tới hết khối</option></select>)}
           {field('volume', 'Tiếng vung và va chạm', <Slider value={clip.volume ?? 0.6} min={0} max={2} save={(v) => set({ volume: v })} />)}
           <p className="dim">Trúng đòn ở giây {(clip.start + moveOf(clip).hit).toFixed(1).replace('.', ',')} của cảnh. Kéo khối để dời cả đòn.</p>
+        </>}
+        {isAct(clip.ref) && <>
+          {field('who', clip.ref === 'nho-len' ? 'Ai nhổ' : clip.ref === 'bay-len' ? 'Ai, cái gì bay' : 'Đồ vật nào', <select value={clip.who} onChange={(e) => set({ who: e.target.value })}>
+            {(clip.ref === 'nho-len' ? people : clip.ref === 'bay-len' ? [...people, ...things] : things).map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}
+          </select>)}
+          {clip.ref === 'nho-len' && field('foe', 'Nhổ cái gì', <select value={clip.foe} onChange={(e) => set({ foe: e.target.value })}>{things.map((p) => <option key={p}>{p}</option>)}</select>)}
+          {clip.ref === 'roi-xuong' && people.length > 0 && field('foe', 'Rơi từ ai', <select value={clip.foe} onChange={(e) => set({ foe: e.target.value })}>{people.map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}</select>)}
         </>}
         {FX[clip.ref].group === 'mark' && people.length > 0 && field('who', 'Nhấn vào ai', <select value={clip.who ?? ''} onChange={(e) => set({ who: e.target.value })}>
           {!people.includes(clip.who ?? '') && <option value={clip.who ?? ''}>Người đứng trước nhất</option>}

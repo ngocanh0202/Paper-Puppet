@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const FX_GROUPS = { transition: 'Chuyển cảnh', overlay: 'Phủ lên cảnh', past: 'Hồi tưởng', mark: 'Nhấn nhân vật', strike: 'Đánh nhau' } as const
+export const FX_GROUPS = { transition: 'Chuyển cảnh', overlay: 'Phủ lên cảnh', past: 'Hồi tưởng', mark: 'Nhấn nhân vật', strike: 'Đánh nhau', act: 'Đồ vật' } as const
 export type FxGroup = keyof typeof FX_GROUPS
 interface Fx {
   name: string
@@ -38,6 +38,10 @@ export const FX = {
   'don-do': fx('strike', 'Đánh bị đỡ', 1.9, 'kiem-va-1', 'đánh nhưng bị đỡ, hai bên ngang sức'),
   'don-huc': fx('strike', 'Húc văng', 0, 'dong-cua', 'cưỡi ngựa hoặc chạy lao vào, người kia bay đi'),
   'don-quet': fx('strike', 'Quét ngã cả đám', 0, 'go-gay', 'một nhát quét, mọi người phía trước ngã hết'),
+  'gay-doi': fx('act', 'Gãy đôi', 0, 'go-gay', 'vũ khí gãy, đồ vật hỏng; hai nửa văng ra rồi nằm đó'),
+  'nho-len': fx('act', 'Nhổ lên', 0, 'go-keu-cot-ket', 'nhổ cây, giật lấy một món đồ rồi cầm trên tay'),
+  'roi-xuong': fx('act', 'Rơi xuống', 0.8, 'plop', 'cởi giáp, tụt mất đồ, đánh rơi; đồ vật chưa hiện trước lúc rơi'),
+  'bay-len': fx('act', 'Bay lên trời', 0, 'gio', 'bay về trời, cả người lẫn vật đang cưỡi'),
 } satisfies Record<string, Fx>
 export type FxName = keyof typeof FX
 export const FX_NAMES = Object.keys(FX) as [FxName, ...FxName[]]
@@ -46,6 +50,24 @@ export const isTransition = (name: string | undefined) => isFx(name) && FX[name]
 export type StrikeName = Extract<FxName, `don-${string}`>
 /** Đòn đánh: `who` đánh `foe`. */
 export const isStrike = (name: string | undefined): name is StrikeName => isFx(name) && FX[name].group === 'strike'
+export type ActName = Extract<FxName, 'gay-doi' | 'nho-len' | 'roi-xuong' | 'bay-len'>
+/** Đồ vật tự chuyển động. `who` là đồ vật (gãy, rơi, bay) hoặc người (nhổ, bay); `foe` là đồ vật bị nhổ, hoặc người làm rơi. */
+export const isAct = (name: string | undefined): name is ActName => isFx(name) && FX[name].group === 'act'
+/** Sai chỗ nào thì nói cần gì, đúng thì trả về `undefined`. */
+export function actProblem(name: ActName, { who, foe }: { who?: string; foe?: string }, isPerson: (x: string) => boolean, isThing: (x: string) => boolean): string | undefined {
+  const label = `Hiệu ứng "${FX[name].name}"`
+  if (name === 'nho-len') {
+    if (!who || !isPerson(who)) return `${label} cần who là người nhổ đang có trong cảnh`
+    return foe && isThing(foe) ? undefined : `${label} cần foe là tên một đạo cụ trong cảnh`
+  }
+  if (name === 'bay-len') {
+    if (!who || !(isPerson(who) || isThing(who))) return `${label} cần who là một người hoặc đạo cụ trong cảnh`
+    return foe === undefined ? undefined : `${label} không dùng foe`
+  }
+  if (!who || !isThing(who)) return `${label} cần who là tên một đạo cụ trong cảnh`
+  if (foe !== undefined && (name === 'gay-doi' || !isPerson(foe))) return name === 'gay-doi' ? `${label} không dùng foe` : `${label}: foe phải là người làm rơi, đang có trong cảnh`
+  return undefined
+}
 /** Đổi cả hình của cảnh sang kiểu quá khứ. */
 export const isPast = (name: string | undefined): name is FxName => isFx(name) && FX[name].group === 'past' && name !== 'bang-gio'
 /** Những hiệu ứng có chữ riêng, và chữ gợi ý. */

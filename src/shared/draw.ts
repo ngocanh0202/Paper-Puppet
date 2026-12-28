@@ -1,8 +1,9 @@
 import { drawBehind, drawCover, drawStrike, drawMark, drawTurn, joltAt } from './drawFx.ts'
 import { drawPast, drawSign, yearPages } from './drawPast.ts'
 import { NARRATOR } from './episode.ts'
-import { FX, SIGN_TEXT, isFx, isPast, isPlaced, isStrike, isTransition, type FxName } from './fx.ts'
+import { FX, SIGN_TEXT, isAct, isFx, isPast, isPlaced, isStrike, isTransition, type FxName } from './fx.ts'
 import { blowAt, boutOf, hitSpot, moveOf } from './fight.ts'
+import { actAt } from './acts.ts'
 import { BEHIND } from './paper/turn.ts'
 import { stanceAt } from './paper/stance.ts'
 import { WHOLE, backdropWidth, cameraAt, pathAt, shoulderOf, strideAt, toScreen, toWorld, type View } from './camera.ts'
@@ -88,7 +89,13 @@ export function effectAt(effects: Effect[], t: number, clipSeconds: number): { d
 
 /** Vị trí của một khối trong cảnh, chưa qua camera. */
 export const placeOf = (clip: Clip, scene: TimelineScene, input: Sizes): Place => (clip.track === 'fx' ? fxPlace(clip, scene, input) : standOf(clip, scene, input))
-const moved = (clip: Clip, t: number, input: Sizes) => (clip.track === 'actor' ? pathAt(clip, t - clip.start, isTall(input)) : { dx: 0, dy: 0, rotate: 0 })
+/** Đã dời bao nhiêu ở giây `t` của cảnh. Đồ vật thì trượt đều, không nhún theo bước chân. */
+export const movedAt = (clip: Clip, t: number, tall = false) => {
+  if (clip.track !== 'actor' && clip.track !== 'prop') return { dx: 0, dy: 0, rotate: 0 }
+  const way = pathAt(clip, t - clip.start, tall)
+  return clip.track === 'actor' ? way : { dx: way.dx, dy: 0, rotate: 0 }
+}
+const moved = (clip: Clip, t: number, input: Sizes) => movedAt(clip, t, isTall(input))
 
 /** Người mà hiệu ứng nhấn vào lúc `t`: đúng người được chỉ, không có thì người đứng trước nhất. */
 function targetOf(who: string | undefined, scene: TimelineScene, t: number): Clip | undefined {
@@ -342,6 +349,31 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
   ctx.restore()
 }
 
+/** Đồ vật đã gãy: mỗi nửa xoay quanh giữa nó, mép gãy răng cưa. Gốc tọa độ là chân hình, đã phóng `k`. */
+function drawHalves(ctx: Context2D, sprite: Sprite, halves: NonNullable<ReturnType<typeof actAt>>['halves'] & {}, k: number, width: number, height: number): void {
+  const { box } = sprite
+  const upright = box.h >= box.w
+  const [long, wide] = upright ? [box.h, box.w] : [box.w, box.h]
+  // Chừa phần viền và bóng nằm ngoài khung bao.
+  const pad = Math.max(sprite.width, sprite.height)
+  const teeth = Array.from({ length: 7 }, (_, i): [number, number] => [(i % 2 ? 1 : -1) * Math.min(wide * 0.22, long * 0.05), -wide * 0.75 + (i / 6) * wide * 1.5])
+  halves.forEach(({ dx, dy, rotate }, i) => {
+    const side = i ? 1 : -1
+    ctx.save()
+    ctx.translate((dx * width) / k, (dy * height) / k)
+    // Xoay quanh giữa của nửa đó, tính từ giữa hình.
+    const middle = (side * long) / 4
+    ctx.translate(upright ? 0 : middle, -box.h / 2 + (upright ? middle : 0))
+    ctx.rotate((rotate * Math.PI) / 180)
+    ctx.translate(upright ? 0 : -middle, upright ? -middle : 0)
+    ctx.beginPath()
+    for (const [a, b] of [[side * pad, -pad], ...[[teeth[0]![0], -pad]], ...teeth, [teeth[6]![0], pad], [side * pad, pad]] as [number, number][]) ctx.lineTo(upright ? b : a, upright ? a : b)
+    ctx.clip()
+    ctx.drawImage(sprite.source, -(box.x + box.w / 2), -(box.y + box.h / 2))
+    ctx.restore()
+  })
+}
+
 const PUPPET_PAGE = 40
 /** `from`: chỉ vẽ phần từ mức này (theo chiều cao, tính từ chân) trở xuống, là phần đồ vật che trước người ngồi trong nó. */
 function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number, from?: number): void {
@@ -353,9 +385,10 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
   const rider = riderOf(whole, scene, sceneT)
   const steps = moved(rider ?? clip, sceneT, input)
   const blow = blowAt(rider ?? whole, scene, input, sceneT)
-  const walk = blow ? { dx: steps.dx + blow.dx, dy: steps.dy + blow.dy, rotate: steps.rotate + blow.rotate } : steps
+  const act = actAt(whole, scene, input, sceneT)
+  const walk = { dx: steps.dx + (blow?.dx ?? 0) + (act?.dx ?? 0), dy: steps.dy + (blow?.dy ?? 0) + (act?.dy ?? 0), rotate: steps.rotate + (blow?.rotate ?? 0) + (act?.rotate ?? 0) }
   const [dx, dy, rotate] = [push.dx + walk.dx, push.dy + walk.dy, push.rotate + walk.rotate]
-  if (alpha <= 0) return
+  if (alpha <= 0 || act?.hidden) return
   const open = clip.track === 'actor' && isSpeaking(clip, scene, input.mouths, sceneT)
   const sprite = images.get(imageKey(clip, open ? 'open' : 'closed')!)
   if (!sprite && !draft) throw missing(clip, names)
@@ -434,7 +467,8 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
       for (const [x, y] of [[-1, -from], [1, -from], [1, 1], [-1, 1]] as const) ctx.lineTo(x * sprite.width, y * box.h)
       ctx.clip()
     }
-    ctx.drawImage(sprite.source, -(box.x + box.w / 2), -(box.y + box.h))
+    if (act?.halves) drawHalves(ctx, sprite, act.halves, k, width, height)
+    else ctx.drawImage(sprite.source, -(box.x + box.w / 2), -(box.y + box.h))
   } else {
     ctx.scale(Math.abs(spin), 1)
     placeholder(ctx, clip, names[clip.ref ?? ''] ?? clip.ref ?? '', h * PLACEHOLDER[clip.track as 'actor'], h, open)
@@ -468,7 +502,7 @@ type FxPass = 'behind' | 'cover' | 'mark'
 function drawFx(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, local: number, pass: FxPass): void {
   const { width, height } = input
   const name = clip.ref as FxName
-  if (FX[name].group === 'past') return
+  if (FX[name].group === 'past' || isAct(name)) return
   const t = local - clip.start
   if (isStrike(name)) {
     const bout = pass === 'mark' ? boutOf(clip, scene) : undefined

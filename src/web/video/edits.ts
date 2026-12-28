@@ -3,7 +3,7 @@ import { BEHIND, DEFAULT_TURN } from '../../shared/paper/turn.ts'
 import type { Gesture } from '../../shared/paper/gesture.ts'
 import { isTurned } from '../../shared/draw.ts'
 import { ADULT } from '../../shared/camera.ts'
-import { isStrike, FX, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
+import { isAct, isStrike, FX, type ActName, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
 import type { Sound } from '../../shared/sound.ts'
 import { BED_SECONDS, FRAME, FRONT, arrange, clipEnd, fillsScene, isFree, isLoop, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
 
@@ -184,6 +184,19 @@ export function fighters({ clips }: Pick<TimelineScene, 'clips'>, { who, foe }: 
   return { who: by, foe: foe && foe !== by && people.includes(foe) ? foe : people.find((p) => p !== by)! }
 }
 
+/** Ai và đồ vật nào khi vừa chọn một hiệu ứng đồ vật: giữ cái đã chọn nếu còn hợp. */
+export function actParts(name: ActName, { clips }: Pick<TimelineScene, 'clips'>, { who, foe }: Pick<ClipFields, 'who' | 'foe'> = {}): Pick<ClipFields, 'who' | 'foe'> {
+  const [people, things] = (['actor', 'prop'] as const).map((track) => [...new Set(clips.filter((c) => c.track === track).map((c) => c.ref!))])
+  const pick = (from: string[], now?: string) => (now !== undefined && from.includes(now) ? now : from[0])
+  if (name === 'bay-len') return { who: pick([...people!, ...things!], who), foe: undefined }
+  if (!things!.length) throw new Error('Hiệu ứng này cần một đạo cụ trong cảnh. Thêm đạo cụ trước')
+  if (name === 'nho-len') {
+    if (!people!.length) throw new Error('Cần một người trong cảnh để nhổ đồ vật lên')
+    return { who: pick(people!, who), foe: pick(things!, foe) }
+  }
+  return { who: pick(things!, who), foe: name === 'roi-xuong' ? pick(people!, foe) : undefined }
+}
+
 /** Hiệu ứng mới ở giây `at` của cả video, kèm tiếng hợp với nó nếu kho đang có. */
 export function addFx(t: Timeline, name: FxName, at: number, sounds: Sound[]): ClipPatch[] {
   const [patch] = addClip(t, 'fx', at, {})
@@ -191,6 +204,7 @@ export function addFx(t: Timeline, name: FxName, at: number, sounds: Sound[]): C
   const from = isTransition(name) ? 0 : start
   // Đòn đánh tự có tiếng vung và tiếng va.
   if (isStrike(name)) return [{ ...patch!, set: { ...patch!.set, ...fxFields(name, start + duration), start, ...fighters(t.scenes.find((s) => s.id === patch!.sceneId)!) } }]
+  if (isAct(name)) Object.assign(patch!.set!, JSON.parse(JSON.stringify(actParts(name, t.scenes.find((s) => s.id === patch!.sceneId)!))))
   const sound = sounds.find((s) => s.id === FX[name].sound)
   const bed = lastsScene(name)
   // Tiếng nền dài đi với hiệu ứng ngắn thì tắt dần ngay sau nó.

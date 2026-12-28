@@ -192,6 +192,12 @@ describe('chụp khung từ dữ liệu thật', () => {
     expect((await kit.frames.assets(kit.slug)).missing).toHaveLength(2)
     await expect(kit.frames.snapshot(kit.slug, { at: 0, shortId: 'ma' })).rejects.toThrow('short')
   })
+
+  test('xem quá giờ hết video thì ra khung cuối, vẫn đủ hình đã duyệt', async () => {
+    const { seconds } = (await kit.timeline.get(kit.slug))!
+    const [last, past] = await Promise.all([seconds - 1 / 30, seconds + 30].map((at) => kit.frames.snapshot(kit.slug, { at })))
+    expect(past!.equals(last!)).toBe(true)
+  })
 })
 
 test('nghiêng người: ngả sang một bên, giữ nguyên dáng, rồi đứng thẳng lại; để 0 thì giữ tới hết khối', () => {

@@ -63,7 +63,7 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 - **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Đạo cụ đứng yên và bị bỏ lại phía sau, trừ thứ người đó đang cưỡi (`on`): cưỡi ngựa phi ra trận là `on: "<tên con ngựa>"`, `go: "out-right"`, `run: true`. Cảnh dài 3-6 giây là vừa.
 - **Dáng kể chuyện trước lời** (`pose`): quỳ khi lạy hay van xin, ngồi bệt khi nản, `tan` khi sắp đánh, `nga` khi sốc. Ai ngồi, nằm, cưỡi trên đồ vật thì đặt `on`, đừng cho đứng phía sau đồ vật.
 - **Một trận đánh** cần ít nhất ba cảnh: `toan` hoặc `qua-vai` cho thấy hai bên và ai mạnh hơn; đòn (`don-...`) ở `toan` hoặc `trung` để thấy cả người đánh lẫn người ngã; rồi `can` vào mặt người vừa trúng hoặc người đứng xem. Cả tập dành một `don-quet` cho cú lớn nhất. Cái cười nằm ở sau đòn, nên để yên khoảng 1 giây.
-- **Chạy vào báo tin, rồi chạy ra.** Trò diễn tốt nhất để đưa tin xấu vào giữa cảnh. Người nghe (tướng, vua) đứng `right` hoặc `center`, quay mặt về khán giả để thấy họ biến sắc; người báo tin `enter` từ một bên, `look: "lung"` lúc bẩm báo, `go` ra đúng bên vừa vào, `goAt` là câu người nghe đáp lại, `run: true`. App tự quay người: chạy vào thì nhìn theo hướng chạy, tới nơi quay lưng, nghe xong quay mặt chạy ra. Cảnh cần ít nhất hai câu, dài 4 giây trở lên. Thêm tiếng chân ở đầu cảnh.
+- **Chạy vào báo tin, rồi chạy ra.** Trò diễn tốt nhất để đưa tin xấu vào giữa cảnh. Người nghe (tướng, vua) đứng `right` hoặc `center`, quay mặt về khán giả để thấy họ biến sắc; người báo tin `enter` từ một bên, đứng nghiêng nhìn người nghe (mặc định, đừng đặt `look: "lung"`: người xem mất mặt người đang nói), `go` ra đúng bên vừa vào, `goAt` là câu người nghe đáp lại, `run: true`. App tự quay người: chạy vào thì nhìn theo hướng chạy, tới nơi nhìn người nghe, nghe xong quay đầu chạy ra. Cảnh cần ít nhất hai câu, dài 4 giây trở lên. Thêm tiếng chân ở đầu cảnh; người dừng thì tiếng tự dừng. Cảnh không ai đi lại thì đừng đặt tiếng chân.
 - **Quay lưng thì mất mặt.** Dùng khi cái cười nằm ở mặt người nghe, khi giấu chuyện, khi bỏ đi, khi lính đứng xem tướng cãi nhau. Đừng để ai quay lưng lúc nói câu chốt, đừng để host quay lưng lúc kể với khán giả, và không quá một người quay lưng trong một cảnh. Chỉ nhân vật bộ khung giấy có hình quay lưng.
 - **Host là cầu nối với khán giả.** Lúc họ quay ra than thì `trung` hoặc `can` với `who` là host, người khác vẫn làm việc phía sau. Lúc chuyện lớn diễn ra thì họ nhỏ ở góc `toan`.
 - **Cái cười thường nằm ở mặt người nghe.** Sau câu ngớ ngẩn, cắt sang người đứng nghe với `tinh-bo` hoặc `nghi-ngo`.
@@ -102,6 +102,10 @@ Ghi ý đồ vào `motion` và `action` của cảnh để lúc dựng còn nh�
 | Đánh nhau (`who` đánh `foe`, `fall` là có ngã không) | `don-chem`, `don-dam` | trúng một người |
 | | `don-do` | bị đỡ, ngang sức |
 | | `don-huc`, `don-quet` | húc văng; quét ngã cả đám phía trước |
+| Đồ vật tự chuyển động | `gay-doi` (`who` là đạo cụ) | vũ khí gãy, hai nửa văng ra |
+| | `nho-len` (`who` là người, `foe` là đạo cụ) | nhổ cây, giật lấy đồ rồi cầm trên tay |
+| | `roi-xuong` (`who` là đạo cụ, `foe` là người làm rơi) | cởi giáp, tụt quần, đánh rơi |
+| | `bay-len` (`who` là người hoặc đạo cụ) | bay về trời, người cưỡi và ngựa bay cùng nhau |
 | Nhấn nhân vật | `cham-hoi`, `bong-den` | giật mình; nghĩ ra kế |
 | | `tia-sang`, `sao-choang` | oai phong hoặc oai giả; thua đau |
 

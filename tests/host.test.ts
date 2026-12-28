@@ -92,13 +92,13 @@ test('chen nhân vật của kênh vào ý đã viết: câu giữ nguyên thì 
   expect(new Set(after.map((l) => l.id)).size).toBe(6)
 })
 
-test('ý đã đủ 12 cảnh vẫn còn chỗ chen cảnh của nhân vật của kênh, tối đa 20', async () => {
-  await stage(Array.from({ length: 21 }, (_, i) => say('linh-nam-han', `Câu ${i}.`)), ['linh-nam-han'])
+test('ý đã đủ 12 cảnh vẫn còn chỗ chen cảnh của nhân vật của kênh, tối đa 40', async () => {
+  await stage(Array.from({ length: 40 }, (_, i) => say('linh-nam-han', `Câu ${i}.`)), ['linh-nam-han'])
   const beat = (await kit.script.get(kit.slug))!.beats[0]!
   const ids = beat.lines.map((l) => l.id)
   const split = (n: number) => Array.from({ length: n }, (_, i) => scene(i < n - 1 ? [ids[i]!] : ids.slice(i)))
-  await kit.board.propose(kit.slug, beat.id, split(20))
-  await expect(kit.board.propose(kit.slug, beat.id, split(21))).rejects.toThrow(/20 cảnh/)
+  await kit.board.propose(kit.slug, beat.id, split(40))
+  await expect(kit.board.propose(kit.slug, beat.id, [...split(40), scene([])])).rejects.toThrow(/40 cảnh/)
 })
 
 test('tập có người xem trang: hồ sơ và vai đi kèm dữ liệu tập', async () => {

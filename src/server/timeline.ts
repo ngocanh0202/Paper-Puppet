@@ -6,10 +6,10 @@ import {
   type Clip, type ClipFields, type ClipPatch, type Effect, type Overlap, type Place, type Timeline, type TimelineScene, type TimelineView, type Track,
 } from '../shared/timeline.ts'
 import { ADULT, FOOT, MEDIUM, cameraAt, toWorld } from '../shared/camera.ts'
-import { FX, FX_NAMES, isFx, isStrike, type FxName } from '../shared/fx.ts'
+import { FX, FX_NAMES, actProblem, isAct, isFx, isStrike, type FxName } from '../shared/fx.ts'
 import { nameKey } from '../shared/names.ts'
 import { sizeOfCharacter, sizeOfProp } from '../shared/size.ts'
-import type { Sound } from '../shared/sound.ts'
+import { isSteps, type Sound } from '../shared/sound.ts'
 import { MUSIC_VOLUME, MusicCueSchema, keepMusic, type MusicCue, type MusicInput } from '../shared/music.ts'
 import type { VoiceView } from '../shared/voice.ts'
 import type { CharacterService } from './characters.ts'
@@ -99,6 +99,10 @@ export class TimelineService {
       for (const { sceneId, set } of patches) {
         const people = doc.scenes.find((s) => s.id === sceneId)?.clips.filter((c) => c.track === 'actor').map((c) => c.ref) ?? []
         for (const c of doc.scenes.find((s) => s.id === sceneId)?.clips ?? []) {
+          if (set && c.track === 'fx' && isAct(c.ref) && (set.ref === c.ref || (set.who !== undefined && set.who === c.who) || (set.foe !== undefined && set.foe === c.foe))) {
+            const wrong = actProblem(c.ref, c, (x) => people.includes(x), (x) => doc.scenes.find((s) => s.id === sceneId)!.clips.some((p) => p.track === 'prop' && sameProp(p.ref, x)))
+            if (wrong) throw new InvalidError(wrong)
+          }
           if (!set || c.track !== 'fx' || !isStrike(c.ref) || !(set.ref === c.ref || set.who === c.who || set.foe === c.foe)) continue
           if (!people.includes(c.who)) throw new InvalidError(`Đòn "${FX[c.ref].name}" cần who là người ra đòn đang có trong cảnh`)
           if (c.foe === c.who || (c.foe === undefined ? c.ref !== 'don-quet' : !people.includes(c.foe))) throw new InvalidError(`Đòn "${FX[c.ref].name}" cần foe là một người khác đang có trong cảnh`)
@@ -296,13 +300,13 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const found = sounds.find((s) => s.id === sound)
     if (!found || (lineId && !lines.some((l) => l.lineId === lineId))) continue
     const { seconds } = found
-    add('sound', sound, { duration: Math.max(FRAME, seconds), volume: volume ?? (seconds > BED_SECONDS ? VOLUME.bed : VOLUME.hit), anchor: { ...(lineId && { lineId }), at, seconds } }, `${sound}.${lineId ?? ''}.${at}`)
+    add('sound', sound, { duration: Math.max(FRAME, seconds), volume: volume ?? (seconds > BED_SECONDS ? VOLUME.bed : VOLUME.hit), anchor: { ...(lineId && { lineId }), at, seconds, ...(isSteps(found) && { steps: true }) } }, `${sound}.${lineId ?? ''}.${at}`)
   }
   for (const { name, lineId, at = 'start', who, foe, fall, text } of scene.fx ?? []) {
     const line = lines.find((l) => l.lineId === lineId)
     if (lineId && !line) continue
     // Không nói rõ nhấn ai thì nhấn người đang nói, nếu họ có trong cảnh.
-    const target = who ?? scene.actors.find((a) => a.character === line?.speaker)?.character
+    const target = who ?? (isAct(name) ? undefined : scene.actors.find((a) => a.character === line?.speaker)?.character)
     const { seconds } = FX[name]
     add('fx', name, { duration: Math.max(1, seconds), ...(target && { who: target }), ...(foe && { foe }), ...(fall !== undefined && { fall }), ...(text && { text }), anchor: { ...(lineId && { lineId }), at, seconds } }, `${name}.${lineId ?? ''}.${at}`)
   }

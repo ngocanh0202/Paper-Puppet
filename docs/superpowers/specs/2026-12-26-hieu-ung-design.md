@@ -24,3 +24,20 @@ Chủ kênh đã xem phác thảo và chọn cả 6 kiểu cùng bảng thời g
 - `text` của hiệu ứng là chữ trên bảng hoặc hai năm của `lat-nam`. Trở về mà không ghi năm thì lấy lại của lần vào.
 - Kiểu hình quá khứ đổi cả cảnh, kể cả mưa và dấu nhấn; bảng và chữ phụ đề nằm trên nên không bị ố.
 - Hiệu ứng cần ghép lớp thì mượn tờ phụ qua `layer` của `FrameInput`.
+
+## Đồ vật tự chuyển động (thêm 2026-12-28)
+
+Từ ghi chú của chủ kênh trên tập Thánh Gióng: roi gãy, nhổ tre, tụt quần, bay lên trời. Trước đó đồ vật chỉ đứng yên hoặc trượt.
+
+| `name` | Làm gì | `who` | `foe` |
+|---|---|---|---|
+| `gay-doi` | rung rồi gãy làm hai nửa rơi xuống đất | đồ vật | |
+| `nho-len` | rung, bật lên rồi về tay người nhổ | người nhổ | đồ vật bị nhổ |
+| `roi-xuong` | hiện ra đúng lúc rơi, rơi từ người xuống đất rồi nảy nhẹ | đồ vật | người làm rơi |
+| `bay-len` | bay lên khỏi khung, người và vật cưỡi đi cùng nhau | người hoặc đồ vật | |
+
+- Vẫn là khối `fx` đặt trong cảnh, tính ở `src/shared/acts.ts`; hình gốc không bị sửa.
+- Đồ vật phải có trong cảnh, không thì server báo lỗi và nói rõ thiếu gì.
+- Đạo cụ có `path` thì đi thật theo đường đó, giống người.
+- Tiếng bước chân dừng khi người của cảnh dừng, và không lấn sang cảnh sau.
+- Một ý được tới 40 cảnh, một cảnh tới 8 người, để đủ chỗ cho trận đánh và cảnh đông người.

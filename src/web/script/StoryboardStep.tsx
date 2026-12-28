@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { BeatView, BoardView, EpisodeDetail, Look, Scene, SceneActor, SceneSound, ScriptView } from '../../shared/episode.ts'
-import { FX, FX_TEXT, isStrike, isTransition, type FxName, type SceneFx } from '../../shared/fx.ts'
+import { FX, FX_TEXT, isAct, isStrike, isTransition, type FxName, type SceneFx } from '../../shared/fx.ts'
 import { FxOptions, StanceOptions } from '../video/Inspector.tsx'
 import type { Act, Data } from '../App.tsx'
 import { SOUND_KINDS, type Sound, type SoundKind } from '../../shared/sound.ts'
@@ -203,13 +203,17 @@ function FxRow({ item, scene, beat, script, change, remove }: { item: SceneFx; s
   const { name, who, foe, fall, text } = item
   const nameOf = (slug: string) => script.cast.find((c) => c.slug === slug)?.name ?? slug
   const people = [...new Set(scene.actors.map((a) => a.character))]
+  const things = scene.props
+  /** Cảnh chưa có đạo cụ thì để trống, server sẽ nói cần gì. */
+  const actStart = (next: FxName): Pick<SceneFx, 'who' | 'foe'> => (next === 'nho-len' ? { who: people[0], foe: things[0] } : next === 'bay-len' ? { who: people[0] ?? things[0] } : { who: things[0], ...(next === 'roi-xuong' && people[0] && { foe: people[0] }) })
   return (
     <div className="cue">
       <select aria-label="Hiệu ứng" title={`Hợp lúc ${FX[name].when}`} value={name} onChange={(e) => {
         const next = e.target.value as FxName
         const { text: _, foe: _f, fall: _l, ...rest } = item
         const by = who && people.includes(who) ? who : people[0]
-        change(isTransition(next) ? { name: next } : isStrike(next) ? { ...rest, name: next, who: by, foe: foe && foe !== by ? foe : people.find((p) => p !== by) } : { ...rest, name: next })
+        change(isTransition(next) ? { name: next } : isStrike(next) ? { ...rest, name: next, who: by, foe: foe && foe !== by ? foe : people.find((p) => p !== by) }
+          : isAct(next) ? { ...rest, name: next, ...actStart(next) } : { ...rest, name: next, ...(isAct(name) && { who: undefined }) })
       }}><FxOptions /></select>
       {isTransition(name) ? <span className="dim">Từ cảnh trước sang cảnh này</span>
         : <WhenSelect label="Hiện lúc nào" cue={item} scene={scene} beat={beat} change={(when) => change({ name, ...(who && { who }), ...(foe && { foe }), ...(fall !== undefined && { fall }), ...(text && { text }), ...when })} />}
@@ -221,6 +225,11 @@ function FxRow({ item, scene, beat, script, change, remove }: { item: SceneFx; s
         <select aria-label="Ai ra đòn" value={who ?? ''} onChange={(e) => change({ ...item, who: e.target.value, ...(e.target.value === foe && { foe: who }) })}>{people.map((p) => <option key={p} value={p}>{nameOf(p)} đánh</option>)}</select>
         <select aria-label="Đánh ai" value={foe ?? ''} onChange={(e) => change({ ...item, foe: e.target.value, ...(e.target.value === who && { who: foe }) })}>{people.map((p) => <option key={p} value={p}>{nameOf(p)}</option>)}</select>
         <label className="check"><input type="checkbox" checked={fall ?? FX[name].seconds === 0} onChange={(e) => change({ ...item, fall: e.target.checked })} /> Ngã</label>
+      </>}
+      {isAct(name) && <>
+        <select aria-label={name === 'nho-len' ? 'Ai nhổ' : 'Cái gì'} value={who ?? ''} onChange={(e) => change({ ...item, who: e.target.value })}>{(name === 'nho-len' ? people : name === 'bay-len' ? [...people, ...things] : things).map((p) => <option key={p} value={p}>{nameOf(p)}</option>)}</select>
+        {name === 'nho-len' && <select aria-label="Nhổ cái gì" value={foe ?? ''} onChange={(e) => change({ ...item, foe: e.target.value })}>{things.map((p) => <option key={p}>{p}</option>)}</select>}
+        {name === 'roi-xuong' && people.length > 0 && <select aria-label="Rơi từ ai" value={foe ?? ''} onChange={(e) => change({ ...item, foe: e.target.value })}>{people.map((p) => <option key={p} value={p}>{nameOf(p)}</option>)}</select>}
       </>}
       {FX[name].group === 'mark' && scene.actors.length > 1 && (
         <select aria-label="Nhấn vào ai" value={who ?? ''} onChange={(e) => {

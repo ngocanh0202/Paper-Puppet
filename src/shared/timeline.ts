@@ -124,7 +124,7 @@ export const ClipSchema = z.object({
   /** Cảnh bảo người này vào từ ngoài khung, ở `x`. */
   entering: z.object({ x: z.number(), fast: z.boolean().optional() }).optional(),
   /** Khối tiếng hoặc hiệu ứng do cảnh đặt: đi theo câu nào (không có là đầu cảnh), và tự nó dài bao nhiêu giây. */
-  anchor: z.object({ lineId: z.string().optional(), at: z.enum(['start', 'end']), seconds: z.number() }).optional(),
+  anchor: z.object({ lineId: z.string().optional(), at: z.enum(['start', 'end']), seconds: z.number(), /** Tiếng bước chân: dừng khi người dừng. */ steps: z.boolean().optional() }).optional(),
 })
 export type Clip = z.infer<typeof ClipSchema>
 export const TimelineSceneSchema = z.object({
@@ -242,6 +242,15 @@ function pathFor({ going, start, duration, place, from }: Clip, voices: Clip[]):
   return { x: going.x, start: begin, duration: Math.max(FRAME, Math.min(duration - begin, strideOf(going.x - (place?.x ?? 0.5), going.fast))) }
 }
 
+/** Tiếng chân bắt đầu ở `start` thì kêu tới lúc nào: khi những người đang đi lúc đó dừng lại, không ai đi thì tới hết cảnh. */
+function stepsUntil(clips: Clip[], start: number, seconds: number): number {
+  const spans = clips.filter((c) => c.track === 'actor').flatMap((c) => [c.from, c.path].flatMap((way): Span[] => (way ? [[c.start + way.start, way.duration ? c.start + way.start + way.duration : clipEnd(c)]] : [])))
+    .filter(([, to]) => to > start + 0.1).sort((a, b) => a[0] - b[0])
+  let end = spans[0]?.[1] ?? seconds
+  for (const [from, to] of spans) if (from <= end + 0.2) end = Math.max(end, to)
+  return Math.min(end, seconds)
+}
+
 /** Xếp lại những gì đi theo nhau: câu nối câu, chữ theo giọng, người đang nói thì nhún, hình phủ hết cảnh. Trường đã chỉnh tay giữ nguyên. */
 export function arrange(scene: TimelineScene, pause: number): TimelineScene {
   const clips = scene.clips.map((c) => ({ ...c }))
@@ -300,6 +309,11 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
         else delete clip.gestures
       }
     }
+  }
+  for (const clip of clips) if (clip.track === 'sound' && clip.anchor?.steps && isFree(clip, 'duration')) {
+    const full = clip.anchor.seconds
+    clip.duration = Math.max(FRAME, Math.min(full, stepsUntil(clips, clip.start, seconds) - clip.start))
+    if (isFree(clip, 'effects')) clip.effects = clip.duration < full - EPSILON ? [{ name: 'fade-out', start: Math.max(0, clip.duration - 0.25), duration: Math.min(0.25, clip.duration) }] : []
   }
   // Đợi mọi khối có giờ rồi mới biết ai đang đánh ai.
   const bouts = boutsOf(next)
@@ -376,8 +390,8 @@ function shortScene(scene: TimelineScene, wanted: Set<string>): TimelineScene | 
     const follows = isTransition(clip.ref) || (clip.anchor && isFree(clip, 'start'))
     if (clip.track === 'fx' && !follows && at(clipEnd(clip)) - start < FRAME / 2) return []
     // Tiếng ngắn của cảnh phát hết, dù phần lời bên dưới nó bị cắt.
-    const whole = clip.anchor && clip.anchor.seconds <= BED_SECONDS
-    const stop = clip.track === 'fx' && !lastsScene(clip.ref) ? Math.min(end, start + clip.duration) : whole && clip.track === 'sound' ? start + clip.duration : clip.track === 'sound' ? at(clipEnd(clip)) : Math.min(end, at(clipEnd(clip)))
+    const whole = clip.anchor && clip.anchor.seconds <= BED_SECONDS && !clip.anchor.steps
+    const stop = clip.track === 'fx' && !lastsScene(clip.ref) ? Math.min(end, start + clip.duration) : whole && clip.track === 'sound' ? start + clip.duration : clip.track === 'sound' ? (clip.anchor?.steps ? Math.min(end, start + clip.duration) : at(clipEnd(clip))) : Math.min(end, at(clipEnd(clip)))
     if (stop - start < FRAME / 2) return []
     const effects = clip.effects.flatMap((e): Effect[] => {
       const from = at(clip.start + e.start) - start

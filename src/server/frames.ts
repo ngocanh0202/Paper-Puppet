@@ -4,7 +4,7 @@ import type { Canvas } from '@napi-rs/canvas'
 import { oversized, type SceneRecipe } from '../shared/paper/scene.ts'
 import { nameKey } from '../shared/names.ts'
 import type { Puppet } from '../shared/puppet.ts'
-import { forShort, type Timeline } from '../shared/timeline.ts'
+import { forShort, totalSeconds, type Timeline } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
 import { contextOf, layers, loadSprites, newCanvas } from './canvas.ts'
 import type { BackdropService } from './backdrops.ts'
@@ -110,8 +110,11 @@ export class FrameService {
   }
 
   /** Nhiều khung ở các giây `times` (tăng dần), nạp hình một lần. */
-  async shots(slug: string, times: number[], { shortId, width: wanted }: { shortId?: string; width?: number }): Promise<Canvas[]> {
+  async shots(slug: string, asked: number[], { shortId, width: wanted }: { shortId?: string; width?: number }): Promise<Canvas[]> {
     const timeline = await this.timeline(slug, shortId)
+    // Quá giờ hết video thì lấy khung cuối.
+    const last = Math.max(0, totalSeconds(timeline) - 1 / 30)
+    const times = asked.map((t) => Math.min(t, last))
     // Chỉ đợi hình quay mặt của cảnh đang chụp, không đợi cả tập.
     const near = scenesNear(timeline, times[0]!, times.at(-1)!)
     const assets = await this.assets(slug, { ...timeline, scenes: near }, true)

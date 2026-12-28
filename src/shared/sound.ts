@@ -46,3 +46,6 @@ export function findSounds(sounds: Sound[], text: string, kind?: SoundKind): Sou
     return (!kind || s.kind === kind) && words.every((w) => about.includes(w))
   })
 }
+
+/** Tiếng chân người đi, chạy: chỉ nghe khi có người đang di chuyển. "Nước chảy" thì không phải. */
+export const isSteps = ({ name, kind }: Pick<Sound, 'name' | 'kind'>) => kind !== 'music' && kind !== 'nature' && /bước chân|tiếng chân|(quân|người|đám đông) (chạy|đi đều)/i.test(name.normalize('NFC'))

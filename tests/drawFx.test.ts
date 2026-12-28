@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { layers, newCanvas } from '../src/server/canvas.ts'
 import { boundsOf, drawFrame, scenesNear } from '../src/shared/draw.ts'
-import { FX, isStrike, FX_NAMES, type FxName } from '../src/shared/fx.ts'
+import { FX, isAct, isStrike, FX_NAMES, type FxName } from '../src/shared/fx.ts'
 import { yearPages } from '../src/shared/drawPast.ts'
 import type { Clip, Timeline, TimelineScene } from '../src/shared/timeline.ts'
 
@@ -13,10 +13,14 @@ const fx = (ref: FxName, extra: Partial<Clip> = {}) => clip(`fx-${ref}`, 'fx', {
 const film = (...scenes: TimelineScene[]): Timeline => ({ rev: 1, basis: '', pause: 0, scenes })
 const none = { get: () => undefined }
 const layer = layers()
+/** Một cây gậy đỏ: đồ vật phải có hình thật thì mới gãy đôi được. */
+const stick = newCanvas(40, 200)
+Object.assign(stick.getContext('2d'), { fillStyle: '#b03020' }).fillRect(0, 0, 40, 200)
+const things = { get: (key: string) => (key === 'prop:cay' ? { source: stick as never, width: 40, height: 200, box: { x: 0, y: 0, w: 40, h: 200 } } : undefined) }
 
 function render(timeline: Timeline, t: number, w = 320, h = 180): Buffer {
   const canvas = newCanvas(w, h)
-  drawFrame(canvas.getContext('2d') as never, { timeline, images: none, mouths: {}, names: {}, width: w, height: h, draft: true, layer }, t)
+  drawFrame(canvas.getContext('2d') as never, { timeline, images: things, mouths: {}, names: {}, width: w, height: h, draft: true, layer }, t)
   return Buffer.from(canvas.data())
 }
 /** Tỉ lệ điểm ảnh khác nhau. */
@@ -28,11 +32,11 @@ const differ = (a: Buffer, b: Buffer) => {
 
 describe.each([['ngang', 320, 180], ['dọc', 180, 320]] as const)('khung %s', (_, w, h) => {
   test.each(FX_NAMES)('%s: hiện ra, cùng giờ cho cùng hình, hết giờ thì trả lại cảnh như cũ', (name) => {
-    const pair = isStrike(name) ? [actor('b', 0.3), actor('c', 0.7)].map((c) => ({ ...c, fighting: true })) : [actor('b')]
+    const pair = isStrike(name) ? [actor('b', 0.3), actor('c', 0.7)].map((c) => ({ ...c, fighting: true })) : [actor('b'), ...(isAct(name) ? [clip('cay', 'prop', { place: { x: 0.8, y: 0.95, scale: 0.5, rotate: 0, flip: false } })] : [])]
     const plain = film(scene('A', actor('a')), scene('B', ...pair))
     const start = FX[name].group === 'transition' ? 0 : 0.5
     const long = FX[name].seconds || 2
-    const drawn = film(plain.scenes[0]!, scene('B', ...pair, fx(name, { start, duration: long, ...(isStrike(name) && { who: 'b', foe: 'c' }) })))
+    const drawn = film(plain.scenes[0]!, scene('B', ...pair, fx(name, { start, duration: long, ...(isStrike(name) && { who: 'b', foe: 'c' }), ...(isAct(name) && (name === 'nho-len' ? { who: 'b', foe: 'cay' } : { who: 'cay' })) })))
     const mid = 4 + start + long * 0.45
     expect(differ(render(plain, mid, w, h), render(drawn, mid, w, h))).toBeGreaterThan(0.004)
     expect(render(drawn, mid, w, h).equals(render(drawn, mid, w, h))).toBe(true)
