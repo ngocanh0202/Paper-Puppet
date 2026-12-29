@@ -50,7 +50,7 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 | đổi cỡ cảnh giữa chừng | thêm khối `{track: "camera", set: {start, duration, shot, who}}`; khối bắt đầu sau thì thắng |
 | đi tới, bỏ chạy, ra khỏi khung | `path` của khối nhân vật: `{x, start, duration}`; `x` 0-1 là trong khung, 1.25 là ra khỏi bên phải |
 | ngồi, quỳ, nằm, ngã, bò, xuống tấn, đá | `poses` của khối nhân vật: `[{start, pose}]`, mỗi dòng là từ giây nào ở dáng nào; gửi lên là thay cả danh sách. Đi và chạy thì chân tự bước |
-| cưỡi ngựa, nằm nôi, ngồi thuyền | `on: {prop: "<tên đạo cụ trong cảnh>"}` ở khối nhân vật; đồ vật đi theo người. Ngồi lệch thì chỉnh `x`, `y`; `prop: ""` là thôi. Đừng đặt người đứng sau đồ vật để giả cưỡi |
+| cưỡi ngựa, nằm nôi, ngồi thuyền | `on: {prop: "<tên đạo cụ trong cảnh>"}` ở khối nhân vật; đồ vật đi theo người. Ngồi lệch thì chỉnh `x`, `y`; `prop: ""` là thôi. Nằm nôi: dáng `ngoi`, `rotate: -35`, `face: "phai"`, `on` có `x: 0.08, y: 0.62`; dáng `nam` thì người vắt ngang lên thành nôi. Đừng đặt người đứng sau đồ vật để giả cưỡi |
 | đánh, chém trúng, húc, quét ngã | khối `fx` `don-chem`, `don-dam`, `don-do`, `don-huc`, `don-quet` với `who`, `foe`, `fall`. Trúng ở giây 0.8 của khối (`don-huc` 1.1). Tiếng va, rung, văng ra tự có, đừng thêm. Người ngã nằm tới hết cảnh, nên để `tail` khoảng 1 giây |
 | gãy, nhổ lên, rơi ra, bay lên trời | khối `fx` `gay-doi`, `nho-len`, `roi-xuong`, `bay-len`; `who`, `foe` là người hay đạo cụ nào thì xem bảng ở skill `paper-puppet-director`. Đừng giả bằng `slide-up`, `fade-out` |
 | lửa cháy | lửa trong nền và đạo cụ của bộ khung (`lua-trai`, `noi-lau`, `gia-nen`) tự bập bùng. Lửa tự vẽ bằng `svg` thì thêm hiệu ứng `bap-bung`, `duration` 0 |

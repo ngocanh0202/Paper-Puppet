@@ -120,3 +120,18 @@ test('chạy vào rồi quỳ: tới nơi mới quỳ, lúc đi tiếp thì đ�
   const who = timeline.scenes[0]!.clips.find((c) => c.track === 'actor')!
   expect(who.poses).toEqual([{ start: 0, pose: 'dung' }, { start: expect.closeTo(who.from!.duration), pose: 'quy' }, { start: expect.closeTo(who.path!.start), pose: 'dung' }])
 })
+
+test('em bé trong nôi: đầu tựa gối, thân lọt trong nôi, không nằm vắt ngang lên thành', async () => {
+  const beat = (await kit.script.get(kit.slug))!.beats[0]!
+  const ids = beat.lines.map((l) => l.id)
+  const actor = scene(ids).actors[0]!
+  for (const position of ['left', 'right'] as const) {
+    await kit.board.propose(kit.slug, beat.id, [{ ...scene(ids), props: ['cái nôi'], actors: [{ ...actor, position, on: 'cái nôi' }] }])
+    const baby = (await kit.timeline.build(kit.slug)).timeline.scenes[0]!.clips.find((c) => c.track === 'actor')!
+    expect(baby.poses).toEqual([{ start: 0, pose: 'ngoi' }])
+    expect(baby.on).toEqual({ prop: 'cái nôi', x: 0.08, y: 0.62 })
+    expect(baby.place).toMatchObject({ rotate: -35, flip: false })
+    expect(baby.face).toBe('phai')
+    expect(baby.faces ?? []).toEqual([])
+  }
+})

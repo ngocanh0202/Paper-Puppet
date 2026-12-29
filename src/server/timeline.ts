@@ -291,6 +291,8 @@ function goalOf({ go }: SceneActor, x: number, follow: boolean): number | undefi
   return follow ? x + side * OUT.run : 0.5 + side * (0.5 + OUT.past)
 }
 
+/** Em bé nằm nôi: ngả bấy nhiêu độ, ở chỗ này của nôi. */
+const CRADLE = { rotate: -35, on: { x: 0.08, y: 0.62 } }
 function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean, sizes: Sizes, before: string[], tail: number, channelHost?: string, last?: string): TimelineScene {
   const clips: Clip[] = []
   const used = new Set<string>()
@@ -300,7 +302,7 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     used.add(id)
     clips.push({ id, track, ref, start: 0, duration: 1, effects: [], auto: true, locked: [], kept: [], ...extra })
   }
-  const place = (x: number, y: number, scale: number, flip = false): Place => ({ x, y, scale, rotate: 0, flip })
+  const place = (x: number, y: number, scale: number, flip = false, rotate = 0): Place => ({ x, y, scale, rotate, flip })
   // Câu đã bị bỏ khỏi kịch bản thì bỏ qua.
   const lines = scene.lineIds.flatMap((id) => voice.lines.find((l) => l.lineId === id) ?? []).filter((l) => l.seconds > 0)
   // Nhân vật của kênh đứng trong cảnh thì chính người đó nói lời kể.
@@ -327,6 +329,9 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
   scene.props.forEach((prop, i) => add('prop', prop.trim(), { place: place(seated(prop) < 0 ? spots[i]! : stands[seated(prop)]!, FOOT, tallness(sizes.prop(prop))), layer: 10 }))
   for (const [i, actor] of scene.actors.entries()) {
     const { character, expression, position } = actor
+    const seat = actor.on ? seatOf(actor.on) : undefined
+    // Nằm trong đồ vật có thành: ngả đầu lên gối ở bên trái, thân khuất sau thành. Nằm ngang hẳn thì chân thò ra ngoài, mặt xoay ngược.
+    const cradled = seat?.rim !== undefined && seat.pose === 'nam' && (actor.pose ?? 'nam') === 'nam'
     const x = stands[i]!
     const depth = DEPTH[actor.on ? 'thuong' : actor.depth ?? 'thuong']
     const goal = goalOf(actor, x, move === 'theo')
@@ -337,7 +342,7 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const going = goal === undefined ? undefined : { x: goal, ...(actor.goAt && { lineId: actor.goAt }), run: move === 'theo' && goal !== X[actor.go as 'left'], ...(actor.run && { fast: true }), ...(staged && { turns: true }) }
     // Vào cảnh là đi ngay thì không trượt vào nữa.
     const effects: Effect[] = before.includes(character) || entering || actor.on || (going && !going.lineId) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
-    add('actor', character, { expression, ...(look === 'lung' ? { turn: BEHIND } : look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(entering && { entering }), ...(actor.on && { on: { prop: actor.on.trim() } }), ...((actor.pose ?? actor.on) && { posing: actor.pose ?? seatOf(actor.on!).pose }), attends: { ...(last && last !== character && { last }), ...(actor.heads && { heads: actor.heads }) }, ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture) } }), ...(going && { going }), place: place(x, depth.y, Math.min(TALLEST, tallness(sizes.person(character)) * depth.k), position === 'right'), layer: depth.layer + i + (look === 'lung' ? 10 : 0), effects })
+    add('actor', character, { expression, ...(cradled ? { turn: actor.turn ?? DEFAULT_TURN, face: 'phai' as const } : look === 'lung' ? { turn: BEHIND } : look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(entering && { entering }), ...(actor.on && { on: { prop: actor.on.trim(), ...(cradled && CRADLE.on) } }), ...((actor.pose ?? actor.on) && { posing: cradled ? 'ngoi' as const : actor.pose ?? seat!.pose }), attends: { ...(last && last !== character && { last }), ...((actor.heads || cradled) && { heads: actor.heads ?? [] }) }, ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture) } }), ...(going && { going }), place: place(x, depth.y, Math.min(TALLEST, tallness(sizes.person(character)) * depth.k), position === 'right' && !cradled, cradled ? CRADLE.rotate : 0), layer: depth.layer + i + (look === 'lung' ? 10 : 0), effects })
   }
   for (const { lineId, seconds, speaker, chosen } of lines) add('voice', lineId, { duration: seconds, speaker: speaker === NARRATOR ? teller : speaker, volume: 1, take: chosen ?? '' })
   for (const { lineId, text, speaker } of lines) add('caption', lineId, { text, ...(speaker !== NARRATOR && { speaker }) })
