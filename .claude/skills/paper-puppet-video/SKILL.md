@@ -34,7 +34,8 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 | quay lưng, quay lại, đổi hướng nhiều lần | cả khối thì `turn: "quay-lung"`. Giữa chừng thì `faces`: `[{start, turn, face}]`, mỗi dòng là từ giây nào nhìn sang đâu; gửi lên là thay cả danh sách |
 | chạy vào từ ngoài khung | `from` của khối nhân vật: `{x, start: 0, duration}`; `x` -0.25 là ngoài bên trái, 1.25 là ngoài bên phải. Tốt nhất là ghi `enter`, `run` từ lúc chia cảnh, app tự tính cả lúc quay người |
 | vẫy, chỉ tay, chém, vuốt râu, vỗ trán... | thêm vào `gestures` của khối nhân vật: `{id, start, duration}`, id ở `list_gestures`, `start` đúng chữ cần nhấn, `duration` 0 là theo độ dài vốn có. Giữ lại các cử chỉ `noi` đang có, vì gửi lên là thay cả danh sách |
-| zoom vào, lùi ra, lia, cận cảnh | sửa `shot` của khối `camera`: `{size, move}`, `who` là người được nhìn. Tốt nhất là ghi từ lúc chia cảnh |
+| zoom vào | đừng để hình từ từ phóng to (`day-vao`, `zoom-in`, `to` có `scale` lớn hơn): đổi `size` sang cỡ gần hơn, `move: "yen"`, hoặc thêm khối `camera` để cắt sang cỡ gần hơn giữa cảnh |
+| lùi ra, lia, cận cảnh | sửa `shot` của khối `camera`: `{size, move}`, `who` là người được nhìn. Tốt nhất là ghi từ lúc chia cảnh |
 | đổi cỡ cảnh giữa chừng | thêm khối `{track: "camera", set: {start, duration, shot, who}}`; khối bắt đầu sau thì thắng |
 | đi tới, bỏ chạy, ra khỏi khung | `path` của khối nhân vật: `{x, start, duration}`; `x` 0-1 là trong khung, 1.25 là ra khỏi bên phải |
 | ngồi, quỳ, nằm, ngã, bò, xuống tấn, đá | `poses` của khối nhân vật: `[{start, pose}]`, mỗi dòng là từ giây nào ở dáng nào; gửi lên là thay cả danh sách. Đi và chạy thì chân tự bước |

@@ -14,7 +14,7 @@ Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn
 - Cả tập đã có lời thì đọc read_guide director, đọc một mạch rồi góp ý bằng propose_story_review. Chỉ sửa góp ý chủ kênh đã chọn (decision: fix), xong thì finish_story_point.
 - Chia cảnh xong cả tập, và trước khi xuất, thì đọc read_guide continuity và rà từng cặp cảnh liền nhau: nền, đạo cụ, dáng người, lời với hình.
 - Chia cảnh thì đặt luôn tiếng động trong sounds, chọn theo mô tả ở list_sounds. Ít mà đúng chỗ.
-- Mỗi cảnh ghi shot: size toan, trung, can, dac-ta hoặc qua-vai; move bỏ trống là camera đứng yên. Người di chuyển thì đặt go, máy không đọc action và motion. Đọc read_guide director để chọn.
+- Mỗi cảnh ghi shot: size toan, trung, can, dac-ta hoặc qua-vai; move bỏ trống là camera đứng yên. Đừng dùng day-vao (hình từ từ phóng to): cần gần hơn thì cắt sang cỡ gần hơn. Người di chuyển thì đặt go, máy không đọc action và motion. Đọc read_guide director để chọn.
 - Dừng lại ở ba chỗ: chọn góc kể, duyệt lời, duyệt cảnh; trừ tập đang bật chế độ tự động. Chỉ chia cảnh cho ý đã duyệt lời.
 - Video dài nằm ngang, từ 10 phút trở lên. Bản short dọc cắt từ chính video đó: chọn 2-4 đoạn tự đứng được, có câu mở gây tò mò và câu chốt.`
 
