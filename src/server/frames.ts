@@ -9,11 +9,13 @@ import { nameKey } from '../shared/names.ts'
 import { flameKey } from '../shared/flame.ts'
 import { gaitKey, type GaitPiece } from '../shared/gait.ts'
 import { gallops } from '../shared/layout.ts'
+import { crowded, spotsOf, type Crowd } from '../shared/crowd.ts'
+import type { Sprite } from '../shared/sprite.ts'
 import { blinks } from '../shared/motion.ts'
 import type { Puppet } from '../shared/puppet.ts'
 import { forShort, totalSeconds, type Timeline } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
-import { contextOf, layers, loadSprites, newCanvas } from './canvas.ts'
+import { contextOf, layers, loadSprite, loadSprites, newCanvas } from './canvas.ts'
 import type { BackdropService } from './backdrops.ts'
 import type { CharacterService } from './characters.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
@@ -32,6 +34,9 @@ import type { VoiceService } from './voice.ts'
 const ALONE = new Set(['Đồ dùng', 'Con vật'])
 
 export class FrameService {
+  /** Khuôn của từng hình đã duyệt. File hình không bao giờ bị ghi đè nên đo một lần là đủ. */
+  private readonly measured = new Map<string, Sprite>()
+
   constructor(
     private readonly store: Store, private readonly script: ScriptService, private readonly characters: CharacterService,
     private readonly library: LibraryService, private readonly voice: VoiceService, private readonly timelines: TimelineService, private readonly shorts: ShortService, private readonly sounds: SoundService, private readonly turns: TurnService, private readonly gestures: GestureService, private readonly backdrops: BackdropService,
@@ -127,6 +132,25 @@ export class FrameService {
       const recipe = options.find((o) => o.status === 'approved')?.recipe as SceneRecipe | undefined
       return sceneId && Array.isArray(recipe?.things) ? oversized(recipe.things, recipe.own).map((x) => ({ sceneId, background: name, ...x })) : []
     })
+  }
+
+  /** Chỗ người hoặc đạo cụ đè lên nhau hay lên đồ vẽ sẵn trong nền. Chỉ cho video ngang. */
+  async crowded(cut: Timeline, images: Record<string, string>): Promise<Crowd[]> {
+    const keys = [...new Set(cut.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'actor' || c.track === 'prop').map((c) => imageKey(c)!)))].filter((k) => images[k])
+    const files = [...new Set(keys.map((k) => images[k]!))].filter((f) => !this.measured.has(f))
+    // Từng nhóm nhỏ, để không giải nén cả trăm hình cùng lúc.
+    for (let i = 0; i < files.length; i += 8) {
+      await Promise.all(files.slice(i, i + 8).map(async (f) => {
+        // Hình hỏng thì để lúc xuất báo, ở đây coi như chưa có hình.
+        const sprite = await loadSprite(this.store.mediaPath(f), true).catch(() => undefined)
+        if (sprite) this.measured.set(f, { width: sprite.width, height: sprite.height, box: sprite.box } as Sprite)
+      }))
+    }
+    const spots = new Map((await this.library.list('background')).map(({ name, options }) => {
+      const recipe = options.find((o) => o.status === 'approved')?.recipe as SceneRecipe | undefined
+      return [nameKey(name), Array.isArray(recipe?.things) ? spotsOf(recipe.things, recipe.own) : []] as const
+    }))
+    return crowded(cut, { images: { get: (key) => this.measured.get(images[key] ?? '') }, width: 1920, height: 1080 }, (name) => spots.get(nameKey(name)) ?? [])
   }
 
   /** Đạo cụ mà nền của cảnh đã vẽ sẵn, kèm cảnh đầu tiên thấy cả hai. Cây cỏ, nhà cửa có nhiều cái là thường nên bỏ qua. */

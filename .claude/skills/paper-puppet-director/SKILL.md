@@ -58,6 +58,7 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 - **Đặc tả** (`dac-ta`, kèm `who` là người hoặc tên đạo cụ): đôi mắt trước câu chốt, cái nồi sắp trào. Cả tập ba bốn lần. Đừng đặc tả đồ vật mà câu không nhắc tới.
 - **Qua vai** (`qua-vai`, `who` là người đối diện ống kính): hai người căng với nhau. Đổi `who` qua lại theo người đang nói, thay cho hai người đứng ngang hàng mãi. Cần đúng hai người ở hai bên.
 - **Gần và xa** (`depth`): `gan` cho người nghe lén, `xa` cho đám đông, người bị bỏ quên. Một hàng ngang mãi thì phẳng.
+- **Chừa chỗ cho đồ trong nền.** Xem hình nền trước khi xếp người: giếng, trống, lửa trại, đống rơm đã chiếm một góc. Cảnh có ngựa hay đồ to thì hai, ba người là đủ; đông hơn thì đẩy bớt ra `xa`.
 - **Không quá ba cảnh liền cùng một cỡ.** Mắt người xem mỏi vì khung hình không đổi trước khi mỏi vì chuyện.
 - **Camera mặc định đứng yên, và phần lớn cảnh nên đứng yên.** `day-vao` khi căng dần hoặc sắp tới câu chốt; `lui-ra` để lộ ra điều nằm ngoài khung; `lia-trai`, `lia-phai` để đi qua một dãy người, một quang cảnh; `theo` chỉ khi có người chạy; `phong-nhanh` là cú lao vào mặt gây cười, cả tập một hai lần, ngay sau câu sốc; `nghieng` khi chuyện hỏng, loạn.
 - **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Đạo cụ đứng yên và bị bỏ lại phía sau, trừ thứ người đó đang cưỡi (`on`): cưỡi ngựa phi ra trận là `on: "<tên con ngựa>"`, `go: "out-right"`, `run: true`. Cảnh dài 3-6 giây là vừa.

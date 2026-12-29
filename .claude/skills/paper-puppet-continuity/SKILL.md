@@ -53,6 +53,13 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 - Đánh nhiều người thì thấy **từng người một** lao tới và ngã. Ai chưa ngã thì phản ứng: lùi, run, bỏ chạy.
 - Chuyện lớn vừa xảy ra trước mắt mà có người đứng yên như không: sửa.
 
+**Chỗ đứng**
+- Có ai đứng đè lên giếng, trống, đống rơm, lửa trại, biển gỗ, tảng đá của nền không? Nền cũng có đồ: nhìn hình nền trước rồi mới xếp người.
+- Có ai che mặt người khác không? Vai chạm vai thì được, mất mặt thì không.
+- Đồ to (ngựa, giá giáo, núi bao gạo) đặt trước, người xếp vào chỗ còn trống. Hết chỗ thì cho vài người ra hàng sau (`y` 0,80-0,88, `scale` nhỏ hơn, `layer` thấp hơn), đứng vào khe giữa hai người hàng trước.
+- Dời một người thì dời giống thế ở mọi cảnh liền nhau cùng nơi, kẻo cắt cảnh là người nhảy chỗ.
+- Cố ý thì để: đang nấp sau bụi tre, ướm chân lên vết chân, ngồi trên ngựa, vừa ngã chồng lên nhau.
+
 **Lời với hình**
 - Che lời lại, nhìn hình: hình có nói ngược lời không? Lời "bỏ chạy" mà hình đứng, lời "đông lắm" mà hình hai người.
 - Hành động ở trong câu thì xảy ra **đúng lúc** đọc tới chữ đó, không sớm hơn hai giây.
@@ -62,7 +69,10 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 - người đang ở nền này bỗng sang nền khác mà không có chuyển cảnh;
 - người đang nằm bỗng đứng;
 - đạo cụ trùng với thứ nền đã vẽ sẵn;
+- người đè lên đồ vật hay che mặt nhau, kèm số `x` gần nhất hết đè. Số đó chỉ tính cho một người trong một cảnh: xem lại hai bên và cảnh kế rồi mới dùng;
 - người bỗng biến mất, hình đứng yên quá lâu, cỡ sai.
+
+Máy chỉ đo chỗ đè ở khung ngang, bỏ qua người đang đi, đang trúng đòn. Bản short thì tự nhìn.
 
 Máy không hiểu chuyện: danh sách trống không có nghĩa là khớp. Chỗ máy báo mà cố ý thì để yên và nói lý do.
 

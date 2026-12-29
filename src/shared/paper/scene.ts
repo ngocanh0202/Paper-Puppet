@@ -9,6 +9,7 @@ import { THINGS } from './things.ts'
 const W = 1344
 const H = 768
 export const SCENE_VIEW: View = { x: 20, y: 10, w: W - 40, h: H - 23 }
+export const SCENE_SIZE = { w: W, h: H }
 type Random = () => number
 
 interface Sky extends Part { tones: [string, string, string]; far: number; night?: true }

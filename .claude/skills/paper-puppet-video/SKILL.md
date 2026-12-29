@@ -72,7 +72,7 @@ Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc v
 
 ## 5. Xuất
 0. Rà liền mạch bằng skill `paper-puppet-continuity`.
-1. `check_render`. `blockers` là hình chưa duyệt, chặn bản thật; bản nháp vẫn xuất được, có khung thế chỗ và chữ NHÁP. `warnings` có ghi phút giây những chỗ hình đứng yên lâu, người ở cảnh trước bỗng biến mất, đổi nền không có chuyển cảnh, đang nằm bỗng đứng, đạo cụ trùng với nền, con vật trong nền quá to: xem từng chỗ bằng `view_motion`, sửa chỗ nào không cố ý.
+1. `check_render`. `blockers` là hình chưa duyệt, chặn bản thật; bản nháp vẫn xuất được, có khung thế chỗ và chữ NHÁP. `warnings` có ghi phút giây những chỗ hình đứng yên lâu, người ở cảnh trước bỗng biến mất, đổi nền không có chuyển cảnh, đang nằm bỗng đứng, đạo cụ trùng với nền, người đè lên đồ vật hay che mặt nhau (có gợi ý `x` để dời), con vật trong nền quá to: xem từng chỗ bằng `view_motion`, sửa chỗ nào không cố ý.
 2. `start_render` với `draft: true` cho video dài và từng short, xem `list_renders`. Video 12 phút mất khoảng 10-15 phút, chủ kênh vẫn dùng trang bình thường.
 3. ✋ Dừng. Mời chủ kênh xem bản nháp, nói rõ còn thiếu gì trong `warnings`.
 4. Chủ kênh đồng ý rồi mới xuất `draft: false`. `outdated: true` nghĩa là có gì đó đã đổi sau khi xuất: xuất lại trước khi họ đăng.

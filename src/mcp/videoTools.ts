@@ -138,7 +138,7 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
   })
   tool('get_credits', 'Phần ghi nguồn nhạc và tiếng động mà chủ kênh phải dán vào mô tả khi đăng video. Trống là không phải ghi gì.', { slug: Slug, shortId: ShortId }, true, ({ slug, shortId }) =>
     get(at(slug, `credits${shortId ? `?short=${encodeURIComponent(shortId)}` : ''}`)))
-  tool('check_render', 'Xem trước khi xuất: blockers chặn bản thật, warnings chỉ để biết, trong đó có những lỗi chỉ thấy khi xem: hình đứng yên lâu, người ở cảnh trước bỗng biến mất, con vật trong nền quá to, đổi nền không có chuyển cảnh, đang nằm bỗng đứng, đạo cụ trùng với nền. Có shortId thì kiểm tra bản short đó.', { slug: Slug, shortId: ShortId }, true, ({ slug, shortId }) =>
+  tool('check_render', 'Xem trước khi xuất: blockers chặn bản thật, warnings chỉ để biết, trong đó có những lỗi chỉ thấy khi xem: hình đứng yên lâu, người ở cảnh trước bỗng biến mất, con vật trong nền quá to, đổi nền không có chuyển cảnh, đang nằm bỗng đứng, đạo cụ trùng với nền, người đè lên đồ vật hay che mặt nhau (kèm x để dời). Có shortId thì kiểm tra bản short đó.', { slug: Slug, shortId: ShortId }, true, ({ slug, shortId }) =>
     get(at(slug, `render-check${shortId ? `?short=${encodeURIComponent(shortId)}` : ''}`)))
   tool('start_render', 'Xuất MP4: video dài 1920x1080, hoặc bản short dọc 1080x1920 nếu có shortId. draft: true cho phép thiếu hình và có chữ NHÁP. Chạy nền, mỗi lần một video; xem tiến độ bằng list_renders.', {
     slug: Slug, shortId: ShortId, draft: z.boolean(), width: z.number().int().min(160).max(1920).optional().describe('Bề ngang nhỏ hơn thì xuất nháp nhanh hơn'),
