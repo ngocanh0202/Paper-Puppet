@@ -1,8 +1,9 @@
 import { access } from 'node:fs/promises'
 import { loadImage, type Canvas, type Image } from '@napi-rs/canvas'
 import { FONT } from '../shared/draw.ts'
-import { clock, momentOf, moveTime, type Moment } from '../shared/moment.ts'
+import { clock, marksOf, momentOf, moveTime, type Moment } from '../shared/moment.ts'
 import { TURNS } from '../shared/paper/turn.ts'
+import { SHOT_SIZES } from '../shared/shot.ts'
 import { totalSeconds } from '../shared/timeline.ts'
 import { ffmpeg } from './audio.ts'
 import { newCanvas } from './canvas.ts'
@@ -25,6 +26,9 @@ export interface MomentView {
   note?: string
   now: Moment | null
 }
+export interface ReadLine { id: string; at: number; who: string; text: string; /** Lời bây giờ, khi đã khác lúc xuất. */ now?: string; gone?: boolean }
+export interface ReadScene { number: number; id: string; from: number; to: number; gone?: boolean; background?: string; shot?: string; people: string[]; props: string[]; lines: ReadLine[] }
+export interface ReadView { renderId?: string; title?: string; outdated?: boolean; seconds: number; scenes: ReadScene[] }
 const NOTES: Partial<Record<NonNullable<MomentView['found']>, string>> = {
   scene: 'Câu lúc đó không còn trong video. Đây là cùng cảnh đó, giờ chỉ gần đúng.',
   guess: 'File này là bản cũ, xuất từ trước khi app ghi mốc cảnh, và timeline đã đổi. Đây là cùng giờ trong timeline bây giờ, có thể không phải đoạn chủ kênh nói tới: so hình bằng view_frame có renderId.',
@@ -52,6 +56,39 @@ export class MomentService {
     const moved = marks ? moveTime(marks, timeline, at) : { at: Math.min(at, totalSeconds(timeline)), how: 'guess' as const }
     if (!moved) return { asked, found: 'gone', note: NOTES.gone, now: null }
     return { asked, found: moved.how, ...(NOTES[moved.how] && { note: NOTES[moved.how] }), now: await this.at(slug, moved.at, render.shortId) }
+  }
+
+  /** Cả video theo thứ tự phát: cảnh, giờ, ai nói gì. File đã xuất thì kể theo file đó, kèm chỗ đã đổi từ lúc xuất. */
+  async read(slug: string, { shortId, renderId }: Where): Promise<ReadView> {
+    const render = renderId ? await this.renders.one(slug, renderId) : undefined
+    const short = render ? render.shortId : shortId
+    if (render && !render.marks && render.outdated) throw new InvalidError('File này xuất từ bản app cũ nên không ghi lời của từng cảnh. Đọc video hiện tại bằng cách bỏ renderId, và xem hình trong file bằng view_motion có renderId')
+    const [timeline, script] = await Promise.all([this.frames.timeline(slug, short), this.script.get(slug)])
+    if (!timeline.scenes.length) throw new InvalidError('Timeline đang trống')
+    const { names } = await this.frames.assets(slug, { ...timeline, scenes: [] })
+    const said = Object.fromEntries(script!.beats.flatMap((b) => b.lines.map((l) => [l.id, { text: l.text, speaker: l.speaker }])))
+    const marks = render?.marks ?? marksOf(timeline, said)
+    const placed = new Set(marksOf(timeline, said).flatMap((m) => m.lines.map((l) => l.id)))
+    // Lời có thể đã sửa mà timeline chưa dựng lại, nên không dựa vào `outdated`.
+    const changed = Boolean(render)
+    return {
+      ...(render && { renderId: render.id, title: render.title, outdated: render.outdated }), seconds: render?.seconds ?? totalSeconds(timeline),
+      scenes: marks.map((m, i) => {
+        const scene = timeline.scenes.find((s) => s.id === m.sceneId)
+        const shot = scene?.clips.find((c) => c.track === 'camera')?.shot
+        return {
+          number: i + 1, id: m.sceneId, from: m.start, to: m.start + m.seconds, ...(!scene && { gone: true }),
+          background: scene?.clips.find((c) => c.track === 'background')?.ref, shot: scene && SHOT_SIZES[shot?.size ?? 'toan'],
+          people: [...new Set(scene?.clips.filter((c) => c.track === 'actor').map((c) => names[c.ref ?? ''] ?? c.ref ?? ''))],
+          props: [...new Set(scene?.clips.filter((c) => c.track === 'prop').map((c) => c.ref ?? ''))],
+          lines: m.lines.map((l) => {
+            const now = said[l.id]
+            const speaker = l.speaker ?? now?.speaker ?? ''
+            return { id: l.id, at: l.start, who: names[speaker] ?? speaker, text: l.text ?? now?.text ?? '', ...(changed && (!placed.has(l.id) ? { gone: true } : l.text && now && now.text !== l.text ? { now: now.text } : {})) }
+          }),
+        }
+      }),
+    }
   }
 
   /** Một khung hình PNG: vẽ từ timeline, hoặc lấy ngay trong file đã xuất. */
@@ -90,17 +127,21 @@ export class MomentService {
     if (at > seconds + 0.5) throw new InvalidError(`Video này chỉ dài ${clock(seconds)}, không có giây thứ ${Math.round(at)}`)
   }
 
-  private async at(slug: string, at: number, shortId?: string): Promise<Moment> {
+  /** Nhiều giây của cùng một video: tên, lời, tiếng của cả tập chỉ nạp một lần. */
+  async many(slug: string, seconds: number[], shortId?: string): Promise<Moment[]> {
     const timeline = await this.frames.timeline(slug, shortId)
     if (!timeline.scenes.length) throw new InvalidError('Timeline đang trống')
-    this.inside(at, totalSeconds(timeline))
+    for (const at of seconds) this.inside(at, totalSeconds(timeline))
     const [assets, script, sounds, gestures] = await Promise.all([this.frames.assets(slug, { ...timeline, scenes: [] }), this.script.get(slug), this.sounds.all(), this.gestures.view()])
-    return momentOf(timeline, at, {
+    const known = {
       names: assets.names, tall: Boolean(shortId), lines: Object.fromEntries(script!.beats.flatMap((b) => b.lines.map((l) => [l.id, { text: l.text, speaker: l.speaker }]))),
       sounds: Object.fromEntries(sounds.map((s) => [s.id, s.name])), gestures: await this.gestures.all(), gestureNames: Object.fromEntries(gestures.gestures.map((g) => [g.id, g.name])),
       expressions: Object.fromEntries(Object.entries(EXPRESSIONS).map(([k, v]) => [k, v.name])), turns: Object.fromEntries(Object.entries(TURNS).map(([k, v]) => [k, v.name])),
-    })
+    }
+    return seconds.map((at) => momentOf(timeline, at, known))
   }
+
+  private at = async (slug: string, at: number, shortId?: string): Promise<Moment> => (await this.many(slug, [at], shortId))[0]!
 
   private async fromFile(slug: string, renderId: string, times: number[], width?: number): Promise<Buffer[]> {
     const { file, seconds, width: full, height } = await this.renders.one(slug, renderId)

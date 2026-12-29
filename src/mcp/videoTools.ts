@@ -11,6 +11,8 @@ import { FX, FX_GROUPS, type FxGroup, type FxName } from '../shared/fx.ts'
 import { STANCES, STANCE_NAMES } from '../shared/paper/stance.ts'
 import { EFFECTS } from '../shared/motion.ts'
 import { ClipPatchSchema, layoutTimes, type TimelineView } from '../shared/timeline.ts'
+import { clock } from '../shared/moment.ts'
+import type { ReadView } from '../server/moments.ts'
 import type { Api, Tool } from './episodeTools.ts'
 
 const fxGuide = (Object.keys(FX_GROUPS) as FxGroup[]).map((g) => `${FX_GROUPS[g]}: ${(Object.keys(FX) as FxName[]).filter((n) => FX[n].group === g).map((n) => `${n} (${FX[n].name}; ${FX[n].when}; tiếng ${FX[n].sound})`).join(', ')}`).join('. ')
@@ -23,6 +25,7 @@ Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu,
 - Chỉ dùng giọng của chính chủ kênh hoặc giọng được phép dùng. Không nhân bản giọng người khác.
 - Giọng AI chạy trên máy này: gọi check_voice trước speak_lines. Đọc chạy nền, xem tiến độ bằng check_voice. Tắt thì báo chủ kênh cách bật, không tự cài hay tải model.
 - build_timeline dựng nháp từ cảnh và giọng, gọi lại được bất cứ lúc nào: mọi chỗ đã chỉnh vẫn giữ. Chưa có giọng thì dùng độ dài ước tính.
+- Rà cả video, chép lời thoại, lập danh sách lỗi: read_video (đọc hết các trang), rồi view_motion từng đoạn tối đa 60 giây. Có nhiều file thì lấy video dài xong mới nhất, nói rõ file nào; outdated chỉ là timeline đã đổi từ lúc xuất, không phải lý do để dừng. Đừng chờ chủ kênh gửi video.
 - Chủ kênh nhắc tới một phút giây ("khúc 1:48") thì gọi get_moment trước, đừng tự dò timeline. Họ đang xem file nào thì đưa renderId của file đó; không rõ thì lấy bản xong mới nhất trong list_renders, rồi nói lại câu đang đọc ở đó để chắc là đúng đoạn.
 - Chủ kênh bảo sửa theo ghi chú, hay nói đã đánh dấu, đã note trên video: get_video_notes, sửa từng cái, xem lại, rồi answer_video_note. Không tự thêm hay đóng ghi chú.
 - Chỉnh xong thì xem lại bằng view_frame ở đầu, giữa và cuối cảnh; có người đi, cử chỉ hay camera chạy thì dùng view_motion để thấy chuyển động.
@@ -54,6 +57,18 @@ const ShortId = z.string().optional().describe('id của bản short, xem get_ep
 const AUDIO = ['.wav', '.mp3', '.m4a', '.webm', '.ogg']
 
 export const Patches = z.array(ClipPatchSchema).min(1).describe('Mỗi mục sửa một khối: { sceneId, id, set }. Xóa: { sceneId, id, remove: true }. Thêm: { sceneId, track, set: { start, duration, ref, ... }, after? }. Khoảng nghỉ cuối cảnh: { sceneId, tail }. Giờ tính bằng giây từ đầu cảnh')
+
+/** Viết thành chữ cho gọn: cùng nội dung mà JSON dài gấp đôi. */
+function readable({ renderId, title, outdated, seconds, scenes }: ReadView): string {
+  const about = renderId
+    ? `File đã xuất ${renderId} (${title}). ${outdated ? 'Timeline đã đổi từ lúc xuất: vẫn xem và ghi lỗi theo file này được, nhưng nền, người, đạo cụ dưới đây là của timeline bây giờ. Câu đã đổi có ghi "nay là", câu và cảnh đã bỏ có ghi "đã bỏ": lỗi ở đó có thể đã được sửa.' : 'File còn khớp với timeline. Câu nào đã sửa trong kịch bản sau đó có ghi "nay là".'}`
+    : 'Theo timeline bây giờ. Đây là lời đang dùng trong video.'
+  return [`# ${clock(seconds)}, ${scenes.length} cảnh\n${about}`, ...scenes.map((s) => [
+    `## Cảnh ${s.number} · ${clock(s.from)}-${clock(s.to)} · id ${s.id}${s.gone ? ' · đã bỏ' : ''}`,
+    ...(s.gone ? [] : [[s.background && `Nền: ${s.background}`, s.shot, s.people.length && `Người: ${s.people.join(', ')}`, s.props.length && `Đạo cụ: ${s.props.join(', ')}`].filter(Boolean).join('. ')]),
+    ...(s.lines.length ? s.lines.map((l) => `${clock(l.at)} ${l.who}: ${l.text} (${l.id})${l.gone ? ' [đã bỏ]' : l.now ? ` [nay là: ${l.now}]` : ''}`) : ['Không lời.']),
+  ].join('\n'))].join('\n')
+}
 
 /** Tóm tắt để agent không phải đọc hết hàng trăm khối. */
 function timelineView({ timeline, ...rest }: TimelineView, sceneId?: string) {
@@ -105,6 +120,10 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     const view = await get(at(slug, 'timeline'))
     return view.timeline ? timelineView(view, sceneId) : { message: 'Chưa dựng timeline. Gọi build_timeline.' }
   })
+  tool('read_video', 'Đọc cả video theo đúng thứ tự phát: từng cảnh có phút giây, id, nền, cỡ cảnh, ai có mặt, đạo cụ và lời đang thực sự dùng (không lẫn cách diễn khác hay bản chưa chọn). Dùng khi cần rà cả video, chép lời thoại, lập danh sách lỗi. Bỏ trống là video dài theo timeline bây giờ; shortId là bản short; renderId là file đã xuất, kèm câu nào đã sửa hay đã bỏ từ lúc xuất. Rồi xem hình từng đoạn bằng view_motion.', {
+    slug: Slug, shortId: ShortId, renderId: z.string().optional().describe('id hoặc tên file của bản đã xuất'),
+  }, true, async ({ slug, shortId, renderId }) =>
+    readable(await get(at(slug, `watch?${new URLSearchParams({ ...(shortId && { short: shortId }), ...(renderId && { render: renderId }) })}`))))
   tool('get_moment', 'Ở phút giây này đang có gì: cảnh nào, câu nào của ai và đọc nhanh chậm ra sao, ai đang có mặt, nét mặt, cử chỉ, hướng nhìn, đạo cụ, tiếng, hiệu ứng, camera, kèm clipId để sửa. Dùng ngay khi chủ kênh nói "khúc 1:48...". Họ xem file đã xuất thì đưa renderId (list_renders): giờ trong file cũ được đổi sang đúng chỗ của timeline bây giờ, xem found và note.', {
     slug: Slug, at: z.number().min(0).describe('Giây tính từ đầu video: 1:48 là 108'), shortId: ShortId, renderId: z.string().optional().describe('id hoặc tên file của bản đã xuất mà chủ kênh đang xem'),
   }, true, ({ slug, at: second, shortId, renderId }) =>

@@ -10,6 +10,7 @@ import { approvedInUse, stillToRedo } from '../shared/takes.ts'
 import { EPISODE_INSTRUCTIONS, addEpisodeTools } from './episodeTools.ts'
 import { VIDEO_INSTRUCTIONS, addVideoTools } from './videoTools.ts'
 import { addPrompts } from './prompts.ts'
+import { paged } from './pages.ts'
 import { addPaperTools } from './paperTools.ts'
 import { OWNER_INSTRUCTIONS, OwnerSaid, addOwnerTools } from './ownerTools.ts'
 
@@ -29,11 +30,13 @@ const INSTRUCTIONS = `Paper Puppet giúp làm video YouTube cắt giấy: viết
 - Chỉ gọi lock_style khi chủ kênh đã nói rõ chọn style nào.
 - Gọi list_characters trước khi tạo, để không tạo trùng nhân vật. size là chiều cao so với người lớn, sai thì set_size.
 - Mô tả và nhận xét gửi cho model vẽ nên viết bằng tiếng Anh, cụ thể. Không tả nét vẽ hay màu nền: style đã khóa lo phần đó. Tránh trang phục màu hồng cánh sen vì màu đó dùng để tách nền.
+- Kết quả dài được chia trang: có paging (hoặc dòng [trang 1/3...]) thì gọi lại với page kế tiếp cho tới trang cuối rồi mới kết luận.
 ${EPISODE_INSTRUCTIONS}
 ${VIDEO_INSTRUCTIONS}
 ${OWNER_INSTRUCTIONS}`
 
 const Id = z.string().min(1)
+const Page = z.number().int().min(1).optional().describe('Trang cần xem khi kết quả dài, bỏ trống là 1')
 const Note = z.string().optional().describe('Nhận xét bằng tiếng Anh, ví dụ "bigger hat, goofier face"')
 interface JobView { id: string; state: string; error?: string; target: object }
 
@@ -46,7 +49,9 @@ export function createMcpServer(baseUrl: string): McpServer {
 
   function tool<S extends z.ZodRawShape>(name: string, description: string, inputSchema: S, readOnlyHint: boolean, run: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) {
     // SDK biến lỗi ném ra thành kết quả isError, nên agent đọc được lời báo và kết nối vẫn sống.
-    server.registerTool(name, { description, inputSchema, annotations: { readOnlyHint } }, (async (args: z.infer<z.ZodObject<S>>) => text(await run(args))) as any)
+    // Công cụ đọc tự chia trang, nên không kết quả nào dài tới mức bị agent cắt mất.
+    const shape = readOnlyHint ? { ...inputSchema, page: Page } : inputSchema
+    server.registerTool(name, { description, inputSchema: shape, annotations: { readOnlyHint } }, (async ({ page, ...args }: any) => text(readOnlyHint ? paged(await run(args), page) : await run(args))) as any)
   }
   const drawAll = async (paths: string[], body: object = {}) => {
     const jobs: JobView[] = []

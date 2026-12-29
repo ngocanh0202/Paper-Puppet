@@ -43,6 +43,9 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
 
   tool('get_channel_profile', 'Hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, luật tư liệu. Đọc trước khi viết.', {}, true, () => get('/api/profile'))
   tool('list_episodes', 'Danh sách các tập.', {}, true, () => get('/api/episodes'))
+  tool('get_story_prompt', 'Lời nhờ soạn sẵn để chủ kênh chép sang ChatGPT, Gemini hay AI khác: tìm tư liệu, viết lời thoại, chế cho vui, theo hồ sơ kênh. Trên trang là nút Nhờ AI khác viết. Đưa nguyên văn cho chủ kênh.', {
+    topic: z.string().optional().describe('Truyện nào. Bỏ trống thì lấy theo tập'), slug: Slug.optional(), wish: z.string().optional().describe('Chủ kênh muốn thêm gì: phe và vai của nhân vật kênh, kiểu chế'), rewrite: z.boolean().optional().describe('Kèm lời đang có của tập để nhờ viết lại'),
+  }, true, async ({ topic, slug, wish, rewrite }) => (await get(`/api/story-prompt?${new URLSearchParams({ ...(topic && { topic }), ...(slug && { episode: slug }), ...(wish && { wish }), ...(rewrite && { rewrite: '1' }) })}`)).prompt)
   tool('get_episode', 'Một phần của tập: research (nguồn, sự kiện, góc kể), script (ý, cách diễn, lời, nhận xét) storyboard (cảnh), shorts (bản dọc cắt ra) hoặc review (góp ý cho cả tập, và chủ kênh đã chọn sửa góp ý nào).', {
     slug: Slug, part: z.enum(['research', 'script', 'storyboard', 'shorts', 'review']),
   }, true, async ({ slug, part: name }) => part(await get(at(slug)), name))

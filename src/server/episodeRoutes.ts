@@ -8,11 +8,13 @@ import { AutoNoteSchema } from '../shared/auto.ts'
 import type { AutoKind } from './auto.ts'
 import { InvalidError } from './errors.ts'
 import { isAgent, ownerSaid } from './actor.ts'
+import { storyPrompt } from './storyPrompt.ts'
 import { episodeMarkdown } from './episodeExport.ts'
 import { DEFAULT_CHANNEL, type Services } from './services.ts'
 
 const Rev = z.number().int()
 const Bodies = {
+  storyPrompt: z.object({ topic: z.string().optional(), wish: z.string().optional(), episode: z.string().optional(), rewrite: z.literal('1').optional() }),
   create: z.object({ title: z.string(), topic: z.string() }),
   profile: ProfileSchema.omit({ rev: true }).partial().extend({ rev: Rev }),
   research: z.object({ sources: z.array(SourceSchema).optional(), facts: z.array(FactSchema).optional(), angles: z.array(AngleSchema).optional() }),
@@ -67,6 +69,14 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     return profiles.save(channel, patch, rev)
   })
 
+  app.get('/api/story-prompt', async (req) => {
+    const { topic, wish, episode: slug, rewrite } = Bodies.storyPrompt.parse(req.query)
+    const profile = await profiles.get(channel)
+    const [found, saved, lines] = slug ? await Promise.all([episodes.get(slug), research.get(slug), script.get(slug)]) : []
+    const about = topic?.trim() || (found && `${found.title}: ${found.topic}`)
+    if (!about) throw new InvalidError('Hãy ghi truyện muốn làm, ví dụ "Sự tích Hồ Gươm"')
+    return { prompt: storyPrompt({ topic: about, wish, profile, research: saved, script: rewrite ? lines : null }), hasLines: Boolean(lines?.beats.some((b) => b.lines.length)) }
+  })
   app.get('/api/episodes', () => episodes.list())
   app.post('/api/episodes', (req) => episodes.create(channel, Bodies.create.parse(req.body)))
   app.get<Slug>('/api/episodes/:slug', async ({ params: { slug } }): Promise<EpisodeDetail> => {

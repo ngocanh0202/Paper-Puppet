@@ -1,4 +1,4 @@
-import { clock, marksOf, moveTime } from '../shared/moment.ts'
+import { clock, marksOf, moveTime, type Moment } from '../shared/moment.ts'
 import { VideoNotesSchema, type VideoNote, type VideoNoteBrief, type VideoNoteView, type VideoNotes, type VideoNotesView } from '../shared/notes.ts'
 import { layoutTimes, totalSeconds, type Timeline } from '../shared/timeline.ts'
 import { mutate } from './assets.ts'
@@ -35,14 +35,21 @@ export class VideoNoteService {
   async brief(slug: string, all: boolean): Promise<{ rev: number; notes: VideoNoteBrief[] }> {
     const [{ rev, notes }, { shorts }] = await Promise.all([this.get(slug), this.shorts.get(slug)])
     const wanted = notes.filter((n) => all || n.state === 'open')
+    const scenes = new Map<string, Moment[]>()
+    // Gom theo từng video, để hàng chục ghi chú không nạp lại cả tập hàng chục lần.
+    for (const shortId of new Set(wanted.filter((n) => n.found !== 'gone').map((n) => n.shortId))) {
+      const times = layoutTimes(await this.frames.timeline(slug, shortId))
+      const spots = wanted.filter((n) => n.found !== 'gone' && n.shortId === shortId).flatMap((n) =>
+        times.filter((t) => t.start < n.to && t.start + t.seconds > n.from + 0.001).slice(0, MAX_SCENES).map((t) => ({ id: n.id, at: Math.max(n.from, t.start) })))
+      if (!spots.length) continue
+      const moments = await this.moments.many(slug, spots.map((s) => s.at), shortId)
+      spots.forEach(({ id }, i) => scenes.set(id, [...(scenes.get(id) ?? []), moments[i]!]))
+    }
     return {
-      rev, notes: await Promise.all(wanted.map(async (n): Promise<VideoNoteBrief> => {
+      rev, notes: wanted.map((n): VideoNoteBrief => {
         const short = n.shortId && shorts.find((s) => s.id === n.shortId)?.title
-        const timeline = n.found === 'gone' ? null : await this.frames.timeline(slug, n.shortId)
-        const inside = timeline ? layoutTimes(timeline).filter((t) => t.start < n.to && t.start + t.seconds > n.from + 0.001).slice(0, MAX_SCENES) : []
-        const scenes = await Promise.all(inside.map(async (t) => (await this.moments.get(slug, { at: Math.max(n.from, t.start), shortId: n.shortId })).now!))
-        return { ...n, clock: `${clock(n.from)} - ${clock(n.to)}`, ...(short && { short }), scenes }
-      })),
+        return { ...n, clock: `${clock(n.from)} - ${clock(n.to)}`, ...(short && { short }), scenes: scenes.get(n.id) ?? [] }
+      }),
     }
   }
 

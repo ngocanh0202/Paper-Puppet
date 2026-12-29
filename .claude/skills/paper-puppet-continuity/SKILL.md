@@ -10,7 +10,9 @@ description: Dùng khi chủ kênh muốn rà cả tập xem mọi thứ có ăn
 Làm ở hai lúc: sau khi chia cảnh (sửa còn rẻ), và sau khi dựng, trước khi xuất. Tập đã có ghi chú của chủ kênh thì sửa hết ghi chú rồi mới rà, vì sửa một cảnh hay làm lệch cảnh kế bên.
 
 ## 1. Lập bảng cả tập
-Đọc `read_episode`, `get_episode` phần `storyboard`, và `get_timeline`. Viết cho mình một bảng, mỗi cảnh một dòng, đừng bỏ cảnh nào:
+Video đã dựng thì đọc `read_video`: từng cảnh theo thứ tự phát, có phút giây, nền, người, đạo cụ và lời đang dùng. Chưa dựng thì đọc `read_episode` và `get_episode` phần `storyboard`. Kết quả dài được chia trang: đọc tới trang cuối rồi mới lập bảng.
+
+ Viết cho mình một bảng, mỗi cảnh một dòng, đừng bỏ cảnh nào:
 
 | Cột | Ghi gì |
 |---|---|

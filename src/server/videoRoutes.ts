@@ -23,6 +23,7 @@ const Bodies = {
   editNote: z.object({ from: z.number().min(0).optional(), to: z.number().min(0).optional(), text: z.string().max(2000).optional(), rev: Rev }),
   settleNote: z.object({ ok: z.boolean(), rev: Rev }),
   answerNote: z.object({ reply: z.string().max(2000) }),
+  watch: z.object({ short: z.string().optional(), render: z.string().optional() }),
   moment: z.object({ at: z.coerce.number().min(0), short: z.string().optional(), render: z.string().optional() }),
   strip: z.object({ from: z.coerce.number().min(0), to: z.coerce.number().min(0), count: z.coerce.number().int().min(2).max(12).default(8), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(100).max(640).optional() }),
   frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional() }),
@@ -91,6 +92,10 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
   app.get<Slug>('/api/episodes/:slug/strip', async (req, reply) => {
     const { short, render, ...span } = Bodies.strip.parse(req.query)
     return reply.type('image/png').send(await moments.strip(req.params.slug, { ...span, shortId: short, renderId: render }))
+  })
+  app.get<Slug>('/api/episodes/:slug/watch', (req) => {
+    const { short, render } = Bodies.watch.parse(req.query)
+    return moments.read(req.params.slug, { shortId: short, renderId: render })
   })
   app.get<Slug>('/api/episodes/:slug/moment', (req) => {
     const { at, short, render } = Bodies.moment.parse(req.query)

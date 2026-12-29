@@ -115,3 +115,18 @@ test('đặt người lên ngựa thì tự cưỡi, xuống ngựa thì đứng
   await kit.timeline.edit(kit.slug, [{ sceneId: target.id, id: rider.id, set: { on: { prop: '' } } }], last.rev, 'agent')
   expect((await kit.moments.get(kit.slug, { at: (await startOf(1)) + 0.2 })).now!.people[0]).toMatchObject({ pose: 'Đứng' })
 })
+
+test('đọc cả video theo thứ tự phát; file cũ thì chỉ ra câu đã sửa', async () => {
+  const id = await render()
+  const now = await kit.moments.read(kit.slug, {})
+  expect(now.scenes.map((s) => s.lines.map((l) => l.id))).toEqual(lineIds.map((l) => [l]))
+  expect(now.scenes[1]).toMatchObject({ number: 2, background: 'Cửa sông Bạch Đằng', lines: [{ who: 'Lính Nam Hán', text: 'Sếp ơi, nước rút rồi ạ.' }] })
+  expect(now.scenes[1]!.from).toBeCloseTo(await startOf(1))
+  const s = (await kit.script.get(kit.slug))!
+  const lines = s.beats[0]!.lines.map((l) => (l.id === lineIds[1] ? { ...l, text: 'Nước rút rồi!' } : l))
+  await kit.script.editLines(kit.slug, beatId, lines, s.rev)
+  const old = await kit.moments.read(kit.slug, { renderId: id })
+  expect(old).toMatchObject({ renderId: id })
+  expect(old.scenes[1]!.lines[0]).toMatchObject({ text: 'Sếp ơi, nước rút rồi ạ.', now: 'Nước rút rồi!' })
+  expect(old.scenes[0]!.lines[0]!.now).toBeUndefined()
+})

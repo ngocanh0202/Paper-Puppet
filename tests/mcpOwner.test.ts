@@ -72,6 +72,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('set_beats', { slug, beats: s.beats.slice(0, 2).map(({ id, factIds }: any, i: number) => ({ id, factIds, idea: `Ý ${i}` })), rev: s.rev, ownerSaid })
   s = await part('script')
   expect(s.beats.map((b: any) => b.idea)).toEqual(['Ý 0', 'Ý 1'])
+  expect((await call('get_story_prompt', { slug })).text).toContain('Bạch Đằng')
   const beat = s.beats[0].id
   await json('propose_stagings', { slug, beat, stagings: [staging(), staging('Bản hai')], cast: [soldier] })
   s = await part('script')
@@ -178,6 +179,8 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   const movie = await json('start_render', { slug, draft: true, width: 160 })
   await kit.renders.idle()
   expect((await json('list_renders', { slug }))[0]).toMatchObject({ id: movie.id, state: 'done' })
+  expect((await call('read_video', { slug })).text).toContain('Cảnh 1 · 0:00.0')
+  expect((await call('read_video', { slug, renderId: movie.id })).text).toContain('File còn khớp')
   const moment = await json('get_moment', { slug, at: 0.5, renderId: movie.id })
   expect(moment).toMatchObject({ found: 'same', asked: { renderId: movie.id }, now: { scene: { number: 1 }, people: expect.any(Array), lines: expect.any(Array) } })
   for (const more of [{}, { renderId: movie.id }]) {

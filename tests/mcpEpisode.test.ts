@@ -78,3 +78,23 @@ test('kịch bản trả cho agent có đủ nhận xét, nhưng không kèm d�
   expect(JSON.parse(text).beats[0]).toMatchObject({ note: 'Ngắn hơn', approved: false, stale: false })
   expect(text).not.toContain('Basis')
 })
+
+test('lời nhờ AI khác viết kịch bản: theo hồ sơ kênh, và kèm lời đang có khi được bảo', async () => {
+  const fresh = await call('get_story_prompt', { topic: 'Sự tích Hồ Gươm', wish: 'Lính Quèn theo phe địch' })
+  for (const part of ['Sự tích Hồ Gươm', 'Lính Quèn theo phe địch', (await json('get_channel_profile')).humor, '[chế]', 'không bịa']) expect(fresh.text).toContain(part)
+  expect(fresh.text).not.toMatch(/undefined|null|false/)
+  expect((await call('get_story_prompt', {})).isError).toBe(true)
+  const [research, stage] = (await examples()) as [string, string]
+  const { slug } = await json('create_episode', { title: 'Bạch Đằng', topic: 'Ngô Quyền năm 938' })
+  const batch = JSON.parse(research)
+  await json('add_research', { slug, ...batch })
+  let s = await kit.script.start(slug, batch.angles[0].id, {}, (await kit.research.get(slug)).rev)
+  await json('propose_stagings', { slug, beat: s.beats[0]!.id, ...JSON.parse(stage) })
+  s = (await kit.script.get(slug))!
+  s = await kit.script.choose(slug, s.beats[0]!.id, s.beats[0]!.stagings[0]!.id, {}, s.rev)
+  const line = s.beats[0]!.lines[0]!.text
+  expect((await call('get_story_prompt', { slug })).text).not.toContain(line)
+  const again = (await call('get_story_prompt', { slug, rewrite: true })).text
+  expect(again).toContain(line)
+  expect(again).toContain(batch.facts[0].text)
+})

@@ -6,6 +6,7 @@ import { useKept } from '../useKept.ts'
 import { AutoPanel } from './AutoPanel.tsx'
 import { ScriptStep } from './BeatCard.tsx'
 import { ResearchStep } from './ResearchStep.tsx'
+import { StoryPrompt } from './StoryPrompt.tsx'
 import { ShortStep } from './ShortStep.tsx'
 import { VoiceStep } from '../voice/VoiceStep.tsx'
 import { StoryboardStep } from './StoryboardStep.tsx'
@@ -17,7 +18,7 @@ const REMEMBERED = 'paper-puppet-episode'
 export function ScriptTab({ data, act, at }: { data: Data; act: Act; at?: number }) {
   const [episodes, setEpisodes] = useState<Episode[] | null>(null)
   const [slug, setSlug] = useState(() => localStorage.getItem(REMEMBERED))
-  const [panel, setPanel] = useState<'new' | 'profile' | 'auto' | null>(null)
+  const [panel, setPanel] = useState<'new' | 'profile' | 'auto' | 'ask' | null>(null)
   const load = useCallback(() => api.episodes().then(setEpisodes, () => {}), [])
   useEffect(() => {
     void load()
@@ -34,17 +35,19 @@ export function ScriptTab({ data, act, at }: { data: Data; act: Act; at?: number
     if (current) open(current.slug)
   }, [current?.slug])
   if (!episodes) return null
-  const toggle = (name: 'new' | 'profile' | 'auto') => setPanel(panel === name ? null : name)
+  const toggle = (name: 'new' | 'profile' | 'auto' | 'ask') => setPanel(panel === name ? null : name)
   const picker = (
     <>
       {current && <label>Tập <select value={current.slug} onChange={(e) => open(e.target.value)}>{episodes.map((e) => <option key={e.slug} value={e.slug}>{e.title}</option>)}</select></label>}
       <button aria-pressed={panel === 'new'} onClick={() => toggle('new')}>+ Tập mới</button>
     </>
   )
-  const profile = <button aria-pressed={panel === 'profile'} onClick={() => toggle('profile')}>Hồ sơ kênh</button>
+  const profile = <><button aria-pressed={panel === 'ask'} onClick={() => toggle('ask')} title="Chép lời nhờ ChatGPT, Gemini tìm truyện và viết kịch bản">Nhờ AI khác viết</button> <button aria-pressed={panel === 'profile'} onClick={() => toggle('profile')}>Hồ sơ kênh</button></>
   const sheet = panel && panel !== 'auto' && (
     <div className={`sheet pop ${panel}`} onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
-      {panel === 'new' ? <NewEpisode act={act} onCreated={async (s) => { await load(); open(s); setPanel(null) }} /> : <ProfileForm act={act} onDone={() => setPanel(null)} />}
+      {panel === 'new' ? <NewEpisode act={act} onCreated={async (s) => { await load(); open(s); setPanel(null) }} />
+        : panel === 'ask' ? <StoryPrompt key={current?.slug} episode={current} />
+          : <ProfileForm act={act} onDone={() => setPanel(null)} />}
     </div>
   )
   return (

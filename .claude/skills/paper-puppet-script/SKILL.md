@@ -64,6 +64,13 @@ Tập đã có lời mà chủ kênh muốn thêm host. Giữ gần hết lời 
 
 Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citations` hoặc `disputed`. Ý và cảnh dùng nó sẽ tự báo "đã cũ".
 
+### Chủ kênh đưa kịch bản do AI khác viết
+Nút **Nhờ AI khác viết** (MCP: `get_story_prompt`) soạn sẵn lời nhờ ChatGPT, Gemini. Chủ kênh dán câu trả lời cho bạn thì:
+1. Coi đó là bản nháp, không phải nguồn. Mở từng đường link: có trang, có đúng câu trích thì mới ghi thành sự kiện; không có thì bỏ và nói với chủ kênh là đã bỏ gì.
+2. Gửi nguồn, sự kiện và cả ba góc kể bằng `add_research`. ✋ Mời chủ kênh chọn góc.
+3. Lời của mỗi ý gửi thành một cách diễn, giữ câu chữ của bản đó; câu có [chế] là `invented: true`, bỏ chữ [chế] khỏi lời. Câu không có [chế] mà không sự kiện nào chứng minh cũng là `invented: true`. Thêm một cách diễn của bạn nếu thấy hay hơn.
+4. Bản đó làm sai kết quả hay nguyên nhân thật, hoặc chép câu đùa của kênh khác thì sửa và nói rõ.
+
 ## 2. Lời
 1. `pup ep show <tập>`: lấy `id` của từng ý, và `note` nếu chủ kênh có nhận xét.
 2. Mỗi ý viết 2-3 cách diễn khác nhau về **tình huống**, theo khung: sự kiện → tình huống có nhân vật và mâu thuẫn → câu chốt.

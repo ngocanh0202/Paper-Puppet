@@ -96,6 +96,8 @@ export const api = {
   drawMissing: (slug: string, source: DrawSource) => call<Filled>(episode(slug, '/draw-missing'), { source }),
   decidePoint: (d: EpisodeDetail, id: string, decision: StoryPoint['decision']) => call<StoryReviewsView>(episode(d.episode.slug, `/review/${id}/decide`), { decision, rev: d.review.rev }),
 
+  storyPrompt: ({ topic, wish, episode: slug, rewrite }: { topic: string; wish?: string; episode?: string; rewrite?: boolean }) =>
+    call<{ prompt: string; hasLines: boolean }>(`/api/story-prompt?${new URLSearchParams({ topic, ...(wish && { wish }), ...(slug && { episode: slug }), ...(rewrite && { rewrite: '1' }) })}`),
   addShort: (d: EpisodeDetail, title: string, lineIds: string[]) => call<ShortsView>(episode(d.episode.slug, '/shorts'), { title, lineIds }),
   editShort: (d: EpisodeDetail, id: string, change: { title?: string; lineIds?: string[] }) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/edit`), { ...change, rev: d.shorts.rev }),
   approveShort: (d: EpisodeDetail, id: string, approved: boolean) => call<ShortsView>(episode(d.episode.slug, `/shorts/${id}/approve`), { approved, rev: d.shorts.rev }),
