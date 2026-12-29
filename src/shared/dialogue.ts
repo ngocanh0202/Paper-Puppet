@@ -12,6 +12,8 @@ const QUIP_WORDS = 7
 /** Phần câu hỏi được đáp ngay bằng một câu chốt cụt. */
 const QUIP_SHARE = 0.6
 const MANNER_LINES = 5
+/** Người kể cà khịa là nếp của kênh; quá bấy nhiêu lần một ý mới là nói hộ. */
+const ASIDES = 2
 /** Người thật cũng nói những khuôn này, chỉ là thưa hơn. */
 const PATTERN_SHARE = 0.015
 
@@ -51,7 +53,7 @@ function inBeat(id: string, lines: Line[], name: string): DialogueIssue[] {
     if (asked.length >= 4 && quips.length / asked.length > QUIP_SHARE) add('quip', `${quips.length}/${asked.length} câu hỏi được đáp ngay bằng một câu chốt cụt. Cho vài người lảng đi, hỏi ngược, hiểu nhầm hoặc nói dối`, quips)
   }
   const comments = lines.filter((l, i) => l.kind === 'narration' && l.invented && lines[i - 1]?.kind === 'dialogue' && wordsOf(l.text) <= 14)
-  if (comments.length >= 2) add('comment', `${comments.length} lần người kể chen vào bình phẩm ngay sau câu thoại. Để mặt người nghe trả lời thay`, comments)
+  if (comments.length > ASIDES) add('comment', `${comments.length} lần người kể chen vào bình phẩm ngay sau câu thoại. Giữ một hai câu cà khịa đắt nhất, còn lại để mặt người nghe trả lời thay`, comments)
   return found
 }
 

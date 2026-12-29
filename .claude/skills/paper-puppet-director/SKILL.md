@@ -22,7 +22,7 @@ Làm khi mọi ý đã có lời, trước khi chia cảnh. Sửa lời lúc nà
 | `conflict` | Rắc rối ở ý sau có lớn hơn ý trước không? Ai đang muốn gì, và vì sao chưa có được? |
 | `pace` | Chỗ nào quá 30 giây chỉ có giải thích? Chuyện có đổi rắc rối khi rắc rối cũ chưa xong không? Hai ý dài liền nhau cùng một kiểu? |
 | `repeat` | Cùng một kiểu đùa, một câu cửa miệng, một thông tin xuất hiện lần thứ ba mà không có gì mới? Lặp lần cuối để đảo ngược thì được |
-| `other` | Tuyến phụ của nhân vật của kênh (`host`) có đầu có đuôi không, có đúng phe và vai chủ kênh chọn (`role`) không, có lúc nào họ lấn nhân vật chính không? Họ là gia vị: vắng ở vài ý là bình thường. Tập chưa có họ thì hỏi chủ kênh có muốn thêm không, làm theo mục "Đưa host vào tập đã viết xong" ở skill `paper-puppet-script`. `narrated` trên 0,2 là đang thuật lại. Lời nghe như máy viết không? Chạy `check_dialogue`, cách sửa ở skill `paper-puppet-dialogue` |
+| `other` | Tuyến phụ của nhân vật của kênh (`host`) có đầu có đuôi không, có đúng phe và vai chủ kênh chọn (`role`) không, có lúc nào họ lấn nhân vật chính không? Họ là gia vị: vắng ở vài ý là bình thường. Tập chưa có họ thì hỏi chủ kênh có muốn thêm không, làm theo mục "Đưa host vào tập đã viết xong" ở skill `paper-puppet-script`. `narrated` trên 0,35 là đang thuật lại. Lời nghe như máy viết không? Chạy `check_dialogue`, cách sửa ở skill `paper-puppet-dialogue` |
 | `punchline` | Câu chốt có nằm cuối không, có câu nào giải thích sau nó không, người xem có đoán trước được không? |
 | `history` | Câu `invented: false` có đúng với sự kiện và câu trích không? Câu đùa có làm hiểu sai ai thắng, vì sao thắng không? Chỗ `disputed` có nói là còn tranh cãi không? |
 | `picture` | Có câu nào chỉ nghe mà không hình dung ra cảnh nào không? |
@@ -50,7 +50,7 @@ Làm khi mọi ý đã có lời, trước khi chia cảnh. Sửa lời lúc nà
 Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy lên, vỡ ra**. Chia cảnh theo ba nhịp đó, không chia đều theo số câu.
 
 - **Sang cảnh mới khi có gì đó đổi:** đổi chỗ, đổi người, lộ ra thông tin mới. Cùng một cuộc nói chuyện thì ở lại một cảnh và đổi khung bằng `cuts`.
-- **Nhịp:** lúc đối thoại đổi khung khoảng 2-4 giây một lần. Một khung giữ quá 5 giây khi có hai người nói là hình đang ngủ (`check_render` có nhắc). Càng gần lúc vỡ chuyện cắt càng nhanh, rồi dừng hẳn 1-2 giây ở mặt người vừa bị lộ.
+- **Nhịp:** lúc đối thoại căng thì đổi khung 2-4 giây một lần; đoạn kể, đoạn lắng thì để yên 4-8 giây (`check_render` có nhắc khung quá dài). Đứng yên cũng là lựa chọn. Càng gần lúc vỡ chuyện cắt càng nhanh, rồi dừng hẳn 1-2 giây ở mặt người vừa bị lộ.
 - **`cuts` của cảnh:** `[{"lineId": "<câu>", "size": "can"}, {"lineId": "<câu>", "at": "end", "size": "can", "who": "<người nghe>"}]`, tối đa 12 chỗ. Bỏ `who` là nhìn người nói. Một cuộc cãi nhau: mở `trung` cho thấy chỗ đứng → `can` người hỏi → `can` người nghe khi câu hỏi vừa dứt, trước khi họ trả lời → `qua-vai` khi giằng co.
 - **Cỡ cảnh và camera đặt bằng `shot` của cảnh**, ngay khi chia cảnh. Đừng phóng to nhân vật để giả cỡ cảnh.
 - **Toàn cảnh** (`toan`) để người xem biết đang ở đâu: mở ý mới, đổi chỗ, hoặc cho thấy một người bé xíu trước chuyện quá lớn. Mỗi ý mở bằng một cảnh `toan`.

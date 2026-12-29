@@ -9,6 +9,8 @@ Dùng cùng skill `paper-puppet-script` (cách gửi lời lên app). Ở đây 
 
 Người xem cười vì **tình huống**, không vì câu nào cũng khéo. Lời nghe như máy khi cứ hai câu là một cặp mở - chốt, ai cũng dí dỏm như ai, và người dẫn chuyện bình luận hộ.
 
+**Nếp của kênh đứng trước.** Đọc `get_channel_profile`: người dẫn chuyện tỉnh bơ, kể như buôn chuyện, thỉnh thoảng cà khịa nhân vật. Giữ giọng đó: mỗi ý một hai câu cà khịa đúng chỗ, xen giữa các màn đối thoại dài. Mẹo học từ kênh khác chỉ là gia vị, chỗ nào chọi với hồ sơ kênh thì theo hồ sơ kênh.
+
 **Đặt cách nói cho từng người trước**, ở `manner` trong `cast`: `address` là gọi mình, gọi người kia thế nào; `habit` là thói quen khi nói (hay hỏi lại, nói vòng, nói nửa câu rồi thôi); `hides` là điều họ đang giấu hoặc sợ bị lộ. Hai người có cùng cách nói thì đổi một người.
 
 **Dựng tình huống trước, viết câu sau**
@@ -25,7 +27,7 @@ Người xem cười vì **tình huống**, không vì câu nào cũng khéo. L�
 - Che tên người nói đi mà vẫn đoán được ai nói thì `manner` đã vào lời.
 
 **Bỏ hẳn**
-- Người dẫn chuyện chốt lại hoặc bình luận sau đối thoại.
+- Người dẫn chuyện giải thích câu đùa, hoặc nói lại điều vừa thấy.
 - "Không phải X, mà là Y"; câu cụt bắt đầu bằng "Và…"; so sánh văn vẻ; ba vế đều nhau; câu triết lý để kết.
 - Nhân vật nói ra điều cả hai đều đã biết chỉ để khán giả nghe.
 - Một câu ví von với văn phòng, sếp, tan ca ở mỗi ý. Cả tập một hai lần là hết duyên.

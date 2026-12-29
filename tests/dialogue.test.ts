@@ -23,7 +23,7 @@ test('hỏi một câu đáp một câu chốt, câu nào cũng cụt thì bị 
 })
 
 test('người kể chen vào bình phẩm sau thoại, đối đáp bị cắt vụn, kể quá nhiều', () => {
-  const lines = quarrel().flatMap((l, i) => (i % 3 === 2 ? [l, tell('Đúng là mẹ nào con nấy.')] : [l]))
+  const lines = quarrel().flatMap((l, i) => (i % 2 ? [l, tell('Đúng là mẹ nào con nấy.')] : [l]))
   expect(kinds(lines, { narrated: 0.38 })).toEqual(['told', 'short', 'comment'])
   // Lời kể sự thật nối chuyện thì không phải bình phẩm.
   expect(kinds(quarrel().flatMap((l, i) => (i % 3 === 2 ? [l, tell('Giặc tới chân núi Trâu.', false)] : [l])))).not.toContain('comment')
@@ -39,4 +39,9 @@ test('khuôn câu của AI chỉ bị nhắc khi lặp lại dày', () => {
 test('người nói nhiều mà chưa có cách nói thì nhắc tên', () => {
   const plain = quarrel().concat(say('giong', 'Mẹ cứ để cửa cho con là được rồi, con đi một lát con về.'))
   expect(checkDialogue({ beats: [{ id: 'b', lines: plain }], cast: [cast[0]!, { slug: 'giong', name: 'Gióng' }], narrated: 0 })).toMatchObject([{ kind: 'manner', message: expect.stringContaining('Gióng') }])
+})
+
+test('nếp của kênh: kể 30%, cà khịa hai câu một ý thì không nhắc', () => {
+  const lines = [say('a', 'Bà ơi sao hôm nay bà đứng mãi ở ngoài ruộng thế, có chuyện gì à?'), tell('Có chuyện thật.'), say('b', 'Không, tôi đứng cho mát.'), tell('Trời đang ba mươi chín độ.')]
+  expect(kinds(lines, { narrated: 0.3 })).toEqual([])
 })

@@ -5,7 +5,7 @@ import { hostScenes, AngleSchema, CastMemberSchema, CitationSchema, FactSchema, 
 export const EPISODE_INSTRUCTIONS = `
 Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn, sửa và duyệt ở tab Kịch bản, hoặc bảo bạn làm thay.
 - Đọc get_channel_profile trước: giọng kể, kiểu hài, điều cần tránh, và host.
-- host là nhân vật cố định của kênh, đại diện chủ kênh: một vai phụ thêm vào truyện cho vui, dù truyện gốc không có. Đứng phe nào, làm vai gì là chủ kênh trả lời: HỎI trước khi viết góc kể hoặc trước khi chen họ vào tập đã có lời, đừng tự chọn. Phần của host được chế thoải mái, nhưng giữ tinh thần truyện gốc: ai thắng, vì sao, công của ai thì không đổi. Không cần có mặt ở mọi ý. Diễn chứ đừng thuật: narrated trong phần script dưới 0,2.
+- host là nhân vật cố định của kênh, đại diện chủ kênh: một vai phụ thêm vào truyện cho vui, dù truyện gốc không có. Đứng phe nào, làm vai gì là chủ kênh trả lời: HỎI trước khi viết góc kể hoặc trước khi chen họ vào tập đã có lời, đừng tự chọn. Phần của host được chế thoải mái, nhưng giữ tinh thần truyện gốc: ai thắng, vì sao, công của ai thì không đổi. Không cần có mặt ở mọi ý. Diễn chứ đừng thuật: narrated trong phần script khoảng 0,15-0,35.
 - Chen host vào tập đã viết: làm theo mục "Đưa host vào tập đã viết xong" ở read_guide script. Câu cũ chép y nguyên thì giữ được giọng và id.
 - Mở nguồn ra đọc rồi mới ghi sự kiện; quote chép nguyên văn từ nguồn. Không mở được thì không dùng, không tìm ra thì nói là không tìm ra.
 - Đưa 3 góc kể khác nhau thật sự (khác người kể, câu hỏi hoặc mâu thuẫn), rồi mời chủ kênh chọn.

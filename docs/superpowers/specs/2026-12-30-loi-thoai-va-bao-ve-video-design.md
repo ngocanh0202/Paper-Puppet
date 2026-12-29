@@ -27,7 +27,7 @@ Kết luận: thêm từ đệm không chữa được mùi AI. Bệnh là cứ 
 ## Làm gì
 
 1. **Cách nói của từng người** (`manner` trong `cast`): xưng hô, tật nói, điều đang giấu.
-2. **Soát lời** (`src/shared/dialogue.ts`): lời kể trên 20%, câu cụt đều, đối đáp quá ngắn, hỏi một câu đáp một câu chốt, người kể bình phẩm sau thoại, khuôn câu quen của AI, người nói nhiều mà chưa có cách nói. Chỉ nhắc, không chặn. Hiện ở bước Lời và qua MCP.
+2. **Soát lời** (`src/shared/dialogue.ts`): lời kể trên 35%, câu cụt đều, đối đáp quá ngắn, hỏi một câu đáp một câu chốt, người kể bình phẩm sau thoại, khuôn câu quen của AI, người nói nhiều mà chưa có cách nói. Chỉ nhắc, không chặn. Hiện ở bước Lời và qua MCP.
 3. **Cắt trong cảnh** (`cuts` của cảnh): đổi cỡ khung đúng lúc một câu bắt đầu hay kết thúc. `check_render` nhắc khi một khung hình đứng quá lâu trong lúc có đối thoại.
 4. **Dấu nhấn mới:** `mo-hoi` (giọt mồ hôi), `toi-mat` (mặt tối sầm).
 5. **Hỏi trước khi sửa video:** tập đã có timeline thì agent dựng lại, chỉnh khối, đặt nhạc, đọc lại giọng, đổi cỡ nhân vật hay đạo cụ có trong đó đều phải kèm nguyên văn câu chủ kênh cho phép (`asked`), trừ tập đang bật chế độ tự động. `asked` chỉ là cho phép: vẫn là agent sửa, chỗ chủ kênh đã khóa vẫn khóa.
@@ -40,6 +40,8 @@ Xem thêm bốn video của cùng kênh. Thân người gần như đứng yên;
 1. **Quay riêng cái đầu.** Người nghe tự ngoảnh về phía người vừa cất lời, mỗi người chậm hơn người trước 0,07 giây. Cắt sang khung khác trong cùng cuộc nói chuyện thì đầu đã quay sẵn. Nhân vật của kênh nhìn người đang nói, tới lời kể thì quay ra khán giả. Đánh nhau, đi lại, nằm, bò, cúi, quay lưng thì không tự quay. `heads` của người trong cảnh đặt lại theo câu. Nhân vật vẽ bằng ComfyUI có đầu dính liền ảnh nên không quay riêng được.
 2. **Dáng `cui`**, dấu **`bang-gac`** và **`xi-khoi`**. Dấu dán trên mặt nghiêng theo đầu khi người đó cúi hay ngã.
 3. Video dựng từ trước không đổi; dựng lại mới có đầu tự quay.
+
+**Nếp của kênh đứng trước.** Chủ kênh dặn: kết hợp với cách làm sẵn có, không bắt chước y hệt. Vì vậy số đo của video mẫu (gần như không có lời kể, khung 2 giây) không thành luật: lời kể khoảng 15-35%, người dẫn chuyện vẫn cà khịa một hai câu mỗi ý, đoạn kể và đoạn lắng được để yên khung lâu hơn.
 
 ## Không làm
 

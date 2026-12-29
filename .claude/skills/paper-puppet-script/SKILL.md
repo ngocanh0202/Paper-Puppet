@@ -18,7 +18,7 @@ Trường `host` trong hồ sơ kênh là nhân vật đại diện chủ kênh.
 - **Chế thoải mái, giữ tinh thần.** Phần của host và người quanh họ (tướng địch khinh địch, lính cãi nhau) bịa tự do, `invented: true`. Giữ nguyên điều truyện gốc muốn nói: ai thắng, vì sao thắng, công của ai, và sự kính trọng với người anh hùng. Host không phải lý do thắng thua.
 - **Phe địch thì cười phe địch.** Host gian một chút, hèn một chút, và thua vì phe mình chủ quan. Không biến người xâm lược thành người đúng.
 - **Hai kiểu nói.** `dialogue` với speaker là slug của host là nói với người trong truyện. `narration` (speaker `nguoi-dan-chuyen`) là kể với khán giả: có host trong cảnh thì app cho chính họ mở miệng nói, nên cảnh có host thì viết lời kể theo mắt của vai họ đang đóng; cảnh không có host thì là giọng ngoài hình, kể bình thường.
-- **Diễn được thì đừng kể.** Tin tức, mệnh lệnh, cãi cọ thì để nhân vật nói thẳng với nhau. Lời kể chỉ nối đoạn hoặc nói sự kiện không ai trong truyện nói được. `narrated` dưới 0,2 cho cả tập.
+- **Diễn được thì đừng kể.** Tin tức, mệnh lệnh, cãi cọ thì để nhân vật nói thẳng với nhau. Lời kể để nối đoạn, nói sự kiện, cà khịa. `narrated` khoảng 0,15-0,35.
 - **Biết lùi.** Lúc mất mát hay lúc hoành tráng của nhân vật chính thì host im hoặc vắng mặt.
 - Host dùng chung một hình ở mọi tập. Vẻ gian, vẻ sợ làm bằng biểu cảm (`nghi-ngo`, `venh-vao`, `so`) và cách đứng, cách chạy.
 

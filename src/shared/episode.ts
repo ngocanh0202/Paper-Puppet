@@ -114,7 +114,7 @@ export interface ScriptView extends Omit<Script, 'beats'> { beats: BeatView[]; s
   /** Phần thời lượng là lời kể, 0-1. */
   narrated: number }
 /** Lời kể nhiều hơn mức này là đang thuật lại, chưa phải diễn. */
-export const MAX_NARRATED = 0.2
+export const MAX_NARRATED = 0.35
 
 export const LOOKS = ['trai', 'thang', 'phai', 'lung'] as const
 export const SceneActorSchema = z.object({
