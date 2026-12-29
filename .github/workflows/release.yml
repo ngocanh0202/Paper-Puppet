@@ -13,12 +13,10 @@ jobs:
   test:
     uses: ./.github/workflows/ci.yml
 
+  # Chạy cùng lúc với test cho nhanh. Chưa đưa gì lên: việc đó của publish, khi cả hai đều đạt.
   installer:
-    needs: test
     runs-on: windows-2025
     timeout-minutes: 30
-    permissions:
-      contents: write
     defaults:
       run:
         shell: pwsh
@@ -129,12 +127,27 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+  publish:
+    needs: [test, installer]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: Paper-Puppet-Setup-*
+          merge-multiple: true
+          path: setup
       - name: Đưa lên GitHub Releases
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
+          (cd setup && sha256sum --check --strict <(tr -d '\r' < "Paper-Puppet-Setup-${TAG#v}.exe.sha256"))
           # Lời ghi trong tag là phần "Có gì mới" mà app hiện ra. Bản checkout chỉ có commit, nên lấy lại tag thật.
-          git fetch --force --depth 1 origin "refs/tags/${env:TAG}:refs/tags/${env:TAG}"
-          gh release create $env:TAG (Get-ChildItem .out\Paper-Puppet-Setup-*).FullName --title "Paper Puppet $env:VERSION" --notes-from-tag --verify-tag
-          if ($LASTEXITCODE) { throw 'Không phát hành được' }
+          git fetch --force --depth 1 origin "refs/tags/$TAG:refs/tags/$TAG"
+          gh release create "$TAG" setup/Paper-Puppet-Setup-* --title "Paper Puppet ${TAG#v}" --notes-from-tag --verify-tag

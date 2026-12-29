@@ -16,9 +16,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Test là phần lâu nhất nên chia cho nhiều máy. Đổi số máy thì sửa cả danh sách lẫn số sau dấu /.
   test:
+    name: test ${{ matrix.part }}/3
     runs-on: windows-2025
     timeout-minutes: 25
+    strategy:
+      fail-fast: false # một phần hỏng thì các phần kia vẫn báo đủ lỗi
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test -- --shard=${{ matrix.part }}/3
+
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -30,7 +48,6 @@ jobs:
           dotnet-version: 10.0.x
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
-      - run: npm test
       - run: npm run build
       - name: Test phần C#
         run: npm run test:app
