@@ -161,3 +161,23 @@ test('khung đầu đặt bằng tay hiện ra đúng như đã đặt, dù came
     expect(cameraAt(t, tall, 0).zoom, move).toBeCloseTo(1.5)
   }
 })
+
+test('cận cảnh em bé nằm trong cũi: cả cái đầu to nằm trong khung', () => {
+  const place = (scale: number) => ({ x: 0.5, y: 0.95, scale, rotate: 0, flip: false })
+  const base = { start: 0, duration: 4, effects: [], fades: { in: 0, out: 0 }, locked: false, hidden: false, volume: 1 }
+  const at = (size: string) => cameraAt({
+    id: 's', beatId: 'b', shotId: 'h', duration: 4, framed: true, clips: [
+      { ...base, id: 'p', track: 'prop', layer: 5, ref: 'cũi tre', place: place(0.225) },
+      { ...base, id: 'g', track: 'actor', layer: 10, ref: 'giong', place: place(0.275), on: { prop: 'cũi tre' }, poses: [{ start: 0, pose: 'nam' }] },
+      { ...base, id: 'c', track: 'camera', layer: 0, who: 'giong', shot: { size, move: 'yen' } },
+    ],
+  } as unknown as Parameters<typeof cameraAt>[0], { images: { get: () => undefined }, width: 1280, height: 720 }, 1)
+  // Đo trên khung hình thật: đầu nằm từ 0,45 tới 0,53 bề ngang, từ 0,635 tới 0,76 bề cao.
+  for (const size of ['can', 'dac-ta']) {
+    const { x, y, zoom } = at(size)
+    expect(x - 0.5 / zoom).toBeLessThan(0.44)
+    expect(x + 0.5 / zoom).toBeGreaterThan(0.54)
+    expect(y - 0.5 / zoom).toBeLessThan(0.635)
+    expect(y + 0.5 / zoom).toBeGreaterThan(0.77)
+  }
+})

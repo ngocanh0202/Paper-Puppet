@@ -282,6 +282,62 @@ export function drawMark(c: Context2D, name: FxName, t: number, seconds: number,
       ;([[-10, 22], [-13, -6], [-4, 4], [0, -8], [4, 4], [13, -6], [10, 22]] as const).forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)))
       c.stroke()
     }
+  } else if (name === 'mo-hoi') {
+    c.scale(size / 100, size / 100)
+    // Ba giọt lăn lệch nhau, giọt to nhất ở thái dương.
+    for (const [x, y, r, late] of [[34, -84, 7, 0], [38, -65, 4.5, 0.18], [-34, -80, 5.5, 0.3]] as const) {
+      const k = grown(t, seconds, late)
+      if (k <= 0) continue
+      const slide = 14 * part(s, late + 0.3, seconds)
+      c.save()
+      c.translate(x, y + slide)
+      c.scale(k, k)
+      cut(c, (p) => {
+        p.moveTo(0, -r * 1.9)
+        p.quadraticCurveTo(r * 1.25, -r * 0.2, r, r * 0.35)
+        p.arc(0, r * 0.35, r, 0, Math.PI)
+        p.quadraticCurveTo(-r * 1.25, -r * 0.2, 0, -r * 1.9)
+        p.closePath()
+      }, '#8fcbe0', 1.6, 1.6)
+      c.restore()
+    }
+  } else if (name === 'bang-gac') {
+    c.scale(size / 100, size / 100)
+    c.translate(24, -96)
+    c.rotate(0.35)
+    for (const turn of [0, Math.PI / 2]) {
+      c.save()
+      c.rotate(turn)
+      cut(c, box(-15, -4.5, 30, 9), '#f7f1e1', 1.2, 1.6)
+      c.restore()
+    }
+  } else if (name === 'xi-khoi') {
+    c.scale(size / 100, size / 100)
+    // Hai bên tai thay nhau phì ra từng cụm.
+    for (const side of [-1, 1]) for (let i = 0; i < 2; i++) {
+      const beat = s / 0.9 + (side > 0 ? 0.5 : 0) + i * 0.5
+      const p = beat % 1
+      const k = grown(t, seconds) * (p < 0.3 ? spring(p / 0.3) : 1 - part(p, 0.6, 1))
+      if (k <= 0.05) continue
+      c.save()
+      c.translate(side * (58 + 26 * easeOut(p)), -84 - 24 * easeOut(p))
+      c.scale(side * k, k)
+      cut(c, (q) => { for (const [x, y, r] of [[-7, 4, 6], [0, -2, 9], [9, 1, 7], [3, 6, 7]] as const) disc(x, y, r)(q) }, '#f7f1e1', 1.4, 1.8)
+      c.restore()
+    }
+  } else if (name === 'toi-mat') {
+    c.scale(size / 100, size / 100)
+    const k = shown(t, seconds)
+    // Những nét gạch rủ xuống trán, dài ngắn khác nhau.
+    c.strokeStyle = `rgba(38,48,74,${0.82 * k})`
+    for (let i = 0; i < 9; i++) {
+      const x = -26 + i * 6.5
+      c.lineWidth = 1.5 + chance(i)
+      c.beginPath()
+      c.moveTo(x, -108)
+      c.lineTo(x + Math.sin(s * 6 + i) * 0.6, -108 + (18 + chance(i + 7) * 15) * k)
+      c.stroke()
+    }
   } else if (name === 'khoi') {
     c.scale(size / 162, size / 162)
     const pace = seconds / 2.2

@@ -1,8 +1,9 @@
 import { STANCE_NAMES } from './paper/stance.ts'
 import { z } from 'zod'
+import { HeadTurnSchema } from './paper/turn.ts'
 import type { AutoView } from './auto.ts'
 import { SceneFxSchema } from './fx.ts'
-import { DepthSchema, GoSchema, SceneShotSchema } from './shot.ts'
+import { DepthSchema, GoSchema, SceneShotSchema, ShotSchema } from './shot.ts'
 
 export const NARRATOR = 'nguoi-dan-chuyen'
 
@@ -78,7 +79,17 @@ export const StagingSchema = z.object({
 export type Staging = z.infer<typeof StagingSchema>
 export const StagingInputSchema = StagingSchema.omit({ id: true }).extend({ lines: z.array(LineSchema.omit({ id: true })) })
 export type StagingInput = z.infer<typeof StagingInputSchema>
-export const CastMemberSchema = z.object({ slug: z.string(), name: z.string(), description: z.string().optional() })
+/** Cách nói của một người, để nghe ra ai đang nói mà không cần nhìn tên. */
+export const MannerSchema = z.object({
+  /** Xưng hô: tự gọi mình là gì, gọi từng người kia là gì. */
+  address: z.string().trim().min(1).max(300),
+  /** Tật nói: hay chối, hay hỏi vặn, nói dài khi sợ... */
+  habit: z.string().trim().min(1).max(300),
+  /** Điều đang giấu hoặc đang sợ người khác biết. */
+  hides: z.string().trim().max(300).optional(),
+})
+export type Manner = z.infer<typeof MannerSchema>
+export const CastMemberSchema = z.object({ slug: z.string(), name: z.string(), description: z.string().optional(), manner: MannerSchema.optional() })
 export type CastMember = z.infer<typeof CastMemberSchema>
 export const BeatSchema = z.object({
   id: z.string(),
@@ -103,7 +114,7 @@ export interface ScriptView extends Omit<Script, 'beats'> { beats: BeatView[]; s
   /** Phần thời lượng là lời kể, 0-1. */
   narrated: number }
 /** Lời kể nhiều hơn mức này là đang thuật lại, chưa phải diễn. */
-export const MAX_NARRATED = 0.6
+export const MAX_NARRATED = 0.2
 
 export const LOOKS = ['trai', 'thang', 'phai', 'lung'] as const
 export const SceneActorSchema = z.object({
@@ -115,6 +126,8 @@ export const SceneActorSchema = z.object({
   look: z.enum(LOOKS).optional(),
   /** Kiểu quay mặt khi nhìn sang bên. */
   turn: z.string().optional(),
+  /** Lúc nào riêng cái đầu quay, thân giữ nguyên. Bỏ trống là tự quay theo người đang nói; danh sách trống là đầu đứng yên. */
+  heads: z.array(HeadTurnSchema).max(6).optional(),
   /** Cử chỉ của tay, làm từ câu đầu của người này. Không có thì người đang nói tự khua tay nhẹ; `khong` là đứng yên tay. */
   gesture: z.string().optional(),
   /** Đi tới đâu trong cảnh, và bắt đầu từ câu nào; không có câu là từ đầu cảnh. */
@@ -141,6 +154,9 @@ export const SceneSoundSchema = z.object({
   volume: z.number().min(0).max(2).optional(),
 })
 export type SceneSound = z.infer<typeof SceneSoundSchema>
+/** Đổi khung hình giữa cảnh, đúng lúc một câu bắt đầu, hoặc đọc xong (`at: 'end'`). Không nói rõ `who` thì nhìn người nói câu đó. */
+export const SceneCutSchema = z.object({ lineId: z.string(), at: z.enum(['start', 'end']).optional(), size: ShotSchema.shape.size, who: z.string().optional() })
+export type SceneCut = z.infer<typeof SceneCutSchema>
 export const SceneSchema = z.object({
   id: z.string(),
   background: z.string(),
@@ -150,6 +166,7 @@ export const SceneSchema = z.object({
   motion: z.string().optional(),
   /** Cỡ cảnh và camera. Không có thì 1-2 người là trung cảnh, còn lại là toàn cảnh, camera đứng yên. */
   shot: SceneShotSchema.optional(),
+  cuts: z.array(SceneCutSchema).optional(),
   sounds: z.array(SceneSoundSchema).optional(),
   fx: z.array(SceneFxSchema).optional(),
 })

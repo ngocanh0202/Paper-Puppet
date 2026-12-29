@@ -10,7 +10,8 @@ import { paperCatalog } from '../shared/paper/catalog.ts'
 import { AssetStatusSchema, FaceBoxSchema, ITEM_KINDS } from '../shared/schema.ts'
 import { ComfyOfflineError } from './comfy/client.ts'
 import { doctor } from './comfy/workflow.ts'
-import { isAgent, ownerSaid } from './actor.ts'
+import type { Permit } from './changes.ts'
+import { askedFor, isAgent, ownerSaid } from './actor.ts'
 import type { AutoKind } from './auto.ts'
 import { AUTO, OWNER_MAY, OWNER_ONLY, episodeRoutes } from './episodeRoutes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
@@ -29,9 +30,13 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
 const isLocal = (url: string) => URL.canParse(url) && LOCAL_HOSTS.has(new URL(url).hostname)
 
 declare module 'fastify' {
-  interface FastifyContextConfig { ownerOnly?: boolean; ownerMay?: boolean; auto?: AutoKind }
+  interface FastifyContextConfig { ownerOnly?: boolean; ownerMay?: boolean; auto?: AutoKind; /** Việc làm đổi video đã dựng: agent phải được chủ kênh cho phép. */ video?: 'cut' | 'build' | 'size' }
   /** Có khi agent làm việc này theo chế độ tự động của tập `slug`. `done` ghi lại phần vừa viết. */
-  interface FastifyRequest { auto?: { slug: string; done?: () => Promise<void> } }
+  interface FastifyRequest {
+    auto?: { slug: string; done?: () => Promise<void> }
+    /** Có khi agent làm việc loại `video`: ai cho phép. */
+    permit?: Permit
+  }
   /** Mọi đường dẫn API, để test đối chiếu với công cụ MCP. */
   interface FastifyInstance { apiRoutes: string[] }
 }
@@ -84,7 +89,7 @@ function statusOf(error: unknown): number {
 }
 
 export function createApp(services: Omit<Services, 'start'>, resultsDir?: string): FastifyInstance {
-  const { client, queue, styles, characters, library, parts, turns, gestures, store, ownerActions, auto } = services
+  const { client, queue, styles, characters, library, parts, turns, gestures, store, ownerActions, auto, changes, timeline } = services
   const app = Fastify()
   app.decorate('apiRoutes', [])
   app.addHook('onRoute', ({ method, url }) => {
@@ -108,6 +113,21 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
     if (byAgent(req) && !ownerSaid(req.headers) && !req.auto) {
       return reply.code(403).send({ error: 'Việc này của chủ kênh: chủ kênh làm trên trang, bảo agent làm thay qua MCP, hoặc bật chế độ tự động cho tập' })
     }
+  })
+  // Video đã dựng là của chủ kênh: agent muốn sửa thì hỏi trước, trừ tập đang bật chế độ tự động.
+  app.addHook('onRequest', async (req, reply) => {
+    const kind = req.routeOptions.config.video
+    if (!kind || !isAgent(req)) return
+    const { slug, kind: item } = req.params as { slug: string; kind?: string }
+    if (item === 'background') return
+    const said = ownerSaid(req.headers) || askedFor(req.headers)
+    const touched = kind === 'size' ? (await changes.using(item ? 'prop' : 'character', slug)).slugs : (await timeline.rev(slug)) === undefined ? [] : [slug]
+    const free = await Promise.all(touched.map((s) => auto.isOn(s)))
+    req.permit = said ? { said } : { auto: true }
+    if (said || free.every(Boolean)) return
+    // Dựng lại mà không có gì mới thì video không đổi.
+    if (kind === 'build' && !(await timeline.get(slug))?.stale) return
+    return reply.code(403).send({ error: 'Tập này đã có video. Trước khi sửa, hỏi chủ kênh: nói rõ định đổi gì, ở đoạn nào. Họ đồng ý thì gọi lại, chép nguyên văn câu họ nói vào asked. Câu họ vừa nhờ sửa, hay ghi chú họ đánh dấu trên video, cũng dùng được' })
   })
   app.addHook('preHandler', async (req) => {
     const { auto: kind } = req.routeOptions.config
@@ -220,9 +240,17 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
     return characters.setFaceBox(req.params.slug, box, rev)
   })
   const sizedBy = (req: FastifyRequest) => (isAgent(req) && !ownerSaid(req.headers) ? 'agent' as const : 'owner' as const)
-  app.post<Slug>('/api/characters/:slug/size', OWNER_MAY, (req) => {
+  /** Đổi cỡ thì mọi video có người hay đồ vật đó đổi theo. */
+  const resize = async <T extends { name: string }>(req: FastifyRequest, kind: 'character' | 'prop', slug: string, work: () => Promise<T>): Promise<T> => {
+    const { slugs } = req.permit ? await changes.using(kind, slug) : { slugs: [] }
+    const done = await work()
+    for (const s of slugs) await changes.sized(s, req.permit!, done.name)
+    return done
+  }
+  const SIZED = { config: { ...OWNER_MAY.config, video: 'size' as const } }
+  app.post<Slug>('/api/characters/:slug/size', SIZED, (req) => {
     const { size, rev } = Bodies.size.parse(req.body)
-    return characters.setSize(req.params.slug, size, sizedBy(req), rev)
+    return resize(req, 'character', req.params.slug, () => characters.setSize(req.params.slug, size, sizedBy(req), rev))
   })
   app.post<{ Params: { slug: string; name: string } }>('/api/characters/:slug/expressions/:name', (req) =>
     characters.generateExpression(req.params.slug, req.params.name, Bodies.expression.parse(req.body ?? {})))
@@ -246,9 +274,10 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
     return library.review(kindOf(req.params.kind), req.params.slug, assetId, status, rev)
   })
 
-  app.post<Item>('/api/library/:kind/:slug/size', OWNER_MAY, (req) => {
+  app.post<Item>('/api/library/:kind/:slug/size', SIZED, (req) => {
     const { size, rev } = Bodies.size.parse(req.body)
-    return library.setSize(kindOf(req.params.kind), req.params.slug, size, sizedBy(req), rev)
+    const work = () => library.setSize(kindOf(req.params.kind), req.params.slug, size, sizedBy(req), rev)
+    return req.params.kind === 'prop' ? resize(req, 'prop', req.params.slug, work) : work()
   })
 
   episodeRoutes(app, services)

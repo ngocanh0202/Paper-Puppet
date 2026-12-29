@@ -46,9 +46,13 @@ ${bullets(profile.research)}
     `# Bước 3. Viết lời thoại
 - Ít nhất ${wordsAMinute * 10} chữ lời đọc (khoảng 10 phút), chia thành 8-15 ý. Viết đủ, đừng tóm tắt, đừng ghi "vân vân". Dài quá một lần trả lời thì dừng ở cuối một ý và chờ tôi nhắn "tiếp".
 - 15 giây đầu phải có chuyện lạ, một người gặp rắc rối, hoặc một câu hỏi. Đừng mở bằng lời chào hay năm sinh.
-- Diễn chứ đừng thuật: hơn 40% là nhân vật nói qua lại. Mỗi ý phải có người muốn một điều và bị cản lại.
-- Câu ngắn, đọc to lên nghe tự nhiên như người Việt nói chuyện. Câu chốt bất ngờ, nằm ở cuối, không giải thích sau đó.
-- Cứ 20-30 giây có một chuyện mới hoặc một câu buồn cười. Không lặp một kiểu đùa quá hai lần, trừ khi lần cuối đảo ngược.
+- Diễn chứ đừng thuật: ít nhất 80% là nhân vật nói qua lại. Người dẫn chuyện không bình luận sau đối thoại.
+- Mỗi ý là một rắc rối cụ thể. Mọi người trong cảnh coi nó là nghiêm túc và cãi nhau về nó từ 8 lượt trở lên. Tình huống vui nhất là có người đang giấu một điều và nó sắp lộ; càng chữa càng hỏng.
+- Người ta ít trả lời thẳng: hỏi lại, lảng đi, hiểu nhầm, nói dối, ngắt lời. Câu sau bám vào chữ của câu trước. Câu một chữ xen với câu hơn 15 chữ.
+- Mỗi người một cách nói, che tên đi vẫn đoán được ai. Đừng để ai cũng dí dỏm, đừng viết cứ hai câu là một câu chốt.
+- Tránh giọng máy: "không phải X mà là Y", câu cụt bắt đầu bằng "Và...", ba vế đều nhau, câu triết lý để kết. Không chép câu đùa của kênh khác.
+- Cứ 20-30 giây chuyện phải đổi: thêm người vào, lộ ra một điều, cách chữa cháy vừa hỏng.
+- Viết xong đọc to từng ý. Câu nào ngoài đời không ai nói thế thì viết lại.
 - Câu nào nhắc tới "bản khác", "sách chép khác" thì nói luôn khác ở chỗ nào.`,
     `# Bước 4. Chế cho vui
 - Được bịa thoải mái: tình huống đời thường, lời cãi nhau, suy nghĩ của nhân vật phụ, so sánh với chuyện ngày nay.
@@ -61,7 +65,7 @@ ${bullets(profile.research)}
 [S1] Sự kiện. Nguồn: N1. Trích nguyên văn: "..." (thêm "còn tranh cãi" nếu các nguồn nói khác nhau)
 ## 3. Ba góc kể và góc được chọn
 ## 4. Nhân vật
-Tên: ngoại hình, quần áo, tính cách
+Tên: ngoại hình, quần áo, tính cách. Cách nói: xưng hô, thói quen khi nói, điều đang giấu
 ## 5. Kịch bản
 ### Ý 1. Tên ý (dựa trên S1, S3)
 Bối cảnh: ở đâu, lúc nào, ai có mặt, đồ vật cần có

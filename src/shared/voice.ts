@@ -47,7 +47,7 @@ export interface VoiceView { rev: number; seconds: number; pauseSeconds: number;
 
 /** Những gì cần để vẽ và phát một tập. Khóa hình theo `imageKey`, giọng theo id câu, nhạc và tiếng động theo id âm thanh. */
 /** `puppets`: bộ rối theo `puppetKey`, cho người có cử chỉ; hình của nó nằm trong `images` cùng khóa. `gestures`: cử chỉ tự tạo đang dùng. */
-export interface VideoAssets { puppets: Record<string, Puppet>; gestures: Record<string, Gesture>; images: Record<string, string>; mouths: Record<string, string>; voices: Record<string, string>; sounds: Record<string, string>; soundSeconds?: Record<string, number>; soundLevels?: Record<string, number>; names: Record<string, string>; missing: string[] }
+export interface VideoAssets { /** Khung mặt theo slug nhân vật. */ faces?: Record<string, { x: number; y: number; w: number; h: number }>; puppets: Record<string, Puppet>; gestures: Record<string, Gesture>; images: Record<string, string>; mouths: Record<string, string>; voices: Record<string, string>; sounds: Record<string, string>; soundSeconds?: Record<string, number>; soundLevels?: Record<string, number>; names: Record<string, string>; missing: string[] }
 
 export interface TtsVoice { name: string; description: string }
 export interface TtsStatus { online: boolean; voices: TtsVoice[]; waiting: number; failed: { slug: string; lineId: string; error: string }[] }

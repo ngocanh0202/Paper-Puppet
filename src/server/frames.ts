@@ -58,6 +58,7 @@ export class FrameService {
       timeline ?? this.timeline(slug), this.script.get(slug), this.voice.get(slug), this.characters.list(), this.library.list('background'), this.library.list('prop'), this.sounds.all(),
     ])
     const names = Object.fromEntries([...characters, ...(script?.cast ?? [])].map((c) => [c.slug, c.name]))
+    const faces = Object.fromEntries(characters.flatMap((c) => { const face = c.previous?.faceBox ?? c.faceBox; return face ? [[c.slug, face]] : [] }))
     const images: Record<string, string> = {}
     for (const { kind, name, options } of [...backgrounds, ...props]) {
       const found = options.find((o) => o.status === 'approved')
@@ -112,7 +113,7 @@ export class FrameService {
       return take ? [[l.lineId, take] as const] : []
     })
     return {
-      names, images, puppets, gestures, missing: [...new Set(missing.values())],
+      names, faces, images, puppets, gestures, missing: [...new Set(missing.values())],
       mouths: Object.fromEntries(takes.map(([id, t]) => [id, t.mouth])), voices: Object.fromEntries(takes.map(([id, t]) => [id, t.file])), 
       sounds: Object.fromEntries(sounds.map((s) => [s.id, s.file])), soundSeconds: Object.fromEntries(sounds.map((s) => [s.id, s.seconds])), soundLevels: Object.fromEntries(sounds.map((s) => [s.id, levelOf(s)])),
     }
@@ -189,7 +190,7 @@ export class FrameService {
     const layer = layers()
     return times.map((at) => {
       const canvas = newCanvas(width, height)
-      drawFrame(contextOf(canvas), { timeline, images, mouths: assets.mouths, names: assets.names, puppets: assets.puppets, gestures: assets.gestures, width, height, draft: true, layer }, at)
+      drawFrame(contextOf(canvas), { timeline, images, mouths: assets.mouths, names: assets.names, faces: assets.faces, puppets: assets.puppets, gestures: assets.gestures, width, height, draft: true, layer }, at)
       return canvas
     })
   }

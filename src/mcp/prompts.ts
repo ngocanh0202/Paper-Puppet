@@ -6,6 +6,7 @@ import type { Api } from './episodeTools.ts'
 const COMMANDS: Record<string, { topic: string; title: string; description: string; first: string }> = {
   'nhan-vat': { topic: 'style', title: 'Nhân vật', description: 'Chọn style, vẽ nhân vật, biểu cảm, nền, đạo cụ, tạo cử chỉ', first: 'xem list_styles và list_characters' },
   'kich-ban': { topic: 'script', title: 'Kịch bản', description: 'Tìm tư liệu, viết lời, chia cảnh, cắt short cho một tập', first: 'xem get_channel_profile và list_episodes' },
+  'loi-thoai': { topic: 'dialogue', title: 'Lời thoại', description: 'Viết hoặc sửa lời cho tự nhiên, hài hơn, hết giọng AI', first: 'xem list_episodes, rồi read_episode và check_dialogue của tập' },
   'dao-dien': { topic: 'director', title: 'Đạo diễn', description: 'Xem lại cốt truyện cả tập, nhịp cắt, tiếng động, hiệu ứng', first: 'xem list_episodes rồi đọc cả tập bằng read_episode' },
   'dung-video': { topic: 'video', title: 'Dựng video', description: 'Đọc giọng, dựng, chỉnh timeline và xuất MP4', first: 'xem list_episodes và get_timeline của tập' },
   'lien-mach': { topic: 'continuity', title: 'Rà liền mạch', description: 'Rà cả tập: cảnh trước nối cảnh sau, nền hợp chuyện, đạo cụ, nhân vật, lời khớp với hình', first: 'xem list_episodes, rồi read_episode và get_timeline của tập' },

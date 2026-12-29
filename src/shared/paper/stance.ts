@@ -26,6 +26,7 @@ export const STANCES = {
   nga: { name: 'Ngã ngửa', when: 'trúng đòn, trượt chân, lăn ra vì sốc', shape: { side: [leg(62, 70), leg(24, 20)], front: [leg(34, 30), leg(20, 6)], tilt: -84, rest: 'back', quick: 0.22 } },
   bo: { name: 'Bò', when: 'bò trốn, bò dậy sau khi ngã, lén lút; đi ngang thì tay chân tự bò', shape: { side: [leg(BO + 8, 92), leg(BO - 10, 84)], front: [leg(8, 0, 1, 'shin'), leg(8, 0, 1, 'shin')], tilt: BO, rest: 'knee', lap: true } },
   tan: { name: 'Xuống tấn', when: 'thủ thế, sắp đánh, kéo co', shape: { side: [leg(46, 58), leg(-34, 22)], front: [leg(36, 44), leg(36, 44)], rest: 'foot', lap: true } },
+  cui: { name: 'Cúi chào', when: 'chào người trên, xin lỗi, vâng dạ; cả đám cúi cùng lúc thì vui', shape: { side: [leg(28, 0), leg(24, 0)], front: [leg(4, 0), leg(4, 0)], tilt: 28, rest: 'foot', quick: 0.16 } },
   da: { name: 'Đá', when: 'đá một cú, đạp cửa', shape: { side: [leg(88, 6), leg(-8, 6)], front: [leg(4, 0), leg(70, 14)], tilt: -12, rest: 'foot', lap: true, quick: 0.14 } },
 } satisfies Record<string, NamedStance>
 export type StanceName = keyof typeof STANCES

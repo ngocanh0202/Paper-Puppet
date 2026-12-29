@@ -15,6 +15,8 @@ type Span = [from: number, to: number]
 function motionOf(clip: Clip, scene: TimelineScene, own: Record<string, Gesture>): Span[] {
   const at = (start: number, length: number): Span => [clip.start + start, clip.start + Math.min(clip.duration, start + length)]
   if (clip.track === 'fx') return isPast(clip.ref) ? [] : [at(0, clip.duration)]
+  // Cắt khung giữa cảnh: hình đổi ngay lúc đó.
+  if (clip.track === 'camera' && clip.start > 0 && !clip.to && (clip.shot?.move ?? 'yen') === 'yen') return [at(0, 0)]
   if (clip.track === 'camera') return clip.to || (clip.shot && clip.shot.move !== 'yen' && clip.shot.move !== 'theo') ? [at(0, clip.duration)] : []
   if (!['actor', 'prop', 'background'].includes(clip.track)) return []
   return [
@@ -71,6 +73,25 @@ export function sameLooking(timeline: Timeline): SameRun[] {
     i += count
   }
   return runs
+}
+
+/** Đối đáp mà giữ nguyên một khung hình từ bấy nhiêu giây trở lên thì chùng. */
+const LONG_TAKE = 5
+export interface LongTake { sceneId: string; start: number; seconds: number }
+/** Những đoạn hai người trở lên nói qua lại mà khung hình không đổi lần nào. */
+export function longTakes(timeline: Timeline): LongTake[] {
+  const times = layoutTimes(timeline)
+  return timeline.scenes.flatMap((scene, i) => {
+    const { start, seconds } = times[i]!
+    const cameras = scene.clips.filter((c) => c.track === 'camera')
+    if (cameras.some((c) => c.to || (c.shot && c.shot.move !== 'yen')) || scene.clips.some((c) => c.path || c.from || c.fighting)) return []
+    const cuts = [0, ...cameras.map((c) => c.start).filter((t) => t > 0 && t < seconds).sort((a, b) => a - b), seconds]
+    return cuts.slice(1).flatMap((to, k) => {
+      const from = cuts[k]!
+      const speakers = new Set(scene.clips.filter((c) => c.track === 'voice' && c.start < to - 0.1 && clipEnd(c) > from + 0.1).map((c) => c.speaker))
+      return to - from >= LONG_TAKE && speakers.size > 1 ? [{ sceneId: scene.id, start: start + from, seconds: to - from }] : []
+    })
+  })
 }
 
 const backOf = (s: TimelineScene) => s.clips.find((c) => c.track === 'background')?.ref

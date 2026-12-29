@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve, sep } from 'node:path'
@@ -10,6 +10,10 @@ export class ConflictError extends Error {
     super('Dữ liệu vừa được thay đổi ở nơi khác. Hãy tải lại rồi thử lại.')
   }
 }
+
+/** Những file làm nên video. Mỗi lần app ghi đều kèm dấu niêm, nên bị sửa thẳng ngoài app là biết. */
+const SEALED = /^episodes\/[^/]+\/(script|storyboard|voice|timeline)\.json$/
+const sealOf = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16)
 
 const isMissing = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT'
 
@@ -32,6 +36,8 @@ export async function replaceFile(from: string, to: string): Promise<void> {
 export class Store {
   private readonly root: string
   private readonly locks = new Map<string, Promise<unknown>>()
+  /** Được gọi khi một file trong `SEALED` bị sửa thẳng. File đó đã được niêm lại, với `rev` mới. */
+  onOutside?: (rel: string) => Promise<void>
 
   constructor(root: string) {
     this.root = resolve(root)
@@ -42,7 +48,7 @@ export class Store {
     let text: string
     try {
       // Đọc cũng xếp hàng: Windows không cho thay file đang được đọc.
-      text = await this.locked(path, () => readFile(path, 'utf8'))
+      text = await this.locked(path, () => this.intact(rel, path))
     } catch (e) {
       if (isMissing(e)) return null
       throw e
@@ -63,14 +69,35 @@ export class Store {
   write<T extends { rev: number }>(rel: string, value: T, expectedRev: number): Promise<T> {
     const path = this.mediaPath(rel)
     return this.locked(path, async () => {
-      if ((await this.currentRev(path)) !== expectedRev) throw new ConflictError()
+      if ((await this.currentRev(rel, path)) !== expectedRev) throw new ConflictError()
       const next = { ...value, rev: expectedRev + 1 }
-      await mkdir(dirname(path), { recursive: true })
-      const temp = `${path}.${randomUUID()}.tmp`
-      await writeFile(temp, JSON.stringify(next, null, 2))
-      await replaceFile(temp, path)
+      await this.put(rel, path, next)
       return next
     })
+  }
+
+  private async put(rel: string, path: string, value: object): Promise<string> {
+    await mkdir(dirname(path), { recursive: true })
+    const temp = `${path}.${randomUUID()}.tmp`
+    const text = JSON.stringify(SEALED.test(rel) ? { ...value, seal: sealOf(value) } : value, null, 2)
+    await writeFile(temp, text)
+    await replaceFile(temp, path)
+    return text
+  }
+
+  /** Đọc file; bị sửa ngoài app thì báo, rồi niêm lại với `rev` mới để ai đang mở bản cũ không vô tình ghi đè. Gọi khi đang giữ khóa của file. */
+  private async intact(rel: string, path: string): Promise<string> {
+    const text = await readFile(path, 'utf8')
+    if (!SEALED.test(rel)) return text
+    let doc: { seal?: unknown; rev?: number }
+    try { doc = JSON.parse(text) } catch { return text } // file hỏng: để chỗ đọc báo
+    // File từ bản chưa có dấu niêm, hoặc chủ kênh tự viết.
+    if (!doc || typeof doc.seal !== 'string') return text
+    const { seal, ...value } = doc
+    if (sealOf(value) === seal) return text
+    const fixed = await this.put(rel, path, { ...value, rev: (Number(value.rev) || 0) + 1 })
+    await this.onOutside?.(rel).catch((e) => console.error(e))
+    return fixed
   }
 
   async saveMedia(rel: string, data: Buffer): Promise<string> {
@@ -104,9 +131,9 @@ export class Store {
     }
   }
 
-  private async currentRev(path: string): Promise<number> {
+  private async currentRev(rel: string, path: string): Promise<number> {
     try {
-      return (JSON.parse(await readFile(path, 'utf8')) as { rev?: number }).rev ?? 0 // file chủ kênh tự viết thì chưa có rev
+      return (JSON.parse(await this.intact(rel, path)) as { rev?: number }).rev ?? 0 // file chủ kênh tự viết thì chưa có rev
     } catch (e) {
       if (isMissing(e)) return 0
       throw e

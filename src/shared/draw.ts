@@ -8,9 +8,10 @@ import { burning } from './flame.ts'
 import { drawGait, gaitKey } from './gait.ts'
 import { isBlinking } from './motion.ts'
 import { BEHIND } from './paper/turn.ts'
+import { GROUND } from './paper/legs.ts'
 import { poseNow, stanceAt } from './paper/stance.ts'
 import { WHOLE, backdropWidth, cameraAt, pathAt, shoulderOf, strideAt, toScreen, toWorld, type View } from './camera.ts'
-import { PLACEHOLDER, SAFE, aspect, facingAt, imageKey, isFlipped, isShown, isTall, layerOf, lieAt, mountFlip, mountOf, puppetKey, riderOf, seatFor, sheetKeys, standOf, type Images, type Sizes } from './layout.ts'
+import { PLACEHOLDER, SAFE, aspect, facingAt, imageKey, isFlipped, isShown, isTall, isTurned, layerOf, lieAt, mountFlip, mountOf, puppetKey, riderOf, seatFor, sheetKeys, standOf, type Images, type Sizes } from './layout.ts'
 import type { Context2D, Layers, Sprite } from './sprite.ts'
 import { TALK, type Gesture } from './paper/gesture.ts'
 import { armsAt, drawPuppet as drawRig, type Puppet } from './puppet.ts'
@@ -32,6 +33,7 @@ export interface FrameInput {
   mouths: Record<string, string>
   /** Tên hiển thị của nhân vật, theo slug. */
   names: Record<string, string>
+  faces?: Sizes['faces']
   width: number
   height: number
   draft: boolean
@@ -95,7 +97,7 @@ export function effectAt(effects: Effect[], t: number, clipSeconds: number): { d
 }
 
 /** Vị trí của một khối trong cảnh, chưa qua camera. */
-export const placeOf = (clip: Clip, scene: TimelineScene, input: Sizes): Place => (clip.track === 'fx' ? fxPlace(clip, scene, input) : standOf(clip, scene, input))
+export const placeOf = (clip: Clip, scene: TimelineScene, input: Sizes, t = clip.start): Place => (clip.track === 'fx' ? fxPlace(clip, scene, input, t) : standOf(clip, scene, input))
 /** Đã dời bao nhiêu ở giây `t` của cảnh. Đồ vật thì trượt đều, không nhún theo bước chân. */
 export const movedAt = (clip: Clip, t: number, tall = false) => {
   if (clip.track !== 'actor' && clip.track !== 'prop') return { dx: 0, dy: 0, rotate: 0 }
@@ -109,8 +111,39 @@ function targetOf(who: string | undefined, scene: TimelineScene, t: number): Cli
   const actors = scene.clips.filter((c) => c.track === 'actor' && isShown(c, t)).sort((a, b) => layerOf(b) - layerOf(a))
   return actors.find((c) => c.ref === who) ?? actors[0]
 }
-/** Chỗ mặc định của hiệu ứng, tính theo người nó nhấn vào. */
-function fxPlace(clip: Clip, scene: TimelineScene, input: Sizes): Place {
+/** Dấu dán trên mặt: khuôn mặt chiếm bấy nhiêu bề ngang khung bao của dấu, lông mày cách đáy khung bao bấy nhiêu. */
+const FACE_SHARE = 0.85
+const BROW = 0.96
+/** Khung mặt trên màn hình. `body` là khung của cả người trên màn hình. Quay sang bên thì mặt lệch theo. */
+function faceOn(clip: Clip, body: Box, scene: TimelineScene, input: Sizes, t: number): Box | undefined {
+  const face = input.faces?.[clip.ref ?? '']
+  const sprite = face && input.images.get(imageKey(clip)!)
+  if (!face || !sprite) return undefined
+  // Hình đã nạp có viền trống 3% quanh hình gốc.
+  const pad = (sprite.height * 0.03) / 1.06
+  const { box } = sprite
+  const [kx, ky] = [body.w / box.w, body.h / box.h]
+  const facing = facingAt(clip, t - clip.start)
+  const now = { ...clip, ...facing, ...facing.head }
+  const left = (face.x + pad - box.x) * kx
+  const x = isFlipped(now, standOf(clip, scene, input)) ? body.w - left - face.w * kx : left
+  const lean = isTurned(now) ? (now.face === 'trai' ? -1 : 1) * 0.03 * face.w * kx : 0
+  return { x: body.x + x + lean, y: body.y + (face.y + pad - box.y) * ky, w: face.w * kx, h: face.h * ky }
+}
+/** Người cúi, ngã thì đầu quay quanh hông bao nhiêu độ, và hông ở đâu trên màn hình trước và sau khi hạ xuống. */
+function tiltOf(clip: Clip, body: Box, scene: TimelineScene, input: Sizes, t: number): { angle: number; x: number; from: number; to: number } | undefined {
+  const now = { ...clip, ...facingAt(clip, t - clip.start) }
+  const puppet = input.puppets?.[puppetKey(now) ?? '']
+  const sprite = input.images.get(imageKey(now)!)
+  if (!puppet?.body.legs || !sprite || mountOf(clip, scene)) return undefined
+  const { legs, turned } = puppet.body
+  const { tilt, lift } = stanceAt(legs, clip.poses, t - clip.start, turned, false)
+  const unit = (puppet.scale * body.h) / sprite.box.h
+  const bottom = body.y + body.h
+  return { angle: tilt * (isFlipped(now, standOf(clip, scene, input)) ? -1 : 1), x: body.x + body.w / 2, from: bottom - (GROUND - legs.y) * unit, to: bottom - lift * unit }
+}
+/** Chỗ mặc định của hiệu ứng, tính theo người nó nhấn vào. `t` là lúc đang vẽ: dấu dán trên mặt thì đi theo cái đầu. */
+function fxPlace(clip: Clip, scene: TimelineScene, input: Sizes, t: number): Place {
   const { width, height } = input
   const safe = isTall(input) ? SAFE.tall : SAFE.wide
   const target = targetOf(clip.who, scene, clip.start)
@@ -137,6 +170,20 @@ function fxPlace(clip: Clip, scene: TimelineScene, input: Sizes): Place {
     const edge = (auto.scale * height) / width / 2 + safe.side
     auto.x = Math.max(edge, Math.min(1 - edge, auto.x))
   } else if (clip.ref === 'sao-choang') Object.assign(auto, { scale: 0.84 * h, y: top + 0.52 * h })
+  // Những dấu này dán lên trán, nên đi theo khuôn mặt chứ không né sang bên.
+  else if (clip.ref === 'mo-hoi' || clip.ref === 'toi-mat' || clip.ref === 'bang-gac' || clip.ref === 'xi-khoi') {
+    const face = target && faceOn(target, body, scene, input, t)
+    const wide = face ? face.w : 0.4 * body.h
+    auto.scale = wide / FACE_SHARE / height
+    auto.x = (face ? face.x + face.w / 2 : body.x + body.w / 2) / width
+    auto.y = (face ? face.y : body.y + 0.14 * body.h) / height + auto.scale * BROW
+    const lean = target && tiltOf(target, body, scene, input, t)
+    if (lean) {
+      const a = (lean.angle * Math.PI) / 180
+      const [dx, dy] = [auto.x * width - lean.x, auto.y * height - lean.from]
+      Object.assign(auto, { x: (lean.x + dx * Math.cos(a) - dy * Math.sin(a)) / width, y: (lean.to + dx * Math.sin(a) + dy * Math.cos(a)) / height, rotate: lean.angle })
+    }
+  }
   else if (clip.ref === 'tia-sang') auto.y = top + 0.35 * h + 0.5
   else Object.assign(auto, { x: clip.who && target ? x : 0.5, y: safe.bottom, scale: (0.45 * Math.min(width, height)) / height })
   return { ...toWorld(auto, view), ...(isTall(input) ? clip.tall : clip.place) }
@@ -391,7 +438,7 @@ const PUPPET_PAGE = 40
 function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number, from?: number): void {
   const { width, height, images, draft, names } = input
   const { scale, alpha, spin: flick, ...push } = effectAt(whole.effects, t, whole.duration)
-  const { spin: turning, ...facing } = facingAt(whole, t)
+  const { spin: turning, head: gaze, ...facing } = facingAt(whole, t)
   const [clip, spin] = [whole.track === 'actor' ? { ...whole, ...facing } : whole, flick * turning]
   // Đồ vật có người ngồi thì đi theo người đó.
   const rider = riderOf(whole, scene, sceneT)
@@ -449,6 +496,10 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
       on.setTransform(ctx.getTransform())
     }
     const { legs, turned } = puppet.body
+    const looking = gaze && { ...clip, turn: gaze.turn, face: gaze.face }
+    const headKey = looking && puppetKey(looking)
+    const [other, otherSheet] = headKey ? [input.puppets?.[headKey], images.get(headKey)] : []
+    const head = looking && other && otherSheet ? { sheet: otherSheet, puppet: other, spin: gaze.spin, mirror: isFlipped(looking, place) !== isFlipped(clip, place) } : undefined
     const stance = legs && (blow?.poses && !mount ? stanceAt(legs, blow.poses, blow.t, turned, false, blow.stride) : stanceAt(legs, clip.poses, t, turned, Boolean(mount), mount ? undefined : strideAt(clip, t)))
     stand(on)
     if (mount && stance && under) on.translate(0, -(lieAt(seatFor(whole)) - seatFor(whole).y) * Math.min(1, Math.abs(stance.tilt) / 90) * under.scale * height)
@@ -456,7 +507,7 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
     // Đặt trùng khít với hình liền, nên cỡ và chỗ đứng không đổi.
     on.translate(pad - (box.x + box.w / 2) - puppet.view.x * puppet.scale, pad - (box.y + box.h) - puppet.view.y * puppet.scale)
     on.scale(puppet.scale, puppet.scale)
-    drawRig(on, sheet, puppet, blow?.gesture ? armsAt(puppet, [blow.gesture], input.gestures, blow.t, 60) : armsAt(puppet, handsOf(clip, t), input.gestures, handsTime(clip, t), clip.duration), open, stance, isBlinking(whole.effects, t, whole.duration))
+    drawRig(on, sheet, puppet, blow?.gesture ? armsAt(puppet, [blow.gesture], input.gestures, blow.t, 60) : armsAt(puppet, handsOf(clip, t), input.gestures, handsTime(clip, t), clip.duration), open, stance, isBlinking(whole.effects, t, whole.duration), head)
     on.restore()
     if (page) {
       on.restore()
@@ -533,7 +584,7 @@ function drawFx(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameIn
     return
   }
   if (pass === 'cover') return
-  const place = placeOf(clip, scene, input)
+  const place = placeOf(clip, scene, input, local)
   const size = place.scale * height
   const target = targetOf(clip.who, scene, local)
   // Chưa ai đặt chỗ thì đi theo người đó khi họ trượt hoặc nhún.

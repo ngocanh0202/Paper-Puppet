@@ -31,6 +31,9 @@ export const TURNS: Record<string, { name: string; turn: Turn }> = {
 /** Kiểu quay lưng về phía khán giả. */
 export const BEHIND = 'quay-lung'
 export const DEFAULT_TURN = 'chech'
+/** Đúng lúc câu đó cất lên, riêng cái đầu quay sang đâu, tính theo người xem. */
+export const HeadTurnSchema = z.object({ lineId: z.string(), look: z.enum(['trai', 'thang', 'phai']) })
+export type HeadTurn = z.infer<typeof HeadTurnSchema>
 
 /** Kiểm tra kiểu quay do người hoặc AI đưa vào; bỏ những chỗ dời bằng không. */
 export function readTurn({ angle, move = {} }: { angle: number; move?: Record<string, readonly number[]> }): Turn {

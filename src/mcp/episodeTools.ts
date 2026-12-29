@@ -1,25 +1,28 @@
 import { z } from 'zod'
+import { checkDialogue } from '../shared/dialogue.ts'
 import { hostScenes, AngleSchema, CastMemberSchema, CitationSchema, FactSchema, POINT_KINDS, PointInputSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail } from '../shared/episode.ts'
 
 export const EPISODE_INSTRUCTIONS = `
 Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn, sửa và duyệt ở tab Kịch bản, hoặc bảo bạn làm thay.
 - Đọc get_channel_profile trước: giọng kể, kiểu hài, điều cần tránh, và host.
-- host là nhân vật cố định của kênh, đại diện chủ kênh: một vai phụ thêm vào truyện cho vui, dù truyện gốc không có. Đứng phe nào, làm vai gì là chủ kênh trả lời: HỎI trước khi viết góc kể hoặc trước khi chen họ vào tập đã có lời, đừng tự chọn. Phần của host được chế thoải mái, nhưng giữ tinh thần truyện gốc: ai thắng, vì sao, công của ai thì không đổi. Không cần có mặt ở mọi ý. Diễn chứ đừng thuật: narrated trong phần script dưới 0,6.
+- host là nhân vật cố định của kênh, đại diện chủ kênh: một vai phụ thêm vào truyện cho vui, dù truyện gốc không có. Đứng phe nào, làm vai gì là chủ kênh trả lời: HỎI trước khi viết góc kể hoặc trước khi chen họ vào tập đã có lời, đừng tự chọn. Phần của host được chế thoải mái, nhưng giữ tinh thần truyện gốc: ai thắng, vì sao, công của ai thì không đổi. Không cần có mặt ở mọi ý. Diễn chứ đừng thuật: narrated trong phần script dưới 0,2.
 - Chen host vào tập đã viết: làm theo mục "Đưa host vào tập đã viết xong" ở read_guide script. Câu cũ chép y nguyên thì giữ được giọng và id.
 - Mở nguồn ra đọc rồi mới ghi sự kiện; quote chép nguyên văn từ nguồn. Không mở được thì không dùng, không tìm ra thì nói là không tìm ra.
 - Đưa 3 góc kể khác nhau thật sự (khác người kể, câu hỏi hoặc mâu thuẫn), rồi mời chủ kênh chọn.
-- Mỗi ý 2-3 cách diễn khác nhau về tình huống: ai muốn gì, ai cản, câu chốt bất ngờ nằm ở cuối, đọc to không gượng.
+- Đọc read_guide dialogue trước khi viết hay sửa lời. Mỗi nhân vật có manner (xưng hô, thói quen nói, điều đang giấu) trước khi viết lời; hai người không nói giống nhau.
+- Mỗi ý 2-3 cách diễn khác nhau về tình huống. Một ý là một rắc rối cụ thể, mọi người coi là nghiêm túc và cãi nhau từ 8 lượt: hỏi lại, lảng, hiểu nhầm, nói dối, sắp bị lộ. Câu dài câu ngắn. Đừng viết cứ hai câu một câu chốt, đừng để người dẫn chuyện bình luận hộ, đừng chép câu đùa của kênh khác.
+- Lời được chọn rồi thì check_dialogue, sửa những chỗ không cố ý, rồi mới mời duyệt.
 - Mọi chi tiết thêm vào để gây cười phải có invented: true. Câu đùa không được làm người xem hiểu sai kết quả thật.
 - Có note của chủ kênh thì sửa đúng theo đó, ghi reply và gửi answeredNote chép nguyên văn note.
 - Cả tập đã có lời thì đọc read_guide director, đọc một mạch rồi góp ý bằng propose_story_review. Chỉ sửa góp ý chủ kênh đã chọn (decision: fix), xong thì finish_story_point.
 - Chia cảnh xong cả tập, và trước khi xuất, thì đọc read_guide continuity và rà từng cặp cảnh liền nhau: nền, đạo cụ, dáng người, lời với hình.
 - Chia cảnh thì đặt luôn tiếng động trong sounds, chọn theo mô tả ở list_sounds. Ít mà đúng chỗ.
-- Mỗi cảnh ghi shot: size toan, trung, can, dac-ta hoặc qua-vai; move bỏ trống là camera đứng yên. Đừng dùng day-vao (hình từ từ phóng to): cần gần hơn thì cắt sang cỡ gần hơn. Người di chuyển thì đặt go, máy không đọc action và motion. Đọc read_guide director để chọn.
+- Mỗi cảnh ghi shot: size toan, trung, can, dac-ta hoặc qua-vai; move bỏ trống là camera đứng yên. Đối thoại thì thêm cuts để đổi khung mỗi 2-4 giây ngay trong cảnh, hay cắt sang mặt người nghe. Đừng dùng day-vao (hình từ từ phóng to): cần gần hơn thì cắt sang cỡ gần hơn. Người di chuyển thì đặt go, máy không đọc action và motion. Đọc read_guide director để chọn.
 - Dừng lại ở ba chỗ: chọn góc kể, duyệt lời, duyệt cảnh; trừ tập đang bật chế độ tự động. Chỉ chia cảnh cho ý đã duyệt lời.
 - Video dài nằm ngang, từ 10 phút trở lên. Bản short dọc cắt từ chính video đó: chọn 2-4 đoạn tự đứng được, có câu mở gây tò mò và câu chốt.`
 
 export type Tool = <S extends z.ZodRawShape>(name: string, description: string, inputSchema: S, readOnlyHint: boolean, run: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) => void
-export interface Api { get: (path: string) => Promise<any>; post: (path: string, body?: object, ownerSaid?: string, auto?: string) => Promise<any>; upload: (path: string, data: Buffer) => Promise<any> }
+export interface Api { get: (path: string) => Promise<any>; post: (path: string, body?: object, ownerSaid?: string, auto?: string, asked?: string) => Promise<any>; upload: (path: string, data: Buffer, asked?: string) => Promise<any> }
 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập, xem list_episodes')
@@ -63,6 +66,11 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     const { shorts } = await post(at(slug, '/shorts'), short)
     return { ...saved, seconds: Math.round(shorts.at(-1).seconds) }
   })
+  tool('check_dialogue', 'Soát lời cả tập bằng những thứ đếm được: kể nhiều quá, câu cụt đều, đối đáp ngắn, hỏi một câu đáp một câu chốt, người kể bình phẩm, khuôn câu quen của AI, người chưa có cách nói riêng. Gọi sau khi viết xong lời, trước khi mời chủ kênh duyệt. Hết lời nhắc chưa có nghĩa là lời đã hay: vẫn phải đọc to.', { slug: Slug }, true, async ({ slug }) => {
+    const { script } = await get(at(slug)) as EpisodeDetail
+    if (!script) return { message: 'Chưa có kịch bản.' }
+    return { narrated: Math.round(script.narrated * 100) / 100, issues: checkDialogue(script) }
+  })
   tool('propose_story_review', 'Gửi một lượt góp ý cho cả tập sau khi đọc một mạch bằng read_episode. Không đổi lời nào; chủ kênh chọn sửa góp ý nào. Đọc read_guide director trước.', {
     slug: Slug, summary: Id.describe('Nhận xét chung, 1-3 câu, nói cả chỗ đang hay'),
     points: z.array(PointInputSchema).min(1).describe(`Quan trọng nhất đứng đầu. kind: ${Object.entries(POINT_KINDS).map(([k, v]) => `${k} (${v})`).join(', ')}. suggestion phải đủ cụ thể để làm ngay`),
@@ -88,16 +96,16 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     return facts.find((f: { id: string }) => f.id === id)
   })
   tool('add_cast', 'Thêm nhân vật vào tập mà không đổi lời: dùng khi muốn cho ai đó đứng trong cảnh dù họ không nói (linh hồn, người qua đường, con vật). Thêm xong thì create_character, rồi cho vào cảnh.', {
-    slug: Slug, cast: z.array(CastMemberSchema.partial({ slug: true })).min(1).describe('name là tên tiếng Việt; description tả ngoại hình bằng tiếng Anh; bỏ trống slug để app tự đặt'),
+    slug: Slug, cast: z.array(CastMemberSchema.partial({ slug: true })).min(1).describe('name là tên tiếng Việt; description tả ngoại hình bằng tiếng Anh; manner là cách nói {address: xưng hô với từng người, habit: tật nói, hides: điều đang giấu}, gửi lại là thay; bỏ trống slug để app tự đặt'),
   }, false, async ({ slug, cast }) => ({ cast: (await post(at(slug, '/cast'), { cast })).cast }))
   tool('propose_stagings', 'Đề xuất 1-3 cách diễn cho một ý. Không đổi lời đang dùng. Khi được chọn, câu chép y hệt câu đang dùng thì giữ nguyên id, giọng đã thu. Trả về các id cách diễn của ý.', {
     slug: Slug, beat: Beat, stagings: z.array(StagingInputSchema),
-    cast: z.array(CastMemberSchema).optional().describe('Nhân vật mới trong lời thoại; description tả ngoại hình bằng tiếng Anh'), answeredNote: AnsweredNote,
+    cast: z.array(CastMemberSchema).optional().describe('Nhân vật mới trong lời thoại; description tả ngoại hình bằng tiếng Anh. manner là cách nói {address: xưng hô với từng người, habit: tật nói, hides: điều đang giấu}: đặt trước khi viết lời, cả cho người đã có'), answeredNote: AnsweredNote,
   }, false, async ({ slug, beat, ...batch }) => {
     const { beats } = await post(beatAt(slug, beat, 'stagings'), batch)
     return { ...saved, stagings: beats.find((b: { id: string }) => b.id === beat).stagings.map((s: { id: string }) => s.id) }
   })
-  tool('propose_scenes', 'Đề xuất cảnh cho một ý đã duyệt lời. lineIds của các cảnh phải đủ và đúng thứ tự các câu của ý. sounds là tiếng động: id ở list_sounds, lineId là câu nó đi kèm (bỏ trống là đầu cảnh), at end là ngay khi đọc xong câu. fx là hiệu ứng cắt giấy (lật trang, xé giấy, mưa, chớp, dấu "!?"...), gắn vào câu giống sounds; who là người được nhấn, text là chữ trên bảng thời gian. Đồ vật tự chuyển động: gay-doi (who là đạo cụ), nho-len và mac-vao (who là người, foe là đạo cụ), roi-xuong (who là đạo cụ, foe là người làm rơi), bay-len (who là người hoặc đạo cụ); đạo cụ phải có trong props của cảnh. shot là cỡ cảnh và camera: size toan (thấy hết nền), trung (đối thoại), can (cận mặt who), dac-ta (sát mặt who, hoặc sát một đạo cụ khi who là tên đạo cụ), qua-vai (nhìn who qua vai người kia, cần hai người); move yen, day-vao, lui-ra, lia-trai, lia-phai, theo (chạy theo who), phong-nhanh (lao vào mặt who sau nửa giây), nghieng (máy lệch); bỏ trống shot thì 1-2 người là trung, còn lại là toan. Người đi ngang trong cảnh thì đặt go (left, center, right, out-left, out-right) và goAt là câu bắt đầu đi. enter (left, right) là vào từ ngoài khung bên đó, run là chạy thay vì đi: lính chạy vào báo tin rồi chạy ra là enter, look lung, go out-left hoặc out-right, goAt là câu ngay sau lời báo tin, run true; app tự quay người theo hướng chạy ở hai đầu. Người trong cảnh tự quay mặt vào nhau; muốn khác thì đặt look (trai, thang, phai, tính theo người xem; lung là quay lưng về phía khán giả, chỉ có ở nhân vật bộ khung) và turn (id ở list_turns). Người đang nói tự khua tay nhẹ; muốn cử chỉ rõ ý thì đặt gesture (id ở list_gestures), khong là đứng yên tay. pose là dáng cả người (dung, ngoi, cuoi, nam, quy, nga, tan, da). on là tên một đạo cụ trong props mà người đó ngồi, cưỡi hay nằm lên, chép đúng tên; bỏ trống pose thì theo đồ vật (ngựa: cưỡi, nôi: nằm, ghế: ngồi), và đồ vật đi cùng người đó. depth gan là đứng sát ống kính, xa là nhỏ ở phía sau. Đánh nhau thì đặt fx don-chem, don-dam, don-do (bị đỡ), don-huc, don-quet (hạ cả đám): who đánh foe, fall là có ngã không; tiếng va tự có.', {
+  tool('propose_scenes', 'Đề xuất cảnh cho một ý đã duyệt lời. lineIds của các cảnh phải đủ và đúng thứ tự các câu của ý. sounds là tiếng động: id ở list_sounds, lineId là câu nó đi kèm (bỏ trống là đầu cảnh), at end là ngay khi đọc xong câu. fx là hiệu ứng cắt giấy (lật trang, xé giấy, mưa, chớp, dấu "!?"...), gắn vào câu giống sounds; who là người được nhấn, text là chữ trên bảng thời gian. Đồ vật tự chuyển động: gay-doi (who là đạo cụ), nho-len và mac-vao (who là người, foe là đạo cụ), roi-xuong (who là đạo cụ, foe là người làm rơi), bay-len (who là người hoặc đạo cụ); đạo cụ phải có trong props của cảnh. shot là cỡ cảnh và camera: size toan (thấy hết nền), trung (đối thoại), can (cận mặt who), dac-ta (sát mặt who, hoặc sát một đạo cụ khi who là tên đạo cụ), qua-vai (nhìn who qua vai người kia, cần hai người); move yen, day-vao, lui-ra, lia-trai, lia-phai, theo (chạy theo who), phong-nhanh (lao vào mặt who sau nửa giây), nghieng (máy lệch); bỏ trống shot thì 1-2 người là trung, còn lại là toan. cuts là đổi khung ngay giữa cảnh, tối đa 12 chỗ: lineId và at (start hoặc end của câu), size, who (người hoặc đạo cụ được nhìn, bỏ trống là người nói câu đó); đối thoại thì khoảng 2-4 giây một lần, hay nhìn người nghe. Người đi ngang trong cảnh thì đặt go (left, center, right, out-left, out-right) và goAt là câu bắt đầu đi. enter (left, right) là vào từ ngoài khung bên đó, run là chạy thay vì đi: lính chạy vào báo tin rồi chạy ra là enter, look lung, go out-left hoặc out-right, goAt là câu ngay sau lời báo tin, run true; app tự quay người theo hướng chạy ở hai đầu. Người trong cảnh tự quay mặt vào nhau; riêng cái đầu tự quay về phía người đang nói, muốn khác thì đặt heads của người đó, danh sách {lineId, look: trai | thang | phai}, [] là đầu đứng yên; muốn cả người hướng khác thì đặt look (trai, thang, phai, tính theo người xem; lung là quay lưng về phía khán giả, chỉ có ở nhân vật bộ khung) và turn (id ở list_turns). Người đang nói tự khua tay nhẹ; muốn cử chỉ rõ ý thì đặt gesture (id ở list_gestures), khong là đứng yên tay. pose là dáng cả người (dung, ngoi, cuoi, nam, quy, nga, tan, da). on là tên một đạo cụ trong props mà người đó ngồi, cưỡi hay nằm lên, chép đúng tên; bỏ trống pose thì theo đồ vật (ngựa: cưỡi, nôi: nằm, ghế: ngồi), và đồ vật đi cùng người đó. depth gan là đứng sát ống kính, xa là nhỏ ở phía sau. Đánh nhau thì đặt fx don-chem, don-dam, don-do (bị đỡ), don-huc, don-quet (hạ cả đám): who đánh foe, fall là có ngã không; tiếng va tự có.', {
     slug: Slug, beat: Beat, scenes: z.array(SceneInputSchema), answeredNote: AnsweredNote,
   }, false, async ({ slug, beat, ...batch }) => {
     await post(beatAt(slug, beat, 'scenes'), batch)

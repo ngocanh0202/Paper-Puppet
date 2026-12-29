@@ -109,7 +109,9 @@ function lyingOf(clip: Clip, scene: TimelineScene, t: number, place: Place, inpu
   const mount = mountOf(clip, scene)
   if (mount) {
     const under = standOf(mount, scene, input)
-    return { x: under.x + 0.28 * wide, y: under.y - lieAt(seatFor(clip)) * under.scale + 0.68 * place.scale, scale: place.scale }
+    // Trẻ con đầu to, người ngắn: mặt gần giữa đồ vật hơn và nhô cao hơn người lớn.
+    const child = clamp((ADULT - place.scale) / (ADULT - 0.275))
+    return { x: under.x + lerp(0.28, 0.08, child) * wide, y: under.y - lieAt(seatFor(clip)) * under.scale + lerp(0.68, 0.5, child) * place.scale, scale: place.scale }
   }
   return { x: place.x + 0.42 * wide, y: place.y + 0.6 * place.scale, scale: place.scale }
 }

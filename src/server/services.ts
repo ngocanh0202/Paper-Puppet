@@ -1,6 +1,7 @@
 import { dirname } from 'node:path'
 import { DEFAULT_CHANNEL } from './channel.ts'
 import { BackdropService } from './backdrops.ts'
+import { VideoChanges } from './changes.ts'
 import { AutoService } from './auto.ts'
 import { AgentLinks, type AgentOptions } from './agents.ts'
 import { ComfyClient } from './comfy/client.ts'
@@ -70,6 +71,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const moments = new MomentService(store, script, frames, renders, sounds, gestures)
   const notes = new VideoNoteService(store, script, shorts, frames, moments)
   const auto = new AutoService(store, DEFAULT_CHANNEL.slug, episodes, research, script, board, review, shorts, characters, library, voice, timeline, renders, styles, profiles)
+  const changes = new VideoChanges(store, timeline, library)
   const ownerActions = new OwnerActions(store)
   const start = async () => {
     await styles.ensureChannel(DEFAULT_CHANNEL.slug, DEFAULT_CHANNEL.name)
@@ -92,6 +94,6 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
   const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
-  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, notes, ownerActions, auto, start }
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, notes, changes, ownerActions, auto, start }
 }
 export type Services = ReturnType<typeof createServices>

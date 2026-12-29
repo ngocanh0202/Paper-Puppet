@@ -17,7 +17,7 @@ export function Stage({ timeline, player, selected, select, preview, save, width
 }) {
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag | null>(null)
-  const size = { images: player.images, width, height }
+  const size = { images: player.images, faces: player.faces, width, height }
   const tall = height > width
   /** Các hình đang hiện, hình ở trên cùng đứng cuối. */
   const shown = () => {

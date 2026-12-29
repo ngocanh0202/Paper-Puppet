@@ -46,8 +46,13 @@ export function puppetParts(layers: PersonLayers, mood: string, legs = false, bl
   }
 }
 
+/** Cái đầu lấy từ bộ rối của hướng khác, dán lên cổ của thân này. `mirror`: soi gương so với thân; `spin`: bề ngang lúc đang lật. */
+export interface OtherHead { sheet: Pick<Sprite, 'source'>; puppet: Puppet; mirror: boolean; spin: number }
+/** Trục của đầu. Thân quay chếch ghi `cx` ở hông áo, lệch xa hơn đầu. */
+const neckOf = ({ cx, turned }: RigBody) => (turned ? 420 + (cx - 420) * 0.4 : cx)
+
 /** Vẽ con rối trong hệ tọa độ của bộ khung. */
-export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { pieces, scale, body }: Puppet, [left, right]: [ArmPose, ArmPose], open: boolean, stance?: Stance, shut = false): void {
+export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { pieces, scale, body }: Puppet, [left, right]: [ArmPose, ArmPose], open: boolean, stance?: Stance, shut = false, head?: OtherHead): void {
   const put = (name: string, dx = 0, dy = 0) => {
     const piece = pieces[name]
     if (!piece) return
@@ -124,7 +129,16 @@ export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { piec
     if (stance!.over) both()
   } else put('middle')
   at('body')
-  put(open ? 'open' : shut && pieces.shut ? 'shut' : 'closed')
+  const look = (all: Puppet['pieces']) => (open ? 'open' : shut && all.shut ? 'shut' : 'closed')
+  if (head) {
+    const { puppet, mirror, spin } = head
+    const [sx, sy, w, h, x, y] = puppet.pieces[look(puppet.pieces)]!
+    ctx.save()
+    ctx.translate(neckOf(body), 0)
+    ctx.scale((mirror ? -1 : 1) * spin, 1)
+    ctx.drawImage(head.sheet.source, sx, sy, w, h, x - neckOf(puppet.body), y, w / puppet.scale, h / puppet.scale)
+    ctx.restore()
+  } else put(look(pieces))
   at('top')
   ctx.restore()
 }

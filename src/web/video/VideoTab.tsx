@@ -13,6 +13,7 @@ import { useLive } from '../useLive.ts'
 import { isAudio, useDrop } from '../drop.ts'
 import { useSplit } from '../Splitter.tsx'
 import { useKept } from '../useKept.ts'
+import { ChangesPanel } from './Changes.tsx'
 import { ClipMenu } from './ClipMenu.tsx'
 import { addClip, addFx, duplicateClip, findClip, previewEdit, removeClip, setClip, splitClip, type Make } from './edits.ts'
 import { Inspector } from './Inspector.tsx'
@@ -61,6 +62,18 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   const [exporting, setExporting] = useState(false)
   const [selected, pick] = useState<string | null>(null)
   const { value: noted, put: putNotes, reload: reloadNotes } = useLive(() => api.videoNotes(slug), 3000, [slug])
+  const { value: changed, reload: reloadChanges } = useLive(() => api.videoChanges(slug), 5000, [slug])
+  const changes = changed?.changes ?? []
+  const [auditing, setAuditing] = useState(false)
+  /** Lần sửa mới nhất chủ kênh đã mở ra xem. */
+  const seenKey = `paper-puppet-seen-changes/${slug}`
+  const [seen, setSeen] = useState(() => localStorage.getItem(seenKey) ?? '')
+  const fresh = changes.filter((c) => c.until > seen)
+  useEffect(() => {
+    if (!auditing || !fresh.length) return
+    localStorage.setItem(seenKey, fresh[0]!.until)
+    setSeen(fresh[0]!.until)
+  }, [auditing, fresh.length])
   const [noting, setNoting] = useState(false)
   /** Cột phải đang mở nhạc nền: id của đoạn, hoặc true là danh sách bài. */
   const [scoring, setScoring] = useState<string | true | null>(null)
@@ -69,6 +82,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   /** Bấm vào một khối thì cột phải quay về phần chỉnh khối đó. Đang viết ghi chú thì để yên. */
   const select = useCallback((id: string | null) => {
     pick(id)
+    if (id) setAuditing(false)
     if (id) setScoring(null)
     if (id) setNoting((now) => now && draftRef.current !== null)
   }, [])
@@ -102,6 +116,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   const bands = useMemo(() => bandsOf(notes, draft), [notes, draft])
   useEffect(() => { setDraft(null); setNoteId(null) }, [shortId])
   const openNote = (id: string) => {
+    setAuditing(false)
     const note = notes.find((n) => n.id === id)
     setScoring(null)
     setNoting(true)
@@ -110,6 +125,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   }
   const startNote = () => {
     if (!player || !timeline) return
+    setAuditing(false)
     setScoring(null)
     player.pause()
     const total = totalSeconds(timeline)
@@ -120,6 +136,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   }
   const drawNote = ({ id, from, to, fresh }: { id?: string; from: number; to: number; fresh?: boolean }) => {
     player?.pause()
+    setAuditing(false)
     setScoring(null)
     setNoting(true)
     // Kéo khoảng mới lúc đang viết dở thì giữ chữ đã viết.
@@ -134,7 +151,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
     return next
   })
 
-  const openMusic = (id: string | true | null) => { pick(null); setNoting(false); setDraft(null); setScoring(id) }
+  const openMusic = (id: string | true | null) => { setAuditing(false); pick(null); setNoting(false); setDraft(null); setScoring(id) }
   const onMusic = (make: Parameters<Cut['music']>[0]) => act(async () => { await cut.music(make) })
   const addMusic = (sound: string) => act(async () => {
     let had = new Set<string>()
@@ -242,6 +259,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
       ) : (
         <>
           {cut.view!.unplaced > 0 && <p className="notice">{cut.view!.unplaced} câu chưa nằm trong cảnh nào nên không có trong video. Chia cảnh cho chúng ở tab Kịch bản, bước Cảnh.</p>}
+          {!auditing && fresh.some((c) => c.outside) && <p className="notice">File của tập này vừa bị sửa thẳng, không qua app. <button onClick={() => setAuditing(true)}>Xem</button></p>}
           {exporting && <RenderPanel slug={slug} rev={cut.view!.timeline.rev} shorts={detail?.shorts.shorts ?? []} shortId={shortId} act={act} go={go} jump={(sceneId) => {
             const i = timeline.scenes.findIndex((s) => s.id === sceneId)
             if (i >= 0) player?.seek(layoutTimes(timeline)[i]!.start)
@@ -251,7 +269,8 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
             <Preview {...screen} tall={Boolean(short)}>
               {player && <Stage timeline={timeline} player={player} selected={chosen ?? null} select={select} preview={preview} save={save} {...size} />}
             </Preview>
-            {scoring ? <MusicPanel timeline={timeline} sounds={sounds ?? []} cue={timeline.music?.find((m) => m.id === scoring)} readOnly={!editable} act={act} onSounds={putSounds}
+            {auditing ? <ChangesPanel changes={changes} timeline={timeline} player={player} close={() => setAuditing(false)} restore={(c) => void step(async () => { const next = await cut.restore(c.id); await reloadChanges(); return next })} />
+            : scoring ? <MusicPanel timeline={timeline} sounds={sounds ?? []} cue={timeline.music?.find((m) => m.id === scoring)} readOnly={!editable} act={act} onSounds={putSounds}
               sceneName={(i) => `${i + 1}. ${minutes(layoutTimes(timeline)[i]!.start)} ${timeline.scenes[i]!.clips.find((c) => c.track === 'background')?.ref ?? ''}`}
               open={openMusic} add={(id) => void addMusic(id)} change={(cue) => void onMusic((now) => withCue(now, cue))}
               remove={(id) => { openMusic(true); void onMusic((now) => now.filter((m) => m.id !== id).map(plain)) }} close={() => setScoring(null)} />
@@ -278,8 +297,9 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
               <optgroup label="Đạo cụ">{data.library.prop.map((x) => <option key={x.slug} value={`prop:${x.name}`}>{x.name}</option>)}</optgroup>
               <optgroup label="Nền">{data.library.background.map((x) => <option key={x.slug} value={`background:${x.name}`}>{x.name}</option>)}</optgroup>
             </select>}
-            <button aria-pressed={noting} disabled={!player} title="N để ghi chú ngay ở chỗ đang xem" onClick={() => { setScoring(null); setDraft(null); setNoting(!noting) }}>Ghi chú{notes.some((n) => n.state !== 'done') && ` (${notes.filter((n) => n.state !== 'done').length})`}</button>
+            <button aria-pressed={noting} disabled={!player} title="N để ghi chú ngay ở chỗ đang xem" onClick={() => { setAuditing(false); setScoring(null); setDraft(null); setNoting(!noting) }}>Ghi chú{notes.some((n) => n.state !== 'done') && ` (${notes.filter((n) => n.state !== 'done').length})`}</button>
             <button aria-pressed={scoring !== null} onClick={() => openMusic(scoring ? null : true)}>Nhạc nền</button>
+            <button aria-pressed={auditing} title="Những lần AI đã sửa video này" onClick={() => { setNoting(false); setDraft(null); setScoring(null); setAuditing(!auditing) }}>AI đã sửa{fresh.length > 0 && ` (${fresh.length} mới)`}</button>
             {player && <CopyMark player={player} make={(t) => {
               const i = Math.max(0, layoutTimes(timeline).findLastIndex((x) => x.start <= t + 1e-6))
               const local = t - layoutTimes(timeline)[i]!.start

@@ -18,7 +18,7 @@ Trường `host` trong hồ sơ kênh là nhân vật đại diện chủ kênh.
 - **Chế thoải mái, giữ tinh thần.** Phần của host và người quanh họ (tướng địch khinh địch, lính cãi nhau) bịa tự do, `invented: true`. Giữ nguyên điều truyện gốc muốn nói: ai thắng, vì sao thắng, công của ai, và sự kính trọng với người anh hùng. Host không phải lý do thắng thua.
 - **Phe địch thì cười phe địch.** Host gian một chút, hèn một chút, và thua vì phe mình chủ quan. Không biến người xâm lược thành người đúng.
 - **Hai kiểu nói.** `dialogue` với speaker là slug của host là nói với người trong truyện. `narration` (speaker `nguoi-dan-chuyen`) là kể với khán giả: có host trong cảnh thì app cho chính họ mở miệng nói, nên cảnh có host thì viết lời kể theo mắt của vai họ đang đóng; cảnh không có host thì là giọng ngoài hình, kể bình thường.
-- **Diễn được thì đừng kể.** Tin tức, mệnh lệnh, cãi cọ thì để nhân vật nói thẳng với nhau. Lời kể chỉ nối đoạn, nói sự kiện, hoặc than. `narrated` dưới 0,6 cho cả tập.
+- **Diễn được thì đừng kể.** Tin tức, mệnh lệnh, cãi cọ thì để nhân vật nói thẳng với nhau. Lời kể chỉ nối đoạn hoặc nói sự kiện không ai trong truyện nói được. `narrated` dưới 0,2 cho cả tập.
 - **Biết lùi.** Lúc mất mát hay lúc hoành tráng của nhân vật chính thì host im hoặc vắng mặt.
 - Host dùng chung một hình ở mọi tập. Vẻ gian, vẻ sợ làm bằng biểu cảm (`nghi-ngo`, `venh-vao`, `so`) và cách đứng, cách chạy.
 
@@ -73,28 +73,31 @@ Nút **Nhờ AI khác viết** (MCP: `get_story_prompt`) soạn sẵn lời nh�
 
 ## 2. Lời
 1. `pup ep show <tập>`: lấy `id` của từng ý, và `note` nếu chủ kênh có nhận xét.
-2. Mỗi ý viết 2-3 cách diễn khác nhau về **tình huống**, theo khung: sự kiện → tình huống có nhân vật và mâu thuẫn → câu chốt.
-3. Tự hỏi trước khi gửi: Ai muốn gì? Ai cản? Câu chốt có bất ngờ không, và có nằm ở cuối không? Đọc to lên có gượng không? Bỏ hết câu giải thích thì còn vui không? Trả lời không được thì viết lại.
+2. **Đặt cách nói cho từng người trước khi viết câu nào**, ở `manner` trong `cast` (`address`, `habit`, `hides`). Đã có thì viết theo.
+3. Mỗi ý viết 2-3 cách diễn khác nhau về **tình huống**, theo skill `paper-puppet-dialogue` (MCP: `read_guide` `dialogue`). Đọc nó trước khi viết câu nào.
 4. `invented: true` cho mọi câu thêm vào để gây cười. `false` nghĩa là "đây là sự thật, có sự kiện chứng minh". Câu đùa không được làm người xem hiểu sai kết quả hay nguyên nhân thật.
 5. `narration` luôn do `nguoi-dan-chuyen` nói. Nhân vật khác nói bằng `dialogue`, và phải có trong `cast`. `slug` là tên viết thường không dấu, nối bằng gạch ngang; `description` tả ngoại hình bằng tiếng Anh để vẽ. Muốn thêm người chỉ đứng trong cảnh, không nói câu nào, thì dùng `add_cast` (MCP), không cần gửi cách diễn mới.
-6. `pup ep stage <tập> <ý> --file <file>`. Tổng thời lượng ước tính nằm ở `script.seconds`; `script.tooShort` là true khi dưới 10 phút, lúc đó nói cho chủ kênh biết. Không có mức tối đa. Một ý có thể dài 2 phút (tối đa 40 câu); cứ 20-30 giây cần một chuyện mới xảy ra hoặc một câu chốt nhỏ.
-7. ✋ Dừng. Mời chủ kênh chọn, sửa và duyệt lời.
-8. Mọi ý đã có lời thì đọc skill `paper-puppet-director` (MCP: `read_guide` `director`), xem lại cả tập và gửi góp ý trước khi chia cảnh.
+6. `pup ep stage <tập> <ý> --file <file>`. Tổng thời lượng ước tính nằm ở `script.seconds`; `script.tooShort` là true khi dưới 10 phút, lúc đó nói cho chủ kênh biết. Không có mức tối đa. Một ý có thể dài 2 phút (tối đa 40 câu); cứ 20-30 giây chuyện phải đổi: thêm người vào, lộ ra một điều, hoặc cách chữa cháy vừa hỏng.
+7. `check_dialogue` (MCP; trên trang là "App soát lời"): app chỉ ra câu nghe như máy viết. Nó chấm lời **đang dùng**, nên chạy sau khi một cách diễn đã được chọn. Sửa chỗ không cố ý rồi chạy lại.
+8. ✋ Dừng. Mời chủ kênh chọn, sửa và duyệt lời.
+9. Mọi ý đã có lời thì đọc skill `paper-puppet-director` (MCP: `read_guide` `director`), xem lại cả tập và gửi góp ý trước khi chia cảnh.
 
 ```json
 {
-  "cast": [{ "slug": "linh-canh", "name": "Lính Canh", "description": "a sleepy scrawny soldier, straw conical hat, olive tunic" }],
+  "cast": [{ "slug": "linh-canh", "name": "Lính Canh", "description": "a sleepy scrawny soldier, straw conical hat, olive tunic", "manner": { "address": "xưng anh, gọi chú", "habit": "hỏi lại đúng chữ người kia vừa lỡ miệng, không cao giọng", "hides": "tối qua ngủ gật nên cũng không biết thiếu cọc từ bao giờ" } }],
   "stagings": [{
-    "situation": "Lính canh báo tin nước rút như báo hết giờ làm", "conflict": "Sếp muốn họp tiếp, dòng sông muốn tan ca", "punchline": "Dòng sông không làm thêm giờ",
+    "situation": "Đếm lại cọc trước giờ nước rút thì thiếu một cây, và Lính Quèn biết nó ở đâu", "conflict": "Lính Canh phải báo đủ số, Lính Quèn không dám nhận", "punchline": "Cây cọc thiếu đang chống mái bếp, và nồi cơm tối nay của cả hai nằm dưới đó",
     "lines": [
       { "kind": "narration", "speaker": "nguoi-dan-chuyen", "text": "Dưới lòng sông đã có sẵn một bãi cọc.", "invented": false },
-      { "kind": "narration", "speaker": "nguoi-dan-chuyen", "text": "Tôi biết, vì tôi vác từng cây.", "invented": true },
-      { "kind": "dialogue", "speaker": "linh-quen", "text": "Nước rút rồi, cho em tan ca nhé?", "invented": true },
-      { "kind": "dialogue", "speaker": "linh-canh", "text": "Sông về trước, chú ở lại.", "invented": true }
+      { "kind": "dialogue", "speaker": "linh-canh", "text": "Chú đếm lại hộ anh hàng thứ ba cái.", "invented": true },
+      { "kind": "dialogue", "speaker": "linh-quen", "text": "Em đếm lúc sáng rồi. Từ sáng tới giờ có ai xuống đấy đâu mà thiếu được.", "invented": true },
+      { "kind": "dialogue", "speaker": "linh-canh", "text": "Anh có bảo thiếu đâu?", "invented": true }
     ]
   }]
 }
 ```
+
+Ví dụ rút ngắn để thấy cách ghi. Một ý thật dài hơn nhiều, như màn mẫu ở skill `paper-puppet-dialogue`.
 
 Ý có `note`: mỗi cách diễn phải có `reply`, một câu nói bạn đã sửa theo nhận xét ra sao. Gửi kèm `"answeredNote": "<chép nguyên văn note đã đọc>"` để nhận xét được đánh dấu là đã trả lời.
 
@@ -103,6 +106,7 @@ Nút **Nhờ AI khác viết** (MCP: `get_story_prompt`) soạn sẵn lời nh�
 2. Mỗi ý thường 1-12 cảnh, chen thêm vào ý đã có cảnh, hay một trận đánh nhiều nhịp, thì tới 40; mỗi cảnh thường 1-4 nhân vật, cảnh đông người (đám lính, hội làng) tới 8, xếp thêm người ở `depth: "xa"`. Host chỉ có mặt ở cảnh thuộc tuyến của họ, hoặc đứng bên lề đang dở tay làm việc của mình. `lineIds` lấy từ `beats[].lines[].id`: đủ mọi câu, không lặp, đúng thứ tự.
 3. Biểu cảm: `tinh-bo`, `venh-vao`, `so`, `tuc`, `vui`, `buon`, `ngac-nhien`, `nghi-ngo`. `position`: `left`, `center`, `right`. Nhân vật là hình giấy cắt: trượt, nhún, rung, nghiêng người, xoay, phóng to. Tay cử động được: người đang nói tự khua tay, muốn động tác riêng thì đặt `gesture` là id ở `list_gestures`, mỗi người một cử chỉ một cảnh, `khong` là đứng yên tay. Người đi ngang được bằng `go` (`left`, `center`, `right`, `out-left`, `out-right`) và `goAt` là câu bắt đầu đi, chân tự bước. `pose` là dáng cả người (`ngoi`, `cuoi`, `nam`, `quy`, `nga`, `tan`, `da`); ở trên đồ vật thì `on` là tên đạo cụ trong `props`, chép đúng tên: Gióng cưỡi ngựa sắt, em bé nằm nôi. `depth`: `gan` hoặc `xa` ống kính. Đánh nhau thì đặt đòn `don-...` trong `fx`, xem skill `paper-puppet-director`. `enter` (`left`, `right`) là vào từ ngoài khung, `run: true` là chạy. Lính chạy vào báo tin rồi chạy ra: `{"position": "left", "enter": "left", "look": "lung", "go": "out-left", "goAt": "<câu của người nghe, ngay sau lời báo tin>", "run": true}`. Người không gập lưng, nhân vật ComfyUI không cử động tay chân: đừng viết động tác cần những thứ đó. Người trong cảnh tự quay mặt vào nhau, host nhìn khán giả khi cảnh có lời kể của họ, còn chỉ có đối thoại thì quay sang người kia. Muốn khác thì thêm `look`: `trai`, `thang`, `phai` (theo người xem), `lung` (quay lưng về phía khán giả) và `turn` là kiểu quay, xem `list_turns`.
    **Cảnh nào cũng ghi `shot`:** `size` là `toan` (thấy hết nền), `trung` (đối thoại), `can` (cận mặt), `dac-ta` (sát mặt hoặc sát một đạo cụ), `qua-vai` (nhìn qua vai người kia); `move` là `yen`, `day-vao`, `lui-ra`, `lia-trai`, `lia-phai`, `theo`, `phong-nhanh`, `nghieng`, bỏ trống là đứng yên. Đừng dùng `day-vao`: chủ kênh không muốn hình từ từ phóng to, cần gần hơn thì cắt sang cỡ gần hơn; `who` là người camera nhìn vào. Ai di chuyển trong cảnh thì phải có `go`: chữ trong `action` và `motion` chỉ để người đọc, máy không làm theo. Cách chọn ở skill `paper-puppet-director`.
+   **Đối thoại dài thì đổi khung ngay trong cảnh** bằng `cuts`, khỏi tách thành nhiều cảnh: mỗi chỗ là `lineId`, `at` (`start` hay `end` của câu), `size`, `who` (bỏ trống là người nói câu đó). Đầu người nghe tự ngoảnh theo; đổi bằng `heads`. Khoảng 2-4 giây một lần, và hay cắt sang **người nghe**.
 4. Dùng lại nền và đạo cụ giữa các cảnh, viết y hệt nhau, để ít phải vẽ.
 5. Tiếng động đặt luôn trong `sounds` của cảnh, chọn theo mô tả ở `list_sounds`; cách chọn ở skill `paper-puppet-director`. Hiệu ứng cắt giấy đặt trong `fx`, cũng ở skill đó. Không cần thì bỏ trống.
 6. `pup ep board <tập> <ý> --file <file>`. Ý đã có cảnh thì bản mới là đề xuất chờ chủ kênh nhận. Có `note` ở cảnh thì gửi kèm `answeredNote`.
@@ -114,7 +118,8 @@ Nút **Nhờ AI khác viết** (MCP: `get_story_prompt`) soạn sẵn lời nh�
   "scenes": [{
     "background": "Cửa sông lúc chiều, nước đang rút", "props": ["Bãi cọc gỗ"],
     "actors": [{ "character": "linh-canh", "expression": "so", "position": "left", "action": "nhún liên tục" }, { "character": "linh-quen", "expression": "buon", "position": "right" }],
-    "lineIds": ["<id câu 1>", "<id câu 2>", "<id câu 3>", "<id câu 4>"], "shot": { "size": "toan" }, "motion": "Camera đứng yên, bãi cọc lộ dần khi nước rút"
+    "lineIds": ["<id câu 1>", "<id câu 2>", "<id câu 3>", "<id câu 4>"], "shot": { "size": "toan" },
+    "cuts": [{ "lineId": "<id câu 2>", "size": "trung" }, { "lineId": "<id câu 3>", "at": "end", "size": "can", "who": "linh-quen" }], "motion": "Camera đứng yên, bãi cọc lộ dần khi nước rút"
   }]
 }
 ```
@@ -124,6 +129,7 @@ Bản short cắt từ chính video dài, không viết lời mới. Sau khi l�
 `pup ep short <tập> --file <file>` với `{"title": "...", "reason": "vì sao đoạn này đứng một mình được", "lineIds": [...]}`. ✋ Mời chủ kênh duyệt ở bước 4. Sau đó đọc giọng và dựng video theo skill `paper-puppet-video`.
 
 ## Lưu ý
+- Tập **đã dựng video** thì hỏi chủ kênh trước khi đụng vào phần dựng, và không bao giờ sửa thẳng file trong `data/`: xem mục "Hỏi trước khi sửa" ở skill `paper-puppet-video`.
 - Phần ghi `stale: true` là đã cũ: nói với chủ kênh, đừng tự làm lại khi chưa được bảo.
 - `pup ep read <tập>` in cả kịch bản để đọc một mạch.
 - Lệnh lỗi thì đọc lời báo, sửa đúng chỗ đó rồi gửi lại. Cả lô bị từ chối thì chưa có gì được ghi.

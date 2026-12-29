@@ -7,7 +7,7 @@ import { MusicCueSchema, keepMusic } from './music.ts'
 import { ShotSchema } from './shot.ts'
 import { STANCE_NAMES, type PoseUse, type StanceName } from './paper/stance.ts'
 import { seatOf } from './seats.ts'
-import { DEFAULT_TURN } from './paper/turn.ts'
+import { BEHIND, DEFAULT_TURN, HeadTurnSchema } from './paper/turn.ts'
 import { GESTURES, STILL, TALK, type Gesture, type GestureUse } from './paper/gesture.ts'
 
 export const FPS = 30
@@ -46,7 +46,7 @@ export const PoseUseSchema = z.object({ start: z.number().min(-3600), pose: z.en
 /** Ở trên đồ vật nào của cảnh. `prop` trống là không ở trên gì, dù cảnh có ghi. `x`, `y`, `rim` thay cho chỗ ngồi app tự đoán (xem `Seat`). */
 export const OnSchema = z.strictObject({ prop: z.string(), x: z.number().min(-1).max(1).optional(), y: z.number().min(-0.5).max(1.5).optional(), rim: z.number().min(0).max(1).optional() })
 /** Từ giây `start` của khối thì đổi sang hướng này, giữ tới lần đổi sau. */
-export const FacingSchema = z.object({ start: z.number().min(-3600), turn: z.string(), face: z.enum(['trai', 'phai']).optional() })
+export const FacingSchema = z.object({ start: z.number().min(-3600), turn: z.string(), face: z.enum(['trai', 'phai']).optional(), /** Chỉ quay cái đầu, thân giữ nguyên. */ head: z.literal(true).optional() })
 export type Facing = z.infer<typeof FacingSchema>
 /** Khung nhìn: tâm và độ phóng (`scale` 1 là thấy hết nền). */
 export const LensSchema = z.object({ x: z.number().min(-1).max(2), y: z.number().min(0).max(1), scale: z.number().min(1).max(6) })
@@ -121,6 +121,8 @@ export const ClipSchema = z.object({
   fighting: z.boolean().optional(),
   /** Dáng cảnh chọn cho người này. */
   posing: z.enum(STANCE_NAMES).optional(),
+  /** Đầu tự quay theo người đang nói. `last` là người nói câu cuối của cảnh liền trước; có `heads` thì chỉ quay đúng những chỗ đó. */
+  attends: z.object({ last: z.string().optional(), heads: z.array(HeadTurnSchema).optional() }).optional(),
   /** Cảnh bảo người này vào từ ngoài khung, ở `x`. */
   entering: z.object({ x: z.number(), fast: z.boolean().optional() }).optional(),
   /** Khối tiếng hoặc hiệu ứng do cảnh đặt: đi theo câu nào (không có là đầu cảnh), và tự nó dài bao nhiêu giây. */
@@ -226,6 +228,42 @@ function facesFor({ from, path, going, turn, face, place, posing }: Clip): Facin
     ...(path && going?.turns ? [toward(path.start, path.x, x)] : []),
   ]
 }
+/** Nghe tiếng rồi mới quay đầu, mỗi người chậm hơn người trước một chút cho khỏi đều tăm tắp. */
+const NOTICE = { wait: 0.12, each: 0.07 }
+const LYING = new Set<string | undefined>(['nam', 'nga', 'bo', 'cui'])
+/** Những lần riêng cái đầu quay sang người đang nói, tính theo giờ của khối. */
+function headsFor(clip: Clip, order: number, clips: Clip[], voices: Clip[]): Facing[] {
+  if (!clip.attends || clip.turn === BEHIND || clip.from || clip.path || LYING.has(heldBy(clip))) return []
+  type Side = 'trai' | 'thang' | 'phai'
+  const front = (clip.turn ?? FRONT) === FRONT
+  const body: Side = front ? 'thang' : clip.face ?? 'phai'
+  const toward = (who: string | undefined): Side | undefined => {
+    const other = clips.find((c) => c.track === 'actor' && c.ref === who && c !== clip)
+    const gap = (other?.place?.x ?? 0.5) - (clip.place?.x ?? 0.5)
+    return other && Math.abs(gap) > 0.01 ? (gap > 0 ? 'phai' : 'trai') : undefined
+  }
+  const { last, heads } = clip.attends
+  const told = (v: Clip) => clips.some((c) => c.track === 'caption' && c.ref === v.ref && !c.speaker)
+  let side: Side = body
+  const out: Facing[] = []
+  const turn = (start: number, next: Side | undefined) => {
+    if (!next || next === side) return
+    side = next
+    out.push(next === 'thang' ? { start, turn: FRONT, head: true } : { start, turn: front ? DEFAULT_TURN : clip.turn!, face: next, head: true })
+  }
+  if (!heads) turn(0, toward(last))
+  let heard = last
+  for (const v of voices.toSorted((a, b) => a.start - b.start)) {
+    const start = Math.max(0, v.start - clip.start) + NOTICE.wait + (heads ? 0 : NOTICE.each * order)
+    if (heads) turn(start, heads.find((h) => h.lineId === v.ref)?.look)
+    else if (told(v)) { if (front) turn(start, 'thang') }
+    // Đang nói thì nhìn người vừa nói với mình.
+    else if (v.speaker === clip.ref) turn(start, toward(heard) ?? (front ? toward(clips.find((c) => c.track === 'actor' && c !== clip)?.ref) : undefined))
+    else turn(start, toward(v.speaker))
+    if (!told(v) && v.speaker !== clip.ref) heard = v.speaker
+  }
+  return out
+}
 /** Tới nơi mới vào dáng, lúc đi tiếp thì đứng dậy. Cưỡi và bò thì giữ suốt. */
 /** Dáng của người này: theo cảnh, không thì theo chỗ ngồi của đồ vật họ ở trên. Đã xuống khỏi đồ vật thì không cưỡi nữa. */
 const heldBy = ({ posing, on }: Clip): StanceName | undefined => (on?.prop === '' && posing === 'cuoi' ? undefined : posing ?? (on?.prop ? seatOf(on.prop).pose : undefined))
@@ -289,6 +327,10 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
       if (fillsScene(clip)) clip.duration = Math.max(FRAME, seconds - clip.start)
       else if (isFree(clip, 'duration') && isFx(clip.ref)) clip.duration = Math.max(FRAME, Math.min(FX[clip.ref].seconds, seconds - clip.start))
     } else if (clip.track !== 'voice') {
+      if (clip.track === 'camera' && clip.anchor && isFree(clip, 'start')) {
+        const spoken = voices.filter((v) => v.ref === clip.anchor!.lineId)
+        if (spoken.length) clip.start = clip.anchor.at === 'end' ? Math.max(...spoken.map(clipEnd)) : Math.min(...spoken.map((v) => v.start))
+      }
       if (clip.fill || isFree(clip, 'duration')) clip.duration = Math.max(FRAME, seconds - clip.start)
       if (clip.track === 'actor' && isFree(clip, 'effects')) {
         clip.effects = [
@@ -318,14 +360,14 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
   // Đợi mọi khối có giờ rồi mới biết ai đang đánh ai.
   const bouts = boutsOf(next)
   const shoulders = shouldersIn(next)
-  for (const clip of clips.filter((c) => c.track === 'actor')) {
+  for (const [order, clip] of clips.filter((c) => c.track === 'actor').entries()) {
     const fights = fightFaces(clip, bouts)
     if (shoulders.has(clip)) clip.shoulder = true
     else delete clip.shoulder
     if (fights.length) clip.fighting = true
     else delete clip.fighting
     if (!isFree(clip, 'faces')) continue
-    const faces = [...(clip.entering || clip.going?.turns ? facesFor(clip) : []), ...fights].sort((a, b) => a.start - b.start)
+    const faces = [...(clip.entering || clip.going?.turns ? facesFor(clip) : []), ...fights, ...(fights.length ? [] : headsFor(clip, order, clips, voices))].sort((a, b) => a.start - b.start)
     if (faces.length) clip.faces = faces
     else delete clip.faces
   }

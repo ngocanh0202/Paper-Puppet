@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NARRATOR, type BeatView, type EpisodeDetail, type Line, type Staging } from '../../shared/episode.ts'
 import { api } from '../api.ts'
+import { DialogueNotes, Manners } from './DialogueNotes.tsx'
 import { Review } from './Review.tsx'
 import { StoryNotes, storyNote } from './StoryNotes.tsx'
 import { DraftText, Facts, Status, minutes, runSettled, type Run } from './common.tsx'
@@ -24,7 +25,7 @@ export function ScriptStep({ detail, run }: { detail: EpisodeDetail; run: Run })
       <Review name={`${episode.slug}/script`} label="Các ý" extra={waiting ? undefined : { id: STORY, title: 'Góp ý cả tập', note: storyNote(detail) }}
         items={script.beats.map((b) => ({ id: b.id, title: b.idea, note: minutes(b.seconds), approved: b.approved, stale: b.stale }))}
         foot={<button onClick={() => run((d) => api.setBeats(d, [...d.script!.beats, { idea: 'Ý mới', factIds: [] }]))}>+ Thêm ý</button>}>
-        {(id) => id === STORY ? <StoryNotes detail={detail} run={run} /> : <BeatCard beat={script.beats.find((b) => b.id === id)!} index={script.beats.findIndex((b) => b.id === id)} detail={detail} run={run} />}
+        {(id) => id === STORY ? <><StoryNotes detail={detail} run={run} /><DialogueNotes script={script} ask={`sửa những chỗ app soát lời ra ở tập ${episode.title}`} /><Manners script={script} /></> : <BeatCard beat={script.beats.find((b) => b.id === id)!} index={script.beats.findIndex((b) => b.id === id)} detail={detail} run={run} />}
       </Review>
     </>
   )
@@ -86,6 +87,7 @@ function BeatCard({ beat, index, detail, run }: { beat: BeatView; index: number;
         </div>
       ))}
 
+      <DialogueNotes script={detail.script!} beatId={beat.id} />
       {beat.lines.map((l, i) => (
         <div key={l.id} className="speech">
           <select aria-label={`Người nói câu ${i + 1}`} value={l.speaker} onChange={(e) => editLine(l.id, { speaker: e.target.value, kind: e.target.value === NARRATOR ? 'narration' : 'dialogue' })}>

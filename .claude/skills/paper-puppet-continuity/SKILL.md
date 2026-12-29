@@ -43,6 +43,7 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 - Đồ trong nền có hợp thời, hợp nhà không? Nhà nghèo không có đồ sang.
 
 **Đồ vật**
+- Vết thương phải theo người: ai vừa ăn đòn thì các cảnh sau vẫn đeo `bang-gac`, tới khi truyện nói là khỏi.
 - Đếm: lời nói "một ngọn đèn" thì trong hình đúng một. Nền đã vẽ sẵn thứ đó thì đừng thêm đạo cụ trùng.
 - Món đồ từ đâu ra, đi đâu? Bát cơm vừa ăn sạch thì cảnh sau là bát không hoặc không còn. Gậy gãy rồi thì tay không cầm gậy nữa.
 - Áo mới thì phải thấy lúc mặc. Đưa đồ ăn thì phải thấy lúc đi lấy.
@@ -82,7 +83,7 @@ Máy không hiểu chuyện: danh sách trống không có nghĩa là khớp. Ch
 `view_frame` ở **giây cuối của cảnh trước và giây đầu của cảnh sau**, cho từng cặp bạn còn ngờ. Có người đi hay đánh nhau thì `view_motion` qua chỗ nối. Bảng ở mục 1 đúng mà hình sai thì hình mới là thứ người xem thấy.
 
 ## 5. Sửa và báo
-Xếp theo mức người xem vấp: **không hiểu chuyện** trước, rồi **thấy sai**, cuối cùng là **hơi gợn**. Cách sửa từ nhẹ tới nặng, chọn cái nhẹ nhất mà hết lỗi:
+Xếp theo mức người xem vấp: **không hiểu chuyện** trước, rồi **thấy sai**, cuối cùng là **hơi gợn**. Tập đã dựng video thì đưa danh sách này cho chủ kênh và **hỏi trước khi sửa** (chép câu họ nói vào `asked`). Cách sửa từ nhẹ tới nặng, chọn cái nhẹ nhất mà hết lỗi:
 
 1. Đổi dáng, hướng, chỗ đứng, giờ của khối (`edit_timeline`).
 2. Đổi nền sang nền của cảnh bên cạnh, bỏ đạo cụ thừa, thêm chuyển cảnh.

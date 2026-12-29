@@ -79,13 +79,13 @@ export function momentOf(timeline: Timeline, at: number, known: MomentNames) {
     }),
     people: shown.filter((c) => c.track === 'actor').map((c) => {
       const local = t - c.start
-      const { turn, face } = facingAt(c, local)
+      const { turn, face, head } = facingAt(c, local)
       const x = (standOf(c, scene, input).x + pathAt(c, local, known.tall).dx - view.x) * view.zoom + 0.5
       const ways = [c.from, c.path].filter((w) => w && local >= w.start && local < w.start + (w.duration || c.duration))
       return {
         slug: c.ref!, name: nameOf(c.ref), clipId: c.id, expression: known.expressions[c.expression ?? ''] ?? c.expression ?? '', speaking: speaking.includes(c.ref), gestures: doing(c), pose: STANCES[poseNow(c.poses, local)].name, ...(mountOf(c, scene) && { on: mountOf(c, scene)!.ref }),
         effects: c.effects.filter((e) => local >= e.start && local < e.start + (e.duration || Infinity)).map((e) => e.name), moving: ways.length > 0,
-        turn: turn ?? FRONT, ...(turn && known.turns[turn] && { turnName: known.turns[turn] }), ...(face && { face }),
+        turn: turn ?? FRONT, ...(turn && known.turns[turn] && { turnName: known.turns[turn] }), ...(face && { face }), ...(head && { head: { turn: head.turn ?? FRONT, ...(head.face && { face: head.face }) } }),
         /** Chỗ đứng trên màn hình, 0 là mép trái, 1 là mép phải. */
         x: round(x), inFrame: x > -0.05 && x < 1.05,
       }

@@ -1,5 +1,6 @@
 import { AutoSchema, type Auto, type AutoNoteKind, type AutoStatus, type AutoView } from '../shared/auto.ts'
-import { MAX_NARRATED, hostScenes, type Beat, type BoardBeat } from '../shared/episode.ts'
+import { checkDialogue } from '../shared/dialogue.ts'
+import { hostScenes, type Beat, type BoardBeat } from '../shared/episode.ts'
 import { sameName } from '../shared/names.ts'
 import type { ItemKind } from '../shared/schema.ts'
 import { approvedNow } from '../shared/takes.ts'
@@ -288,7 +289,7 @@ export class AutoService {
     const used = new Set(script.beats.flatMap((b) => b.factIds))
     return [
       ...(script.tooShort ? ['Tập ngắn hơn 10 phút'] : []),
-      ...(script.narrated > MAX_NARRATED ? [`${Math.round(script.narrated * 100)}% thời lượng là lời kể, nhân vật ít được diễn`] : []),
+      ...checkDialogue(script).map((i) => i.message),
       ...(seen && !seen.with ? [`${script.cast.find((c) => c.slug === script.host)!.name} chưa xuất hiện trong cảnh nào`] : []),
       ...research.facts.filter((f) => f.disputed && used.has(f.id)).map((f) => `Sự kiện còn tranh cãi: ${f.text}`),
       ...check.warnings.map((w) => w.message),

@@ -240,7 +240,7 @@ describe('TimelineService', () => {
       method: 'POST', url: `/api/episodes/${kit.slug}/timeline/edit`, headers: { 'x-paper-puppet-actor': 'agent', ...headers },
       payload: { patches: [patch(t, 0, 'caption', { text: 'Mới' })], rev: (await get()).timeline.rev },
     })
-    expect((await send({})).statusCode).toBe(400)
+    expect((await send({ 'x-paper-puppet-asked': encodeURIComponent('sửa cảnh đầu đi') })).statusCode).toBe(400)
     expect((await kit.ownerActions.list()).actions).toEqual([])
     expect((await send({ 'x-paper-puppet-owner-said': encodeURIComponent('đổi chữ đi') })).statusCode).toBe(200)
     expect((await kit.ownerActions.list()).actions).toMatchObject([{ ownerSaid: 'đổi chữ đi' }])

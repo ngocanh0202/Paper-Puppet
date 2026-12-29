@@ -47,6 +47,7 @@ const json = async (name: string, args = {}) => {
   return JSON.parse(text)
 }
 const ownerSaid = 'duyệt hết đi'
+const asked = 'chỉnh lại đoạn đầu cho nhanh hơn'
 
 test('MCP làm được mọi việc của trang: không đường dẫn API nào thiếu công cụ', async () => {
   // Kịch bản
@@ -94,6 +95,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   // Góp ý cả tập
   await json('propose_story_review', { slug, summary: 'Mở đầu chậm', points: [{ kind: 'hook', beatId: beat, problem: 'Vào chuyện chậm', suggestion: 'Mở bằng câu hỏi' }] })
   let r = await part('review')
+  expect((await json('check_dialogue', { slug })).issues).toEqual(expect.any(Array))
   const point = r.reviews[0].points[0].id
   await json('decide_story_point', { slug, id: point, decision: 'fix', rev: r.rev, ownerSaid })
   await json('finish_story_point', { slug, id: point, reply: 'Đã gửi cách diễn mới' })
@@ -146,7 +148,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   let cut = await json('get_timeline', { slug })
   const sceneId = cut.scenes[0].id
   const clip = (await json('get_timeline', { slug, sceneId })).scenes[0].clips.find((c: any) => c.track === 'caption')
-  await json('edit_timeline', { slug, patches: [{ sceneId, id: clip.id, set: { size: 1.2 } }], rev: cut.rev })
+  await json('edit_timeline', { slug, patches: [{ sceneId, id: clip.id, set: { size: 1.2 } }], rev: cut.rev, asked })
   cut = await json('get_timeline', { slug })
   await json('edit_timeline_as_owner', { slug, patches: [{ sceneId, id: clip.id, set: { text: 'To lên' } }], rev: cut.rev, ownerSaid })
   await json('undo_timeline', { slug, rev: cut.rev + 1, ownerSaid })
@@ -155,16 +157,25 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   // Chạy vào, quay lưng báo tin, quay người chạy ra: đặt từ lúc chia cảnh, sửa tiếp trên timeline.
   const runner = (await json('get_timeline', { slug, sceneId })).scenes[0].clips.find((c: any) => c.track === 'actor')
   expect(runner).toMatchObject({ turn: 'quay-lung', from: { x: -0.25 }, path: { x: -0.25 }, faces: [{ turn: 'chech', face: 'phai' }, { turn: 'quay-lung' }, { turn: 'chech', face: 'trai' }] })
-  await json('edit_timeline', { slug, patches: [{ sceneId, id: runner.id, set: { faces: [{ start: 1, turn: 'thang' }] } }], rev: (await json('get_timeline', { slug })).rev })
+  await json('edit_timeline', { slug, patches: [{ sceneId, id: runner.id, set: { faces: [{ start: 1, turn: 'thang' }] } }], rev: (await json('get_timeline', { slug })).rev, asked })
   expect((await json('get_timeline', { slug, sceneId })).scenes[0].clips.find((c: any) => c.id === runner.id).faces).toEqual([{ start: 1, turn: 'thang' }])
   cut = await json('get_timeline', { slug })
-  await json('edit_timeline', { slug, patches: [{ sceneId, track: 'fx', set: { ref: 'cham-hoi', start: 0, duration: 1.8 } }], rev: cut.rev })
+  await json('edit_timeline', { slug, patches: [{ sceneId, track: 'fx', set: { ref: 'cham-hoi', start: 0, duration: 1.8 } }], rev: cut.rev, asked })
   expect((await json('get_timeline', { slug, sceneId })).scenes[0].clips).toContainEqual(expect.objectContaining({ track: 'fx', ref: 'cham-hoi' }))
+  // Video đã dựng: không kèm lời chủ kênh thì không sửa được bằng công cụ nào; sửa rồi thì xem và lấy lại được.
+  const rev = (await json('get_timeline', { slug })).rev
+  for (const [name, args] of [['edit_timeline', { patches: [{ sceneId, tail: 2 }], rev }], ['set_music', { music: [], rev }], ['speak_lines', {}], ['add_voice_file', { lineId: ids[0], path: file }]] as const) {
+    expect((await call(name, { slug, ...args })).text, name).toContain('hỏi chủ kênh')
+  }
+  const { changes } = await json('list_video_changes', { slug })
+  expect(changes[0]).toMatchObject({ said: asked, sceneIds: [sceneId], canRestore: true })
+  await json('restore_video', { slug, id: changes[0].id, rev, ownerSaid })
+  expect((await json('list_video_changes', { slug })).changes[0].canRestore).toBe(false)
   const beep = await json('add_sound', { path: file, name: 'Bíp', description: 'Tiếng bíp ngắn, cao', kind: 'comic', source: 'tự làm', license: 'CC0' })
   expect(beep).toMatchObject({ name: 'Bíp', kind: 'comic' })
   expect((await json('list_sounds', { text: 'bip ngan' })).sounds[0]).toMatchObject({ id: beep.id, description: 'Tiếng bíp ngắn, cao', license: 'CC0', nonCommercial: false })
   expect((await json('list_sounds', { kind: 'battle' })).sounds).toEqual([])
-  const scored = await json('set_music', { slug, music: [{ sound: beep.id, from: sceneId }], rev: (await json('get_timeline', { slug })).rev })
+  const scored = await json('set_music', { slug, music: [{ sound: beep.id, from: sceneId }], rev: (await json('get_timeline', { slug })).rev, asked })
   expect((await json('get_timeline', { slug })).music).toEqual(scored.music)
   expect(await json('get_credits', { slug })).toEqual({ text: '', sounds: [] })
   await json('set_music', { slug, music: [], rev: scored.rev, ownerSaid })
@@ -231,8 +242,8 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect(await json('set_size', { kind: 'character', slug: made.slug, size: 0.8, ownerSaid })).toMatchObject({ size: 0.8, sizeBy: 'owner' })
   expect((await call('set_size', { kind: 'character', slug: made.slug, size: 0.5 })).text).toContain('Chủ kênh đã tự đặt')
   const item = await json('create_library_item', { kind: 'prop', name: 'Cọc gỗ', description: 'a sharpened wooden stake' })
-  expect(await json('set_size', { kind: 'prop', slug: item.slug, size: 0.9 })).toMatchObject({ size: 0.9, sizeBy: 'agent' })
-  expect(await json('set_size', { kind: 'prop', slug: item.slug, size: null })).toMatchObject({ size: 1 })
+  expect(await json('set_size', { kind: 'prop', slug: item.slug, size: 0.9, asked })).toMatchObject({ size: 0.9, sizeBy: 'agent' })
+  expect(await json('set_size', { kind: 'prop', slug: item.slug, size: null, asked })).toMatchObject({ size: 1 })
   await json('draw_library_item', { kind: 'prop', slug: item.slug, count: 1 })
   await kit.queue.idle()
   const [stake] = await json('list_library', { kind: 'prop' })
@@ -338,7 +349,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await expect.poll(async () => (await json('get_update')).install).toMatchObject({ file: expect.stringContaining('9.9.9') })
   expect(await json('set_update_token', { remove: true, ownerSaid })).toMatchObject({ token: false })
   // Văn bản tới agent nguyên dạng, không bọc thành chuỗi JSON đầy dấu gạch chéo.
-  for (const topic of ['style', 'script', 'director', 'video', 'continuity', 'auto']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
+  for (const topic of ['style', 'script', 'dialogue', 'director', 'video', 'continuity', 'auto']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
   settings.rev = (await json('get_settings')).rev - 1
   await json('use_data_folder', { dataDir: join(tmpdir(), `pup-moved-${Date.now()}`), rev: settings.rev + 1, ownerSaid })
   expect(await json('get_settings')).toMatchObject({ theme: 'light', nextDataDir: expect.stringContaining('pup-moved-') })

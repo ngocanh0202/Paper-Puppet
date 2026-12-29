@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { layers, newCanvas } from '../src/server/canvas.ts'
-import { boundsOf, drawFrame, scenesNear } from '../src/shared/draw.ts'
+import { boundsOf, drawFrame, scenesNear, placeOf } from '../src/shared/draw.ts'
 import { FX, isAct, isStrike, isTaking, FX_NAMES, type FxName } from '../src/shared/fx.ts'
 import { yearPages } from '../src/shared/drawPast.ts'
 import type { Clip, Timeline, TimelineScene } from '../src/shared/timeline.ts'
@@ -139,4 +139,38 @@ describe('hồi tưởng', () => {
     expect(yearPages(undefined)).toEqual(['−1', '−2', '−3', '−4', '−5'])
     expect(yearPages('hồi nhỏ', true)).toEqual(['+1', '+2', '+3', '+4', '+5'])
   })
+})
+
+test('mồ hôi và mặt tối sầm dán đúng trán, dù người đội mũ cao hay quay mặt', () => {
+  const [width, height] = [640, 360]
+  const draw = (hat: number, extra: Partial<Clip> = {}) => {
+    // Người cao 200 điểm ảnh, mũ cao thêm `hat`; khung mặt rộng 40 nằm ngay dưới mũ.
+    const sprite = { source: stick as never, width: 112, height: 212 + hat, box: { x: 6, y: 6, w: 100, h: 200 + hat } }
+    const faces = { a: { x: 30, y: hat + 20, w: 40, h: 40 } }
+    const input = { images: { get: () => sprite }, faces, width, height }
+    const who = { ...actor('a'), ...extra }
+    const at = (ref: FxName) => { const mark = fx(ref, { who: 'a' }); const b = boundsOf(mark, scene('A', who, mark), input); return { x: b.x + b.w / 2, top: b.y, bottom: b.y + b.h } }
+    const body = boundsOf(who, scene('A', who), input)
+    return { brow: body.y + (body.h * (hat + 20)) / (200 + hat), middle: body.x + body.w / 2, tall: body.h, at }
+  }
+  for (const hat of [0, 80]) for (const ref of ['mo-hoi', 'toi-mat'] as const) {
+    const { brow, middle, tall, at } = draw(hat)
+    expect(Math.abs(at(ref).top - brow) / tall, `${ref} ${hat}`).toBeLessThan(0.05)
+    expect(Math.abs(at(ref).x - middle)).toBeLessThan(3)
+  }
+  expect(draw(0, { turn: 'chech', face: 'phai' }).at('toi-mat').x).toBeGreaterThan(draw(0, { turn: 'chech', face: 'trai' }).at('toi-mat').x)
+})
+
+test('cúi chào thì băng gạc nghiêng theo đầu, về phía đang nhìn', () => {
+  const sprite = { source: stick as never, width: 112, height: 212, box: { x: 6, y: 6, w: 100, h: 200 } }
+  const legs = { hips: [400, 440], y: 850, thigh: 130, shin: 130, foot: 46, half: 40, lie: 60 }
+  const puppet = { width: 100, height: 200, scale: 0.2, view: { x: 0, y: 0 }, body: { cx: 420, chin: 500, turned: true, legs }, pieces: {} }
+  const input = { images: { get: () => sprite }, faces: { a: { x: 30, y: 20, w: 40, h: 40 } }, puppets: { 'puppet:a:x@chech+chan': puppet as never }, width: 640, height: 360 }
+  const at = (face: 'trai' | 'phai', extra: Partial<Clip> = {}) => { const mark = fx('bang-gac', { who: 'a' }); return placeOf(mark, scene('A', { ...actor('a'), expression: 'x', turn: 'chech', face, ...extra }, mark), input) }
+  const bow: Partial<Clip> = { poses: [{ start: -5, pose: 'cui' }] }
+  expect(at('phai', bow).x).toBeGreaterThan(at('phai').x + 0.05)
+  expect(at('trai', bow).x).toBeLessThan(at('trai').x - 0.05)
+  expect(at('phai', bow).rotate).toBeCloseTo(28)
+  expect(at('trai', bow).rotate).toBeCloseTo(-28)
+  expect(at('phai', bow).y).toBeGreaterThan(at('phai').y)
 })

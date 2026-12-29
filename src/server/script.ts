@@ -57,13 +57,16 @@ function checkClaims(lines: Omit<Line, 'id'>[], beat: Beat): void {
 }
 
 function addCast(cast: CastMember[], added: CastMember[]): void {
-  for (const { slug, name, description } of added) {
+  for (const { slug, name, description, manner } of added) {
     const expected = slugify(name)
     // Slug phải trùng với slug trong kho nhân vật, nếu không danh sách cần vẽ sẽ không nhận ra nhân vật đã có.
     if (slug.replace(/-\d+$/, '') !== expected && slug !== expected) throw new InvalidError(`Nhân vật "${name}" cần có slug "${expected}"`)
     const known = cast.find((c) => c.slug === slug)
-    if (!known) cast.push({ slug, name, ...(description && { description }) })
-    else if (description) known.description ??= description
+    if (!known) cast.push({ slug, name, ...(description && { description }), ...(manner && { manner }) })
+    else {
+      if (description) known.description ??= description
+      if (manner) known.manner = manner
+    }
   }
 }
 
@@ -130,7 +133,7 @@ export class ScriptService {
   }
 
   /** Thêm người vào danh sách nhân vật của tập, để cho họ vào cảnh dù không có câu nào. Không đụng tới lời. */
-  async addCast(slug: string, cast: { slug?: string; name: string; description?: string }[]): Promise<ScriptView> {
+  async addCast(slug: string, cast: (Omit<CastMember, 'slug'> & { slug?: string })[]): Promise<ScriptView> {
     if (cast.some((c) => !c.name.trim())) throw new InvalidError('Nhân vật cần có tên')
     await this.existing(slug)
     await mutate(this.store, this.path(slug), ScriptSchema, (s) => addCast(s.cast, cast.map((c) => ({ ...c, name: c.name.trim(), slug: c.slug ?? slugify(c.name) }))))

@@ -8,7 +8,7 @@ import { ITEM_KINDS } from '../shared/schema.ts'
 import { SIZE_LIMIT, sizeOfCharacter, sizeOfProp } from '../shared/size.ts'
 import { approvedInUse, stillToRedo } from '../shared/takes.ts'
 import { EPISODE_INSTRUCTIONS, addEpisodeTools } from './episodeTools.ts'
-import { VIDEO_INSTRUCTIONS, addVideoTools } from './videoTools.ts'
+import { Asked, VIDEO_INSTRUCTIONS, addVideoTools } from './videoTools.ts'
 import { addPrompts } from './prompts.ts'
 import { paged } from './pages.ts'
 import { addPaperTools } from './paperTools.ts'
@@ -43,7 +43,7 @@ interface JobView { id: string; state: string; error?: string; target: object }
 export function createMcpServer(baseUrl: string): McpServer {
   const server = new McpServer({ name: 'paper-puppet', version: '0.1.0' }, { instructions: INSTRUCTIONS })
   const get = (path: string) => request(baseUrl, path)
-  const post = (path: string, body: object = {}, ownerSaid?: string, auto?: string) => request(baseUrl, path, body, ownerSaid, auto)
+  const post = (path: string, body: object = {}, ownerSaid?: string, auto?: string, asked?: string) => request(baseUrl, path, body, ownerSaid, auto, asked)
   const at = (kind: 'styles' | 'characters', id: string, rest = '') => `/api/${kind}/${encodeURIComponent(id)}${rest}`
   const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value) }] })
 
@@ -136,12 +136,12 @@ export function createMcpServer(baseUrl: string): McpServer {
     kind: Kind, name: Id, description: Id.describe('Tả cảnh hoặc đồ vật bằng tiếng Anh, không tả người'),
   }, false, ({ kind, ...item }) => post(`/api/library/${kind}`, item))
   tool('set_size', 'Đặt chiều cao của nhân vật hoặc đạo cụ so với một người lớn (người lớn là 1, người lùn 0.7, trẻ 3 tuổi 0.55, gà 0.25, ngựa 1.1). null là để app tự đoán. Đặt xong thì build_timeline để video đổi theo. Chủ kênh đã tự đặt thì chỉ đổi khi họ bảo, kèm ownerSaid.', {
-    kind: z.enum(['character', 'prop']), slug: Id, size: z.number().min(SIZE_LIMIT.min).max(SIZE_LIMIT.max).nullable(), ownerSaid: OwnerSaid.optional(),
-  }, false, async ({ kind, slug, size, ownerSaid }) => {
+    kind: z.enum(['character', 'prop']), slug: Id, size: z.number().min(SIZE_LIMIT.min).max(SIZE_LIMIT.max).nullable(), asked: Asked, ownerSaid: OwnerSaid.optional(),
+  }, false, async ({ kind, slug, size, asked, ownerSaid }) => {
     const path = kind === 'character' ? at('characters', slug) : `/api/library/prop/${encodeURIComponent(slug)}`
     const now = kind === 'character' ? await get(path) : (await get('/api/library/prop')).find((x: any) => x.slug === slug)
     if (!now) throw new Error(`Trong kho không có đạo cụ "${slug}". Xem slug ở list_library`)
-    const saved = await post(`${path}/size`, { size, rev: now.rev }, ownerSaid)
+    const saved = await post(`${path}/size`, { size, rev: now.rev }, ownerSaid, undefined, asked)
     return { slug, size: kind === 'character' ? sizeOfCharacter(saved) : sizeOfProp(saved.name, saved), sizeBy: saved.sizeBy ?? 'app đoán' }
   })
   tool('add_library_image', 'Thêm một hình có sẵn trên máy này làm phương án cho nền hoặc đạo cụ (PNG, JPEG, WebP, tối đa 30 MB). Đạo cụ cần nền trong suốt hoặc nền hồng #FF00FF. Chủ kênh vẫn phải duyệt.', {
@@ -155,7 +155,7 @@ export function createMcpServer(baseUrl: string): McpServer {
 
   addPaperTools(server, tool, { get, post }, (file) => requestImage(baseUrl, file))
   addEpisodeTools(tool, { get, post })
-  addVideoTools(tool, { get, post, upload: post, download: (path) => requestBinary(baseUrl + path) })
+  addVideoTools(tool, { get, post, upload: (path, data, asked) => post(path, data, undefined, undefined, asked), download: (path) => requestBinary(baseUrl + path) })
   addOwnerTools(tool, { get, post })
 
   server.registerTool('view_frame', {

@@ -8,6 +8,7 @@ const EPISODE = '`ep profile` là get_channel_profile, `ep list|show|read` là l
 const GUIDES: Record<string, { skill: string; commands: string }> = {
   style: { skill: 'paper-puppet-characters', commands: DRAW },
   script: { skill: 'paper-puppet-script', commands: EPISODE },
+  dialogue: { skill: 'paper-puppet-dialogue', commands: EPISODE },
   director: { skill: 'paper-puppet-director', commands: EPISODE },
   video: { skill: 'paper-puppet-video', commands: EPISODE },
   continuity: { skill: 'paper-puppet-continuity', commands: EPISODE },

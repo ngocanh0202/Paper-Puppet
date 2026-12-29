@@ -139,3 +139,6 @@
 .sheet .panel label.check input { width: auto; margin: 0; flex: none; }
 .storyprompt { display: grid; gap: 10px; }
 .storyprompt h3, .storyprompt p { margin: 0; }
+.cue.cut > :first-child { flex-basis: 100%; }
+.soat blockquote { margin: 4px 0 4px 8px; }
+.soat li details { display: inline-block; margin-left: 6px; vertical-align: top; }

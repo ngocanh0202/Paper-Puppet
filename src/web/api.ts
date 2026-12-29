@@ -1,4 +1,5 @@
 import type { MusicInput } from '../shared/music.ts'
+import type { VideoChangesView } from '../shared/changes.ts'
 import type { Look, BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView, StoryPoint, StoryReviewsView } from '../shared/episode.ts'
 import type { AutoStatus } from '../shared/auto.ts'
 import type { AssetStatus, Character, FaceBox, ImageAsset, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
@@ -127,6 +128,8 @@ export const api = {
   credits: (slug: string, shortId?: string) => call<{ text: string; sounds: string[] }>(episode(slug, `/credits${shortId ? `?${new URLSearchParams({ short: shortId })}` : ''}`)),
   undoTimeline: (slug: string, rev: number) => call<TimelineView>(episode(slug, '/timeline/undo'), { rev }),
   redoTimeline: (slug: string, rev: number) => call<TimelineView>(episode(slug, '/timeline/redo'), { rev }),
+  videoChanges: (slug: string) => call<VideoChangesView>(episode(slug, '/changes')),
+  restoreVideo: (slug: string, id: string, rev: number) => call<TimelineView>(episode(slug, `/changes/${encodeURIComponent(id)}/restore`), { rev }),
   videoNotes: (slug: string) => call<VideoNotesView>(episode(slug, '/video-notes')),
   addVideoNote: (slug: string, note: { shortId?: string; from: number; to: number; text: string }) => call<VideoNotesView>(episode(slug, '/video-notes'), note),
   editVideoNote: (slug: string, id: string, change: { from: number; to: number; text: string }, rev: number) => call<VideoNotesView>(episode(slug, `/video-notes/${id}/edit`), { ...change, rev }),

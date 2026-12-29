@@ -4,9 +4,12 @@ export const DEFAULT_URL = `http://127.0.0.1:${process.env.PAPER_PUPPET_PORT || 
 /** CLI và MCP luôn xưng là agent. Việc dành riêng cho chủ kênh chỉ qua được khi kèm lời chủ kênh đã nói. */
 const AGENT = { 'x-paper-puppet-actor': 'agent' }
 
-async function send(url: string, body?: object, ownerSaid?: string, auto?: string): Promise<Response> {
+/** `ownerSaid`: lời chủ kênh giao làm thay. `auto`: tập đang chạy tự động mà việc này làm cho. `asked`: lời chủ kênh cho phép sửa video đã dựng. */
+interface Words { ownerSaid?: string; auto?: string; asked?: string }
+
+async function send(url: string, body?: object, { ownerSaid, auto, asked }: Words = {}): Promise<Response> {
   const binary = Buffer.isBuffer(body)
-  const headers = { ...AGENT, ...(ownerSaid && { 'x-paper-puppet-owner-said': encodeURIComponent(ownerSaid) }), ...(auto && { 'x-paper-puppet-auto': encodeURIComponent(auto) }) }
+  const headers = { ...AGENT, ...(ownerSaid && { 'x-paper-puppet-owner-said': encodeURIComponent(ownerSaid) }), ...(auto && { 'x-paper-puppet-auto': encodeURIComponent(auto) }), ...(asked && { 'x-paper-puppet-asked': encodeURIComponent(asked) }) }
   let res: Response
   try {
     res = await fetch(url, body
@@ -22,9 +25,9 @@ async function send(url: string, body?: object, ownerSaid?: string, auto?: strin
   return res
 }
 
-/** Có `body` thì là POST, không thì là GET. Buffer được gửi nguyên dạng nhị phân. `auto`: tập đang chạy tự động mà việc này làm cho. */
-export async function request(baseUrl: string, path: string, body?: object, ownerSaid?: string, auto?: string): Promise<any> {
-  const res = await send(baseUrl + path, body, ownerSaid, auto)
+/** Có `body` thì là POST, không thì là GET. Buffer được gửi nguyên dạng nhị phân. */
+export async function request(baseUrl: string, path: string, body?: object, ownerSaid?: string, auto?: string, asked?: string): Promise<any> {
+  const res = await send(baseUrl + path, body, { ownerSaid, auto, asked })
   return res.json()
 }
 

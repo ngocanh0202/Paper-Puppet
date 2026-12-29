@@ -43,6 +43,8 @@ export function useCut(slug: string, act: Act) {
   const undo = useCallback(() => run((now) => api.undoTimeline(slug, now.timeline.rev)), [slug, run])
   const redo = useCallback(() => run((now) => api.redoTimeline(slug, now.timeline.rev)), [slug, run])
 
+  const restore = useCallback((id: string) => run((now) => api.restoreVideo(slug, id, now.timeline.rev)), [slug, run])
+
   const building = useRef(false)
   const build = useCallback(async () => {
     if (building.current) return
@@ -55,6 +57,6 @@ export function useCut(slug: string, act: Act) {
   }, [slug, act, show])
   const stale = Boolean(view?.stale)
   useEffect(() => { if (stale) void build() }, [stale, view?.timeline.rev])
-  return { loaded: loaded !== null, view, build, edit, music, undo, redo }
+  return { loaded: loaded !== null, view, build, edit, music, undo, redo, restore }
 }
 export type Cut = ReturnType<typeof useCut>

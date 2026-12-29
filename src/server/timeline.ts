@@ -151,6 +151,39 @@ export class TimelineService {
     })
   }
 
+  /** `rev` của timeline; chưa dựng thì không có. */
+  rev = async (slug: string) => (await this.read(slug))?.rev
+  /** Bản hiện tại, để cất lại nếu nó sắp bị sửa. */
+  async snapshot(slug: string): Promise<Timeline | null> {
+    const doc = await this.read(slug)
+    if (!doc) return null
+    const { undo, redo, ...timeline } = doc
+    return timeline
+  }
+  keep = (slug: string, timeline: Timeline) => this.archive(slug, { ...timeline, undo: [], redo: [] })
+  /** Trả các cảnh `ids` (và nhạc) về như ở bản đã cất. Là một bước hoàn tác được. */
+  async restore(slug: string, version: number, ids: string[], music: boolean, rev: number): Promise<TimelineView> {
+    const old = await this.store.read(this.versionPath(slug, version), DocSchema)
+    if (!old) throw new InvalidError('Không còn bản cũ của đợt sửa này')
+    return this.change(slug, rev, (doc, draft) => {
+      const pick = (d: Doc) => structuredClone(d.scenes.filter((s) => ids.includes(s.id) && doc.scenes.some((x) => x.id === s.id)))
+      const scenes = pick(old)
+      if (!scenes.length && !music) throw new InvalidError('Những cảnh của đợt sửa này không còn trong video')
+      const before = pick(doc)
+      const next = restore(doc, scenes, draft, music ? old.music ?? [] : undefined)
+      const step: Step = { before, after: pick(next), ...(music && { music: { before: doc.music ?? [], after: next.music ?? [] } }) }
+      return { ...next, undo: [...doc.undo, step].slice(-MAX_UNDO), redo: [] }
+    })
+  }
+  /** Những tập có khối người hoặc đạo cụ này trong timeline. */
+  async using(track: 'actor' | 'prop', ref: string): Promise<string[]> {
+    const slugs = await this.store.list('episodes')
+    const docs = await Promise.all(slugs.map((slug) => this.read(slug)))
+    return slugs.filter((_, i) => docs[i]?.scenes.some((s) => s.clips.some((c) => c.track === track && (track === 'prop' ? sameProp(c.ref, ref) : c.ref === ref))))
+  }
+  /** Mỗi khối thuộc hàng nào. */
+  tracks = async (slug: string) => new Map((await this.read(slug))?.scenes.flatMap((s) => s.clips.map((c) => [c.id, c.track] as const)))
+
   private async change(slug: string, rev: number, edit: (doc: Doc, draft: Draft) => Doc): Promise<TimelineView> {
     const [doc, draft] = await Promise.all([this.read(slug), this.draft(slug)])
     if (!doc) throw new InvalidError('Tập này chưa dựng timeline')
@@ -172,13 +205,14 @@ export class TimelineService {
   }
 
   private async archive(slug: string, doc: Doc): Promise<void> {
-    await this.store.write(`episodes/${slug}/versions/timeline-${doc.rev}.json`, doc, 0).catch((e) => {
+    await this.store.write(this.versionPath(slug, doc.rev), doc, 0).catch((e) => {
       if (!(e instanceof ConflictError)) throw e // đã được cất ở lần thử trước
     })
   }
 
   private read = (slug: string) => this.store.read(this.path(slug), DocSchema)
   private path = (slug: string) => `episodes/${slug}/timeline.json`
+  private versionPath = (slug: string, rev: number) => `episodes/${slug}/versions/timeline-${rev}.json`
 }
 
 /** Khối giọng đã cắt theo bản thu cũ mà câu vừa được đọc lại: có thể mất chữ, nên phải nghe lại. */
@@ -205,11 +239,15 @@ function draftOf(script: ScriptView, board: BoardView, voice: VoiceView, sounds:
   const pause = voice.pauseSeconds
   const placed = new Set<string>()
   let before: string[] = []
+  /** Ai nói câu cuối của cảnh liền trước, ở nền nào: cắt khung giữa cuộc nói chuyện thì đầu mọi người đang quay sẵn về phía đó. */
+  let heard: { who?: string; where?: string } = {}
   const scenes = script.beats.flatMap((beat) => {
     const drawn = board.beats.find((b) => b.beatId === beat.id)?.current?.scenes ?? []
     return drawn.map((s, i) => {
       s.lineIds.forEach((id) => placed.add(id))
-      const scene = draftScene(s, beat.id, voice, sounds, loops, sizes, before, i === drawn.length - 1 ? LAST_TAIL : TAIL, script.host)
+      const scene = draftScene(s, beat.id, voice, sounds, loops, sizes, before, i === drawn.length - 1 ? LAST_TAIL : TAIL, script.host, heard.where === s.background && before.includes(heard.who ?? '') ? heard.who : undefined)
+      const spoken = voice.lines.filter((l) => s.lineIds.includes(l.lineId) && l.speaker !== NARRATOR).at(-1)?.speaker
+      heard = { who: spoken ?? (heard.where === s.background ? heard.who : undefined), where: s.background }
       before = s.actors.map((a) => a.character)
       return arrange(scene, pause)
     })
@@ -253,7 +291,7 @@ function goalOf({ go }: SceneActor, x: number, follow: boolean): number | undefi
   return follow ? x + side * OUT.run : 0.5 + side * (0.5 + OUT.past)
 }
 
-function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean, sizes: Sizes, before: string[], tail: number, channelHost?: string): TimelineScene {
+function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean, sizes: Sizes, before: string[], tail: number, channelHost?: string, last?: string): TimelineScene {
   const clips: Clip[] = []
   const used = new Set<string>()
   const add = (track: Track, ref: string, extra: Partial<Clip> = {}, key = ref) => {
@@ -269,6 +307,13 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
   const teller = channelHost && scene.actors.some((a) => a.character === channelHost) && lines.some((l) => l.speaker === NARRATOR) ? channelHost : NARRATOR
   const { size, move = 'yen', who } = scene.shot ?? { size: scene.actors.length === 1 || scene.actors.length === 2 ? 'trung' as const : 'toan' as const }
   add('camera', 'may-quay', { shot: { size, move }, ...(who && { who }) })
+  for (const { lineId, at = 'start', size: near, who: target } of scene.cuts ?? []) {
+    const line = lines.find((l) => l.lineId === lineId)
+    if (!line) continue
+    const speaker = line.speaker === NARRATOR ? teller : line.speaker
+    const seen = target ?? scene.actors.find((a) => a.character === speaker)?.character
+    add('camera', 'cat', { shot: { size: near, move: 'yen' }, ...(seen && { who: seen }), anchor: { lineId, at, seconds: 0 } }, `cat.${lineId}.${at}`)
+  }
   add('background', scene.background.trim())
   const tallness = (times: number) => Math.min(TALLEST, ADULT * times)
   const stands = scene.actors.map(({ position }, i) => {
@@ -292,7 +337,7 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const going = goal === undefined ? undefined : { x: goal, ...(actor.goAt && { lineId: actor.goAt }), run: move === 'theo' && goal !== X[actor.go as 'left'], ...(actor.run && { fast: true }), ...(staged && { turns: true }) }
     // Vào cảnh là đi ngay thì không trượt vào nữa.
     const effects: Effect[] = before.includes(character) || entering || actor.on || (going && !going.lineId) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
-    add('actor', character, { expression, ...(look === 'lung' ? { turn: BEHIND } : look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(entering && { entering }), ...(actor.on && { on: { prop: actor.on.trim() } }), ...((actor.pose ?? actor.on) && { posing: actor.pose ?? seatOf(actor.on!).pose }), ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture) } }), ...(going && { going }), place: place(x, depth.y, Math.min(TALLEST, tallness(sizes.person(character)) * depth.k), position === 'right'), layer: depth.layer + i + (look === 'lung' ? 10 : 0), effects })
+    add('actor', character, { expression, ...(look === 'lung' ? { turn: BEHIND } : look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(entering && { entering }), ...(actor.on && { on: { prop: actor.on.trim() } }), ...((actor.pose ?? actor.on) && { posing: actor.pose ?? seatOf(actor.on!).pose }), attends: { ...(last && last !== character && { last }), ...(actor.heads && { heads: actor.heads }) }, ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture) } }), ...(going && { going }), place: place(x, depth.y, Math.min(TALLEST, tallness(sizes.person(character)) * depth.k), position === 'right'), layer: depth.layer + i + (look === 'lung' ? 10 : 0), effects })
   }
   for (const { lineId, seconds, speaker, chosen } of lines) add('voice', lineId, { duration: seconds, speaker: speaker === NARRATOR ? teller : speaker, volume: 1, take: chosen ?? '' })
   for (const { lineId, text, speaker } of lines) add('caption', lineId, { text, ...(speaker !== NARRATOR && { speaker }) })

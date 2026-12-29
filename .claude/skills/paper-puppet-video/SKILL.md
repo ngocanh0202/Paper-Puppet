@@ -9,6 +9,14 @@ Dùng công cụ MCP `paper-puppet` nếu có. Không có thì lệnh `npx tsx s
 
 Bạn dựng nháp và chỉnh. Chọn bản thu, đè lên chỗ chủ kênh đã tự chỉnh, hoàn tác và quyết định xuất bản thật là việc của chủ kênh; chỉ làm thay khi họ đã bảo, kèm `ownerSaid` nguyên văn. Tập đang bật chế độ tự động thì theo `read_guide auto` (skill `paper-puppet-auto`): bạn tự chọn, tự duyệt.
 
+## Hỏi trước khi sửa
+Tập **đã dựng video** là việc chủ kênh đang giữ. Trước khi đổi bất cứ thứ gì trong đó (dựng lại, sửa khối, nhạc, giọng, cỡ nhân vật hay đạo cụ có mặt trong đó):
+1. Nói sẽ sửa cảnh nào, đổi gì, vì sao. ✋ Chờ trả lời.
+2. Họ đồng ý thì chép nguyên văn câu đó vào `asked` của công cụ. Một câu đồng ý chỉ dùng cho đúng việc đã nói. Không bịa câu, không coi im lặng là đồng ý. Họ vừa bảo thẳng "sửa cảnh 12 đi" thì câu đó là `asked`.
+3. Sửa xong nói lại đã đổi gì. App ghi mọi lần ở mục **AI đã sửa** (`list_video_changes`); chủ kênh lấy lại bản trước đó bằng một nút, hoặc bảo bạn làm thay (`restore_video`).
+
+Tập đang bật chế độ tự động thì không phải hỏi từng lần, nhưng vẫn được ghi lại. Dựng lần đầu, khi chưa có video, cũng không cần hỏi. **Không bao giờ sửa thẳng file trong `data/`**: app nhận ra và báo cho chủ kênh, mà không giữ được bản trước đó để lấy lại.
+
 ## 1. Giọng
 1. `get_voice` với `missingOnly: true`: câu nào chưa có giọng hoặc giọng đã cũ.
 2. Chủ kênh tự thu thì mời họ mở bước 5. Muốn giọng AI thì `check_voice`. Đang tắt thì `start_voice` rồi chờ `service.state` là `on`. Chưa có thư mục VieNeu thì hỏi họ để ở đâu; chưa cài thì chỉ họ hướng dẫn trong Cài đặt. Chưa chọn giọng thì cho nghe vài giọng bằng `preview_voice` rồi hỏi. **Không tự cài, không tự tải model.**
@@ -26,6 +34,9 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 
 | Storyboard viết | Đặt |
 |---|---|
+| đổi khung giữa cảnh, cắt sang mặt người nghe | `cuts` của cảnh, ghi lúc chia cảnh; dựng ra khối `camera` đi theo câu |
+| riêng cái đầu quay | tự quay theo người đang nói; đặt khác bằng `heads` lúc chia cảnh, hoặc `faces` có `head: true` trên khối `actor` |
+| toát mồ hôi, tối sầm mặt, xì khói, băng gạc | `fx` `mo-hoi`, `toi-mat`, `xi-khoi`, `bang-gac`, `who` là người đó, ở khung `can` |
 | trượt vào từ trái, phải, trồi lên | `slide-left`, `slide-right`, `slide-up`, `duration` 0.3-0.5, `start` đúng lúc cần vào |
 | rung, run, giật mình | `shake`, 0.4-1 giây, ngay tại chữ gây giật mình; đừng rung cả cảnh |
 | lắc lư, say, đu đưa | `tilt` |
@@ -75,7 +86,7 @@ Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc v
 
 ## 5. Xuất
 0. Rà liền mạch bằng skill `paper-puppet-continuity`.
-1. `check_render`. `blockers` là hình chưa duyệt, chặn bản thật; bản nháp vẫn xuất được, có khung thế chỗ và chữ NHÁP. `warnings` có ghi phút giây những chỗ hình đứng yên lâu, người ở cảnh trước bỗng biến mất, đổi nền không có chuyển cảnh, đang nằm bỗng đứng, đạo cụ trùng với nền, người đè lên đồ vật hay che mặt nhau (có gợi ý `x` để dời), con vật trong nền quá to: xem từng chỗ bằng `view_motion`, sửa chỗ nào không cố ý.
+1. `check_render`. `blockers` là hình chưa duyệt, chặn bản thật; bản nháp vẫn xuất được, có khung thế chỗ và chữ NHÁP. `warnings` có ghi phút giây những chỗ hình đứng yên lâu, đối thoại giữ một khung quá 5 giây, người ở cảnh trước bỗng biến mất, đổi nền không có chuyển cảnh, đang nằm bỗng đứng, đạo cụ trùng với nền, người đè lên đồ vật hay che mặt nhau (có gợi ý `x` để dời), con vật trong nền quá to: xem từng chỗ bằng `view_motion`, sửa chỗ nào không cố ý.
 2. `start_render` với `draft: true` cho video dài và từng short, xem `list_renders`. Video 12 phút mất khoảng 10-15 phút, chủ kênh vẫn dùng trang bình thường.
 3. ✋ Dừng. Mời chủ kênh xem bản nháp, nói rõ còn thiếu gì trong `warnings`.
 4. Chủ kênh đồng ý rồi mới xuất `draft: false`. `outdated: true` nghĩa là có gì đó đã đổi sau khi xuất: xuất lại trước khi họ đăng.

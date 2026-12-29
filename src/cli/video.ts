@@ -3,14 +3,16 @@ export const VIDEO_USAGE = `  voice status | cancel | show <tập>
   cut build | show | renders <tập>         dựng timeline, xem timeline, xem các bản xuất
   cut check <tập> [--short <id>]           còn thiếu gì trước khi xuất
   cut render <tập> [--short <id>] [--draft]
-  cut cancel <tập> <id bản xuất>`
+  cut cancel <tập> <id bản xuất>
+  cut changes <tập>                        AI đã sửa video những lần nào
+Tập đã có video thì voice speak và cut build cần --asked "<câu chủ kênh cho phép>"`
 
 interface Context {
   command: string
   target: string | undefined
   item: string | undefined
-  values: { voice?: string; short?: string; draft?: boolean }
-  send: (path: string, body?: object) => Promise<any>
+  values: { voice?: string; short?: string; draft?: boolean; asked?: string }
+  send: (path: string, body?: object, asked?: string) => Promise<any>
   need: (value: string | undefined, label: string) => string
 }
 
@@ -21,9 +23,10 @@ export async function runVideo({ command, target, item, values, send, need }: Co
     case 'voice status': return send('/api/tts')
     case 'voice cancel': return send('/api/tts/cancel', {})
     case 'voice show': return send(`${at()}/voice`)
-    case 'voice speak': return send(`${at()}/voice/speak`, { voice: values.voice })
-    case 'cut build': return send(`${at()}/timeline/build`, {})
+    case 'voice speak': return send(`${at()}/voice/speak`, { voice: values.voice }, values.asked)
+    case 'cut build': return send(`${at()}/timeline/build`, {}, values.asked)
     case 'cut show': return send(`${at()}/timeline`)
+    case 'cut changes': return send(`${at()}/changes`)
     case 'cut renders': return send(`${at()}/renders`)
     case 'cut check': return send(`${at()}/render-check${values.short ? `?short=${encodeURIComponent(values.short)}` : ''}`)
     case 'cut render': return send(`${at()}/renders`, { shortId: values.short, draft: Boolean(values.draft) })

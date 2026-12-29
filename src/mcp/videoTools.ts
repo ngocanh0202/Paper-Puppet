@@ -24,7 +24,9 @@ Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu,
 - Trước khi đọc bằng giọng AI, gọi check_voice; đang tắt thì start_voice, hoặc speak_lines với start: true để bật rồi đọc luôn. Chủ kênh chưa chọn giọng thì cho nghe vài giọng bằng preview_voice rồi hỏi.
 - Chỉ dùng giọng của chính chủ kênh hoặc giọng được phép dùng. Không nhân bản giọng người khác.
 - Giọng AI chạy trên máy này: gọi check_voice trước speak_lines. Đọc chạy nền, xem tiến độ bằng check_voice. Tắt thì báo chủ kênh cách bật, không tự cài hay tải model.
-- build_timeline dựng nháp từ cảnh và giọng, gọi lại được bất cứ lúc nào: mọi chỗ đã chỉnh vẫn giữ. Chưa có giọng thì dùng độ dài ước tính.
+- Video đã dựng là của chủ kênh. Dựng lần đầu thì tự do. Sau đó, trước khi build_timeline, edit_timeline, set_music, speak_lines, add_voice_file hay set_size, nói rõ định đổi gì và hỏi; được đồng ý thì chép nguyên văn câu của họ vào asked. Họ vừa nhờ sửa, hoặc ghi chú trên video, thì dùng luôn câu đó cho đúng những việc trong câu, đừng lấy một câu để sửa thêm chỗ khác. Tập đang bật chế độ tự động thì khỏi hỏi. Sửa xong thì kể lại đã đổi gì.
+- Mọi lần bạn sửa đều được ghi lại, chủ kênh xem và lấy lại được. Không bao giờ sửa thẳng file trong data/, kể cả khi app báo lỗi hay từ chối: app phát hiện và báo chủ kênh.
+- build_timeline dựng nháp từ cảnh và giọng, gọi lại không mất gì: mọi chỗ đã chỉnh vẫn giữ. Chưa có giọng thì dùng độ dài ước tính.
 - Rà cả video, chép lời thoại, lập danh sách lỗi: read_video (đọc hết các trang), rồi view_motion từng đoạn tối đa 60 giây. Có nhiều file thì lấy video dài xong mới nhất, nói rõ file nào; outdated chỉ là timeline đã đổi từ lúc xuất, không phải lý do để dừng. Đừng chờ chủ kênh gửi video.
 - Chủ kênh nhắc tới một phút giây ("khúc 1:48") thì gọi get_moment trước, đừng tự dò timeline. Họ đang xem file nào thì đưa renderId của file đó; không rõ thì lấy bản xong mới nhất trong list_renders, rồi nói lại câu đang đọc ở đó để chắc là đúng đoạn.
 - Chủ kênh bảo sửa theo ghi chú, hay nói đã đánh dấu, đã note trên video: get_video_notes, sửa từng cái, xem lại, rồi answer_video_note. Không tự thêm hay đóng ghi chú.
@@ -34,7 +36,7 @@ Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu,
 - place của hình tính theo toàn cảnh: người lớn cao 0.5, chân ở y 0.95. Muốn cận cảnh thì đổi camera, đừng phóng to hình. Cỡ người và đạo cụ sai thì set_size rồi build_timeline.
 - Người đi ngang: go và goAt của người đó trong cảnh, hoặc path {x, start, duration} của khối actor. Vào từ ngoài khung: enter của người đó trong cảnh, hoặc from {x, start: 0, duration}, x -0.25 là ngoài bên trái, 1.25 là ngoài bên phải. Chạy đường dài thì camera theo.
 - Chuyển động của từng khối, đặt trong effects: ${Object.entries(EFFECTS).map(([k, v]) => `${k} (${v})`).join(', ')}. duration 0 là tới hết khối.
-- Quay mặt: khối actor có turn là id ở list_turns, hoặc thang để nhìn thẳng ra khán giả. face là trai hoặc phai, tính theo người xem; khi đã quay thì place.flip không có tác dụng. turn quay-lung là quay lưng về phía khán giả, không cần face. Đổi hướng nhiều lần trong một khối: faces là danh sách {start, turn, face} theo giờ tính từ đầu khối, mỗi lần đổi là một cú lật giấy; gửi lên là thay cả danh sách. Quay sang người khác giữa cảnh: hiệu ứng spin, duration 0.2-0.4, từ đó giữ phía ngược lại tới hết khối.
+- Quay mặt: khối actor có turn là id ở list_turns, hoặc thang để nhìn thẳng ra khán giả. face là trai hoặc phai, tính theo người xem; khi đã quay thì place.flip không có tác dụng. turn quay-lung là quay lưng về phía khán giả, không cần face. Đổi hướng nhiều lần trong một khối: faces là danh sách {start, turn, face} theo giờ tính từ đầu khối, mỗi lần đổi là một cú lật giấy; thêm head: true thì chỉ cái đầu quay, thân giữ nguyên; gửi lên là thay cả danh sách. Quay sang người khác giữa cảnh: hiệu ứng spin, duration 0.2-0.4, từ đó giữ phía ngược lại tới hết khối.
 - Cử chỉ của tay: khối actor có gestures, mỗi cái là {id, start, duration}; id ở list_gestures, start tính từ đầu khối, duration 0 là theo độ dài vốn có hoặc tới hết khối nếu lặp. Gửi lên là thay cả danh sách, nên giữ lại những dòng noi (khua tay khi nói) nếu vẫn muốn.
 - Dáng cả người: khối actor có poses là danh sách {start, pose}, giờ tính từ đầu khối, gửi lên là thay cả danh sách. pose: ${stanceGuide}. Đi và chạy tự bước chân. Chỉ nhân vật bộ khung giấy có dáng, hình ComfyUI thì chân dính liền.
 - Ngồi, cưỡi, nằm trên đồ vật: on là {prop: tên đạo cụ trong cảnh}. App tự tìm chỗ ngồi, che phần thân sau thành nôi, mạn thuyền; đồ vật đi theo path, from của người đó. Ngồi lệch thì thêm x (theo bề ngang đồ vật), y (0 là chân, 1 là đỉnh đồ vật), rim (từ đây xuống che trước người). prop trống là đứng xuống đất. Muốn dời thì dời đồ vật.
@@ -53,6 +55,8 @@ Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu,
 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập')
+/** Khác `ownerSaid`: đây chỉ là được phép sửa, chỗ chủ kênh đã khóa vẫn không đụng được. */
+export const Asked = z.string().trim().min(1).optional().describe('Bắt buộc khi tập đã có timeline: chép nguyên văn câu chủ kênh cho phép hoặc nhờ sửa, kể cả chữ trong ghi chú trên video. Chưa có thì hỏi trước. Chỉ bỏ trống khi dựng lần đầu hoặc tập đang bật chế độ tự động')
 const ShortId = z.string().optional().describe('id của bản short, xem get_episode phần shorts')
 const AUDIO = ['.wav', '.mp3', '.m4a', '.webm', '.ogg']
 
@@ -113,8 +117,8 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     return { voice, text: SAMPLE_TEXT, file }
   })
   tool('speak_lines', 'Đọc bằng giọng AI. Bỏ lineIds là mọi câu chưa có giọng hoặc giọng đã cũ. Bỏ voice là giọng trong hồ sơ kênh (narratorVoice). start: true thì tự bật giọng AI nếu đang tắt rồi đọc luôn; needsVoice trong kết quả nghĩa là đã bật nhưng chưa có giọng nào được chọn. Xem tiến độ bằng check_voice: waiting về 0 mà service.state là failed thì chưa đọc được câu nào.', {
-    slug: Slug, lineIds: z.array(Id).min(1).optional(), voice: z.string().optional().describe('Tên giọng trong check_voice'), start: z.boolean().optional(),
-  }, false, ({ slug, ...body }) => post(at(slug, 'voice/speak'), body))
+    slug: Slug, lineIds: z.array(Id).min(1).optional(), voice: z.string().optional().describe('Tên giọng trong check_voice'), start: z.boolean().optional(), asked: Asked,
+  }, false, ({ slug, asked, ...body }) => post(at(slug, 'voice/speak'), body, undefined, undefined, asked))
   tool('cancel_speaking', 'Dừng đọc, bỏ mọi câu đang chờ. Câu đã đọc xong vẫn còn.', {}, false, () => post('/api/tts/cancel'))
   tool('get_timeline', 'Timeline của tập. Mặc định là tóm tắt từng cảnh; có sceneId thì trả đủ mọi khối của cảnh đó.', { slug: Slug, sceneId: Id.optional() }, true, async ({ slug, sceneId }) => {
     const view = await get(at(slug, 'timeline'))
@@ -141,20 +145,21 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     const { missing, images, voices } = await get(at(slug, 'assets'))
     return { missing, images, voices }
   })
-  tool('build_timeline', 'Dựng timeline nháp, hoặc cập nhật theo giọng, lời và cảnh mới. Không đè chỗ đã chỉnh.', { slug: Slug }, false, async ({ slug }) => timelineView(await post(at(slug, 'timeline/build'))))
+  tool('build_timeline', 'Dựng timeline nháp, hoặc cập nhật theo giọng, lời và cảnh mới. Không đè chỗ đã chỉnh.', { slug: Slug, asked: Asked }, false, async ({ slug, asked }) => timelineView(await post(at(slug, 'timeline/build'), {}, undefined, undefined, asked)))
   tool('edit_timeline', 'Chỉnh khối trên timeline: thời điểm, vị trí, biểu cảm, hiệu ứng (track fx), chữ, âm lượng. Trường chủ kênh đã khóa thì cả lô bị từ chối.', {
-    slug: Slug, patches: Patches, rev: z.number().int().describe('rev trong get_timeline'),
-  }, false, async ({ slug, ...body }) => {
-    const { timeline, overlaps }: TimelineView = await post(at(slug, 'timeline/edit'), body)
+    slug: Slug, patches: Patches, rev: z.number().int().describe('rev trong get_timeline'), asked: Asked,
+  }, false, async ({ slug, asked, ...body }) => {
+    const { timeline, overlaps }: TimelineView = await post(at(slug, 'timeline/edit'), body, undefined, undefined, asked)
     return { saved: true, rev: timeline.rev, overlaps }
   })
   tool('set_music', 'Đặt nhạc nền cho cả video: gửi đủ danh sách đoạn nhạc, giữ nguyên id đoạn cũ, bỏ đoạn nào là xóa đoạn đó. Đoạn chạy từ đầu cảnh from tới hết cảnh to, lặp nếu bài ngắn, nhỏ lại khi có người nói; đoạn sau bắt đầu thì đoạn trước dừng. Danh sách hiện có ở music của get_timeline. Đoạn có owner: true là của chủ kênh: gửi lại y nguyên, chỉ đổi khi họ bảo, kèm ownerSaid.', {
     slug: Slug, music: z.array(MusicInputSchema).describe(`sound là id ở list_sounds kind music; from, to là id cảnh, bỏ to là chỉ một cảnh; volume mặc định ${MUSIC_VOLUME}`),
-    rev: z.number().int().describe('rev trong get_timeline'), ownerSaid: OwnerSaid.optional(),
-  }, false, async ({ slug, ownerSaid, ...body }) => {
-    const { timeline }: TimelineView = await post(at(slug, 'timeline/music'), body, ownerSaid)
+    rev: z.number().int().describe('rev trong get_timeline'), asked: Asked, ownerSaid: OwnerSaid.optional(),
+  }, false, async ({ slug, ownerSaid, asked, ...body }) => {
+    const { timeline }: TimelineView = await post(at(slug, 'timeline/music'), body, ownerSaid, undefined, asked)
     return { saved: true, rev: timeline.rev, music: timeline.music }
   })
+  tool('list_video_changes', 'Những đợt AI đã sửa video của tập, mới nhất trước: lúc nào, câu chủ kênh cho phép, đổi những gì, ở cảnh nào. outside là file bị sửa thẳng không qua app: báo chủ kênh ngay. canRestore thì lấy lại được bằng restore_video.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'changes')))
   tool('get_credits', 'Phần ghi nguồn nhạc và tiếng động mà chủ kênh phải dán vào mô tả khi đăng video. Trống là không phải ghi gì.', { slug: Slug, shortId: ShortId }, true, ({ slug, shortId }) =>
     get(at(slug, `credits${shortId ? `?short=${encodeURIComponent(shortId)}` : ''}`)))
   tool('check_render', 'Xem trước khi xuất: blockers chặn bản thật, warnings chỉ để biết, trong đó có những lỗi chỉ thấy khi xem: hình đứng yên lâu, người ở cảnh trước bỗng biến mất, con vật trong nền quá to, đổi nền không có chuyển cảnh, đang nằm bỗng đứng, đạo cụ trùng với nền, người đè lên đồ vật hay che mặt nhau (kèm x để dời). Có shortId thì kiểm tra bản short đó.', { slug: Slug, shortId: ShortId }, true, ({ slug, shortId }) =>
@@ -181,10 +186,10 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     credit: z.string().optional().describe('Nguyên văn phần trang nguồn yêu cầu ghi khi dùng, ví dụ với CC BY'),
   }, false, async ({ path, ...about }) => (await upload(`/api/sounds?${new URLSearchParams(about)}`, await readAudio(path))).sounds.at(-1))
   tool('add_voice_file', `Thêm một file tiếng có sẵn trên máy này làm bản thu của một câu (${AUDIO.join(', ')}). Tối đa 60 giây và 20 MB.`, {
-    slug: Slug, lineId: Id, path: Id.describe('Đường dẫn tuyệt đối tới file'),
-  }, false, async ({ slug, lineId, path }) => {
+    slug: Slug, lineId: Id, path: Id.describe('Đường dẫn tuyệt đối tới file'), asked: Asked,
+  }, false, async ({ slug, lineId, path, asked }) => {
     const audio = await readAudio(path)
-    const { lines }: VoiceView = await upload(at(slug, `voice/${encodeURIComponent(lineId)}/takes?source=upload`), audio)
+    const { lines }: VoiceView = await upload(at(slug, `voice/${encodeURIComponent(lineId)}/takes?source=upload`), audio, asked)
     return lineView(lines.find((l) => l.lineId === lineId)!)
   })
 }

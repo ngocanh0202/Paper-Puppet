@@ -27,7 +27,7 @@ export interface MomentView {
   now: Moment | null
 }
 export interface ReadLine { id: string; at: number; who: string; text: string; /** Lời bây giờ, khi đã khác lúc xuất. */ now?: string; gone?: boolean }
-export interface ReadScene { number: number; id: string; from: number; to: number; gone?: boolean; background?: string; shot?: string; people: string[]; props: string[]; lines: ReadLine[] }
+export interface ReadScene { number: number; id: string; from: number; to: number; gone?: boolean; background?: string; shot?: string; cuts?: { at: number; shot: string; who?: string }[]; people: string[]; props: string[]; lines: ReadLine[] }
 export interface ReadView { renderId?: string; title?: string; outdated?: boolean; seconds: number; scenes: ReadScene[] }
 const NOTES: Partial<Record<NonNullable<MomentView['found']>, string>> = {
   scene: 'Câu lúc đó không còn trong video. Đây là cùng cảnh đó, giờ chỉ gần đúng.',
@@ -76,9 +76,12 @@ export class MomentService {
       scenes: marks.map((m, i) => {
         const scene = timeline.scenes.find((s) => s.id === m.sceneId)
         const shot = scene?.clips.find((c) => c.track === 'camera')?.shot
+        // Khung đổi giữa cảnh, theo giờ của video đang đọc.
+        const cuts = (render?.outdated ? [] : scene?.clips ?? []).filter((c) => c.track === 'camera' && c.shot && c.start > 0).sort((a, b) => a.start - b.start)
+          .map((c) => ({ at: m.start + c.start, shot: SHOT_SIZES[c.shot!.size], ...(c.who && { who: names[c.who] ?? c.who }) }))
         return {
           number: i + 1, id: m.sceneId, from: m.start, to: m.start + m.seconds, ...(!scene && { gone: true }),
-          background: scene?.clips.find((c) => c.track === 'background')?.ref, shot: scene && SHOT_SIZES[shot?.size ?? 'toan'],
+          background: scene?.clips.find((c) => c.track === 'background')?.ref, shot: scene && SHOT_SIZES[shot?.size ?? 'toan'], ...(cuts.length && { cuts }),
           people: [...new Set(scene?.clips.filter((c) => c.track === 'actor').map((c) => names[c.ref ?? ''] ?? c.ref ?? ''))],
           props: [...new Set(scene?.clips.filter((c) => c.track === 'prop').map((c) => c.ref ?? ''))],
           lines: m.lines.map((l) => {

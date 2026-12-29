@@ -29,11 +29,11 @@ export async function runCli(argv: string[], baseUrl: string, stdin: AsyncIterab
       name: { type: 'string' }, prompt: { type: 'string' }, ref: { type: 'string', multiple: true },
       palette: { type: 'string' }, line: { type: 'string' }, ratio: { type: 'string' },
       desc: { type: 'string' }, note: { type: 'string' }, count: { type: 'string' }, sample: { type: 'string' },
-      topic: { type: 'string' }, file: { type: 'string' }, voice: { type: 'string' }, short: { type: 'string' }, source: { type: 'string' }, from: { type: 'string' }, draft: { type: 'boolean' },
+      topic: { type: 'string' }, file: { type: 'string' }, voice: { type: 'string' }, short: { type: 'string' }, source: { type: 'string' }, from: { type: 'string' }, draft: { type: 'boolean' }, asked: { type: 'string' },
     },
   })
   const [group = '', action = '', target, ...rest] = positionals
-  const send = (path: string, body?: object) => request(baseUrl, path, body)
+  const send = (path: string, body?: object, asked?: string) => request(baseUrl, path, body, undefined, undefined, asked)
   const need = (value: string | undefined, label: string): string => {
     if (!value) throw new Error(`Thiếu ${label}\n${USAGE}`)
     return value

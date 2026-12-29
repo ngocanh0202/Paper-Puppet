@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { SoundAboutSchema } from '../shared/sound.ts'
 import { MusicInputSchema } from '../shared/music.ts'
 import { ClipPatchSchema } from '../shared/timeline.ts'
+import { touchedBy } from './changes.ts'
 import { isAgent, ownerSaid } from './actor.ts'
 import { OWNER_MAY, OWNER_ONLY } from './episodeRoutes.ts'
 import { InvalidError } from './errors.ts'
@@ -35,8 +36,12 @@ const Bodies = {
 }
 
 
+const CUT = { config: { video: 'cut' as const } }
+const CUT_OWNER_MAY = { config: { ...OWNER_MAY.config, video: 'cut' as const } }
+const BUILD = { config: { video: 'build' as const } }
+
 export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { voice, tts, speech, voiceHost, timeline, frames, renders, moments, notes, sounds } = services
+  const { changes, voice, tts, speech, voiceHost, timeline, frames, renders, moments, notes, sounds } = services
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
@@ -59,12 +64,12 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
   })
   app.get('/api/tts/sample', async (req, reply) => reply.type('audio/wav').send(await tts.sample(Bodies.sample.parse(req.query).voice)))
   app.post('/api/tts/cancel', () => ({ cancelled: speech.cancel() }))
-  app.post<Slug>('/api/episodes/:slug/voice/speak', (req) => speech.add(req.params.slug, Bodies.speak.parse(req.body ?? {})))
+  app.post<Slug>('/api/episodes/:slug/voice/speak', CUT, (req) => changes.track(req.params.slug, req.permit, ({ queued }) => (queued ? { what: [`Đọc lại giọng ${queued} câu`], always: true } : undefined), () => speech.add(req.params.slug, Bodies.speak.parse(req.body ?? {}))))
   const line = '/api/episodes/:slug/voice/:id'
-  app.post<Item>(`${line}/takes`, { bodyLimit: MAX_AUDIO_BYTES }, (req) => {
+  app.post<Item>(`${line}/takes`, { ...CUT, bodyLimit: MAX_AUDIO_BYTES }, (req) => {
     const { source, text } = Bodies.take.parse(req.query)
     const audio = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)
-    return voice.add(req.params.slug, req.params.id, audio, isAgent(req) ? { source: 'upload', by: 'agent', text } : { source, by: 'owner', text })
+    return changes.track(req.params.slug, req.permit, { what: ['Thêm bản thu giọng'], always: true }, () => voice.add(req.params.slug, req.params.id, audio, isAgent(req) ? { source: 'upload', by: 'agent', text } : { source, by: 'owner', text }))
   })
   app.post<Item>(`${line}/choose`, OWNER_ONLY, (req) => {
     const { takeId, rev } = Bodies.choose.parse(req.body)
@@ -128,15 +133,18 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
     await renders.cancel(req.params.slug, req.params.id)
     return { cancelled: true }
   })
-  app.post<Slug>(`${cut}/build`, (req) => timeline.build(req.params.slug))
-  app.post<Slug>(`${cut}/edit`, OWNER_MAY, (req) => {
+  app.post<Slug>(`${cut}/build`, BUILD, (req) => changes.track(req.params.slug, req.permit, { what: ['Dựng lại theo lời, cảnh, giọng mới'] }, () => timeline.build(req.params.slug)))
+  app.post<Slug>(`${cut}/edit`, CUT_OWNER_MAY, async (req) => {
     const { patches, rev } = Bodies.edit.parse(req.body)
-    return timeline.edit(req.params.slug, patches, rev, isAgent(req) && !ownerSaid(req.headers) ? 'agent' : 'owner')
+    const touched = touchedBy(patches, req.permit ? await timeline.tracks(req.params.slug) : new Map())
+    return changes.track(req.params.slug, req.permit, touched, () => timeline.edit(req.params.slug, patches, rev, isAgent(req) && !ownerSaid(req.headers) ? 'agent' : 'owner'))
   })
-  app.post<Slug>(`${cut}/music`, OWNER_MAY, (req) => {
+  app.post<Slug>(`${cut}/music`, CUT_OWNER_MAY, (req) => {
     const { music, rev } = Bodies.music.parse(req.body)
-    return timeline.setMusic(req.params.slug, music, rev, isAgent(req) && !ownerSaid(req.headers) ? 'agent' : 'owner')
+    return changes.track(req.params.slug, req.permit, { what: ['Nhạc nền'], music: true }, () => timeline.setMusic(req.params.slug, music, rev, isAgent(req) && !ownerSaid(req.headers) ? 'agent' : 'owner'))
   })
+  app.get<Slug>('/api/episodes/:slug/changes', (req) => changes.view(req.params.slug))
+  app.post<Item>('/api/episodes/:slug/changes/:id/restore', OWNER_ONLY, (req) => changes.restore(req.params.slug, req.params.id, Bodies.rev.parse(req.body).rev))
   app.post<Slug>(`${cut}/undo`, OWNER_ONLY, (req) => timeline.undo(req.params.slug, Bodies.rev.parse(req.body).rev))
   app.post<Slug>(`${cut}/redo`, OWNER_ONLY, (req) => timeline.redo(req.params.slug, Bodies.rev.parse(req.body).rev))
 }

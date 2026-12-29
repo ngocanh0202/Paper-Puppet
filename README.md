@@ -77,7 +77,7 @@ Món đã duyệt nằm đầu danh sách ở mỗi ô chọn. App cũng tự l�
 
 ### Quay mặt sang bên
 
-Nhân vật lắp từ bộ khung giấy quay mặt được mà không phải vẽ thêm. Trong cảnh có từ hai người, họ tự nhìn vào nhau; người dẫn chuyện và người đứng một mình thì nhìn thẳng ra khán giả.
+Nhân vật lắp từ bộ khung giấy quay mặt được mà không phải vẽ thêm. Trong cảnh có từ hai người, họ tự nhìn vào nhau; người dẫn chuyện và người đứng một mình thì nhìn thẳng ra khán giả. Khi có người cất lời, riêng cái đầu của những người còn lại lật về phía đó, thân đứng yên; ở bước Cảnh chọn được "Đầu: đứng yên", còn ở tab Video thì đánh dấu "Chỉ đầu" cho từng lần đổi hướng.
 
 - **Đổi hướng:** ở bước *Cảnh* (*Sửa cảnh*) hoặc bấm vào nhân vật ở tab **Dựng video**, chọn hướng mặt trái, thẳng hay phải, và kiểu quay.
 - **Quay sang người khác giữa cảnh:** thêm hiệu ứng *Quay phắt* cho nhân vật. Hình lật như một tờ giấy rồi giữ phía mới.
@@ -140,6 +140,7 @@ Agent chỉ điều khiển được khi app đang mở. Nối xong, thử nhắ
 | `/paper-puppet:nhan-vat` | Chọn style, vẽ nhân vật, tạo cử chỉ |
 | `/paper-puppet:dao-dien` | Xem lại cốt truyện, nhịp cắt, tiếng động |
 | `/paper-puppet:dung-video` | Đọc giọng, dựng và xuất video |
+| `/paper-puppet:loi-thoai` | Viết hoặc sửa lời cho tự nhiên, hết giọng AI |
 | `/paper-puppet:lien-mach` | Rà cả tập: nền, đạo cụ, nhân vật, lời có khớp nhau không |
 | `/paper-puppet:tu-dong` | Làm nguyên một tập, không chờ duyệt từng bước |
 
@@ -199,9 +200,12 @@ Làm được cả khi chưa vẽ hình: chỗ thiếu có khung thế chỗ.
 5. **Nhạc và tiếng động:** kho nằm ở tab **Kho**, phần *Âm thanh*. Kéo file vào đó để thêm, ghi tên, nguồn, giấy phép và **mô tả**: nghe thấy gì, hợp lúc nào. AI không nghe được nên nó chọn tiếng theo mô tả. App có sẵn 41 tiếng CC0 (bước chân, quân đội, kiếm, sấm, mưa, sóng, tiếng gây cười…), dùng được cho video kiếm tiền.
    - **Nhạc nền:** app có sẵn 18 bài (lén lút, vui, đánh nhau, buồn), hoặc tự thêm bài vào kho (nhóm nhạc). Bấm *Nhạc nền* ở **Dựng video** và chọn chạy từ cảnh nào tới cảnh nào. Bài ngắn thì tự lặp, có người nói thì tự nhỏ lại. Bài nào bắt ghi nguồn thì app soạn sẵn đoạn chữ để bạn dán vào mô tả video. Trong 18 bài có sẵn, 14 bài của Kevin MacLeod (incompetech.com, CC BY 4.0) phải ghi nguồn, 4 bài còn lại thì không.
    - Agent đặt tiếng ngay khi chia cảnh. Bạn đổi ở bước *Cảnh* → *Sửa cảnh* → *+ Tiếng động*. Dựng video thì tiếng tự vào đúng câu, nhỏ hơn giọng.
-6. **Hiệu ứng cắt giấy:** 19 cái, gồm chuyển cảnh (lật trang, xé giấy, màn giấy, khép lỗ tròn), phủ lên cảnh (mưa, chớp, khói, lá rơi), hồi tưởng (vào bằng gợn sóng, lật ngược năm hoặc cháy giấy; hình giấy ố, ảnh trong album hoặc rối bóng; bảng thời gian tự gõ chữ) và nhấn nhân vật ("!?", tia giấy, sao choáng, ý tưởng). Thêm ở bước *Cảnh* → *Sửa cảnh* → *+ Hiệu ứng*, hoặc ở tab Dựng video → *Thêm vào đầu phát*. Thêm ở tab Dựng video thì có luôn tiếng hợp với nó. Hồi tưởng dài nhiều cảnh thì đặt kiểu hình quá khứ ở từng cảnh; cảnh đầu tiên về lại hiện tại đặt một chuyển cảnh hồi tưởng thì nó tự chạy ngược.
+6. **Hiệu ứng cắt giấy:** gần 30 cái, gồm chuyển cảnh (lật trang, xé giấy, màn giấy, khép lỗ tròn), phủ lên cảnh (mưa, chớp, khói, lá rơi), hồi tưởng (vào bằng gợn sóng, lật ngược năm hoặc cháy giấy; hình giấy ố, ảnh trong album hoặc rối bóng; bảng thời gian tự gõ chữ) và nhấn nhân vật ("!?", tia giấy, sao choáng, ý tưởng, toát mồ hôi, tối mặt). Thêm ở bước *Cảnh* → *Sửa cảnh* → *+ Hiệu ứng*, hoặc ở tab Dựng video → *Thêm vào đầu phát*. Thêm ở tab Dựng video thì có luôn tiếng hợp với nó. Hồi tưởng dài nhiều cảnh thì đặt kiểu hình quá khứ ở từng cảnh; cảnh đầu tiên về lại hiện tại đặt một chuyển cảnh hồi tưởng thì nó tự chạy ngược.
    - Muốn chỉnh kỹ hơn thì kéo, đổi độ to hay xóa khối tiếng trong *Dựng video*. Dựng lại không đụng tới chỗ bạn đã chỉnh.
+   - **Cắt khung giữa cảnh:** bước *Cảnh* → *Sửa cảnh* → *+ Cắt khung*: tới câu nào thì đổi sang cỡ nào, nhìn ai. Đối thoại dài nên có, nhất là cắt sang mặt người nghe.
 6. **Xuất video:** *Xuất nháp* lúc nào cũng được. *Xuất thật* cần đủ hình đã duyệt. Xong thì bấm *Mở thư mục* để lấy file.
+
+**AI không tự ý sửa video của bạn.** Tập đã dựng rồi thì agent phải hỏi, bạn đồng ý mới sửa được, trừ tập đang bật *Tự động*. Bấm *AI đã sửa* ở tab **Dựng video** để xem từng lần sửa: lúc nào, đổi gì, ở cảnh nào, theo câu nào của bạn. *Lấy lại bản trước đó* trả đúng những cảnh ấy về như cũ, và *Hoàn tác* được. Phần mềm nào sửa thẳng file của tập thì app không chặn được, nhưng sẽ báo cho bạn.
 
 **Ghi chú cho AI:** đang xem mà thấy chỗ chưa ưng thì bấm *Ghi chú* (hoặc phím N), hay kéo một khoảng ở hàng *Ghi chú* trên timeline, rồi viết muốn đổi gì. Ghi xong bảo agent *sửa theo ghi chú của tập Bạch Đằng*. Sửa xong agent trả lời ngay dưới ghi chú, bạn bấm *Được rồi* hoặc *Chưa được*. Video có thay đổi thì ghi chú vẫn đi theo đúng câu nó nói tới.
 

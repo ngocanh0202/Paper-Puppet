@@ -87,6 +87,8 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void 
   }, ({ slug, id: note, rev, ...change }) => [at(slug, `video-notes/${id(note)}/edit`), change])
   owner('settle_video_note', 'Chủ kênh đã xem phần sửa theo ghi chú: ok true là được rồi, false là chưa được, làm lại.', { slug: Slug, id: Id, ok: z.boolean() },
     ({ slug, id: note, ok }) => [at(slug, `video-notes/${id(note)}/settle`), { ok }])
+  owner('restore_video', 'Trả những cảnh AI đã sửa trong một đợt về như trước đợt đó (id ở list_video_changes). Cảnh khác giữ nguyên. Chủ kênh có sửa thêm ở chính những cảnh đó thì phần sửa ấy cũng mất, nên báo trước; undo_timeline lấy lại được. rev lấy ở get_timeline.', { slug: Slug, id: Id },
+    ({ slug, id: change }) => [at(slug, `changes/${id(change)}/restore`), {}])
   owner('remove_video_note', 'Xóa một ghi chú trên video.', { slug: Slug, id: Id }, ({ slug, id: note }) => [at(slug, `video-notes/${id(note)}/remove`), {}])
   owner('edit_sound', 'Sửa tên, mô tả, nhóm, nguồn hoặc giấy phép của một âm thanh trong kho. Chỉ gửi trường cần đổi.', {
     id: Id, ...SoundAboutSchema.partial().shape,

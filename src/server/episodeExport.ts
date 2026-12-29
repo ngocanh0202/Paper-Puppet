@@ -14,6 +14,8 @@ export async function episodeMarkdown({ episodes, research, script, board }: Pic
   const role = angles.find((a) => a.id === s?.angleId)?.role
   if (s?.host && role) out.push(`${nameOf(s, s.host)} trong tập này: ${escape(role)}`)
   if (s?.host) out.push(`Lời kể chiếm ${Math.round(s.narrated * 100)}% thời lượng.`)
+  const voices = s?.cast.filter((c) => c.manner) ?? []
+  if (voices.length) out.push('## Cách nói', voices.map(({ name, manner: m }) => `- **${escape(name)}**: ${escape(m!.address)}; ${escape(m!.habit)}${m!.hides ? `; đang giấu: ${escape(m!.hides)}` : ''}`).join('\n'))
   for (const [i, beat] of (s?.beats ?? []).entries()) {
     const state = beat.stale ? 'đã cũ' : beat.approved ? 'đã duyệt' : 'chưa duyệt'
     out.push(`## ${i + 1}. ${escape(beat.idea)} (${state})`)
@@ -32,7 +34,7 @@ export async function episodeMarkdown({ episodes, research, script, board }: Pic
 
 const nameOf = ({ cast }: ScriptView, slug: string) => escape(cast.find((c) => c.slug === slug)?.name ?? slug)
 
-function describe({ background, props, actors, motion }: Scene, script: ScriptView): string {
+function describe({ background, props, actors, motion, cuts }: Scene, script: ScriptView): string {
   const people = actors.map((a) => `${nameOf(script, a.character)} (${EXPRESSIONS[a.expression]?.name ?? a.expression})${a.action ? `, ${escape(a.action)}` : ''}`)
-  return [escape(background), ...people, ...props.map(escape), ...(motion ? [escape(motion)] : [])].join('; ')
+  return [escape(background), ...people, ...props.map(escape), ...(motion ? [escape(motion)] : []), ...(cuts?.length ? [`cắt khung ${cuts.length} lần`] : [])].join('; ')
 }

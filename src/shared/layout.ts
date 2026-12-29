@@ -5,6 +5,7 @@ import { blinks } from './motion.ts'
 import { poseNow } from './paper/stance.ts'
 import { BEHIND, DEFAULT_TURN } from './paper/turn.ts'
 import { sameProp, seatOf, type Seat } from './seats.ts'
+import type { Puppet } from './puppet.ts'
 import type { Sprite } from './sprite.ts'
 import { FRONT, clipEnd, type Clip, type Place, type Timeline, type TimelineScene } from './timeline.ts'
 
@@ -13,7 +14,8 @@ export const SAFE = { wide: { side: 0.05, top: 0.05, bottom: 0.95 }, tall: { sid
 
 export interface Images { get(key: string): Sprite | undefined }
 /** Những gì cần để biết hình nằm ở đâu trong khung. */
-export interface Sizes { images: Images; width: number; height: number }
+/** `faces`: khung lông mày, mắt, miệng của từng nhân vật, theo điểm ảnh của hình gốc. */
+export interface Sizes { images: Images; puppets?: Record<string, Puppet>; width: number; height: number; faces?: Record<string, { x: number; y: number; w: number; h: number }> }
 
 export const isTurned = ({ track, turn }: Pick<Clip, 'track' | 'turn'>) => track === 'actor' && turn !== undefined && turn !== FRONT
 export function imageKey(clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn'>, mouth: 'open' | 'closed' = 'closed'): string | null {
@@ -23,27 +25,41 @@ export function imageKey(clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn
 }
 /** Đổi hướng thì như lật một tờ giấy: mỏng dần tới lúc đổi rồi mở ra, mỗi nửa bấy nhiêu giây. */
 const FLIP = 0.12
-/** Cưỡi và bò thì phải nhìn sang bên: không có hình nhìn thẳng ra. */
-const sideways = <C extends Pick<Clip, 'turn' | 'face' | 'poses'>>(clip: C): C => (clip.poses?.some((p) => p.pose === 'cuoi' || p.pose === 'bo') && (clip.turn ?? FRONT) === FRONT ? { ...clip, turn: DEFAULT_TURN } : clip)
+/** Riêng cái đầu thì lật nhanh hơn. */
+const HEAD_FLIP = 0.08
+/** Cưỡi, bò, cúi chào thì phải nhìn sang bên: không có hình nhìn thẳng ra. */
+const sideways = <C extends Pick<Clip, 'turn' | 'face' | 'poses'>>(clip: C): C => (clip.poses?.some((p) => p.pose === 'cuoi' || p.pose === 'bo' || p.pose === 'cui') && (clip.turn ?? FRONT) === FRONT ? { ...clip, turn: DEFAULT_TURN } : clip)
 /** Hướng của người đó ở giây `t` của khối; `spin` là bề ngang lúc đang lật. */
-export function facingAt(clip: Pick<Clip, 'turn' | 'face' | 'faces' | 'poses'>, t: number): Pick<Clip, 'turn' | 'face'> & { spin: number } {
+export function facingAt(clip: Pick<Clip, 'turn' | 'face' | 'faces' | 'poses'>, t: number): Pick<Clip, 'turn' | 'face'> & { spin: number; head?: Pick<Clip, 'turn' | 'face'> & { spin: number } } {
   let now: Pick<Clip, 'turn' | 'face'> = { turn: clip.turn, face: clip.face }
   let spin = 1
-  for (const { start, turn, face } of clip.faces ?? []) {
+  let head: (Pick<Clip, 'turn' | 'face'> & { spin: number }) | undefined
+  for (const { start, turn, face, head: only } of clip.faces ?? []) {
+    if (only) {
+      if (now.turn === BEHIND) continue
+      const was = head ?? now
+      const flips = (turn !== (was.turn ?? FRONT) || face !== was.face) && start > 0.001
+      const thin = flips ? Math.max(0.05, Math.sin((Math.min(1, Math.abs(t - start) / HEAD_FLIP) * Math.PI) / 2)) : 1
+      if (start > t) { if (thin < 1) head = { ...was, spin: thin }; break }
+      head = { turn, face, spin: thin }
+      continue
+    }
     const changes = (turn !== (now.turn ?? FRONT) || face !== now.face) && start > 0.001
     if (changes) spin = Math.min(spin, Math.max(0.05, Math.sin((Math.min(1, Math.abs(t - start) / FLIP) * Math.PI) / 2)))
     if (start > t) break
     now = { turn, face }
+    head = undefined
   }
-  return { ...sideways({ ...now, poses: clip.poses }), spin }
+  const { turn, face } = sideways({ ...now, poses: clip.poses })
+  return { turn, face, spin, ...(head && { head: { ...sideways({ turn: head.turn, face: head.face, poses: clip.poses }), spin: head.spin } }) }
 }
 /** Khối này lần lượt ở từng hướng, để biết cần những hình nào. */
 export const posesOf = (clip: Clip): Clip[] => [clip, ...(clip.faces ?? []).map(({ turn, face }) => ({ ...clip, turn, face }))].map(sideways).concat(clip.shoulder ? [{ ...clip, turn: BEHIND }] : [])
 /** Đổi dáng hoặc đi lại thì cần bộ rối có chân gập được. */
 export const needsLegs = ({ poses, path, from, fighting }: Pick<Clip, 'poses' | 'path' | 'from' | 'fighting'>) => Boolean(fighting || path || from || poses?.some((p) => p.pose !== 'dung'))
 /** Khóa của bộ rối tay rời, chỉ có ở người đang có cử chỉ, đổi dáng hoặc đi lại. */
-export const puppetKey = (clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn' | 'gestures' | 'poses' | 'path' | 'from' | 'fighting'> & { effects?: Clip['effects'] }): string | null =>
-  (clip.track === 'actor' && (clip.gestures?.length || needsLegs(clip) || blinks(clip.effects)) ? `puppet:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}${needsLegs(clip) ? '+chan' : ''}${blinks(clip.effects) ? '+mat' : ''}` : null)
+export const puppetKey = (clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn' | 'gestures' | 'poses' | 'path' | 'from' | 'fighting' | 'faces'> & { effects?: Clip['effects'] }): string | null =>
+  (clip.track === 'actor' && (clip.gestures?.length || clip.faces?.some((f) => f.head) || needsLegs(clip) || blinks(clip.effects)) ? `puppet:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}${needsLegs(clip) ? '+chan' : ''}${blinks(clip.effects) ? '+mat' : ''}` : null)
 /** Nền và tờ mảnh rối thì dán nguyên; người và đạo cụ thì cắt viền, thêm bóng. */
 export const isCutout = (key: string) => !key.startsWith('bg:') && !key.startsWith('puppet:')
 /** Hình có bị lật ngang không. Người đang quay mặt thì theo hướng nhìn, còn lại theo nút lật. */

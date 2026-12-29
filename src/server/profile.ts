@@ -6,7 +6,7 @@ import { ConflictError, type Store } from './store.ts'
 export const DEFAULT_PROFILE: Profile = {
   rev: 0,
   voice: 'Người dẫn chuyện tỉnh bơ, kể như buôn chuyện với bạn, thỉnh thoảng cà khịa nhân vật.',
-  humor: 'Biến sự kiện khô khan thành tình huống đời thường có người muốn một điều và bị cản lại. Câu chốt ngắn, nằm ở cuối.',
+  humor: 'Biến sự kiện khô khan thành tình huống đời thường có người muốn một điều và bị cản lại. Cười vì tình huống: ai cũng nghiêm túc, có người đang giấu một điều và nó sắp lộ. Ít câu chốt, không bình luận hộ người xem.',
   avoid: ['Đùa trên nỗi đau của nạn nhân', 'Bôi nhọ một dân tộc, tôn giáo hay người đang sống', 'Chép câu đùa của kênh khác', 'Giải thích câu đùa'],
   research: ['Mỗi sự kiện có ít nhất một nguồn đã mở ra đọc', 'Số liệu và ngày tháng nên có hai nguồn độc lập', 'Chỗ sử gia còn tranh cãi phải đánh dấu'],
   secondsPerWord: 0.28,

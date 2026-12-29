@@ -37,7 +37,8 @@ function Facings({ clip, now, save }: { clip: Clip; now: () => number; save: (fa
       {faces.map((f, i) => (
         <div key={i} className="line">
           <label>Từ giây<NumberInput value={f.start} save={(start) => change(i, { start })} step={0.1} min={0} /></label>
-          <select aria-label={`Hướng thứ ${i + 1}`} value={lookOf({ track: 'actor', ...f })} onChange={(e) => change(i, aim(e.target.value as LookTo, f.turn))}>{Object.entries(LOOK_TO).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+          <select aria-label={`Hướng thứ ${i + 1}`} value={lookOf({ track: 'actor', ...f })} onChange={(e) => change(i, { ...aim(e.target.value as LookTo, f.turn), ...(e.target.value === 'lung' && { head: undefined }) })}>{Object.entries(LOOK_TO).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+          {f.turn !== BEHIND && <label className="check"><input type="checkbox" checked={Boolean(f.head)} onChange={(e) => change(i, { head: e.target.checked || undefined })} /> Chỉ đầu</label>}
           <button aria-label={`Bỏ lần đổi hướng ${i + 1}`} onClick={() => put(faces.filter((_, k) => k !== i))}>✕</button>
         </div>
       ))}

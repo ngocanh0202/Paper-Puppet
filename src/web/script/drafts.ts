@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Scene } from '../../shared/episode.ts'
+import type { Scene, SceneCut } from '../../shared/episode.ts'
+import { sameProp } from '../../shared/seats.ts'
 
 /** Cách server dọn chữ trước khi lưu. Hai bản dọn xong giống nhau thì coi là một. */
 export type Clean = (text: string) => string
@@ -136,29 +137,46 @@ function followLines(scenes: Scene[]): Scene[] {
   }
   const soundsOf = share((s) => s.sounds)
   const fxOf = share((s) => s.fx)
-  return scenes.map(({ sounds: _, fx: __, ...s }) => {
+  const cutsOf = share((s) => s.cuts)
+  return scenes.map(({ sounds: _, fx: __, cuts: ___, ...s }) => {
+    const cuts = cutsOf(s.id)
     const sounds = soundsOf(s.id)
     // Người được nhấn không có ở cảnh này thì để máy tự chọn người.
     const fx = fxOf(s.id).map(({ who, ...f }) => (who && s.actors.some((a) => a.character === who) ? { ...f, who } : f))
-    return tidy({ ...s, ...(sounds.length && { sounds }), ...(fx.length && { fx }) })
+    return tidy({ ...s, ...(sounds.length && { sounds }), ...(fx.length && { fx }), ...(cuts.length && { cuts }) })
+  })
+}
+
+/** Giữ những chỗ cắt còn đúng: câu còn trong cảnh, còn hình sau nó, và người được nhìn còn đó. */
+function goodCuts({ cuts = [], lineIds, actors, props }: Scene): SceneCut[] {
+  const here = (who?: string) => actors.some((a) => a.character === who)
+  return cuts.filter((c) => lineIds.includes(c.lineId) && !(c.at === 'end' && c.lineId === lineIds.at(-1))).map(({ who, size, ...c }) => {
+    const seen = here(who) || ((size === 'can' || size === 'dac-ta') && props.some((p) => sameProp(p, who)))
+    return { ...c, size: size === 'qua-vai' && (actors.length < 2 || !here(who)) ? 'can' as const : size, ...(who && seen && { who }) }
   })
 }
 
 /** Bỏ những chỗ trỏ tới người hoặc câu không còn trong cảnh: camera về người nói trước, người đi từ đầu cảnh. */
-export function tidy(scene: Scene): Scene {
+export function tidy({ cuts: _, ...scene }: Scene): Scene {
   const { shot, actors, lineIds } = scene
+  const cuts = shot?.move === 'theo' ? [] : goodCuts({ ...scene, cuts: _ })
   const { who, ...look } = shot ?? {}
   return {
     ...scene,
+    ...(cuts.length && { cuts }),
     ...(shot && { shot: { ...shot, ...look, who: actors.some((a) => a.character === who) ? who : undefined, ...(!actors.length && shot.move === 'theo' && { move: 'yen' as const }) } }),
-    actors: actors.map((a) => (a.goAt !== undefined && (!a.go || !lineIds.includes(a.goAt)) ? { ...a, goAt: undefined } : a)),
+    actors: actors.map((a) => (a.goAt !== undefined && (!a.go || !lineIds.includes(a.goAt)) ? { ...a, goAt: undefined } : a)).map((a) => {
+        // Hết lần nào thì về tự quay: danh sách trống lại có nghĩa là đầu đứng yên.
+        const heads = a.heads?.filter((h) => lineIds.includes(h.lineId))
+        return heads?.length === a.heads?.length ? a : { ...a, heads: heads?.length ? heads : undefined }
+      }),
   }
 }
 
 /** Thêm một cảnh trống lời ở cuối, giống cảnh trước nhưng không chép tiếng động, hiệu ứng, camera và đường đi. */
 export function newScene(scenes: Scene[], id: string): Scene[] {
-  const { sounds, fx, shot, ...last } = scenes.at(-1)!
-  return [...scenes, { ...last, id, lineIds: [], actors: last.actors.map(({ go, goAt, enter, run, ...a }) => a) }]
+  const { sounds, fx, shot, cuts, ...last } = scenes.at(-1)!
+  return [...scenes, { ...last, id, lineIds: [], actors: last.actors.map(({ go, goAt, enter, run, heads, ...a }) => a) }]
 }
 
 /** Bỏ một cảnh; câu của nó, kèm tiếng và hiệu ứng gắn vào câu, sang cảnh ngay trước, hoặc ngay sau nếu nó đứng đầu. */
@@ -169,8 +187,9 @@ export function dropScene(scenes: Scene[], id: string): Scene[] {
   const home = scenes[at - 1] ?? scenes[at + 1]!
   const cues = [...(home.sounds ?? []), ...(gone.sounds ?? []).filter((c) => c.lineId !== undefined)]
   const fx = [...(home.fx ?? []), ...(gone.fx ?? []).filter((c) => c.lineId !== undefined)]
+  const cuts = [...(home.cuts ?? []), ...(gone.cuts ?? [])]
   const lineIds = at ? [...home.lineIds, ...gone.lineIds] : [...gone.lineIds, ...home.lineIds]
-  return scenes.filter((s) => s !== gone).map((s) => (s === home ? { ...s, lineIds, ...(cues.length && { sounds: cues }), ...(fx.length && { fx }) } : s))
+  return scenes.filter((s) => s !== gone).map((s) => (s === home ? { ...s, lineIds, ...(cues.length && { sounds: cues }), ...(fx.length && { fx }), ...(cuts.length && { cuts }) } : s))
 }
 
 /** Những trường khác với lúc mở mẫu sửa. */

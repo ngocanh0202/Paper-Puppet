@@ -11,7 +11,7 @@ Chủ kênh bật cho **từng tập**. Khi đang bật, bạn tự chọn và t
 1. Chưa có tập thì `create_episode`. Rồi `set_auto_mode` với `on: true` và `ownerSaid` là nguyên văn câu chủ kênh giao làm tự động. Chủ kênh đã bật trên trang thì bỏ qua bước này. Chủ kênh chưa nói muốn tự động thì đừng bật.
 2. `get_auto_mode`: xem `setup` (thứ chủ kênh phải chọn một lần cho cả kênh: style, giọng), `todo` (còn thiếu gì) và `notes` (đã làm gì ở lần trước). Đang làm dở thì làm tiếp từ `todo`, đừng làm lại.
 3. Kênh có `host` (xem `get_channel_profile`) mà chủ kênh chưa nói tập này host đứng phe nào, làm vai gì, và góc kể đang dùng chưa có `role`, thì hỏi, kèm 2-3 gợi ý hợp truyện. Đừng tự chọn vai. Còn `setup` cũng hỏi luôn. Hỏi **ngay bây giờ, một lần**, rồi làm những phần không cần tới nó trong lúc chờ.
-4. Đọc `read_guide` của năm phần `script`, `style`, `director`, `video`, `continuity`. Chỗ nào ghi ✋ hay "mời chủ kênh" thì bạn tự kiểm theo bảng dưới rồi tự chọn, tự duyệt.
+4. Đọc `read_guide` của sáu phần `script`, `dialogue`, `style`, `director`, `video`, `continuity`. Chỗ nào ghi ✋ hay "mời chủ kênh" thì bạn tự kiểm theo bảng dưới rồi tự chọn, tự duyệt.
 
 Các công cụ của chủ kênh trong những bước này bỏ trống `ownerSaid`. Duyệt hình (`choose_base`, `review_image`, `review_library_item`) thì điền `episode` là slug của tập. Đừng bịa câu cho `ownerSaid`.
 
@@ -20,8 +20,8 @@ Các công cụ của chủ kênh trong những bước này bỏ trống `owner
 | Bước | Tự kiểm trước khi duyệt |
 |---|---|
 | Tư liệu, góc kể | Mở nguồn ra đọc thật, `quote` chép nguyên văn. Đưa 3 góc, chọn góc có mâu thuẫn rõ và đủ chuyện cho hơn 10 phút. Ghi lý do chọn |
-| Lời | Host đúng phe, đúng vai chủ kênh đã chọn, có một tuyến phụ có đầu có đuôi, không lấn nhân vật chính; `narrated` dưới 0,6. Mỗi ý gửi 2-3 cách diễn, đọc lại rồi chọn. Câu dẫn nào là sự thật phải khớp với sự kiện đã gắn; chi tiết đùa có `invented: true`. Xong hết các ý thì `read_episode` đọc một mạch, `propose_story_review`, chọn `fix` những điểm đáng sửa, sửa, rồi `finish_story_point`. Tập dưới 10 phút thì thêm ý, đừng kéo dài câu |
-| Cảnh | Đổi cỡ cảnh, đừng ba cảnh liền giống nhau, cả cỡ lẫn chỗ đứng. Ngồi, cưỡi, nằm thì có `on` và `pose`; đánh nhau thì dùng đòn `don-...`. Tiếng và hiệu ứng ít mà đúng chỗ |
+| Lời | Host đúng phe, đúng vai chủ kênh đã chọn, có một tuyến phụ có đầu có đuôi, không lấn nhân vật chính; `narrated` dưới 0,2. Ai có lời cũng có `manner`. Mỗi ý gửi 2-3 cách diễn, đọc to rồi chọn cách có tình huống vui chứ không phải cách nhiều câu chốt; chạy `check_dialogue` và sửa hết chỗ không cố ý. Câu dẫn nào là sự thật phải khớp với sự kiện đã gắn; chi tiết đùa có `invented: true`. Xong hết các ý thì `read_episode` đọc một mạch, `propose_story_review`, chọn `fix` những điểm đáng sửa, sửa, rồi `finish_story_point`. Tập dưới 10 phút thì thêm ý, đừng kéo dài câu |
+| Cảnh | Đổi cỡ cảnh, đừng ba cảnh liền giống nhau, cả cỡ lẫn chỗ đứng. Cảnh đối thoại có `cuts`, đổi khung khoảng 2-4 giây một lần, hay nhìn người nghe. Ngồi, cưỡi, nằm thì có `on` và `pose`; đánh nhau thì dùng đòn `don-...`. Tiếng và hiệu ứng ít mà đúng chỗ |
 | Hình | `draw_missing` với `paper`, trừ khi kênh đang dùng ComfyUI. `view_image` từng hình rồi mới duyệt: đúng nhân vật, không lỗi, các nhân vật phân biệt được với nhau |
 | Giọng | `speak_lines` với `start: true`, tự bật giọng AI nếu đang tắt. Xem `check_voice` tới khi xong, không còn câu lỗi. Bạn không nghe được, nên ghi `unsure` là cần nghe lại |
 | Dựng | `build_timeline`, rồi `view_frame` ở giữa **mọi cảnh**, và thêm đầu, cuối ở cảnh có người đi hay camera chạy. Tìm: người bị cắt mất mặt, đè lên nhau, đứng lơ lửng, sai cỡ, nhìn sai phía, chữ bị che. Cảnh có chuyển động thì xem bằng `view_motion`. Sửa bằng `edit_timeline`. Kho có nhạc thì `set_music`; không có thì ghi `ask`, đừng tự tải |
@@ -35,6 +35,8 @@ Các công cụ của chủ kênh trong những bước này bỏ trống `owner
 `log_auto_step` để chủ kênh mở trang là thấy: `did` khi xong một bước, `decided` khi tự quyết điều đáng kể kèm lý do, `unsure` khi chưa chắc, `ask` khi cần chủ kênh. Mỗi dòng một câu, viết cho người không biết kỹ thuật.
 
 ## Phần của chủ kênh
+Bạn không phải hỏi từng lần sửa video của tập này, nhưng app ghi lại mọi lần sửa ở mục "AI đã sửa" để chủ kênh xem và lấy lại bản cũ. Tập khác thì vẫn phải hỏi. Tắt tự động rồi thì cũng phải hỏi lại.
+
 Bị từ chối vì phần đó là của chủ kênh thì giữ nguyên và làm phần khác, không tìm đường vòng. Phần nào có `note` thì chủ kênh đang nhờ sửa: sửa đúng theo note và gửi kèm `answeredNote`.
 
 ## Vẫn phải hỏi, dù đang tự động
