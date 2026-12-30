@@ -1,5 +1,6 @@
 import { levelOf } from '../shared/music.ts'
-import { drawFrame, imageKey, imageKeys, isTurned, needsLegs, posesOf, puppetKey, scenesNear, sheetKeys } from '../shared/draw.ts'
+import { cameraAt, type View } from '../shared/camera.ts'
+import { type FrameInput, drawFrame, imageKey, imageKeys, isTurned, needsLegs, posesOf, puppetKey, scenesNear, sheetKeys } from '../shared/draw.ts'
 import type { Canvas } from '@napi-rs/canvas'
 import { oversized, type SceneRecipe } from '../shared/paper/scene.ts'
 import { matchPart } from '../shared/paper/match.ts'
@@ -13,7 +14,7 @@ import { crowded, spotsOf, type Crowd } from '../shared/crowd.ts'
 import type { Sprite } from '../shared/sprite.ts'
 import { blinks } from '../shared/motion.ts'
 import type { Puppet } from '../shared/puppet.ts'
-import { forShort, totalSeconds, type Timeline } from '../shared/timeline.ts'
+import { forShort, totalSeconds, type Timeline, type TimelineScene } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
 import { contextOf, layers, loadSprite, loadSprites, newCanvas } from './canvas.ts'
 import type { BackdropService } from './backdrops.ts'
@@ -32,6 +33,8 @@ import type { VoiceService } from './voice.ts'
 
 /** Những nhóm món mà thấy hai cái trong một cảnh thì lạ mắt. */
 const ALONE = new Set(['Đồ dùng', 'Con vật'])
+
+const alone = (scene: TimelineScene): Timeline => ({ rev: 0, basis: '', pause: 0, scenes: [scene] })
 
 export class FrameService {
   /** Khuôn của từng hình đã duyệt. File hình không bao giờ bị ghi đè nên đo một lần là đủ. */
@@ -174,6 +177,28 @@ export class FrameService {
     })
   }
 
+  /** Nạp hình và mọi thứ cần để vẽ những cảnh này, đợi vẽ xong hình quay mặt và tờ mảnh. */
+  private async inputFor(slug: string, timeline: Timeline, size: { width: number; height: number }): Promise<{ input: FrameInput; missing: string[] }> {
+    const { images: found, mouths, names, faces, puppets, gestures, missing } = await this.assets(slug, timeline, true)
+    const files = Object.fromEntries(Object.entries(found).map(([k, f]) => [k, this.store.mediaPath(f)]))
+    const images = await loadSprites(files, imageKeys(timeline))
+    return { input: { timeline, images, mouths, names, faces, puppets, gestures, ...size, draft: missing.length > 0, layer: layers() }, missing }
+  }
+
+  /** Một cảnh rời, vẽ ở giây `at` của nó. Đủ hình thì không có chữ NHÁP. */
+  async still(slug: string, scene: TimelineScene, at: number, { mouths, ...size }: { width: number; height: number; mouths: Record<string, string> }): Promise<{ canvas: Canvas; input: FrameInput; missing: string[] }> {
+    const { input, missing } = await this.inputFor(slug, alone(scene), size)
+    Object.assign(input.mouths, mouths)
+    const canvas = newCanvas(size.width, size.height)
+    drawFrame(contextOf(canvas), input, at)
+    return { canvas, input, missing }
+  }
+
+  /** Camera của cảnh đang nhìn vào đâu ở giây `at`. */
+  async viewAt(slug: string, scene: TimelineScene, at: number, size: { width: number; height: number }): Promise<View> {
+    return cameraAt(scene, (await this.inputFor(slug, alone(scene), size)).input, at)
+  }
+
   /** Nhiều khung ở các giây `times` (tăng dần), nạp hình một lần. */
   async shots(slug: string, asked: number[], { shortId, width: wanted }: { shortId?: string; width?: number }): Promise<Canvas[]> {
     const timeline = await this.timeline(slug, shortId)
@@ -182,15 +207,12 @@ export class FrameService {
     const times = asked.map((t) => Math.min(t, last))
     // Chỉ đợi hình quay mặt của cảnh đang chụp, không đợi cả tập.
     const near = scenesNear(timeline, times[0]!, times.at(-1)!)
-    const assets = await this.assets(slug, { ...timeline, scenes: near }, true)
     const width = Math.round((wanted ?? (shortId ? 540 : 960)) / 2) * 2
     const height = Math.round((shortId ? (width * 16) / 9 : (width * 9) / 16) / 2) * 2
-    const files = Object.fromEntries(Object.entries(assets.images).map(([k, f]) => [k, this.store.mediaPath(f)]))
-    const images = await loadSprites(files, imageKeys({ scenes: near }))
-    const layer = layers()
+    const { input } = await this.inputFor(slug, { ...timeline, scenes: near }, { width, height })
     return times.map((at) => {
       const canvas = newCanvas(width, height)
-      drawFrame(contextOf(canvas), { timeline, images, mouths: assets.mouths, names: assets.names, faces: assets.faces, puppets: assets.puppets, gestures: assets.gestures, width, height, draft: true, layer }, at)
+      drawFrame(contextOf(canvas), { ...input, timeline, draft: true }, at)
       return canvas
     })
   }

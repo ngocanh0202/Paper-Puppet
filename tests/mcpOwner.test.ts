@@ -187,6 +187,17 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect(frame.content[0]).toMatchObject({ type: 'image', mimeType: 'image/png' })
   expect((await json('get_video_assets', { slug })).missing).toContain('Nền "Trại đêm"')
   expect((await json('check_render', { slug })).blockers).toHaveLength(1)
+  // Đăng video: gợi ý, làm ảnh bìa, xem, chọn thay chủ kênh, bỏ.
+  expect((await json('propose_publish', { slug, titles: [{ text: 'Bạch Đằng: Sông có giờ tan ca' }], hashtags: ['bạch đằng'] })).kept).toEqual([])
+  const face = await json('make_cover', { slug, at: 0.5, texts: [{ text: 'HẾT CA' }] })
+  await json('edit_cover', { slug, id: face.id, view: { x: 0.5, y: 0.5, scale: 1.4 }, rev: (await json('get_publish', { slug })).rev })
+  expect(await json('get_publish', { slug, coverId: face.id })).toMatchObject({ view: { scale: 1.4 }, texts: [{ text: 'HẾT CA' }] })
+  const small = (await client.callTool({ name: 'view_cover', arguments: { slug, id: face.id, small: true } })) as { content: { type: string; mimeType: string }[] }
+  expect(small.content[0]).toMatchObject({ type: 'image', mimeType: 'image/jpeg' })
+  await json('choose_publish', { slug, title: 'Bạch Đằng: Sông có giờ tan ca', coverId: face.id, rev: (await json('get_publish', { slug })).rev, ownerSaid })
+  expect(await json('get_publish', { slug })).toMatchObject({ coverId: face.id, posts: [{ title: 'Bạch Đằng: Sông có giờ tan ca', text: '#BạchĐằng' }] })
+  expect((await call('export_cover', { slug, id: face.id })).text).toContain('thiếu hình')
+  await json('edit_cover', { slug, id: face.id, parts: Object.fromEntries((await json('get_publish', { slug, coverId: face.id })).parts.map((p: any) => [p.id, { hidden: true }])), rev: (await json('get_publish', { slug })).rev, ownerSaid })
   const movie = await json('start_render', { slug, draft: true, width: 160 })
   await kit.renders.idle()
   expect((await json('list_renders', { slug }))[0]).toMatchObject({ id: movie.id, state: 'done' })
@@ -316,6 +327,13 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect((await json('seed_paper_style')).id).toBe('giay-xep-lop')
   const filled = await json('draw_missing', { slug, source: 'paper' })
   expect(filled.drawn).toBeGreaterThan(0)
+  // Đủ hình nền thì xuất được ảnh bìa, rồi bỏ mẫu.
+  const camp = (await kit.library.list('background')).find((x) => x.name === 'Trại đêm')!
+  await kit.library.review('background', camp.slug, camp.options.at(-1)!.id, 'approved', camp.rev)
+  const bills = await mkdtemp(join(tmpdir(), 'pup-bia-'))
+  expect((await json('export_cover', { slug, id: face.id, folder: bills })).path).toBe(join(bills, `${slug}-anh-bia.jpg`))
+  await json('remove_cover', { slug, id: face.id, rev: (await json('get_publish', { slug })).rev, ownerSaid })
+  expect((await json('get_publish', { slug })).covers).toEqual([])
   // Đổi cả tập sang style khác, rồi thôi.
   await json('lock_style', { id: 'giay-xep-lop' })
   expect((await json('get_drawing_needs', { slug })).look.behind).toBeGreaterThan(0)
@@ -349,7 +367,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await expect.poll(async () => (await json('get_update')).install).toMatchObject({ file: expect.stringContaining('9.9.9') })
   expect(await json('set_update_token', { remove: true, ownerSaid })).toMatchObject({ token: false })
   // Văn bản tới agent nguyên dạng, không bọc thành chuỗi JSON đầy dấu gạch chéo.
-  for (const topic of ['style', 'script', 'dialogue', 'director', 'video', 'continuity', 'auto']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
+  for (const topic of ['style', 'script', 'dialogue', 'director', 'video', 'continuity', 'publish', 'auto']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
   settings.rev = (await json('get_settings')).rev - 1
   await json('use_data_folder', { dataDir: join(tmpdir(), `pup-moved-${Date.now()}`), rev: settings.rev + 1, ownerSaid })
   expect(await json('get_settings')).toMatchObject({ theme: 'light', nextDataDir: expect.stringContaining('pup-moved-') })

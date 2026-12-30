@@ -1,4 +1,5 @@
 import { NARRATOR, ProfileSchema, type Host, type Profile } from '../shared/episode.ts'
+import { cleanTags } from '../shared/publish.ts'
 import { InvalidError } from './errors.ts'
 import { slugify } from './slug.ts'
 import { ConflictError, type Store } from './store.ts'
@@ -43,6 +44,7 @@ export class ProfileService {
     if (profile.rev !== rev) throw new ConflictError()
     if (!(profile.secondsPerWord > 0) || !(profile.pauseSeconds >= 0)) throw new InvalidError('Tốc độ đọc phải lớn hơn 0')
     if (profile.host) profile.host = checkHost(profile.host)
+    if (profile.hashtags) profile.hashtags = cleanTags(profile.hashtags)
     return this.store.write(this.path(channel), profile, rev)
   }
 

@@ -13,6 +13,11 @@ export const RenderSchema = z.object({
   height: z.number(),
   seconds: z.number(),
   file: z.string().optional(),
+  /** Chủ kênh muốn chép thêm một bản sang thư mục này; trống là chỉ để trong kho. */
+  folder: z.string().optional(),
+  /** Bản chép nằm ở đâu, hoặc vì sao chưa chép được. */
+  savedTo: z.string().optional(),
+  saveError: z.string().optional(),
   error: z.string().optional(),
   /** Băm của timeline, hình và giọng lúc bấm xuất. Khác hiện tại nghĩa là bản này đã cũ. */
   basis: z.string(),
@@ -24,4 +29,5 @@ export type Render = z.infer<typeof RenderSchema>
 export type RenderView = Omit<Render, 'basis' | 'rev' | 'marks'> & { outdated: boolean }
 /** `go`: nơi trên trang để sửa. */
 export interface RenderIssue { message: string; go?: 'script' | 'voice' | 'library' | 'timeline'; sceneId?: string }
-export interface RenderCheck { blockers: RenderIssue[]; warnings: RenderIssue[] }
+/** `folder`: nơi lưu khi không chọn chỗ khác. */
+export interface RenderCheck { blockers: RenderIssue[]; warnings: RenderIssue[]; folder: string }

@@ -32,6 +32,8 @@ export const ProfileSchema = z.object({
   narratorVoice: z.string().optional(),
   /** `null` là kênh không dùng nhân vật cố định. */
   host: HostSchema.nullable().optional(),
+  /** Hashtag dùng cho mọi video của kênh, không có dấu #. */
+  hashtags: z.array(z.string()).optional(),
 })
 export type Profile = z.infer<typeof ProfileSchema>
 

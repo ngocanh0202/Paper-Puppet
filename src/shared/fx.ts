@@ -24,6 +24,7 @@ export const FX = {
   mua: fx('overlay', 'Mưa giấy', 0, 'mua', 'cảnh buồn, chờ đợi'),
   chop: fx('overlay', 'Tia chớp', 1.2, 'sam-1', 'tin dữ, câu nói quá đà'),
   khoi: fx('overlay', 'Khói bụi', 2.2, 'go-gay', 'va chạm, thuyền đâm vào cọc'),
+  'khep-man': fx('overlay', 'Khép màn, hết phim', 0, 'dong-cua', 'cảnh cuối cùng của video: hai cánh màn khép lại rồi đóng luôn; đặt ở cuối câu cuối, tail khoảng 2 giây'),
   'la-roi': fx('overlay', 'Lá rơi', 0, 'gio', 'cảnh vắng, khoảng lặng ngượng ngùng'),
   'giay-o': fx('past', 'Giấy ố vàng', 0, 'chuong', 'cảnh trong quá khứ, vẫn thấy rõ nét mặt'),
   'trang-album': fx('past', 'Ảnh trong album', 0, 'mo-thu', 'kỷ niệm, chuyện xưa kể lại cho vui'),
@@ -46,6 +47,8 @@ export const FX = {
   'nho-len': fx('act', 'Nhổ lên', 0, 'go-keu-cot-ket', 'nhổ cây, giật lấy một món đồ rồi cầm trên tay'),
   'mac-vao': fx('act', 'Mặc vào', 0.8, 'mo-thu', 'mặc áo, đội mũ, khoác giáp: món đồ bay vào người rồi biến mất; ngay sau đó đổi sang nhân vật đã mặc'),
   'roi-xuong': fx('act', 'Rơi xuống', 0.8, 'plop', 'cởi giáp, tụt mất đồ, đánh rơi; đồ vật chưa hiện trước lúc rơi'),
+  'chom-len': fx('act', 'Chồm hai chân trước', 2.2, 'go-keu-cot-ket', 'ngựa hí, dọa, trước khi phun lửa hay lao tới; người đang cưỡi ngửa theo'),
+  'phun-lua': fx('act', 'Phun lửa', 2.4, 'gio', 'ngựa sắt, rồng phun lửa từ miệng về phía trước; đặt cùng lúc với chồm lên thì lửa đi theo miệng'),
   'bay-len': fx('act', 'Bay lên trời', 0, 'gio', 'bay về trời, cả người lẫn vật đang cưỡi'),
 } satisfies Record<string, Fx>
 export type FxName = keyof typeof FX
@@ -55,7 +58,7 @@ export const isTransition = (name: string | undefined) => isFx(name) && FX[name]
 export type StrikeName = Extract<FxName, `don-${string}`>
 /** Đòn đánh: `who` đánh `foe`. */
 export const isStrike = (name: string | undefined): name is StrikeName => isFx(name) && FX[name].group === 'strike'
-export type ActName = Extract<FxName, 'gay-doi' | 'nho-len' | 'mac-vao' | 'roi-xuong' | 'bay-len'>
+export type ActName = Extract<FxName, 'gay-doi' | 'nho-len' | 'mac-vao' | 'roi-xuong' | 'chom-len' | 'phun-lua' | 'bay-len'>
 /** Đồ vật tự chuyển động. `who` là đồ vật (gãy, rơi, bay) hoặc người (nhổ, bay); `foe` là đồ vật bị nhổ, hoặc người làm rơi. */
 export const isAct = (name: string | undefined): name is ActName => isFx(name) && FX[name].group === 'act'
 /** Hiệu ứng mà `who` là người, `foe` là đạo cụ người đó lấy. */
@@ -72,7 +75,8 @@ export function actProblem(name: ActName, { who, foe }: { who?: string; foe?: st
     return foe === undefined ? undefined : `${label} không dùng foe`
   }
   if (!who || !isThing(who)) return `${label} cần who là tên một đạo cụ trong cảnh`
-  if (foe !== undefined && (name === 'gay-doi' || !isPerson(foe))) return name === 'gay-doi' ? `${label} không dùng foe` : `${label}: foe phải là người làm rơi, đang có trong cảnh`
+  if (foe !== undefined && name !== 'roi-xuong') return `${label} không dùng foe`
+  if (foe !== undefined && !isPerson(foe)) return `${label}: foe phải là người làm rơi, đang có trong cảnh`
   return undefined
 }
 /** Đổi cả hình của cảnh sang kiểu quá khứ. */

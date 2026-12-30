@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { actAt } from '../src/shared/acts.ts'
+import { actAt, fireAt } from '../src/shared/acts.ts'
 import { boundsOf, movedAt } from '../src/shared/draw.ts'
 import { isShown } from '../src/shared/layout.ts'
 import { arrange, clipEnd, forShort, sceneSeconds, type Clip, type TimelineScene } from '../src/shared/timeline.ts'
@@ -144,4 +144,27 @@ test('hai khối nối liền nhau: đúng ranh giới chỉ hiện một hình'
   // 0.1 + 0.2 lớn hơn 0.3 một chút xíu, nên khối trước dễ còn sót lại ở giây 0.3.
   const parts = [clip(0.1, 0.2), clip(0.3, 0.2)]
   expect(parts.filter((c) => isShown(c, 0.3))).toEqual([parts[1]])
+})
+
+test('chồm lên: ngựa ngửa ra sau, người cưỡi nghiêng cùng, hết khối thì đứng lại như cũ; lật ngang thì ngửa phía kia', () => {
+  const s = stage(prop('ngựa sắt', 0.5), actor('giong', 0.5, { on: { prop: 'ngựa sắt' }, face: 'phai', turn: 'chech' }), act('chom-len', { who: 'ngựa sắt', duration: 2, kept: ['duration'] }))
+  const [horse, rider] = [find(s, 'ngựa sắt'), find(s, 'giong')]
+  expect(actAt(horse, s, world, 0.5)).toBeUndefined()
+  const up = actAt(horse, s, world, 2)!
+  expect(up.rotate).toBeLessThan(-18)
+  expect(up.rear).toBeDefined()
+  expect(actAt(rider, s, world, 2)).toEqual(up)
+  expect(actAt(horse, s, world, 3.5)).toBeUndefined()
+  const other = stage(prop('ngựa sắt', 0.5), actor('giong', 0.5, { on: { prop: 'ngựa sắt' }, face: 'trai', turn: 'chech' }), act('chom-len', { who: 'ngựa sắt', duration: 2, kept: ['duration'] }))
+  expect(actAt(find(other, 'ngựa sắt'), other, world, 2)!.rotate).toBeGreaterThan(18)
+})
+
+test('phun lửa: lửa ra từ miệng, về phía con vật đang nhìn, và cao lên khi nó đang chồm', () => {
+  const s = (...more: Clip[]) => stage(prop('ngựa sắt', 0.3), act('phun-lua', { who: 'ngựa sắt', duration: 3, kept: ['duration'] }), ...more)
+  const calm = s()
+  const from = fireAt(find(calm, 'phun-lua'), calm, world, 2)!
+  expect(from.x).toBeGreaterThan(0.3)
+  expect(from.dir).toBe(1)
+  const rearing = s({ ...act('chom-len', { who: 'ngựa sắt', duration: 3, kept: ['duration'] }), id: 'fx2' })
+  expect(fireAt(find(rearing, 'phun-lua'), rearing, world, 2)!.y).toBeLessThan(from.y - 0.05)
 })

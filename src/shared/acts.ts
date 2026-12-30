@@ -1,6 +1,7 @@
 import { easeBoth, easeOut, part } from './cut.ts'
 import { isAct, isTaking, type ActName } from './fx.ts'
-import { imageKey, isShown, mountOf, standOf, type Sizes } from './layout.ts'
+import { REAR, REAR_HIP, gaitKey, type Rear } from './gait.ts'
+import { aspect, imageKey, isShown, mountFlip, mountOf, riderOf, standOf, type Sizes } from './layout.ts'
 import { nameKey } from './names.ts'
 import { pathAt } from './camera.ts'
 import { clipEnd, type Clip, type TimelineScene } from './timeline.ts'
@@ -12,6 +13,36 @@ export interface Act extends Shift {
   hidden?: boolean
   /** Đã gãy: hai nửa của hình, nửa trái (hoặc trên) trước. */
   halves?: [Shift, Shift]
+  /** Đang chồm hai chân trước. */
+  rear?: Rear
+}
+/** Miệng con vật, theo bề ngang và chiều cao của hình, tính từ giữa đáy. Vật cưỡi vẽ đầu hướng sang phải. */
+const MOUTH_AT = { x: 0.45, y: -0.74 }
+const headsLeft = (beast: Clip, scene: TimelineScene, input: Sizes, t: number) => mountFlip(beast, standOf(beast, scene, input), riderOf(beast, scene, t), t)
+/** Hình có chân rời thì chân sau đứng yên và thân xoay quanh hông; hình liền thì cả khối xoay quanh móng sau. */
+function rearing(beast: Clip, scene: TimelineScene, input: Sizes, t: number, x: number, seconds: number): Act {
+  const up = easeOut(part(x, 0, 0.4)) * (1 - easeBoth(part(x, seconds - 0.35, seconds)))
+  const tilt = REAR * up
+  const dir = headsLeft(beast, scene, input, t) ? -1 : 1
+  const tall = standOf(beast, scene, input).scale * input.height
+  const jointed = Boolean(input.images.get(gaitKey(imageKey(beast)!, 'than')))
+  const [px, py] = [dir * REAR_HIP.x * aspect(beast, input.images) * tall, jointed ? REAR_HIP.y * tall : 0]
+  const a = (-dir * tilt * Math.PI) / 180
+  return { dx: (px - (px * Math.cos(a) - py * Math.sin(a))) / input.width, dy: (py - (px * Math.sin(a) + py * Math.cos(a))) / input.height, rotate: -dir * tilt, rear: { tilt, t: x } }
+}
+/** Lửa phun ra từ đâu ở giây `t` của cảnh, theo phần của khung; `size` là chiều dài ngọn lửa so với chiều cao khung. */
+export function fireAt(fx: Clip, scene: TimelineScene, input: Sizes, t: number): { x: number; y: number; dir: 1 | -1; size: number } | undefined {
+  const all = scene.clips.filter((c) => c.track === 'prop' && same(c, fx.who))
+  const beast = all.find((c) => isShown(c, t)) ?? all[0]
+  if (!beast) return undefined
+  const stand = standOf(beast, scene, input)
+  const act = actAt(beast, scene, input, t)
+  const walk = pathAt(riderOf(beast, scene, t) ?? beast, t - (riderOf(beast, scene, t) ?? beast).start)
+  const dir = headsLeft(beast, scene, input, t) ? -1 : 1
+  const tall = stand.scale * input.height
+  const [mx, my] = [dir * MOUTH_AT.x * aspect(beast, input.images) * tall, MOUTH_AT.y * tall]
+  const a = ((stand.rotate + (act?.rotate ?? 0)) * Math.PI) / 180
+  return { x: stand.x + walk.dx + (act?.dx ?? 0) + (mx * Math.cos(a) - my * Math.sin(a)) / input.width, y: stand.y + (act?.dy ?? 0) + (mx * Math.sin(a) + my * Math.cos(a)) / input.height, dir, size: stand.scale * 0.92 }
 }
 /** Gãy ở giây thứ mấy của khối; trước đó đồ vật rung lên. */
 export const SNAP_AT = 0.3
@@ -33,6 +64,8 @@ const personAt = (scene: TimelineScene, who: string | undefined, t: number) => {
 /** Khối hiệu ứng này có điều khiển hình đó không. Bay lên thì người và vật cưỡi đi cùng nhau. */
 function moves(fx: Clip, name: ActName, clip: Clip, scene: TimelineScene): boolean {
   if (isTaking(name)) return clip.track === 'prop' && same(clip, fx.foe)
+  if (name === 'phun-lua') return false
+  if (name === 'chom-len' && clip.track === 'actor') return same(mountOf(clip, scene) ?? clip, fx.who)
   if (name !== 'bay-len') return clip.track === 'prop' && same(clip, fx.who)
   const mount = mountOf(clip, scene)
   return same(clip, fx.who) || (mount !== undefined && same(mount, fx.who)) || scene.clips.some((c) => c.track === 'actor' && same(c, fx.who) && mountOf(c, scene) === clip)
@@ -48,6 +81,7 @@ export function actAt(clip: Clip, scene: TimelineScene, input: Sizes, t: number)
   // Đã bay khuất, đã mặc vào người thì không quay lại, dù cảnh còn chạy tiếp.
   if (!fx) return mine.some((c) => (c.ref === 'bay-len' || c.ref === 'mac-vao') && t >= clipEnd(c) - 1e-6) ? { dx: 0, dy: 0, rotate: 0, hidden: true } : undefined
   const x = t - fx.start
+  if (fx.ref === 'chom-len') return rearing(mountOf(clip, scene) ?? clip, scene, input, t, x, fx.duration)
   const at = standOf(clip, scene, input)
   if (fx.ref === 'gay-doi') {
     const shiver = x < SNAP_AT ? Math.sin(x * 60) * 0.004 : 0

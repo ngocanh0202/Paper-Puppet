@@ -65,6 +65,7 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 
 **Lời với hình**
 - Che lời lại, nhìn hình: hình có nói ngược lời không? Lời "bỏ chạy" mà hình đứng, lời "đông lắm" mà hình hai người.
+- Lời gọi tên thứ gì thì hình có **đúng thứ đó, đủ lượng đó**: nói "bụi tre" mà tay cầm một cây là sai (món cầm tay `bui-tre` là cả bụi có gốc). Người, vật được nói tới phải nằm trong khung lúc đọc tới chữ đó.
 - Hành động ở trong câu thì xảy ra **đúng lúc** đọc tới chữ đó, không sớm hơn hai giây.
 
 ## 3. Nhờ máy tìm

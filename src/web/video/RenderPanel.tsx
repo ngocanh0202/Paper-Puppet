@@ -6,6 +6,7 @@ import { api, media } from '../api.ts'
 import { minutes } from '../script/common.tsx'
 import { inShell, tellShell } from '../shell.ts'
 import { useLive } from '../useLive.ts'
+import { SavedAt, SaveTo } from './SaveTo.tsx'
 
 const STATE: Record<RenderView['state'], string> = { waiting: 'Đang chờ', running: 'Đang xuất', done: 'Xong', failed: 'Bị lỗi', cancelled: 'Đã hủy' }
 const PLACE = { script: 'Mở Kịch bản', voice: 'Mở bước Giọng', library: 'Mở kho hình', timeline: 'Tới đoạn đó' } as const
@@ -21,8 +22,12 @@ export function RenderPanel({ slug, rev, shorts, shortId, act, go, jump }: {
   useEffect(() => void recheck(), [rev])
   const { value: renders, reload } = useLive(() => api.renders(slug), 1000, [slug])
   const { value: credits } = useLive(() => api.credits(slug, id), 5000, [slug, id, rev])
-  const start = (draft: boolean, ids: (string | undefined)[]) => act(async () => {
-    for (const x of ids) await api.startRender(slug, { shortId: x, draft })
+  /** Đã bấm xuất gì, đang hỏi lưu vào đâu. */
+  const [asking, setAsking] = useState<{ draft: boolean; ids: (string | undefined)[]; what: string } | null>(null)
+  useEffect(() => setAsking(null), [id])
+  const start = (folder?: string) => act(async () => {
+    for (const x of asking!.ids) await api.startRender(slug, { shortId: x, draft: asking!.draft, folder })
+    setAsking(null)
     await reload()
   })
   const issue = (i: RenderIssue) => (
@@ -38,10 +43,11 @@ export function RenderPanel({ slug, rev, shorts, shortId, act, go, jump }: {
           <option value={LONG}>Video dài, ngang 1920x1080</option>
           {shorts.map((s) => <option key={s.id} value={s.id}>Short: {s.title}, dọc 1080x1920</option>)}
         </select></label>
-        <button onClick={() => start(true, [id])}>Xuất nháp</button>
-        <button className="main" disabled={!check || check.blockers.length > 0} onClick={() => start(false, [id])}>Xuất thật</button>
-        {shorts.length > 1 && <button onClick={() => start(true, shorts.map((s) => s.id))}>Xuất nháp cả {shorts.length} short</button>}
+        <button onClick={() => setAsking({ draft: true, ids: [id], what: 'bản nháp' })}>Xuất nháp</button>
+        <button className="main" disabled={!check || check.blockers.length > 0} onClick={() => setAsking({ draft: false, ids: [id], what: 'bản thật' })}>Xuất thật</button>
+        {shorts.length > 1 && <button onClick={() => setAsking({ draft: true, ids: shorts.map((s) => s.id), what: `bản nháp của ${shorts.length} short` })}>Xuất nháp cả {shorts.length} short</button>}
       </div>
+      {asking && check && <SaveTo key={asking.what} usual={check.folder} what={asking.what} save={start} close={() => setAsking(null)} />}
       {check && check.blockers.length > 0 && <><p className="warning">Chưa xuất thật được. Bản nháp vẫn xuất được, chỗ thiếu hình có khung thế chỗ:</p><ul>{check.blockers.map(issue)}</ul></>}
       {check && check.warnings.length > 0 && <details open={check.warnings.length < 6}><summary>{check.warnings.length} điều nên xem lại</summary><ul>{check.warnings.map(issue)}</ul></details>}
       {credits?.text && <Credits text={credits.text} />}
@@ -55,6 +61,8 @@ export function RenderPanel({ slug, rev, shorts, shortId, act, go, jump }: {
           {r.state === 'done' && <><a href={media(r.file!)} target="_blank" rel="noreferrer">Mở xem</a><a href={media(r.file!)} download={`${slug}-${r.shortId ? r.title : 'video-dai'}${r.draft ? '-nhap' : ''}.mp4`}>Tải về</a>{inShell && <button onClick={() => tellShell({ type: 'reveal', file: r.file! })}>Mở thư mục</button>}</>}
           {r.state === 'done' && r.outdated && <small className="warning">Đã cũ: timeline, hình hoặc giọng đã đổi từ lúc xuất</small>}
           {r.error && <small className="warning">{r.error}</small>}
+          {r.savedTo && <SavedAt path={r.savedTo} />}
+          {r.saveError && <small className="warning">Video đã xong nhưng chưa chép được sang thư mục bạn chọn. {r.saveError}</small>}
         </div>
       ))}
     </section>

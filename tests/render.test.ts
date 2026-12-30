@@ -106,6 +106,10 @@ test('hình chưa duyệt chặn bản thật nhưng không chặn bản nháp; 
   expect(warned).toContain('4 câu chưa nằm trong cảnh nào')
   expect(warned).toContain('cảnh chưa duyệt')
   await expect(start({ draft: false })).rejects.toThrow('Cọc gỗ')
+  expect(warned).toContain('Video dừng đột ngột')
+  const { timeline } = (await kit.timeline.get(kit.slug))!
+  await kit.timeline.edit(kit.slug, [{ sceneId: timeline.scenes.at(-1)!.id, track: 'fx', set: { ref: 'khep-man', start: 0 } }], timeline.rev, 'agent')
+  expect((await kit.renders.check(kit.slug)).warnings.map((w) => w.message).join()).not.toContain('Video dừng đột ngột')
   expect(await kit.renders.list(kit.slug)).toEqual([])
 })
 

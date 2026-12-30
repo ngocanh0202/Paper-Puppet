@@ -10,6 +10,7 @@ import type { EpisodeService } from './episodes.ts'
 import { InvalidError } from './errors.ts'
 import type { LibraryService } from './library.ts'
 import type { ProfileService } from './profile.ts'
+import type { PublishService } from './publish.ts'
 import type { RenderService } from './render.ts'
 import type { ResearchService } from './research.ts'
 import { hash, newId, type ScriptService } from './script.ts'
@@ -22,7 +23,7 @@ import type { TimelineService } from './timeline.ts'
 import type { VoiceService } from './voice.ts'
 
 /** Loại việc, ghi ở `config.auto` của đường dẫn. Đường dẫn không ghi thì chế độ tự động không mở. */
-export type AutoKind = 'angle' | 'beats' | 'stagings' | 'lines' | 'linesOk' | 'scenesNew' | 'scenes' | 'scenesOk' | 'shortNew' | 'short' | 'shortOk' | 'point' | 'base' | 'character' | 'item'
+export type AutoKind = 'angle' | 'beats' | 'stagings' | 'lines' | 'linesOk' | 'scenesNew' | 'scenes' | 'scenesOk' | 'shortNew' | 'short' | 'shortOk' | 'point' | 'base' | 'character' | 'item' | 'post'
 interface Params { slug: string; id: string; kind: string }
 /** Nội dung hiện tại của các phần sắp bị đổi; `null` là còn trống. */
 type Parts = Record<string, string | null>
@@ -43,7 +44,7 @@ export class AutoService {
     private readonly store: Store, private readonly channel: string, private readonly episodes: EpisodeService, private readonly research: ResearchService,
     private readonly script: ScriptService, private readonly board: StoryboardService, private readonly review: StoryReviewService, private readonly shorts: ShortService,
     private readonly characters: CharacterService, private readonly library: LibraryService, private readonly voice: VoiceService, private readonly timeline: TimelineService,
-    private readonly renders: RenderService, private readonly styles: StyleService, private readonly profiles: ProfileService,
+    private readonly renders: RenderService, private readonly styles: StyleService, private readonly profiles: ProfileService, private readonly publish: PublishService,
   ) {}
 
   async view(slug: string): Promise<AutoView> {
@@ -100,6 +101,7 @@ export class AutoService {
 
   /** Kiểm tra trước khi agent tự làm một việc của chủ kênh. Trả về việc cần ghi lại sau khi làm xong. */
   async guard(slug: string, kind: AutoKind, params: Params, given: unknown): Promise<() => Promise<void>> {
+    if (kind === 'post') return async () => {} // PublishService tự giữ phần chủ kênh đã viết, đã chọn
     const body = (given && typeof given === 'object' ? given : {}) as Body
     const auto = await this.read(slug)
     if (isOk(kind)) {
@@ -155,7 +157,7 @@ export class AutoService {
 
   /** Chủ kênh vừa tự làm một việc: phần đó là của chủ kênh. */
   async claim(kind: AutoKind, params: Params, given: unknown): Promise<void> {
-    if (kind === 'beats' || kind === 'angle' || kind === 'stagings' || kind === 'scenesNew' || kind === 'shortNew') return // nhận ra bằng giá trị băm
+    if (kind === 'beats' || kind === 'angle' || kind === 'stagings' || kind === 'scenesNew' || kind === 'shortNew' || kind === 'post') return // nhận ra bằng giá trị băm
     const image = kind === 'base' || kind === 'character' || kind === 'item'
     const slugs = image ? (await this.episodes.list()).map((e) => e.slug) : [params.slug]
     const approved = (given as Body | null)?.approved
@@ -278,6 +280,7 @@ export class AutoService {
     if (!exported()) todo.push('chưa xuất video dài bản mới nhất')
     if (!shorts.shorts.length) todo.push('chưa có bản short nào')
     for (const s of shorts.shorts) if (!s.approved || !exported(s.id)) todo.push(`short "${s.title}" chưa ${s.approved ? 'xuất' : 'duyệt'}`)
+    todo.push(...(await this.publish.missing(slug)))
     return todo
   }
 

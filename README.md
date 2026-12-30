@@ -140,6 +140,7 @@ Agent chỉ điều khiển được khi app đang mở. Nối xong, thử nhắ
 | `/paper-puppet:nhan-vat` | Chọn style, vẽ nhân vật, tạo cử chỉ |
 | `/paper-puppet:dao-dien` | Xem lại cốt truyện, nhịp cắt, tiếng động |
 | `/paper-puppet:dung-video` | Đọc giọng, dựng và xuất video |
+| `/paper-puppet:dang-video` | Làm ảnh bìa, đặt tiêu đề, viết mô tả và hashtag |
 | `/paper-puppet:loi-thoai` | Viết hoặc sửa lời cho tự nhiên, hết giọng AI |
 | `/paper-puppet:lien-mach` | Rà cả tập: nền, đạo cụ, nhân vật, lời có khớp nhau không |
 | `/paper-puppet:tu-dong` | Làm nguyên một tập, không chờ duyệt từng bước |
@@ -203,7 +204,8 @@ Làm được cả khi chưa vẽ hình: chỗ thiếu có khung thế chỗ.
 6. **Hiệu ứng cắt giấy:** gần 30 cái, gồm chuyển cảnh (lật trang, xé giấy, màn giấy, khép lỗ tròn), phủ lên cảnh (mưa, chớp, khói, lá rơi), hồi tưởng (vào bằng gợn sóng, lật ngược năm hoặc cháy giấy; hình giấy ố, ảnh trong album hoặc rối bóng; bảng thời gian tự gõ chữ) và nhấn nhân vật ("!?", tia giấy, sao choáng, ý tưởng, toát mồ hôi, tối mặt). Thêm ở bước *Cảnh* → *Sửa cảnh* → *+ Hiệu ứng*, hoặc ở tab Dựng video → *Thêm vào đầu phát*. Thêm ở tab Dựng video thì có luôn tiếng hợp với nó. Hồi tưởng dài nhiều cảnh thì đặt kiểu hình quá khứ ở từng cảnh; cảnh đầu tiên về lại hiện tại đặt một chuyển cảnh hồi tưởng thì nó tự chạy ngược.
    - Muốn chỉnh kỹ hơn thì kéo, đổi độ to hay xóa khối tiếng trong *Dựng video*. Dựng lại không đụng tới chỗ bạn đã chỉnh.
    - **Cắt khung giữa cảnh:** bước *Cảnh* → *Sửa cảnh* → *+ Cắt khung*: tới câu nào thì đổi sang cỡ nào, nhìn ai. Đối thoại dài nên có, nhất là cắt sang mặt người nghe.
-6. **Xuất video:** *Xuất nháp* lúc nào cũng được. *Xuất thật* cần đủ hình đã duyệt. Xong thì bấm *Mở thư mục* để lấy file.
+6. **Xuất video:** *Xuất nháp* lúc nào cũng được. *Xuất thật* cần đủ hình đã duyệt. Bấm xuất thì app hỏi lưu vào đâu, điền sẵn thư mục mặc định; đổi sang thư mục khác thì app chép thêm một bản sang đó. Xong thì bấm *Mở thư mục* để lấy file.
+7. **Đăng video:** bấm *Đăng video* để làm ảnh bìa từ một khoảnh khắc trong video (đổi biểu cảm, kéo người, thêm chữ), chọn tiêu đề, viết mô tả và hashtag. *Chép mô tả* đã kèm hashtag và phần ghi nguồn nhạc. Nhờ agent thì nhắn: *làm 3 mẫu ảnh bìa và gợi ý tiêu đề cho tập Bạch Đằng*. App không tự đăng lên YouTube.
 
 **AI không tự ý sửa video của bạn.** Tập đã dựng rồi thì agent phải hỏi, bạn đồng ý mới sửa được, trừ tập đang bật *Tự động*. Bấm *AI đã sửa* ở tab **Dựng video** để xem từng lần sửa: lúc nào, đổi gì, ở cảnh nào, theo câu nào của bạn. *Lấy lại bản trước đó* trả đúng những cảnh ấy về như cũ, và *Hoàn tác* được. Phần mềm nào sửa thẳng file của tập thì app không chặn được, nhưng sẽ báo cho bạn.
 

@@ -28,7 +28,7 @@ export function usePlayer(input: PlayerInput | null) {
     const made = new Player(canvas)
     made.onTick((_, on) => setPlaying(on))
     setPlayer(made)
-    return () => made.close()
+    return () => { made.close(); setPlayer(null) }
   }, [canvas])
   useEffect(() => { if (player && input) player.load(input) }, [player, input])
   useHush(() => { if (player?.playing) player.pause() })

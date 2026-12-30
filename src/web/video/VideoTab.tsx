@@ -20,6 +20,7 @@ import { Inspector } from './Inspector.tsx'
 import { MusicPanel, newCue, plain, withCue } from './Music.tsx'
 import { NotesPanel, bandsOf, type NoteDraft } from './Notes.tsx'
 import { Preview, useKeys, usePlayer } from './Preview.tsx'
+import { PublishPanel } from './Publish.tsx'
 import { RenderPanel } from './RenderPanel.tsx'
 import { Stage } from './Stage.tsx'
 import { TimelineBoard } from './Timeline.tsx'
@@ -60,6 +61,8 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   const [flash, setFlash] = useState<Set<string>>(NONE)
   const { percent, splitter } = useSplit('paper-puppet-split')
   const [exporting, setExporting] = useState(false)
+  /** Đang mở phần đăng video: giây đang xem của video dài. */
+  const [publishing, setPublishing] = useState<number | null>(null)
   const [selected, pick] = useState<string | null>(null)
   const { value: noted, put: putNotes, reload: reloadNotes } = useLive(() => api.videoNotes(slug), 3000, [slug])
   const { value: changed, reload: reloadChanges } = useLive(() => api.videoChanges(slug), 5000, [slug])
@@ -211,6 +214,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
   useKeys((e) => {
     const key = e.key.toLowerCase()
     const command = e.ctrlKey || e.metaKey
+    if (publishing !== null) return
     if (command && key === 'z') void step(e.shiftKey ? cut.redo : cut.undo)
     else if (command && key === 'y') void step(cut.redo)
     else if (!command && key === 'n') startNote()
@@ -249,14 +253,19 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
           <button aria-current={!short} onClick={() => setShortId(null)}>Video dài</button>
           {detail?.shorts.shorts.map((s) => <button key={s.id} aria-current={s.id === shortId} onClick={() => setShortId(s.id)}>Short: {s.title}</button>)}
         </nav>
-        {timeline && <button aria-pressed={exporting} onClick={() => setExporting(!exporting)}>Xuất video</button>}
+        {timeline && <button aria-pressed={exporting} onClick={() => { setPublishing(null); setExporting(!exporting) }}>Xuất video</button>}
+        {timeline && <button aria-pressed={publishing !== null} title="Ảnh bìa, tiêu đề, mô tả, hashtag" onClick={() => {
+          setExporting(false)
+          player?.pause()
+          setPublishing(publishing !== null ? null : (shortId ? places.get(`${slug}/long`) : player?.time) ?? 0)
+        }}>Đăng video</button>}
       </div>
       {!cut.loaded ? null : !timeline ? (
         <div className="empty">
           <p>Chưa có timeline. Bản nháp được dựng từ các cảnh đã chia; chưa có giọng hay hình cũng dựng được.</p>
           <button className="main" onClick={() => cut.build()}>Dựng bản nháp</button>
         </div>
-      ) : (
+      ) : publishing !== null ? <PublishPanel slug={slug} title={episode.title} shortId={shortId} at={publishing} seconds={totalSeconds(saved!)} meta={data.meta} act={act} /> : (
         <>
           {cut.view!.unplaced > 0 && <p className="notice">{cut.view!.unplaced} câu chưa nằm trong cảnh nào nên không có trong video. Chia cảnh cho chúng ở tab Kịch bản, bước Cảnh.</p>}
           {!auditing && fresh.some((c) => c.outside) && <p className="notice">File của tập này vừa bị sửa thẳng, không qua app. <button onClick={() => setAuditing(true)}>Xem</button></p>}

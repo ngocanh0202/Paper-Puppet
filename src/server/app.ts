@@ -17,6 +17,7 @@ import { AUTO, OWNER_MAY, OWNER_ONLY, episodeRoutes } from './episodeRoutes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { previewPaper } from './paper.ts'
 import { EXPRESSIONS, SAMPLES } from './prompts.ts'
+import { publishRoutes } from './publishRoutes.ts'
 import { DEFAULT_CHANNEL, type Services } from './services.ts'
 import { settingsRoutes } from './settingsRoutes.ts'
 import { share } from './share.ts'
@@ -282,6 +283,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
 
   episodeRoutes(app, services)
   videoRoutes(app, services)
+  publishRoutes(app, services)
   settingsRoutes(app, services, () => device)
 
   app.get<{ Params: { '*': string } }>('/media/*', async (req, reply) => {

@@ -11,7 +11,7 @@ Chủ kênh bật cho **từng tập**. Khi đang bật, bạn tự chọn và t
 1. Chưa có tập thì `create_episode`. Rồi `set_auto_mode` với `on: true` và `ownerSaid` là nguyên văn câu chủ kênh giao làm tự động. Chủ kênh đã bật trên trang thì bỏ qua bước này. Chủ kênh chưa nói muốn tự động thì đừng bật.
 2. `get_auto_mode`: xem `setup` (thứ chủ kênh phải chọn một lần cho cả kênh: style, giọng), `todo` (còn thiếu gì) và `notes` (đã làm gì ở lần trước). Đang làm dở thì làm tiếp từ `todo`, đừng làm lại.
 3. Kênh có `host` (xem `get_channel_profile`) mà chủ kênh chưa nói tập này host đứng phe nào, làm vai gì, và góc kể đang dùng chưa có `role`, thì hỏi, kèm 2-3 gợi ý hợp truyện. Đừng tự chọn vai. Còn `setup` cũng hỏi luôn. Hỏi **ngay bây giờ, một lần**, rồi làm những phần không cần tới nó trong lúc chờ.
-4. Đọc `read_guide` của sáu phần `script`, `dialogue`, `style`, `director`, `video`, `continuity`. Chỗ nào ghi ✋ hay "mời chủ kênh" thì bạn tự kiểm theo bảng dưới rồi tự chọn, tự duyệt.
+4. Đọc `read_guide` của bảy phần `script`, `dialogue`, `style`, `director`, `video`, `continuity`, `publish`. Chỗ nào ghi ✋ hay "mời chủ kênh" thì bạn tự kiểm theo bảng dưới rồi tự chọn, tự duyệt.
 
 Các công cụ của chủ kênh trong những bước này bỏ trống `ownerSaid`. Duyệt hình (`choose_base`, `review_image`, `review_library_item`) thì điền `episode` là slug của tập. Đừng bịa câu cho `ownerSaid`.
 
@@ -28,6 +28,7 @@ Các công cụ của chủ kênh trong những bước này bỏ trống `owner
 | Liền mạch | Lập bảng cả tập và so từng cặp cảnh theo `read_guide continuity`. Sửa hết chỗ người xem không hiểu hoặc thấy sai |
 | Short | 2-4 bản, mỗi bản tự đứng được. Xem khung dọc bằng `view_frame` có `short` |
 | Xuất | `check_render` không còn `blockers`, xử lý hết `warnings` sửa được (hình đứng yên, người bỗng biến mất, con vật quá to: xem từng chỗ, cố ý thì để), rồi xuất bản thật (`draft: false`) video dài và mọi short |
+| Đăng | Theo `read_guide publish`: gợi ý tiêu đề, làm 3 mẫu ảnh bìa, xem từng mẫu ở cỡ nhỏ, rồi `choose_publish` cái tốt nhất và `export_cover`. Short cũng có tiêu đề và hashtag. Ghi `decided` vì sao chọn |
 
 **Mỗi bước sửa nhiều nhất 3 vòng.** Vẫn chưa vừa ý thì giữ bản tốt nhất và ghi `unsure`. App chặn khi một phần đổi quá 5 lần.
 
@@ -48,6 +49,6 @@ Bị từ chối vì phần đó là của chủ kênh thì giữ nguyên và l�
 Ghi `ask`, nói với chủ kênh, và làm tiếp phần khác. Hết việc làm được thì dừng ở đó.
 
 ## Kết thúc
-`finish_auto_mode` với `summary`: video ở đâu, đã tự quyết gì, chưa chắc gì. App từ chối và nói còn thiếu gì nếu chưa xong; làm nốt. Không làm được vì chờ chủ kênh thì ghi lý do vào `unfinished`. Xong là chế độ tự động tắt.
+`finish_auto_mode` với `summary`: video và ảnh bìa ở đâu, đã tự quyết gì, chưa chắc gì. App từ chối và nói còn thiếu gì nếu chưa xong; làm nốt. Không làm được vì chờ chủ kênh thì ghi lý do vào `unfinished`. Xong là chế độ tự động tắt.
 
 Rồi kể lại cho chủ kênh: file nằm ở đâu, những quyết định lớn, mục `check` trong báo cáo, và khuyên xem hết video trước khi đăng. Câu đùa là chỗ bạn dễ sai nhất, nên chỉ rõ những câu nên nghe lại. App không đăng video; đừng nói là đã đăng.

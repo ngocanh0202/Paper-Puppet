@@ -106,15 +106,7 @@ export function drawTurn(c: Context2D, name: FxName, p: number, turn: Turn): voi
     const closing = p < 0.5
     if (closing) before()
     const k = closing ? p * 2 : 2 - p * 2
-    if (name === 'man-giay') {
-      for (const side of [-1, 1]) {
-        const reach = (w / 2 + 30 * u) * easeBoth(k)
-        const [x, far] = side < 0 ? [reach - 30 * u, -60 * u] : [w + 30 * u - reach, w + 60 * u]
-        const teeth = Array.from({ length: 13 }, (_, i): Point => [x - side * (i % 2 ? 14 * u : 0), -20 * u + (i * (h + 40 * u)) / 12])
-        cut(c, poly([[far, -20 * u], ...teeth, [far, h + 20 * u]]), side < 0 ? '#b5452f' : '#a53c29', 4 * u, 6 * u)
-      }
-      return
-    }
+    if (name === 'man-giay') return curtain(c, k, w, h, u)
     const [x, y] = closing ? [focus.x, focus.y] : [w / 2, h / 2]
     const wide = Math.hypot(w, h)
     const face = 77 * u
@@ -140,6 +132,45 @@ export function drawTurn(c: Context2D, name: FxName, p: number, turn: Turn): voi
   }
 }
 
+/** Hai cánh màn đã khép `k` phần (1 là kín). */
+function curtain(c: Context2D, k: number, w: number, h: number, u: number): void {
+  for (const side of [-1, 1]) {
+    const reach = (w / 2 + 30 * u) * easeBoth(k)
+    const [x, far] = side < 0 ? [reach - 30 * u, -60 * u] : [w + 30 * u - reach, w + 60 * u]
+    const teeth = Array.from({ length: 13 }, (_, i): Point => [x - side * (i % 2 ? 14 * u : 0), -20 * u + (i * (h + 40 * u)) / 12])
+    cut(c, poly([[far, -20 * u], ...teeth, [far, h + 20 * u]]), side < 0 ? '#b5452f' : '#a53c29', 4 * u, 6 * u)
+  }
+}
+
+/** Lửa phun từ miệng con vật: `x`, `y` là miệng, `dir` là phía phun, `size` là chiều dài. */
+export function drawFire(c: Context2D, t: number, seconds: number, { x, y, dir, size }: { x: number; y: number; dir: 1 | -1; size: number }): void {
+  const s = Math.floor(t * 9 + 1e-6)
+  const long = easeOut(part(t, 0, 0.35)) * (1 - easeBoth(part(t, seconds - 0.3, seconds)))
+  if (long <= 0) return
+  c.save()
+  c.translate(x, y)
+  c.scale((dir * size) / 100, size / 100)
+  // Hơi chúc xuống, về phía người đứng trước nó.
+  c.rotate(0.2)
+  const tongue = (k: number, i: number): Shape => {
+    const [l, h] = [100 * long * k, 30 * k * (0.5 + 0.5 * long)]
+    const wag = (n: number) => 1 + (chance(s * 7 + n + i * 31) - 0.5) * 0.34
+    return (p) => {
+      p.moveTo(0, -2.5)
+      p.quadraticCurveTo(l * 0.25, -h * 0.35, l * 0.42, -h * 0.75 * wag(1))
+      p.quadraticCurveTo(l * 0.5, -h * 0.35, l * 0.62, -h * wag(2))
+      p.quadraticCurveTo(l * 0.72, -h * 0.4, l * 0.88, -h * 0.6 * wag(3))
+      p.quadraticCurveTo(l * 0.86, -h * 0.2, l * wag(4), h * 0.05)
+      p.quadraticCurveTo(l * 0.85, h * 0.25, l * 0.84, h * 0.65 * wag(5))
+      p.quadraticCurveTo(l * 0.66, h * 0.45, l * 0.55, h * 0.95 * wag(6))
+      p.quadraticCurveTo(l * 0.4, h * 0.4, 0, 2.5)
+      p.closePath()
+    }
+  }
+  for (const [i, [k, color]] of ([[1, '#e8712a'], [0.76, '#f2a93b'], [0.5, '#fbe08a']] as const).entries()) cut(c, tongue(k, i), color, i ? 0 : 0.8, i ? 0 : 1)
+  c.restore()
+}
+
 /** Mưa, lá, chớp phủ cả khung. `t` là giây của cảnh với mưa và lá, để cắt khối ra vẫn rơi liền mạch; với chớp là giây của khối. */
 export function drawCover(c: Context2D, name: FxName, t: number, width: number, height: number): void {
   const u = Math.min(width, height) / 360
@@ -148,7 +179,8 @@ export function drawCover(c: Context2D, name: FxName, t: number, width: number, 
   const s = byHand(t)
   c.save()
   c.scale(u, u)
-  if (name === 'mua') {
+  if (name === 'khep-man') curtain(c, part(t, 0, 1.1), w, h, 1)
+  else if (name === 'mua') {
     for (let i = 0; i < 70 * crowd; i++) {
       const long = 16 + chance(i + 7) * 16
       const y = ((chance(i + 3) * 460 + s * (430 + chance(i) * 220)) % (h + 100)) - 50

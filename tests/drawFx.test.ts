@@ -174,3 +174,15 @@ test('cúi chào thì băng gạc nghiêng theo đầu, về phía đang nhìn',
   expect(at('trai', bow).rotate).toBeCloseTo(-28)
   expect(at('phai', bow).y).toBeGreaterThan(at('phai').y)
 })
+
+test('sao choáng váng quay quanh đầu cả khi người đó đang ngã nằm', () => {
+  const sprite = { source: stick as never, width: 112, height: 212, box: { x: 6, y: 6, w: 100, h: 200 } }
+  const legs = { hips: [400, 440], y: 850, thigh: 130, shin: 130, foot: 46, half: 40, lie: 60 }
+  const puppet = { width: 100, height: 200, scale: 0.2, view: { x: 0, y: 0 }, body: { cx: 420, chin: 500, turned: true, legs }, pieces: {} }
+  const input = { images: { get: () => sprite }, faces: { a: { x: 30, y: 20, w: 40, h: 40 } }, puppets: { 'puppet:a:x@chech+chan': puppet as never }, width: 640, height: 360 }
+  const at = (extra: Partial<Clip> = {}) => { const mark = fx('sao-choang', { who: 'a' }); const p = placeOf(mark, scene('A', { ...actor('a'), expression: 'x', turn: 'chech', face: 'phai', ...extra }, mark), input); return { x: p.x, y: p.y - p.scale / 2, rotate: p.rotate } }
+  const down = at({ poses: [{ start: -5, pose: 'nga' }] })
+  expect(Math.abs(down.x - at().x)).toBeGreaterThan(0.08)
+  expect(down.y).toBeGreaterThan(at().y + 0.1)
+  expect(down.rotate).toBe(0)
+})

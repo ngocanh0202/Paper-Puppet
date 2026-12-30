@@ -1,9 +1,9 @@
-import { drawBehind, drawCover, drawStrike, drawMark, drawTurn, joltAt } from './drawFx.ts'
+import { drawBehind, drawCover, drawFire, drawStrike, drawMark, drawTurn, joltAt } from './drawFx.ts'
 import { drawPast, drawSign, yearPages } from './drawPast.ts'
 import { NARRATOR } from './episode.ts'
 import { FX, SIGN_TEXT, isAct, isFx, isPast, isPlaced, isStrike, isTransition, type FxName } from './fx.ts'
 import { blowAt, boutOf, hitSpot, moveOf } from './fight.ts'
-import { actAt } from './acts.ts'
+import { actAt, fireAt } from './acts.ts'
 import { burning } from './flame.ts'
 import { drawGait, gaitKey } from './gait.ts'
 import { isBlinking } from './motion.ts'
@@ -80,6 +80,9 @@ export function effectAt(effects: Effect[], t: number, clipSeconds: number): { d
     else if (name === 'bob') {
       out.dy -= Math.abs(Math.sin(x * Math.PI * 2.4)) * 0.014 * active
       out.rotate += Math.sin(x * Math.PI * 2.4) * 1.2 * active
+    } else if (name === 'nhay-cang') {
+      out.dy -= Math.abs(Math.sin(x * Math.PI * 2.2)) * 0.07 * active
+      out.rotate += Math.sin(x * Math.PI * 2.2) * 6 * active
     } else if (name === 'shake') {
       out.dx += Math.sin(x * 47) * 0.006 * active
       out.dy += Math.sin(x * 61) * 0.006 * active
@@ -169,7 +172,16 @@ function fxPlace(clip: Clip, scene: TimelineScene, input: Sizes, t: number): Pla
     } else auto.x = x - aside
     const edge = (auto.scale * height) / width / 2 + safe.side
     auto.x = Math.max(edge, Math.min(1 - edge, auto.x))
-  } else if (clip.ref === 'sao-choang') Object.assign(auto, { scale: 0.84 * h, y: top + 0.52 * h })
+  } else if (clip.ref === 'sao-choang') {
+    Object.assign(auto, { scale: 0.84 * h, y: top + 0.52 * h })
+    // Vòng sao nằm ở mép trên khung của dấu. Người nằm, ngã thì vòng sao theo cái đầu đã đổi chỗ, mà vẫn nằm ngang.
+    const lean = target && tiltOf(target, body, scene, input, t)
+    if (lean?.angle) {
+      const a = (lean.angle * Math.PI) / 180
+      const [dx, dy] = [auto.x * width - lean.x, (top + 0.1 * h) * height - lean.from]
+      Object.assign(auto, { x: (lean.x + dx * Math.cos(a) - dy * Math.sin(a)) / width, y: (lean.to + dx * Math.sin(a) + dy * Math.cos(a)) / height + 0.42 * h })
+    }
+  }
   // Những dấu này dán lên trán, nên đi theo khuôn mặt chứ không né sang bên.
   else if (clip.ref === 'mo-hoi' || clip.ref === 'toi-mat' || clip.ref === 'bang-gac' || clip.ref === 'xi-khoi') {
     const face = target && faceOn(target, body, scene, input, t)
@@ -534,7 +546,7 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
     }
     // Con vật đang đi, hoặc chở người đi, thì chân tự bước.
     const mover = rider ?? whole
-    const stride = whole.track === 'prop' && from === undefined ? strideAt(mover, sceneT - mover.start) : undefined
+    const stride = whole.track === 'prop' && from === undefined ? act?.rear ?? strideAt(mover, sceneT - mover.start) : undefined
     if (act?.halves) drawHalves(ctx, sprite, act.halves, k, width, height)
     else if (!stride || !drawGait(ctx, (name) => images.get(gaitKey(imageKey(whole)!, name)), sprite, stride)) ctx.drawImage(sprite.source, -(box.x + box.w / 2), -(box.y + box.h))
   } else {
@@ -570,8 +582,13 @@ type FxPass = 'behind' | 'cover' | 'mark'
 function drawFx(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, local: number, pass: FxPass): void {
   const { width, height } = input
   const name = clip.ref as FxName
-  if (FX[name].group === 'past' || isAct(name)) return
   const t = local - clip.start
+  if (name === 'phun-lua') {
+    const fire = pass === 'mark' ? fireAt(clip, scene, input, local) : undefined
+    if (fire) drawFire(ctx, t, clip.duration, { x: fire.x * width, y: fire.y * height, dir: fire.dir, size: fire.size * height })
+    return
+  }
+  if (FX[name].group === 'past' || isAct(name)) return
   if (isStrike(name)) {
     const bout = pass === 'mark' ? boutOf(clip, scene) : undefined
     if (!bout) return
@@ -580,7 +597,7 @@ function drawFx(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameIn
     return
   }
   if (!isPlaced(name)) {
-    if (pass === 'cover') drawCover(ctx, name, FX[name].seconds ? t : local, width, height)
+    if (pass === 'cover') drawCover(ctx, name, FX[name].seconds || name === 'khep-man' ? t : local, width, height)
     return
   }
   if (pass === 'cover') return

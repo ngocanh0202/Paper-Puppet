@@ -106,7 +106,7 @@ export const mountOf = (clip: Clip, { clips }: Pick<TimelineScene, 'clips'>): Cl
 /** Người đang ở trên đồ vật này, lúc `t` nếu có. */
 export const riderOf = (prop: Clip, scene: Pick<TimelineScene, 'clips'>, t?: number): Clip | undefined => (prop.track === 'prop' ? scene.clips.find((c) => c.on && (t === undefined || isShown(c, t)) && mountOf(c, scene) === prop) : undefined)
 /** Con vật này có lúc tự đi, hoặc chở người đi, nên cần chân rời. */
-export const gallops = (prop: Clip, scene: Pick<TimelineScene, 'clips'>): boolean => prop.track === 'prop' && [prop, ...scene.clips.filter((c) => mountOf(c, scene) === prop)].some((c) => c.path || c.from)
+export const gallops = (prop: Clip, scene: Pick<TimelineScene, 'clips'>): boolean => prop.track === 'prop' && [prop, ...scene.clips.filter((c) => mountOf(c, scene) === prop)].some((c) => c.path || c.from || scene.clips.some((x) => x.track === 'fx' && x.ref === 'chom-len' && (c.track === 'prop' ? sameProp(c.ref, x.who ?? '') : x.who === c.ref)))
 const ridden = (clip: Clip, scene: TimelineScene) => riderOf(clip, scene) !== undefined
 /** Chỗ ngồi, theo khung đồ vật: `x`, `y` là bao nhiêu phần bề ngang và chiều cao. */
 export const seatFor = ({ on }: Clip): Seat => { const { x, y, rim } = on!; const seat = seatOf(on!.prop); return { ...seat, ...(x !== undefined && { x }), ...(y !== undefined && { y }), ...(rim !== undefined && { rim }) } }

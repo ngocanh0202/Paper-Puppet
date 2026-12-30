@@ -53,6 +53,10 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 | cưỡi ngựa, nằm nôi, ngồi thuyền | `on: {prop: "<tên đạo cụ trong cảnh>"}` ở khối nhân vật; đồ vật đi theo người. Ngồi lệch thì chỉnh `x`, `y`; `prop: ""` là thôi. Nằm nôi: dáng `ngoi`, `rotate: -35`, `face: "phai"`, `on` có `x: 0.08, y: 0.62`; dáng `nam` thì người vắt ngang lên thành nôi. Đừng đặt người đứng sau đồ vật để giả cưỡi |
 | đánh, chém trúng, húc, quét ngã | khối `fx` `don-chem`, `don-dam`, `don-do`, `don-huc`, `don-quet` với `who`, `foe`, `fall`. Trúng ở giây 0.8 của khối (`don-huc` 1.1). Tiếng va, rung, văng ra tự có, đừng thêm. Người ngã nằm tới hết cảnh, nên để `tail` khoảng 1 giây |
 | gãy, nhổ lên, rơi ra, bay lên trời | khối `fx` `gay-doi`, `nho-len`, `roi-xuong`, `bay-len`; `who`, `foe` là người hay đạo cụ nào thì xem bảng ở skill `paper-puppet-director`. Đừng giả bằng `slide-up`, `fade-out` |
+| ngựa chồm lên, phun lửa | khối `fx` `chom-len`, `phun-lua`, `who` là con vật. Chồm trước khoảng 0,6 giây rồi phun, hai khối hết cùng lúc |
+| nhảy cẫng lên vì sợ, vì mừng | hiệu ứng `nhay-cang` ở khối nhân vật, 1-1,5 giây; chạy ra nấp sau lưng ai thì thêm `path` tới phía sau người đó và `layer` thấp hơn họ |
+| nấp sau bụi tre, tảng đá | đạo cụ có `layer` cao hơn người (người giữa khoảng 10-20, đặt đạo cụ 30), người dáng `quy` cùng `x` |
+| hết phim | khối `fx` `khep-man` bắt đầu ngay sau câu cuối, `duration` 0, `tail` 2-2,5 giây. `check_render` nhắc nếu thiếu |
 | lửa cháy | lửa trong nền và đạo cụ của bộ khung (`lua-trai`, `noi-lau`, `gia-nen`) tự bập bùng. Lửa tự vẽ bằng `svg` thì thêm hiệu ứng `bap-bung`, `duration` 0 |
 | chớp mắt | `chop-mat` ở khối nhân vật: `duration` 0.3 là một cái, 1 giây là chớp mấy cái liền. Đừng làm mí mắt bằng đạo cụ, nó sẽ lệch khi người nhúc nhích |
 | mặc áo, đội mũ | khối `fx` `mac-vao` (`who` là người, `foe` là đạo cụ áo); đúng giây khối hết thì cắt khối người, nửa sau đổi sang nhân vật đã mặc |
@@ -90,3 +94,5 @@ Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc v
 2. `start_render` với `draft: true` cho video dài và từng short, xem `list_renders`. Video 12 phút mất khoảng 10-15 phút, chủ kênh vẫn dùng trang bình thường.
 3. ✋ Dừng. Mời chủ kênh xem bản nháp, nói rõ còn thiếu gì trong `warnings`.
 4. Chủ kênh đồng ý rồi mới xuất `draft: false`. `outdated: true` nghĩa là có gì đó đã đổi sau khi xuất: xuất lại trước khi họ đăng.
+5. Họ muốn file nằm ở chỗ khác thì đưa thư mục đó vào `folder` của `start_render` (phải là thư mục có sẵn): app chép thêm một bản sang đó, xem `savedTo`. Không nói thì bỏ trống.
+6. Ảnh bìa, tiêu đề, mô tả, hashtag: skill `paper-puppet-publish`.

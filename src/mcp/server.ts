@@ -12,6 +12,7 @@ import { Asked, VIDEO_INSTRUCTIONS, addVideoTools } from './videoTools.ts'
 import { addPrompts } from './prompts.ts'
 import { paged } from './pages.ts'
 import { addPaperTools } from './paperTools.ts'
+import { PUBLISH_INSTRUCTIONS } from './publishTools.ts'
 import { OWNER_INSTRUCTIONS, OwnerSaid, addOwnerTools } from './ownerTools.ts'
 
 const MAX_VIEW = 1024
@@ -33,6 +34,7 @@ const INSTRUCTIONS = `Paper Puppet giúp làm video YouTube cắt giấy: viết
 - Kết quả dài được chia trang: có paging (hoặc dòng [trang 1/3...]) thì gọi lại với page kế tiếp cho tới trang cuối rồi mới kết luận.
 ${EPISODE_INSTRUCTIONS}
 ${VIDEO_INSTRUCTIONS}
+${PUBLISH_INSTRUCTIONS}
 ${OWNER_INSTRUCTIONS}`
 
 const Id = z.string().min(1)
@@ -175,6 +177,14 @@ export function createMcpServer(baseUrl: string): McpServer {
     const query = new URLSearchParams(Object.entries({ ...span, short: shortId, render: renderId }).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])))
     const image = await requestBinary(`${baseUrl}/api/episodes/${encodeURIComponent(slug)}/strip?${query}`)
     return { content: [{ type: 'image' as const, data: image.toString('base64'), mimeType: 'image/png' }] }
+  })
+  server.registerTool('view_cover', {
+    description: 'Xem một mẫu ảnh bìa đúng như lúc xuất. small: true là xem ở cỡ trên điện thoại, để biết chữ còn đọc được không.',
+    inputSchema: { slug: Id, id: Id.describe('id của mẫu, ở get_publish'), small: z.boolean().optional() }, annotations: { readOnlyHint: true },
+  }, async ({ slug, id, small }) => {
+    const image = await requestBinary(`${baseUrl}/api/episodes/${encodeURIComponent(slug)}/publish/covers/${encodeURIComponent(id)}/image`)
+    const shown = small ? await sharp(image).resize(168).jpeg({ quality: 90 }).toBuffer() : image
+    return { content: [{ type: 'image' as const, data: shown.toString('base64'), mimeType: 'image/jpeg' }] }
   })
   server.registerTool('view_image', {
     description: 'Xem một hình theo đường dẫn "file" hoặc "cutoutFile". Hình có thể được thu nhỏ; kích thước thật nằm ở original.',

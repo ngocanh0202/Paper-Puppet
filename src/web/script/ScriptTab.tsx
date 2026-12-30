@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { MAX_NARRATED, type Episode, type Host, type Profile } from '../../shared/episode.ts'
+import { parseTags, writeTags } from '../../shared/publish.ts'
 import type { Act, Data } from '../App.tsx'
 import { api } from '../api.ts'
 import { useKept } from '../useKept.ts'
@@ -118,6 +119,7 @@ function NewEpisode({ act, onCreated }: { act: Act; onCreated: (slug: string) =>
 const NEW_HOST: Host = { name: '', description: '', personality: '' }
 function ProfileForm({ act, onDone }: { act: Act; onDone: () => void }) {
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [tags, setTags] = useState<string | null>(null)
   useEffect(() => void act(async () => setProfile(await api.profile())), [])
   if (!profile) return null
   const set = (patch: Partial<Profile>) => setProfile({ ...profile, ...patch })
@@ -126,7 +128,7 @@ function ProfileForm({ act, onDone }: { act: Act; onDone: () => void }) {
   return (
     <form className="panel" onSubmit={async (e) => {
       e.preventDefault()
-      if (await act(() => api.saveProfile({ ...profile, avoid: clean(profile.avoid), research: clean(profile.research) }))) onDone()
+      if (await act(() => api.saveProfile({ ...profile, avoid: clean(profile.avoid), research: clean(profile.research), ...(tags !== null && { hashtags: parseTags(tags) }) }))) onDone()
     }}>
       <p className="dim">Agent đọc hồ sơ này trước khi viết. Muốn đổi thể loại kênh thì sửa ở đây.</p>
       <label className="check"><input type="checkbox" checked={Boolean(profile.host)} onChange={(e) => set({ host: e.target.checked ? NEW_HOST : null })} /> Có một nhân vật là tôi, làm vai phụ trong truyện</label>
@@ -143,6 +145,7 @@ function ProfileForm({ act, onDone }: { act: Act; onDone: () => void }) {
       <label>Kiểu hài<textarea rows={2} value={profile.humor} onChange={(e) => set({ humor: e.target.value })} /></label>
       <label>Điều cần tránh, mỗi dòng một điều<textarea rows={4} value={profile.avoid.join('\n')} onChange={(e) => set({ avoid: e.target.value.split('\n') })} /></label>
       <label>Luật tư liệu, mỗi dòng một điều<textarea rows={3} value={profile.research.join('\n')} onChange={(e) => set({ research: e.target.value.split('\n') })} /></label>
+      <label>Hashtag của kênh, tự nối vào mô tả mọi video<input value={tags ?? writeTags(profile.hashtags ?? [])} placeholder="#LịchSửViệtNam #HoạtHìnhHài" onChange={(e) => setTags(e.target.value)} /></label>
       <div className="line"><button className="main">Lưu hồ sơ</button><button type="button" onClick={onDone}>Thôi</button></div>
     </form>
   )

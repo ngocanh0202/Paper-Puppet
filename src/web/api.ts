@@ -7,6 +7,8 @@ import type { OwnGesture, OwnGesturesView } from '../shared/paper/gesture.ts'
 import type { OwnTurn, OwnTurnsView } from '../shared/paper/turn.ts'
 import type { OwnPart, OwnPartsView } from '../shared/paper/own.ts'
 import type { RenderCheck, RenderView } from '../shared/render.ts'
+import type { CoverPart, CoverText, CoverView } from '../shared/cover.ts'
+import type { PublishView } from '../shared/publish.ts'
 import type { AgentName, AgentView } from '../shared/agents.ts'
 import type { SettingsView, UpdateView } from '../shared/settings.ts'
 import type { VideoNotesView } from '../shared/notes.ts'
@@ -49,6 +51,7 @@ const onBeat = (d: EpisodeDetail, id: string, action: string, body: object = {})
 const onScenes = (d: EpisodeDetail, id: string, action: string, body: object = {}) =>
   call<BoardView>(episode(d.episode.slug, `/board/${id}/${action}`), { ...body, rev: d.board.rev })
 
+export interface CoverChange { at?: number; view?: CoverView['view']; parts?: Record<string, CoverPart | null>; texts?: (Partial<CoverText> & { text: string })[] }
 export type GestureInput = Pick<OwnGesture, 'name' | 'frames' | 'loop' | 'item' | 'empty'>
 export const api = {
   settings: () => call<SettingsView>('/api/settings'),
@@ -137,7 +140,16 @@ export const api = {
   removeVideoNote: (slug: string, id: string, rev: number) => call<VideoNotesView>(episode(slug, `/video-notes/${id}/remove`), { rev }),
   renders: (slug: string) => call<RenderView[]>(episode(slug, '/renders')),
   renderCheck: (slug: string, shortId?: string) => call<RenderCheck>(episode(slug, `/render-check${shortId ? `?${new URLSearchParams({ short: shortId })}` : ''}`)),
-  startRender: (slug: string, what: { shortId?: string; draft: boolean }) => call<RenderView>(episode(slug, '/renders'), what),
+  startRender: (slug: string, what: { shortId?: string; draft: boolean; folder?: string }) => call<RenderView>(episode(slug, '/renders'), what),
+  publish: (slug: string) => call<PublishView>(episode(slug, '/publish')),
+  editPublish: (slug: string, change: { shortId?: string; title?: string; description?: string; hashtags?: string[]; coverId?: string }, rev: number) => call<PublishView>(episode(slug, '/publish/edit'), { ...change, rev }),
+  cover: (slug: string, id: string) => call<CoverView>(episode(slug, `/publish/covers/${id}`)),
+  /** `version` đổi theo mỗi lần sửa, để trình duyệt không dùng lại hình cũ. */
+  coverImage: (slug: string, id: string, version: string) => episode(slug, `/publish/covers/${id}/image?v=${version}`),
+  addCover: (slug: string, cover: CoverChange) => call<CoverView>(episode(slug, '/publish/covers'), cover),
+  editCover: (slug: string, id: string, change: CoverChange, rev: number) => call<CoverView>(episode(slug, `/publish/covers/${id}/edit`), { ...change, rev }),
+  removeCover: (slug: string, id: string, rev: number) => call<PublishView>(episode(slug, `/publish/covers/${id}/remove`), { rev }),
+  exportCover: (slug: string, id: string, folder?: string) => call<{ path: string; bytes: number }>(episode(slug, `/publish/covers/${id}/export`), { folder }),
   cancelRender: (slug: string, id: string) => call<{ cancelled: boolean }>(episode(slug, `/renders/${encodeURIComponent(id)}/cancel`), {}),
   parts: () => call<OwnPartsView>('/api/parts'),
   addPart: (part: Pick<OwnPart, 'kind' | 'name' | 'svg'> & Partial<Pick<OwnPart, 'words' | 'colors' | 'covers' | 'back' | 'sleeve' | 'lower' | 'side'>>) => call<{ part: OwnPart }>('/api/parts', part),

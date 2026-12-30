@@ -61,4 +61,5 @@ Không câu nào là câu đùa. Vui vì một người biết, một người �
 ## Sửa lời của tập đã có
 - Chủ kênh chưa bảo viết lại thì chỉ góp ý (`propose_story_review`), đừng gửi lời mới. Tập đã dựng video thì nói trước: câu nào đổi là phải đọc lại giọng và dựng lại.
 - Thường phải dựng lại **tình huống** của cả ý. Thay vài chữ hay rắc thêm "à", "nhé" không chữa được.
+- **Tập đã có cảnh thì liệt kê trước các câu và cảnh sẽ mất** khi thay lời cả ý, nhất là cảnh chủ kênh từng khen hay từng yêu cầu trong ghi chú, rồi hỏi họ giữ cảnh nào. Cảnh hay mất theo lời là lỗi của người viết lại. Lỡ mất thì gửi lại câu cũ đúng `id` cũ để dùng lại giọng đã thu.
 - Câu đang hay thì chép y nguyên để giữ giọng và cảnh.

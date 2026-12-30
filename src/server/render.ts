@@ -22,7 +22,9 @@ import { InvalidError, NotFoundError } from './errors.ts'
 import type { FrameService } from './frames.ts'
 import type { Chunk, WorkerInput, WorkerReply } from './renderWorker.ts'
 import { hash, newId, type ScriptService } from './script.ts'
+import { chosenFolder, saveInto } from './saveTo.ts'
 import type { ShortService } from './shorts.ts'
+import { slugify } from './slug.ts'
 import type { SoundService } from './sounds.ts'
 import { replaceFile, type Store } from './store.ts'
 import type { StoryboardService } from './storyboard.ts'
@@ -71,7 +73,7 @@ export class RenderService {
 
   async check(slug: string, shortId?: string): Promise<RenderCheck> {
     const view = await this.timelines.get(slug)
-    if (!view) return { blockers: [{ message: 'Chưa dựng timeline', go: 'timeline' }], warnings: [] }
+    if (!view) return { blockers: [{ message: 'Chưa dựng timeline', go: 'timeline' }], warnings: [], folder: this.folder(slug) }
     const cut = await this.frames.timeline(slug, shortId)
     const [assets, script, board, voice, { shorts }] = await Promise.all([
       this.frames.assets(slug, cut), this.script.get(slug), this.board.get(slug), this.voice.get(slug), this.shorts.get(slug),
@@ -107,7 +109,7 @@ export class RenderService {
     }
     warnings.push(...await this.watch(cut, assets, Boolean(shortId)))
     for (const { sceneId, message } of view.overlaps) if (scenes.has(sceneId)) warnings.push({ message, sceneId, go: 'timeline' })
-    return { blockers, warnings }
+    return { blockers, warnings, folder: this.folder(slug) }
   }
 
   /** Nhạc và tiếng động mà video này thật sự dùng. */
@@ -117,8 +119,8 @@ export class RenderService {
   }
 
   /** Phần phải ghi ở mô tả khi đăng video; trống là không phải ghi gì. */
-  async credits(slug: string, shortId?: string): Promise<{ text: string; sounds: string[] }> {
-    const owed = (await this.heard(await this.frames.timeline(slug, shortId))).filter(creditOf)
+  async credits(slug: string, shortId?: string, cut?: Timeline): Promise<{ text: string; sounds: string[] }> {
+    const owed = (await this.heard(cut ?? await this.frames.timeline(slug, shortId))).filter(creditOf)
     return { text: owed.length ? `Nhạc và âm thanh:\n${[...new Set(owed.map(creditOf))].join('\n\n')}` : '', sounds: owed.map((s) => s.name) }
   }
 
@@ -133,6 +135,7 @@ export class RenderService {
       ...[...lost].map(([sceneId, all]): RenderIssue => ({ message: `${clock(all[0]!.start)}: ${all.map(({ who }) => names[who] ?? who).join(', ')} đang ở cảnh trước bỗng biến mất, dù vẫn chỗ đó. Nếu không cố ý thì thêm lại vào cảnh, hoặc cho đi ra`, sceneId, go: 'timeline' })),
       ...sameLooking(cut).map(({ sceneId, start, count }): RenderIssue => ({ message: `${clock(start)}: ${count} cảnh liền nhau cùng cỡ khung, cùng chỗ đứng, xem dễ chán. Đổi vài cảnh sang cận cảnh, qua vai, hoặc cho người đứng gần, đứng xa`, sceneId, go: 'timeline' })),
       ...slowTalk(longTakes(cut)),
+      ...(tall || !cut.scenes.length || cut.scenes.at(-1)!.clips.some((c) => c.track === 'fx' && c.ref === 'khep-man') ? [] : [{ message: 'Video dừng đột ngột ở cảnh cuối. Thêm hiệu ứng "Khép màn, hết phim" vào sau câu cuối, và để cảnh cuối nghỉ khoảng 2 giây', sceneId: cut.scenes.at(-1)!.id, go: 'timeline' } as RenderIssue]),
       ...brokenLinks(cut).map((j): RenderIssue => ({ message: `${clock(j.start)}: ${j.who.map((w) => names[w] ?? w).join(', ')} ${j.kind === 'place' ? `đang ở "${j.from}" bỗng sang "${j.to}" mà không có chuyển cảnh. Dùng cùng một nền, thêm chuyển cảnh, hoặc cho họ đi ra rồi đi vào` : 'đang nằm ở cảnh trước bỗng đứng ở cảnh này. Cho nằm tiếp, bò dậy, hoặc đi vào từ ngoài khung'}`, sceneId: j.sceneId, go: 'timeline' })),
       ...[...crowds].map(([, all]): RenderIssue => {
         const { sceneId, start, who, to } = all[0]!
@@ -146,10 +149,11 @@ export class RenderService {
     ]
   }
 
-  async start(slug: string, { shortId, draft, width: wanted }: { shortId?: string; draft: boolean; width?: number }, speed: { chunkSeconds?: number; threads?: number } = {}): Promise<Render> {
+  async start(slug: string, { shortId, draft, width: wanted, folder: asked }: { shortId?: string; draft: boolean; width?: number; /** Chép thêm một bản sang đây. */ folder?: string }, speed: { chunkSeconds?: number; threads?: number } = {}): Promise<Render> {
     const { blockers } = await this.check(slug, shortId)
     const stop = draft ? blockers.filter((b) => b.go === 'timeline') : blockers
     if (stop.length) throw new InvalidError(`Chưa xuất được. ${stop.map((b) => b.message).join('. ')}`)
+    const folder = await chosenFolder(asked, this.folder(slug))
     const timeline = await this.frames.timeline(slug, shortId)
     const assets = await this.frames.assets(slug, timeline, true)
     const width = Math.round((wanted ?? (shortId ? 1080 : 1920)) / 2) * 2
@@ -157,7 +161,7 @@ export class RenderService {
     const title = shortId ? (await this.shorts.get(slug)).shorts.find((s) => s.id === shortId)!.title : 'Video dài'
     const id = newId()
     const render = await this.store.write<Render>(this.path(slug, id), {
-      rev: 0, id, shortId, title, draft, state: 'waiting', progress: 0, width, height, seconds: totalSeconds(timeline),
+      rev: 0, id, shortId, title, draft, ...(folder && { folder }), state: 'waiting', progress: 0, width, height, seconds: totalSeconds(timeline),
       basis: basisOf(timeline, assets), createdAt: new Date().toISOString(), marks: marksOf(timeline, await this.said(slug)),
     }, 0)
     const absolute = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([k, f]) => [k, this.store.mediaPath(f)]))
@@ -265,7 +269,7 @@ export class RenderService {
         abort.signal.throwIfAborted()
         await this.update(task, { state: 'running' })
         const file = await this.export(task)
-        await this.update(task, { state: 'done', progress: 1, file })
+        await this.update(task, { state: 'done', progress: 1, file, ...(await this.copyOut(task, file)) })
         this.finished(task, 'done')
       } catch (e) {
         await this.clean(slug, render.id).catch((x) => console.error('Không xóa được file tạm của bản xuất:', x))
@@ -277,6 +281,20 @@ export class RenderService {
       this.tasks.splice(this.tasks.indexOf(task), 1)
     }
   }
+
+  /** Chép bản vừa xong sang thư mục chủ kênh chọn. Không chép được thì video vẫn còn trong kho, nên không tính là hỏng. */
+  private async copyOut({ slug, render: { folder, shortId, title, draft } }: Task, file: string): Promise<Pick<Render, 'savedTo' | 'saveError'>> {
+    if (!folder) return {}
+    const name = `${slug}-${shortId ? `short-${slugify(title)}` : 'video-dai'}`.slice(0, 120)
+    try {
+      return { savedTo: await saveInto(folder, `${name}${draft ? '-nhap' : ''}`, '.mp4', this.store.mediaPath(file)) }
+    } catch (e) {
+      return { saveError: (e as Error).message }
+    }
+  }
+
+  /** Nơi mọi bản xuất của tập được cất. */
+  folder = (slug: string) => this.store.mediaPath(`episodes/${slug}/renders`)
 
   private async export(task: Task): Promise<string> {
     const { slug, render: { id, seconds }, input, abort: { signal } } = task

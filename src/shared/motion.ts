@@ -6,6 +6,7 @@ export const EFFECTS = {
   'fade-out': 'Mờ dần',
   bob: 'Nhún theo lời nói',
   shake: 'Rung',
+  'nhay-cang': 'Nhảy cẫng lên',
   tilt: 'Nghiêng qua lại',
   'lean-left': 'Nghiêng người sang trái',
   'lean-right': 'Nghiêng người sang phải',
