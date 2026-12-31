@@ -8,6 +8,7 @@ import { MOUTH_FPS } from '../../shared/voice.ts'
 import type { Act, Data, Go } from '../App.tsx'
 import { api } from '../api.ts'
 import { minutes } from '../script/common.tsx'
+import { REMEMBERED } from '../script/ScriptTab.tsx'
 import { clock } from '../../shared/moment.ts'
 import { useLive } from '../useLive.ts'
 import { isAudio, useDrop } from '../drop.ts'
@@ -28,7 +29,6 @@ import type { Player, PlayerInput } from './player.ts'
 import { useCut, type Cut } from './useCut.ts'
 import './video.css'
 
-const REMEMBERED = 'paper-puppet-episode'
 const NONE: Set<string> = new Set()
 /** Chỗ đang xem của từng video, để đổi màn rồi quay lại vẫn ở đó. */
 const places = new Map<string, number>()

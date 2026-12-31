@@ -196,7 +196,7 @@ export async function match(services: ReceiveServices, opened: Opened): Promise<
 
   const episodes = await services.episodes.list()
   const titles = new Set(episodes.map((e) => nameKey(e.title)))
-  const dirs = await store.list('episodes')
+  const dirs = await store.episodeNames()
   const again = titles.has(nameKey(wanted))
   const byName = (fates: Map<string, Fate>) => (name: string) => { const fate = fates.get(nameKey(name)); return !fate || nameKey(fate.name) === nameKey(name) ? name : fate.name }
   const byId = (fates: Map<string, Fate>) => (id: string) => fates.get(id)?.slug ?? id

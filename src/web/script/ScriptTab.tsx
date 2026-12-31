@@ -17,7 +17,8 @@ import { StoryboardStep } from './StoryboardStep.tsx'
 import { minutes, useEpisode } from './common.tsx'
 import './script.css'
 
-const REMEMBERED = 'paper-puppet-episode'
+/** Tập đang mở, dùng chung cho mọi tab. */
+export const REMEMBERED = 'paper-puppet-episode'
 
 type Panel = 'new' | 'profile' | 'auto' | 'ask' | 'share' | 'receive'
 export function ScriptTab({ data, act, at }: { data: Data; act: Act; at?: number }) {
@@ -110,7 +111,7 @@ function EpisodePage({ episode, data, act, at, picker, end, sheet, auto, onAuto 
   )
 }
 
-function NewEpisode({ act, onCreated }: { act: Act; onCreated: (slug: string) => void }) {
+export function NewEpisode({ act, onCreated }: { act: Act; onCreated: (slug: string) => void }) {
   const [title, setTitle] = useState('')
   const [topic, setTopic] = useState('')
   return (

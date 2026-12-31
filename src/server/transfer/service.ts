@@ -69,6 +69,9 @@ export class TransferService {
     return this.sharing && ['packing', 'opening', 'on'].includes(this.sharing.view.state) ? 'đang chia sẻ tập phim' : false
   }
 
+  /** Đang gói hoặc đang gửi đúng tập này. */
+  busyWith = (slug: string) => this.sharing?.view.slug === slug && ['packing', 'opening', 'on'].includes(this.sharing.view.state)
+
   weigh = (slug: string): Promise<EpisodeWeight> => measure(this.services, slug)
 
   /** Bắt đầu gói rồi trả lời ngay; xem tiếp ở `view`. */

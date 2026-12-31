@@ -191,3 +191,28 @@ test('nhắc khi chữ che mặt người, không nhắc khi chữ nằm trên �
   expect(at(0.3)).toBe('')
   expect(at(-0.4)).toBe('')
 })
+
+test('xóa tập đúng lúc đang lưu ảnh bìa: không dựng lại thư mục của tập, và vẫn lấy lại được', async () => {
+  const c = await cover()
+  await drawAll()
+  const still = kit.frames.still.bind(kit.frames)
+  vi.spyOn(kit.frames, 'still').mockImplementationOnce(async (...args) => {
+    const drawn = await still(...args)
+    await kit.trash.trash(kit.slug)
+    return drawn
+  })
+  await expect(kit.publish.exportCover(kit.slug, c.id)).rejects.toThrow('đã bị xóa')
+  expect(await kit.store.list('episodes')).toEqual([])
+  await kit.trash.restore(kit.slug)
+  expect((await kit.publish.exportCover(kit.slug, c.id)).bytes).toBeGreaterThan(0)
+})
+
+test('thẻ ở tab Tập phim: chưa có bìa thì hình đổi địa chỉ khi hình vẽ được duyệt', async () => {
+  const image = async () => (await kit.studio.view()).episodes[0]!.image
+  const draft = await image()
+  expect(await image()).toBe(draft)
+  await drawAll()
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000)
+  expect(await image()).not.toBe(draft)
+  vi.restoreAllMocks()
+})

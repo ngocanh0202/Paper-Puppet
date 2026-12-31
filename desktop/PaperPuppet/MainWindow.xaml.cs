@@ -31,7 +31,7 @@ public sealed partial class MainWindow : Window
     readonly nint handle;
     Browser? browser;
     StatusView? status;
-    string tab = "script";
+    string tab = "studio";
     string theme = "system";
     bool picking, asking, deciding, closing, polling;
     readonly Tray tray;
@@ -50,7 +50,7 @@ public sealed partial class MainWindow : Window
         handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         Main.ItemsSource = new Screen[]
         {
-            new("script", "Kịch bản", "\uE8A5"), new("style", "Style", "\uE790"), new("character", "Nhân vật", "\uE77B"),
+            new("studio", "Tập phim", "\uE8B2"), new("script", "Kịch bản", "\uE8A5"), new("style", "Style", "\uE790"), new("character", "Nhân vật", "\uE77B"),
             new("library", "Kho", "\uEB9F"), new("video", "Dựng video", "\uE714"),
         };
         Bottom.ItemsSource = new Screen[] { new("settings", "Cài đặt", "\uE713") };
@@ -307,7 +307,7 @@ public sealed partial class MainWindow : Window
             Root.KeyboardAccelerators.Add(k);
         }
         Root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
-        foreach (var (i, to) in PageMessage.Tabs.Take(5).Index()) Add(VirtualKey.Number1 + i, to);
+        foreach (var (i, to) in PageMessage.Tabs.Take(6).Index()) Add(VirtualKey.Number1 + i, to);
         Add((VirtualKey)188, "settings"); // dấu phẩy
     }
 
