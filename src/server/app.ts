@@ -23,6 +23,7 @@ import { settingsRoutes } from './settingsRoutes.ts'
 import { share } from './share.ts'
 import { ConflictError } from './store.ts'
 import { TtsOfflineError } from './tts.ts'
+import { transferRoutes } from './transferRoutes.ts'
 import { videoRoutes } from './videoRoutes.ts'
 
 const DIST = fileURLToPath(new URL('../../dist/', import.meta.url))
@@ -66,6 +67,7 @@ const Bodies = {
   addStyle: z.object({ name: z.string(), prompt: z.string(), refs: z.array(z.string()).default([]) }),
   lock: z.object({ palette: z.array(z.string()).min(1).optional(), lineWeight: z.string().min(1).optional(), headBodyRatio: z.string().min(1).optional() }),
   generate: z.object({ sample: z.string().optional() }),
+  rev: z.object({ rev: Rev }),
   pick: z.object({ sample: z.string(), assetId: z.string(), rev: Rev }),
   character: z.object({ name: z.string(), description: z.string().optional() }),
   options: z.object({ note: Note, count: z.number().optional() }),
@@ -175,7 +177,12 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
     return { folder, files: await share(services, folder) }
   })
 
-  app.get('/api/styles', async () => ({ candidates: await styles.list(channel), active: await styles.active(channel) }))
+  app.get('/api/styles', async () => ({
+    rev: (await styles.channel(channel)).rev, versions: (await styles.locked(channel)).map(({ version, name, lockedAt, refs }) => ({ version, name, lockedAt, file: refs[0] })),
+    active: await styles.active(channel), candidates: await styles.list(channel),
+  }))
+  app.post<{ Params: { version: string } }>('/api/styles/versions/:version/use', OWNER_ONLY, (req) =>
+    styles.use(channel, z.coerce.number().int().min(1).parse(req.params.version), Bodies.rev.parse(req.body).rev))
   app.post('/api/styles', (req) => styles.add(channel, Bodies.addStyle.parse(req.body)))
   app.post('/api/styles/seed', () => styles.seed(channel))
   app.post('/api/styles/paper', () => styles.seedPaper(channel))
@@ -282,6 +289,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   })
 
   episodeRoutes(app, services)
+  transferRoutes(app, services)
   videoRoutes(app, services)
   publishRoutes(app, services)
   settingsRoutes(app, services, () => device)

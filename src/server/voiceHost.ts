@@ -132,7 +132,7 @@ export class VoiceHost {
 }
 
 /** Python trong `.venv` trên Windows chỉ là cái vỏ mở Python thật, nên phải tắt cả cây. */
-function kill({ pid, exitCode }: ChildProcess): void {
+export function kill({ pid, exitCode }: ChildProcess): void {
   if (pid === undefined || exitCode !== null) return
   if (process.platform === 'win32') spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => {})
   else process.kill(pid)

@@ -3,7 +3,7 @@ import { isAbsolute } from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import sharp from 'sharp'
 import { z } from 'zod'
-import { coreExpressions, request, requestBinary, requestImage } from '../client/request.ts'
+import { coreExpressions, request, requestBinary, requestFile, requestImage } from '../client/request.ts'
 import { ITEM_KINDS } from '../shared/schema.ts'
 import { SIZE_LIMIT, sizeOfCharacter, sizeOfProp } from '../shared/size.ts'
 import { approvedInUse, stillToRedo } from '../shared/takes.ts'
@@ -13,6 +13,7 @@ import { addPrompts } from './prompts.ts'
 import { paged } from './pages.ts'
 import { addPaperTools } from './paperTools.ts'
 import { PUBLISH_INSTRUCTIONS } from './publishTools.ts'
+import { TRANSFER_INSTRUCTIONS } from './transferTools.ts'
 import { OWNER_INSTRUCTIONS, OwnerSaid, addOwnerTools } from './ownerTools.ts'
 
 const MAX_VIEW = 1024
@@ -35,6 +36,7 @@ const INSTRUCTIONS = `Paper Puppet giúp làm video YouTube cắt giấy: viết
 ${EPISODE_INSTRUCTIONS}
 ${VIDEO_INSTRUCTIONS}
 ${PUBLISH_INSTRUCTIONS}
+${TRANSFER_INSTRUCTIONS}
 ${OWNER_INSTRUCTIONS}`
 
 const Id = z.string().min(1)
@@ -78,7 +80,7 @@ export function createMcpServer(baseUrl: string): McpServer {
   tool('cancel_jobs', 'Hủy một lượt vẽ theo id, hoặc mọi lượt đang chờ và đang vẽ nếu id là "all".', { id: Id }, false, ({ id }) =>
     post(id === 'all' ? '/api/jobs/cancel-all' : `/api/jobs/${encodeURIComponent(id)}/cancel`))
 
-  tool('list_styles', 'Các style vẽ thử kèm đường dẫn hình, và style đang được khóa.', {}, true, () => get('/api/styles'))
+  tool('list_styles', 'Các style vẽ thử kèm đường dẫn hình, style kênh đang dùng (active), và mọi phiên bản đã khóa (versions).', {}, true, () => get('/api/styles'))
   tool('seed_styles', 'Tạo 5 style mẫu để vẽ thử. Gọi lại không tạo trùng.', {}, false, () => post('/api/styles/seed'))
   tool('seed_paper_style', 'Tạo style giấy xếp lớp kèm 3 nhân vật mẫu lắp từ bộ khung, có hình ngay, không cần ComfyUI. Chủ kênh vẫn chọn và khóa style như các style khác.', {}, false, () => post('/api/styles/paper'))
   tool('add_style', 'Thêm một style thử, có thể trộn từ tối đa 2 hình có sẵn.', {
@@ -158,7 +160,7 @@ export function createMcpServer(baseUrl: string): McpServer {
   addPaperTools(server, tool, { get, post }, (file) => requestImage(baseUrl, file))
   addEpisodeTools(tool, { get, post })
   addVideoTools(tool, { get, post, upload: (path, data, asked) => post(path, data, undefined, undefined, asked), download: (path) => requestBinary(baseUrl + path) })
-  addOwnerTools(tool, { get, post })
+  addOwnerTools(tool, { get, post, sendFile: (path, file, ownerSaid) => requestFile(baseUrl, path, file, ownerSaid) })
 
   server.registerTool('view_frame', {
     description: 'Xem một khung hình nháp của video, đúng như lúc xuất: vị trí, chữ, biểu cảm, hiệu ứng. Hình chưa vẽ thì có khung thế chỗ. at là giây tính từ đầu video hoặc đầu bản short. Có renderId thì lấy hình trong file đã xuất.',

@@ -22,7 +22,7 @@ const Bodies = {
 
 /** `comfy`: tên card lần kiểm tra gần nhất, để không phải hỏi ComfyUI mỗi lần xem trạng thái. */
 export function settingsRoutes(app: FastifyInstance, services: Omit<Services, 'start'>, comfy: () => string | null): void {
-  const { settings, agents, store, queue, speech, renders, applySettings, restart, updates } = services
+  const { settings, agents, store, queue, speech, renders, applySettings, restart, updates, transfer } = services
 
   app.get('/api/settings', () => settings.view())
   app.post('/api/settings', OWNER_ONLY, async (req) => {
@@ -33,7 +33,7 @@ export function settingsRoutes(app: FastifyInstance, services: Omit<Services, 's
   })
   let saving: Promise<unknown> | null = null
   /** Việc không tự chạy lại nếu dừng giữa chừng. */
-  const lost = () => [speech.waiting && 'đang đọc giọng AI', renders.current() && 'đang xuất video', saving && 'đang sao lưu'].filter((x) => typeof x === 'string')
+  const lost = () => [speech.waiting && 'đang đọc giọng AI', renders.current() && 'đang xuất video', saving && 'đang sao lưu', transfer.busy()].filter((x) => typeof x === 'string')
   app.post('/api/settings/data-dir', OWNER_ONLY, async (req, reply) => {
     const { dataDir, rev } = Bodies.dataDir.parse(req.body)
     const busy = [...(queue.active() ? ['đang vẽ'] : []), ...lost()]

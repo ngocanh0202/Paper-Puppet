@@ -4,7 +4,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { replaceFile } from './store.ts'
 
-const POWERSHELL = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+export const POWERSHELL = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 
 /** Mã hóa bằng DPAPI của Windows: chỉ tài khoản Windows này trên máy này mở được. Dữ liệu đi qua stdin, không nằm trong tham số lệnh. */
 function dpapi(verb: 'Protect' | 'Unprotect', data: Buffer): Promise<Buffer> {
