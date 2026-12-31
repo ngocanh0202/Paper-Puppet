@@ -6,6 +6,8 @@ import { z } from 'zod'
 import { coreExpressions, request, requestBinary, requestFile, requestImage } from '../client/request.ts'
 import { ITEM_KINDS } from '../shared/schema.ts'
 import { SIZE_LIMIT, sizeOfCharacter, sizeOfProp } from '../shared/size.ts'
+import type { Take } from '../server/moments.ts'
+import { clock } from '../shared/moment.ts'
 import { approvedInUse, stillToRedo } from '../shared/takes.ts'
 import { EPISODE_INSTRUCTIONS, addEpisodeTools } from './episodeTools.ts'
 import { Asked, VIDEO_INSTRUCTIONS, addVideoTools } from './videoTools.ts'
@@ -179,6 +181,21 @@ export function createMcpServer(baseUrl: string): McpServer {
     const query = new URLSearchParams(Object.entries({ ...span, short: shortId, render: renderId }).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])))
     const image = await requestBinary(`${baseUrl}/api/episodes/${encodeURIComponent(slug)}/strip?${query}`)
     return { content: [{ type: 'image' as const, data: image.toString('base64'), mimeType: 'image/png' }] }
+  })
+  server.registerTool('view_scenes', {
+    description: 'Xem mỗi khung hình của video một tấm: đầu mỗi cảnh và mỗi lần cắt khung, chụp ở giữa khung đó, nhãn là số cảnh và giờ. Dùng để rà cả tập mà không sót cảnh nào: gọi lại với from là số next cho tới hết. Cảnh có người đi hay đánh nhau thì xem thêm bằng view_motion.',
+    inputSchema: { slug: Id, from: z.number().int().min(1).optional().describe('Bắt đầu từ khung số mấy, bỏ trống là 1'), sceneId: z.string().optional().describe('Bắt đầu từ cảnh này thay cho from'), count: z.number().int().min(1).max(16).optional().describe('Bỏ trống là 12'), shortId: z.string().optional().describe('Có thì xem bản dọc của short này') },
+    annotations: { readOnlyHint: true },
+  }, async ({ slug, from = 1, sceneId, count = 12, shortId }) => {
+    const path = `/api/episodes/${encodeURIComponent(slug)}/takes`
+    const takes: Take[] = await get(`${path}${shortId ? `?${new URLSearchParams({ short: shortId })}` : ''}`)
+    const first = sceneId ? takes.find((t) => t.sceneId === sceneId)?.number : from
+    if (!first) throw new Error('Cảnh này không có trong video. Xem id ở get_timeline')
+    const image = await requestBinary(`${baseUrl}${path}/sheet?${new URLSearchParams({ from: String(first), count: String(count), ...(shortId && { short: shortId }) })}`)
+    const shown = takes.slice(first - 1, first - 1 + count)
+    const next = first + count <= takes.length ? `Còn nữa: gọi lại với from ${first + count}.` : 'Đây là khung cuối.'
+    const list = shown.map((t) => `${t.number}. Cảnh ${t.scene}, ${clock(t.at)}, ${t.shot.toLowerCase()}${t.who ? ` nhìn ${t.who}` : ''}, ${t.seconds.toFixed(1)} giây (${t.sceneId})`)
+    return { content: [{ type: 'text' as const, text: [`Khung ${first}-${first + shown.length - 1} trên ${takes.length}, xếp từ trái sang phải, trên xuống. ${next}`, ...list].join('\n') }, { type: 'image' as const, data: image.toString('base64'), mimeType: 'image/png' }] }
   })
   server.registerTool('view_cover', {
     description: 'Xem một mẫu ảnh bìa đúng như lúc xuất. small: true là xem ở cỡ trên điện thoại, để biết chữ còn đọc được không.',

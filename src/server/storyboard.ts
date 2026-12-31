@@ -58,8 +58,9 @@ function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: Script
     }
     if (!free && cuts.length > MAX_CUTS) throw new InvalidError(`Mỗi cảnh cắt khung tối đa ${MAX_CUTS} lần`)
     if (cuts.length && shot?.move === 'theo') throw new InvalidError('Camera đang chạy theo người thì không cắt giữa cảnh được. Tách ra hai cảnh')
-    if (new Set(cuts.map((c) => `${c.lineId}.${c.at ?? 'start'}`)).size < cuts.length) throw new InvalidError('Có chỗ bị cắt khung hai lần cùng một lúc')
-    for (const { lineId, at, size, who } of cuts) {
+    if (new Set(cuts.map((c) => `${c.lineId}.${c.part ?? c.at ?? 'start'}`)).size < cuts.length) throw new InvalidError('Có chỗ bị cắt khung hai lần cùng một lúc')
+    for (const { lineId, at, part, size, who } of cuts) {
+      if (part !== undefined && at !== undefined) throw new InvalidError('Chỗ cắt khung chỉ dùng một trong hai: at là đầu hoặc cuối câu, part là giữa câu')
       if (!lineIds.includes(lineId)) throw new InvalidError(`Chỗ cắt khung gắn vào câu "${lineId}" không thuộc cảnh đó`)
       if (at === 'end' && lineId === lineIds.at(-1)) throw new InvalidError('Cắt khung sau câu cuối thì hình chỉ kịp chớp một cái. Muốn thêm một hình sau câu cuối thì làm cảnh mới')
       const target = who ?? lines.find((l) => l.id === lineId)?.speaker

@@ -1,4 +1,4 @@
-import type { LegRig } from './legs.ts'
+import { GROUND, type LegRig } from './legs.ts'
 
 /** Góc chân tính bằng độ: hông 0 là thẳng xuống, dương là đưa về phía trước (nhìn thẳng thì là ra ngoài); gối 0 là duỗi, dương là gập ra sau. `short` là đùi hướng về phía người xem nên trông ngắn lại. */
 export interface Leg { hip: number; knee: number; short: number; hide?: 'shin' | 'all' }
@@ -49,6 +49,18 @@ export function stanceOf(rig: LegRig, name: StanceName, turned: boolean, on = fa
   const legs = (on && seated ? seated : shape)[turned ? 'side' : 'front']
   const lift = shape.rest === 'back' ? rig.lie : shape.rest === 'knee' ? rig.thigh + 30 : shape.rest === 'foot' ? reachDown(rig, legs) : on ? rig.half * 0.3 : Math.max(rig.half * 0.42, reachDown(rig, legs))
   return { legs, tilt: shape.tilt ?? 0, lift, lap: Boolean(shape.lap), ...(shape.over && { over: true }), sway: 0, ...(on && shape.rest === 'back' && { slide: (rig.y - HEAD - rig.thigh - rig.shin) / 2 }) }
+}
+
+/** Người mẫu, dùng khi chưa có con rối thật. */
+const TYPICAL: LegRig = { hips: [380, 460], y: 818, thigh: 139, shin: 139, foot: 60, half: 100, lie: 170 }
+/** Giữa khuôn mặt cách mặt đất bấy nhiêu phần chiều cao người. */
+export const FACE_HEIGHT = 0.76
+/** So với lúc đứng thì khuôn mặt dời đi bao nhiêu phần chiều cao người: `x` dương là về phía đang nhìn, `y` dương là xuống. Không dùng cho dáng nằm. */
+export function headShift(name: StanceName, rig: LegRig = TYPICAL): { x: number; y: number } {
+  const [stand, now] = [stanceOf(rig, 'dung', true), stanceOf(rig, name, true)]
+  const [tilt, tall] = [(now.tilt * Math.PI) / 180, GROUND - HEAD]
+  const neck = rig.y - (GROUND - FACE_HEIGHT * tall)
+  return { x: (Math.sin(tilt) * neck) / tall, y: (stand.lift - now.lift + neck * (1 - Math.cos(tilt))) / tall }
 }
 
 /** Con rối giấy không bước mượt: mỗi bước chỉ có vài hình. */

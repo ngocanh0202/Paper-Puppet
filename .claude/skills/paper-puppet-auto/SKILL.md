@@ -24,9 +24,9 @@ Các công cụ của chủ kênh trong những bước này bỏ trống `owner
 | Cảnh | Đổi cỡ cảnh, đừng ba cảnh liền giống nhau, cả cỡ lẫn chỗ đứng. Cảnh đối thoại có `cuts`, đổi khung khoảng 2-4 giây một lần, hay nhìn người nghe. Ngồi, cưỡi, nằm thì có `on` và `pose`; đánh nhau thì dùng đòn `don-...`. Tiếng và hiệu ứng ít mà đúng chỗ |
 | Hình | `draw_missing` với `paper`, trừ khi kênh đang dùng ComfyUI. `view_image` từng hình rồi mới duyệt: đúng nhân vật, không lỗi, các nhân vật phân biệt được với nhau |
 | Giọng | `speak_lines` với `start: true`, tự bật giọng AI nếu đang tắt. Xem `check_voice` tới khi xong, không còn câu lỗi. Bạn không nghe được, nên ghi `unsure` là cần nghe lại |
-| Dựng | `build_timeline`, rồi `view_frame` ở giữa **mọi cảnh**, và thêm đầu, cuối ở cảnh có người đi hay camera chạy. Tìm: người bị cắt mất mặt, đè lên nhau, đứng lơ lửng, sai cỡ, nhìn sai phía, chữ bị che. Cảnh có chuyển động thì xem bằng `view_motion`. Sửa bằng `edit_timeline`. Kho có nhạc thì `set_music`; không có thì ghi `ask`, đừng tự tải |
+| Dựng | `build_timeline` (app tự dời chỗ đè nhau, tự đổi khung giữa lời kể dài), rồi `view_scenes` tới khung cuối: mỗi lần cắt một tấm, không sót cảnh nào. Tìm: người bị cắt mất mặt, đè lên nhau, đứng lơ lửng, sai cỡ, nhìn sai phía, chữ bị che. Cảnh có chuyển động thì xem bằng `view_motion`. Sửa bằng `edit_timeline`, lặp ở nhiều cảnh thì `many`; còn đè nhau thì `tidy_timeline`. Kho có nhạc thì `set_music`; không có thì ghi `ask`, đừng tự tải |
 | Liền mạch | Lập bảng cả tập và so từng cặp cảnh theo `read_guide continuity`. Sửa hết chỗ người xem không hiểu hoặc thấy sai |
-| Short | 2-4 bản, mỗi bản tự đứng được. Xem khung dọc bằng `view_frame` có `short` |
+| Short | 2-4 bản, mỗi bản tự đứng được. Xem hết khung dọc bằng `view_scenes` có `shortId` |
 | Xuất | `check_render` không còn `blockers`, xử lý hết `warnings` sửa được (hình đứng yên, người bỗng biến mất, con vật quá to: xem từng chỗ, cố ý thì để), rồi xuất bản thật (`draft: false`) video dài và mọi short |
 | Đăng | Theo `read_guide publish`: gợi ý tiêu đề, làm 3 mẫu ảnh bìa, xem từng mẫu ở cỡ nhỏ, rồi `choose_publish` cái tốt nhất và `export_cover`. Short cũng có tiêu đề và hashtag. Ghi `decided` vì sao chọn |
 

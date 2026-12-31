@@ -150,6 +150,9 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   const clip = (await json('get_timeline', { slug, sceneId })).scenes[0].clips.find((c: any) => c.track === 'caption')
   await json('edit_timeline', { slug, patches: [{ sceneId, id: clip.id, set: { size: 1.2 } }], rev: cut.rev, asked })
   cut = await json('get_timeline', { slug })
+  await json('edit_timeline', { slug, many: [{ track: 'background', ref: cut.scenes[0].background, set: { layer: 0 } }], rev: cut.rev, asked })
+  cut.rev = (await json('get_timeline', { slug })).rev
+  expect((await json('tidy_timeline', { slug, asked })).moved).toEqual([])
   await json('edit_timeline_as_owner', { slug, patches: [{ sceneId, id: clip.id, set: { text: 'To lên' } }], rev: cut.rev, ownerSaid })
   await json('undo_timeline', { slug, rev: cut.rev + 1, ownerSaid })
   await json('redo_timeline', { slug, rev: cut.rev + 2, ownerSaid })
@@ -211,6 +214,9 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
     const still = (await client.callTool({ name: 'view_frame', arguments: { slug, at: 0.5, ...more } })) as { content: { type: string }[] }
     expect(still.content[0]).toMatchObject({ type: 'image' })
   }
+  const shots = (await client.callTool({ name: 'view_scenes', arguments: { slug, count: 2 } })) as { content: { type: string; text?: string }[] }
+  expect(shots.content.map((c) => c.type)).toEqual(['text', 'image'])
+  expect(shots.content[0]!.text).toContain('Cảnh 1')
   await json('add_video_note', { slug, from: 0, to: 0.5, text: 'Chậm lại', ownerSaid })
   let noted = await json('get_video_notes', { slug })
   expect(noted.notes).toMatchObject([{ text: 'Chậm lại', state: 'open', clock: '0:00.0 - 0:00.5', scenes: [{ scene: { number: 1 } }] }])

@@ -2,11 +2,12 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { SoundAboutSchema } from '../shared/sound.ts'
 import { MusicInputSchema } from '../shared/music.ts'
-import { ClipPatchSchema } from '../shared/timeline.ts'
+import { ClipPatchSchema, ManyPatchSchema } from '../shared/timeline.ts'
 import { touchedBy } from './changes.ts'
 import { isAgent, ownerSaid } from './actor.ts'
 import { OWNER_MAY, OWNER_ONLY } from './episodeRoutes.ts'
 import { InvalidError } from './errors.ts'
+import { expandMany } from './many.ts'
 import type { Services } from './services.ts'
 
 export const MAX_AUDIO_BYTES = 20_000_000
@@ -16,7 +17,7 @@ const Bodies = {
   sample: z.object({ voice: z.string().min(1) }),
   take: z.object({ source: z.enum(['record', 'upload']).default('upload'), text: z.string().optional() }),
   speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), voice: z.string().optional(), start: z.boolean().optional() }),
-  edit: z.object({ patches: z.array(ClipPatchSchema).min(1), rev: Rev }),
+  edit: z.object({ patches: z.array(ClipPatchSchema).default([]), many: z.array(ManyPatchSchema).max(50).default([]), rev: Rev }),
   music: z.object({ music: z.array(MusicInputSchema).max(100), rev: Rev }),
   rev: z.object({ rev: Rev }),
   notes: z.object({ brief: z.enum(['1']).optional(), all: z.enum(['1']).optional() }),
@@ -27,6 +28,8 @@ const Bodies = {
   watch: z.object({ short: z.string().optional(), render: z.string().optional() }),
   moment: z.object({ at: z.coerce.number().min(0), short: z.string().optional(), render: z.string().optional() }),
   strip: z.object({ from: z.coerce.number().min(0), to: z.coerce.number().min(0), count: z.coerce.number().int().min(2).max(12).default(8), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(100).max(640).optional() }),
+  takes: z.object({ short: z.string().optional() }),
+  takeSheet: z.object({ from: z.coerce.number().int().min(1).default(1), count: z.coerce.number().int().min(1).max(16).default(12), short: z.string().optional(), width: z.coerce.number().int().min(100).max(640).optional() }),
   frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional() }),
   short: z.object({ short: z.string().optional() }),
   render: z.object({ shortId: z.string().optional(), draft: z.boolean(), width: z.number().int().min(160).max(1920).optional(), folder: z.string().optional() }),
@@ -98,6 +101,11 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
     const { short, render, ...span } = Bodies.strip.parse(req.query)
     return reply.type('image/png').send(await moments.strip(req.params.slug, { ...span, shortId: short, renderId: render }))
   })
+  app.get<Slug>('/api/episodes/:slug/takes', (req) => moments.takes(req.params.slug, Bodies.takes.parse(req.query).short))
+  app.get<Slug>('/api/episodes/:slug/takes/sheet', async (req, reply) => {
+    const { short, ...what } = Bodies.takeSheet.parse(req.query)
+    return reply.type('image/png').send(await moments.takeSheet(req.params.slug, { ...what, shortId: short }))
+  })
   app.get<Slug>('/api/episodes/:slug/watch', (req) => {
     const { short, render } = Bodies.watch.parse(req.query)
     return moments.read(req.params.slug, { shortId: short, renderId: render })
@@ -133,9 +141,26 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
     await renders.cancel(req.params.slug, req.params.id)
     return { cancelled: true }
   })
-  app.post<Slug>(`${cut}/build`, BUILD, (req) => changes.track(req.params.slug, req.permit, { what: ['Dựng lại theo lời, cảnh, giọng mới'] }, () => timeline.build(req.params.slug)))
+  app.post<Slug>(`${cut}/build`, BUILD, (req) => changes.track(req.params.slug, req.permit, { what: ['Dựng lại theo lời, cảnh, giọng mới'] }, async () => {
+    const { slug } = req.params
+    const before = await timeline.rev(slug)
+    const view = await timeline.build(slug)
+    // Không có gì mới thì để nguyên, kể cả chỗ chủ kênh vừa hoàn tác.
+    // Timeline đã ghi xong rồi, nên dời không được (hình hỏng, có người vừa sửa) thì vẫn trả bản vừa dựng.
+    const moved = view.timeline.rev === before ? [] : await frames.tidy(slug, { all: false }).catch((e) => { console.error('Không tự dời được chỗ đè nhau:', e); return [] })
+    return moved.length ? { ...(await timeline.get(slug))!, moved } : view
+  }))
+  app.post<Slug>(`${cut}/tidy`, CUT, (req) => changes.track(req.params.slug, req.permit, ({ moved }) => (moved.length ? { what: ['Dời chỗ đè nhau'], sceneIds: [...new Set(moved.map((m) => m.sceneId))] } : undefined), async () => {
+    const moved = await frames.tidy(req.params.slug, { all: true })
+    return { moved, rev: (await timeline.rev(req.params.slug))! }
+  }))
   app.post<Slug>(`${cut}/edit`, CUT_OWNER_MAY, async (req) => {
-    const { patches, rev } = Bodies.edit.parse(req.body)
+    const { patches: single, many, rev } = Bodies.edit.parse(req.body)
+    if (!single.length && !many.length) throw new InvalidError('Chưa có gì để sửa: gửi patches (từng khối) hoặc many (một lần cho nhiều cảnh)')
+    const current = many.length ? await timeline.snapshot(req.params.slug) : null
+    if (many.length && !current) throw new InvalidError('Tập này chưa dựng timeline')
+    // Sửa chung trước, sửa riêng từng khối sau, nên chỗ sửa riêng thắng.
+    const patches = [...(current ? expandMany(current, many) : []), ...single]
     const touched = touchedBy(patches, req.permit ? await timeline.tracks(req.params.slug) : new Map())
     return changes.track(req.params.slug, req.permit, touched, () => timeline.edit(req.params.slug, patches, rev, isAgent(req) && !ownerSaid(req.headers) ? 'agent' : 'owner'))
   })

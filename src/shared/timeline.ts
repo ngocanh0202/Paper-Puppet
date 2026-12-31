@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { shouldersIn } from './camera.ts'
 import { boutsOf, fightFaces } from './fight.ts'
+import { voices as voicesOf } from './names.ts'
 import { FX, isFx, isStrike, isTransition, lastsScene } from './fx.ts'
 import { EFFECT_NAMES } from './motion.ts'
 import { MusicCueSchema, keepMusic } from './music.ts'
@@ -119,6 +120,8 @@ export const ClipSchema = z.object({
   shoulder: z.boolean().optional(),
   /** Có đòn đánh trong lúc này, nên cần bộ rối có chân. Tự tính khi xếp lại cảnh. */
   fighting: z.boolean().optional(),
+  /** App đã dời khối này từ `from` sang `to` cho khỏi đè lên thứ khác. Cảnh đổi chỗ đứng thì thôi hiệu lực. */
+  nudge: z.object({ from: z.number(), to: z.number() }).optional(),
   /** Dáng cảnh chọn cho người này. */
   posing: z.enum(STANCE_NAMES).optional(),
   /** Đầu tự quay theo người đang nói. `last` là người nói câu cuối của cảnh liền trước; có `heads` thì chỉ quay đúng những chỗ đó. */
@@ -126,7 +129,7 @@ export const ClipSchema = z.object({
   /** Cảnh bảo người này vào từ ngoài khung, ở `x`. */
   entering: z.object({ x: z.number(), fast: z.boolean().optional() }).optional(),
   /** Khối tiếng hoặc hiệu ứng do cảnh đặt: đi theo câu nào (không có là đầu cảnh), và tự nó dài bao nhiêu giây. */
-  anchor: z.object({ lineId: z.string().optional(), at: z.enum(['start', 'end']), seconds: z.number(), /** Tiếng bước chân: dừng khi người dừng. */ steps: z.boolean().optional() }).optional(),
+  anchor: z.object({ lineId: z.string().optional(), at: z.enum(['start', 'end']), /** Giữa câu: đọc được bấy nhiêu phần. */ part: z.number().optional(), seconds: z.number(), /** Tiếng bước chân: dừng khi người dừng. */ steps: z.boolean().optional() }).optional(),
 })
 export type Clip = z.infer<typeof ClipSchema>
 export const TimelineSceneSchema = z.object({
@@ -160,8 +163,21 @@ export const ClipPatchSchema = z.strictObject({
   tail: z.number().min(0).max(30).optional(),
 })
 export type ClipPatch = z.infer<typeof ClipPatchSchema>
+/** Một lần sửa cho mọi cảnh có cùng đạo cụ, người, tiếng... `place` ghi thiếu được. Bỏ `sceneIds` là cả tập. */
+export const ManyPatchSchema = z.strictObject({
+  track: z.enum(['prop', 'actor', 'background', 'fx', 'sound']),
+  ref: z.string().min(1),
+  sceneIds: z.array(z.string()).min(1).optional(),
+  set: ClipFieldsSchema.omit({ ref: true, gestures: true, place: true }).extend({ place: PlaceSchema.partial() }).partial().optional(),
+  remove: z.boolean().optional(),
+})
+export type ManyPatch = z.infer<typeof ManyPatchSchema>
 export interface Overlap { sceneId: string; clipIds: string[]; message: string }
+/** Một khối app vừa dời cho khỏi đè. `who` là tên để hiện. */
+export interface Moved { sceneId: string; who: string; from: number; to: number }
 export interface TimelineView {
+  /** Chỉ có ngay sau khi dựng: app đã dời những gì. */
+  moved?: Moved[]
   timeline: Timeline
   /** Giọng, lời hoặc cảnh đã đổi từ lần dựng gần nhất. */
   stale: boolean
@@ -300,6 +316,8 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
   const next = { ...scene, clips }
   const seconds = sceneSeconds(next)
   const voices = clips.filter((c) => c.track === 'voice')
+  // Con gà, khung cửi biết nói: người nói không có mặt, chỉ có đạo cụ mang tên họ.
+  const speaksAs = (prop: Clip, who: string | undefined) => Boolean(who && prop.ref && !clips.some((c) => c.track === 'actor' && c.ref === who) && voicesOf(prop.ref, who))
   for (const clip of clips) {
     if (clip.track === 'caption') {
       const spoken = voices.filter((v) => v.ref === clip.ref)
@@ -329,13 +347,16 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
     } else if (clip.track !== 'voice') {
       if (clip.track === 'camera' && clip.anchor && isFree(clip, 'start')) {
         const spoken = voices.filter((v) => v.ref === clip.anchor!.lineId)
-        if (spoken.length) clip.start = clip.anchor.at === 'end' ? Math.max(...spoken.map(clipEnd)) : Math.min(...spoken.map((v) => v.start))
+        if (spoken.length) {
+          const [from, to] = [Math.min(...spoken.map((v) => v.start)), Math.max(...spoken.map(clipEnd))]
+          clip.start = clip.anchor.part !== undefined ? from + (to - from) * clip.anchor.part : clip.anchor.at === 'end' ? to : from
+        }
       }
       if (clip.fill || isFree(clip, 'duration')) clip.duration = Math.max(FRAME, seconds - clip.start)
-      if (clip.track === 'actor' && isFree(clip, 'effects')) {
+      if ((clip.track === 'actor' || clip.track === 'prop') && isFree(clip, 'effects')) {
         clip.effects = [
           ...clip.effects.filter((e) => e.name !== 'bob'),
-          ...voices.filter((v) => v.speaker === clip.ref).map((v): Effect => ({ name: 'bob', start: Math.max(0, v.start - clip.start), duration: v.duration })),
+          ...voices.filter((v) => (clip.track === 'actor' ? v.speaker === clip.ref : speaksAs(clip, v.speaker))).map((v): Effect => ({ name: 'bob', start: Math.max(0, v.start - clip.start), duration: v.duration })),
         ]
       }
       if (clip.entering && isFree(clip, 'from')) clip.from = comeIn(clip.entering, clip)

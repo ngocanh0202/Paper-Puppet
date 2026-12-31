@@ -158,8 +158,8 @@ export const SceneSoundSchema = z.object({
   volume: z.number().min(0).max(2).optional(),
 })
 export type SceneSound = z.infer<typeof SceneSoundSchema>
-/** Đổi khung hình giữa cảnh, đúng lúc một câu bắt đầu, hoặc đọc xong (`at: 'end'`). Không nói rõ `who` thì nhìn người nói câu đó. */
-export const SceneCutSchema = z.object({ lineId: z.string(), at: z.enum(['start', 'end']).optional(), size: ShotSchema.shape.size, who: z.string().optional() })
+/** Đổi khung hình giữa cảnh, đúng lúc một câu bắt đầu, đọc xong (`at: 'end'`), hoặc đọc được `part` phần của câu. Không nói rõ `who` thì nhìn người nói câu đó. */
+export const SceneCutSchema = z.object({ lineId: z.string(), at: z.enum(['start', 'end']).optional(), part: z.number().min(0.1).max(0.9).optional(), size: ShotSchema.shape.size, who: z.string().optional() })
 export type SceneCut = z.infer<typeof SceneCutSchema>
 export const SceneSchema = z.object({
   id: z.string(),

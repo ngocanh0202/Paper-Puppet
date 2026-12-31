@@ -13,7 +13,7 @@ import type { AgentName, AgentView } from '../shared/agents.ts'
 import type { SettingsView, UpdateView } from '../shared/settings.ts'
 import type { VideoNotesView } from '../shared/notes.ts'
 import type { SoundAbout, SoundsView } from '../shared/sound.ts'
-import type { ClipPatch, TimelineView } from '../shared/timeline.ts'
+import type { ClipPatch, Moved, TimelineView } from '../shared/timeline.ts'
 import type { EpisodeWeight, ShareWay, TransferView, TunnelKind } from '../shared/transfer.ts'
 import type { TtsView, VoiceHostView, VideoAssets, VoiceView } from '../shared/voice.ts'
 import type { Filled, DrawSource } from '../server/fill.ts'
@@ -154,6 +154,7 @@ export const api = {
   settleVideoNote: (slug: string, id: string, ok: boolean, rev: number) => call<VideoNotesView>(episode(slug, `/video-notes/${id}/settle`), { ok, rev }),
   removeVideoNote: (slug: string, id: string, rev: number) => call<VideoNotesView>(episode(slug, `/video-notes/${id}/remove`), { rev }),
   renders: (slug: string) => call<RenderView[]>(episode(slug, '/renders')),
+  tidyTimeline: (slug: string) => call<{ moved: Moved[]; rev: number }>(episode(slug, '/timeline/tidy'), {}),
   renderCheck: (slug: string, shortId?: string) => call<RenderCheck>(episode(slug, `/render-check${shortId ? `?${new URLSearchParams({ short: shortId })}` : ''}`)),
   startRender: (slug: string, what: { shortId?: string; draft: boolean; folder?: string }) => call<RenderView>(episode(slug, '/renders'), what),
   publish: (slug: string) => call<PublishView>(episode(slug, '/publish')),

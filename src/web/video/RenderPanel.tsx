@@ -25,6 +25,7 @@ export function RenderPanel({ slug, rev, shorts, shortId, act, go, jump }: {
   /** Đã bấm xuất gì, đang hỏi lưu vào đâu. */
   const [asking, setAsking] = useState<{ draft: boolean; ids: (string | undefined)[]; what: string } | null>(null)
   useEffect(() => setAsking(null), [id])
+  const [tidied, setTidied] = useState('')
   const start = (folder?: string) => act(async () => {
     for (const x of asking!.ids) await api.startRender(slug, { shortId: x, draft: asking!.draft, folder })
     setAsking(null)
@@ -49,7 +50,15 @@ export function RenderPanel({ slug, rev, shorts, shortId, act, go, jump }: {
       </div>
       {asking && check && <SaveTo key={asking.what} usual={check.folder} what={asking.what} save={start} close={() => setAsking(null)} />}
       {check && check.blockers.length > 0 && <><p className="warning">Chưa xuất thật được. Bản nháp vẫn xuất được, chỗ thiếu hình có khung thế chỗ:</p><ul>{check.blockers.map(issue)}</ul></>}
-      {check && check.warnings.length > 0 && <details open={check.warnings.length < 6}><summary>{check.warnings.length} điều nên xem lại</summary><ul>{check.warnings.map(issue)}</ul></details>}
+      {check && check.warnings.length > 0 && <details open={check.warnings.length < 6}><summary>{check.warnings.length} điều nên xem lại</summary><ul>{check.warnings.map(issue)}</ul>
+        {check.warnings.some((w) => w.tidy) && <p className="line"><button onClick={() => act(async () => {
+          setTidied('Đang dời, chừng mười giây...')
+          const { moved } = await api.tidyTimeline(slug).catch((e: unknown) => { setTidied(''); throw e })
+          setTidied(moved.length ? `Đã dời ${[...new Set(moved.map((m) => m.who))].join(', ')}. Không ưng thì bấm Hoàn tác` : 'Không dời được: khối đã khóa, hoặc cảnh quá chật')
+          await recheck()
+        })}>Dời giúp chỗ đè nhau</button></p>}
+      </details>}
+      {tidied && <p className="dim" role="status">{tidied}</p>}
       {credits?.text && <Credits text={credits.text} />}
       {renders?.map((r) => (
         <div key={r.id} className="made">

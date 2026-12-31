@@ -4,7 +4,8 @@ import { FONT } from '../shared/draw.ts'
 import { clock, marksOf, momentOf, moveTime, type Moment } from '../shared/moment.ts'
 import { TURNS } from '../shared/paper/turn.ts'
 import { SHOT_SIZES } from '../shared/shot.ts'
-import { totalSeconds } from '../shared/timeline.ts'
+import { cameraClip } from '../shared/camera.ts'
+import { clipEnd, layoutTimes, totalSeconds, type Clip } from '../shared/timeline.ts'
 import { ffmpeg } from './audio.ts'
 import { newCanvas } from './canvas.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
@@ -34,7 +35,11 @@ const NOTES: Partial<Record<NonNullable<MomentView['found']>, string>> = {
   guess: 'File này là bản cũ, xuất từ trước khi app ghi mốc cảnh, và timeline đã đổi. Đây là cùng giờ trong timeline bây giờ, có thể không phải đoạn chủ kênh nói tới: so hình bằng view_frame có renderId.',
   gone: 'Đoạn này không còn trong timeline bây giờ. Xem hình của nó bằng view_frame có renderId.',
 }
+/** Một khung hình: từ lúc cắt tới tới lần cắt sau. `at` là giữa khung, theo giờ của video. */
+export interface Take { number: number; scene: number; sceneId: string; at: number; seconds: number; shot: string; who?: string }
 const GAP = 6
+/** Ngắn hơn thế này thì không kịp thấy. */
+const BLINK = 0.15
 const MAX_SPAN = 60
 
 /** Trả lời "lúc 1:48 đang có gì", cả với file đã xuất từ trước. */
@@ -107,6 +112,12 @@ export class MomentService {
     const pictures: (Canvas | Image)[] = renderId
       ? await Promise.all((await this.fromFile(slug, renderId, times, width ?? 400)).map((b) => loadImage(b)))
       : await this.frames.shots(slug, times, { shortId, width: width ?? (shortId ? 240 : 400) })
+    return this.sheet(pictures, times.map(clock))
+  }
+
+  /** Xếp hình thành một tờ, mỗi hình có nhãn ở góc. */
+  private sheet(pictures: (Canvas | Image)[], labels: string[]): Promise<Buffer> {
+    const count = pictures.length
     const { width: w, height: h } = pictures[0]!
     const columns = Math.min(count, h > w ? 6 : 4)
     const sheet = newCanvas(columns * (w + GAP) - GAP, Math.ceil(count / columns) * (h + GAP) - GAP)
@@ -117,13 +128,47 @@ export class MomentService {
     pictures.forEach((picture, i) => {
       const [x, y] = [(i % columns) * (w + GAP), Math.floor(i / columns) * (h + GAP)]
       ctx.drawImage(picture, x, y, w, h)
-      const label = clock(times[i]!)
+      const label = labels[i]!
       ctx.fillStyle = '#000000'
       ctx.fillRect(x, y, ctx.measureText(label).width + px * 0.6, px * 1.4)
       ctx.fillStyle = '#ffffff'
       ctx.fillText(label, x + px * 0.3, y + px * 0.15)
     })
     return sheet.encode('png')
+  }
+
+  /** Mọi khung hình của video, theo thứ tự: đầu mỗi cảnh và mỗi lần camera đổi khung. */
+  async takes(slug: string, shortId?: string): Promise<Take[]> {
+    const timeline = await this.frames.timeline(slug, shortId)
+    const { names } = await this.frames.assets(slug, { ...timeline, scenes: [] })
+    const times = layoutTimes(timeline)
+    const all = timeline.scenes.flatMap((scene, i) => {
+      const { start, seconds } = times[i]!
+      const turns = scene.clips.filter((c) => c.track === 'camera').flatMap((c) => [c.start, clipEnd(c)]).filter((t) => t > BLINK && t < seconds - BLINK)
+      const spans: { from: number; to: number; camera?: Clip }[] = []
+      const marks = [0, ...new Set(turns.sort((a, b) => a - b)), seconds]
+      for (const [k, to] of marks.slice(1).entries()) {
+        const from = marks[k]!
+        const camera = cameraClip(scene, (from + to) / 2)
+        const last = spans.at(-1)
+        // Khối khác nhau mà vẫn cùng một khối camera thì là một khung.
+        if (last && (last.camera === camera || to - from < BLINK)) last.to = to
+        else spans.push({ from, to, camera })
+      }
+      return spans.map(({ from, to, camera }) => ({
+        scene: i + 1, sceneId: scene.id, at: start + (from + to) / 2, seconds: to - from, shot: SHOT_SIZES[camera?.shot?.size ?? 'toan'], ...(camera?.who && { who: names[camera.who] ?? camera.who }),
+      }))
+    })
+    return all.map((t, i) => ({ number: i + 1, ...t }))
+  }
+
+  /** Ghép `count` khung hình thành một tờ, bắt đầu từ khung số `from`. */
+  async takeSheet(slug: string, { from, count, shortId, width }: { from: number; count: number; shortId?: string; width?: number }): Promise<Buffer> {
+    const takes = await this.takes(slug, shortId)
+    const chosen = takes.slice(from - 1, from - 1 + count)
+    if (!chosen.length) throw new InvalidError(`Video này chỉ có ${takes.length} khung hình`)
+    const pictures = await this.frames.shots(slug, chosen.map((t) => t.at), { shortId, width: width ?? (shortId ? 220 : 400) })
+    return this.sheet(pictures, chosen.map((t) => `${t.scene} · ${clock(t.at)}`))
   }
 
   private inside(at: number, seconds: number): void {

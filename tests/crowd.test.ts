@@ -48,3 +48,14 @@ test('đứng che một góc cũng báo; ngồi thò đầu ra khỏi nôi thì 
   expect(look([actor('me', 0.3)])).toMatchObject([{ what: 'Vại rượu' }])
   expect(look([actor('giong', 0.5, { layer: 5, place: place(0.5, 0.3, 0.88) }), prop('cũi tre', 0.5, { layer: 20 })], [])).toEqual([])
 })
+
+test('món nhỏ đặt trên bàn thì không phải đè nhau; để dưới chân bàn, hay người đứng chắn bàn, thì vẫn báo', () => {
+  const table = spotsOf([{ what: 'ban-thap', x: 50, y: 80, size: 1, flip: false }])
+  const { x, y, w, h } = table[0]!.box
+  const plate = (foot: number) => prop('Đĩa trầu', x + w / 2, { place: place(x + w / 2, 0.08, foot) })
+  expect(look([plate(y + h * 0.3)], table)).toEqual([])
+  expect(look([plate(y + h)], table)).toMatchObject([{ who: 'Đĩa trầu', what: 'Bàn thấp' }])
+  expect(look([actor('me', x + w / 2)], table)).toMatchObject([{ who: 'me', what: 'Bàn thấp' }])
+  // Bàn là đạo cụ thì cũng vậy.
+  expect(look([prop('bàn', 0.5), prop('Đĩa trầu', 0.5, { place: place(0.5, 0.08, 0.95 - 0.25) })], [])).toEqual([])
+})

@@ -10,7 +10,7 @@ import { OwnerSaid } from './ownerTools.ts'
 import { FX, FX_GROUPS, type FxGroup, type FxName } from '../shared/fx.ts'
 import { STANCES, STANCE_NAMES } from '../shared/paper/stance.ts'
 import { EFFECTS } from '../shared/motion.ts'
-import { ClipPatchSchema, layoutTimes, type TimelineView } from '../shared/timeline.ts'
+import { ClipPatchSchema, ManyPatchSchema, layoutTimes, type TimelineView } from '../shared/timeline.ts'
 import { clock } from '../shared/moment.ts'
 import type { ReadView } from '../server/moments.ts'
 import type { Api, Tool } from './episodeTools.ts'
@@ -30,6 +30,7 @@ Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu,
 - Rà cả video, chép lời thoại, lập danh sách lỗi: read_video (đọc hết các trang), rồi view_motion từng đoạn tối đa 60 giây. Có nhiều file thì lấy video dài xong mới nhất, nói rõ file nào; outdated chỉ là timeline đã đổi từ lúc xuất, không phải lý do để dừng. Đừng chờ chủ kênh gửi video.
 - Chủ kênh nhắc tới một phút giây ("khúc 1:48") thì gọi get_moment trước, đừng tự dò timeline. Họ đang xem file nào thì đưa renderId của file đó; không rõ thì lấy bản xong mới nhất trong list_renders, rồi nói lại câu đang đọc ở đó để chắc là đúng đoạn.
 - Chủ kênh bảo sửa theo ghi chú, hay nói đã đánh dấu, đã note trên video: get_video_notes, sửa từng cái, xem lại, rồi answer_video_note. Không tự thêm hay đóng ghi chú.
+- Rà hình cả tập: view_scenes, mỗi lần cắt khung một tấm, gọi tiếp tới khung cuối để không sót cảnh. Sửa cùng một thứ ở nhiều cảnh: many của edit_timeline. Đè nhau: tidy_timeline.
 - Chỉnh xong thì xem lại bằng view_frame ở đầu, giữa và cuối cảnh; có người đi, cử chỉ hay camera chạy thì dùng view_motion để thấy chuyển động.
 - Đọc chỉ dẫn action, motion trong storyboard rồi chỉnh bằng edit_timeline. Trường trong locked là chủ kênh đã tự chỉnh, đừng đụng tới.
 - Camera là khối ở track camera: shot là {size, move}; size: ${list(SHOT_SIZES)}; move: ${list(CAMERA_MOVES)}. Mặc định yen; đừng để hình từ từ phóng to (day-vao, zoom-in) trừ khi chủ kênh bảo. who là slug người được nhìn, với can và dac-ta thì được là tên đạo cụ. qua-vai: who quay mặt về ống kính, người đứng gần who nhất tự quay lưng ở mép khung. Đặt trong shot của cảnh lúc propose_scenes là tốt nhất. Đổi cỡ giữa cảnh thì thêm một khối camera nữa, khối bắt đầu sau thắng. place (x, y là tâm, scale là độ phóng từ 1) và to đặt khung đầu, khung cuối bằng tay; unlock place, to để về theo cỡ cảnh.
@@ -60,7 +61,8 @@ export const Asked = z.string().trim().min(1).optional().describe('Bắt buộc 
 const ShortId = z.string().optional().describe('id của bản short, xem get_episode phần shorts')
 const AUDIO = ['.wav', '.mp3', '.m4a', '.webm', '.ogg']
 
-export const Patches = z.array(ClipPatchSchema).min(1).describe('Mỗi mục sửa một khối: { sceneId, id, set }. Xóa: { sceneId, id, remove: true }. Thêm: { sceneId, track, set: { start, duration, ref, ... }, after? }. Khoảng nghỉ cuối cảnh: { sceneId, tail }. Giờ tính bằng giây từ đầu cảnh')
+export const Many = z.array(ManyPatchSchema).max(50).optional().describe('Sửa cùng một thứ ở nhiều cảnh bằng một mục: { track: "prop", ref: "Cây thị", set: { place: { x: 0.12 } } }. place và tall ghi thiếu được, phần không ghi giữ nguyên. sceneIds để giới hạn, bỏ trống là cả tập; remove: true là bỏ hẳn')
+export const Patches = z.array(ClipPatchSchema).optional().describe('Mỗi mục sửa một khối: { sceneId, id, set }. Xóa: { sceneId, id, remove: true }. Thêm: { sceneId, track, set: { start, duration, ref, ... }, after? }. Khoảng nghỉ cuối cảnh: { sceneId, tail }. Giờ tính bằng giây từ đầu cảnh')
 
 /** Viết thành chữ cho gọn: cùng nội dung mà JSON dài gấp đôi. */
 function readable({ renderId, title, outdated, seconds, scenes }: ReadView): string {
@@ -145,9 +147,12 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     const { missing, images, voices } = await get(at(slug, 'assets'))
     return { missing, images, voices }
   })
-  tool('build_timeline', 'Dựng timeline nháp, hoặc cập nhật theo giọng, lời và cảnh mới. Không đè chỗ đã chỉnh.', { slug: Slug, asked: Asked }, false, async ({ slug, asked }) => timelineView(await post(at(slug, 'timeline/build'), {}, undefined, undefined, asked)))
-  tool('edit_timeline', 'Chỉnh khối trên timeline: thời điểm, vị trí, biểu cảm, hiệu ứng (track fx), chữ, âm lượng. Trường chủ kênh đã khóa thì cả lô bị từ chối.', {
-    slug: Slug, patches: Patches, rev: z.number().int().describe('rev trong get_timeline'), asked: Asked,
+  tool('build_timeline', 'Dựng timeline nháp, hoặc cập nhật theo giọng, lời và cảnh mới. Không đè chỗ đã chỉnh. App tự dời người và đạo cụ đè nhau (xem moved), tự đổi khung giữa lời kể dài.', { slug: Slug, asked: Asked }, false, async ({ slug, asked }) => timelineView(await post(at(slug, 'timeline/build'), {}, undefined, undefined, asked)))
+  tool('tidy_timeline', 'Dời giúp người và đạo cụ đang đè lên nhau, che mặt nhau hay đè lên đồ vẽ sẵn trong nền tới chỗ trống gần nhất. build_timeline đã tự làm việc này với khối chưa ai chỉnh; gọi khi vẽ hình sau lúc dựng, hoặc khi check_render còn báo đè. Dời cả khối bạn từng chỉnh, chừa khối chủ kênh khóa. moved trống mà check_render vẫn báo thì cảnh quá chật: bớt đồ hoặc đổi depth. Xem lại bằng view_scenes.', {
+    slug: Slug, asked: Asked,
+  }, false, ({ slug, asked }) => post(at(slug, 'timeline/tidy'), {}, undefined, undefined, asked))
+  tool('edit_timeline', 'Chỉnh khối trên timeline: thời điểm, vị trí, biểu cảm, hiệu ứng (track fx), chữ, âm lượng. Cùng một đạo cụ hay người lặp lại ở nhiều cảnh thì dùng many thay vì viết từng khối. Trường chủ kênh đã khóa thì cả lô bị từ chối.', {
+    slug: Slug, patches: Patches, many: Many, rev: z.number().int().describe('rev trong get_timeline'), asked: Asked,
   }, false, async ({ slug, asked, ...body }) => {
     const { timeline, overlaps }: TimelineView = await post(at(slug, 'timeline/edit'), body, undefined, undefined, asked)
     return { saved: true, rev: timeline.rev, overlaps }

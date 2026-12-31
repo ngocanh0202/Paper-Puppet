@@ -7,7 +7,7 @@ import type { Api, SendFile, Tool } from './episodeTools.ts'
 import { addPublishTools } from './publishTools.ts'
 import { addTransferTools } from './transferTools.ts'
 import { addSettingsTools } from './settingsTools.ts'
-import { Patches } from './videoTools.ts'
+import { Many, Patches } from './videoTools.ts'
 
 export const OWNER_INSTRUCTIONS = `
 Làm thay chủ kênh. Bạn có đủ công cụ để làm mọi việc trên trang, kể cả chọn, sửa và duyệt.
@@ -140,8 +140,8 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendF
     ({ slug, lineId, takeId }) => [at(slug, `voice/${id(lineId)}/choose`), { takeId }])
 
   owner('edit_timeline_as_owner', 'Chỉnh timeline thay chủ kênh: như edit_timeline nhưng đổi được cả trường chủ kênh đã khóa, và khóa lại những trường vừa đổi. unlock để trả trường về tự động.', {
-    slug: Slug, patches: Patches,
-  }, ({ slug, patches }) => [at(slug, 'timeline/edit'), { patches }])
+    slug: Slug, patches: Patches, many: Many,
+  }, ({ slug, patches, many }) => [at(slug, 'timeline/edit'), { patches, many }])
   owner('undo_timeline', 'Hoàn tác lần chỉnh timeline gần nhất, của chủ kênh hay của agent.', { slug: Slug }, ({ slug }) => [at(slug, 'timeline/undo'), {}])
   owner('redo_timeline', 'Làm lại lần chỉnh timeline vừa hoàn tác.', { slug: Slug }, ({ slug }) => [at(slug, 'timeline/redo'), {}])
 

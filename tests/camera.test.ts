@@ -181,3 +181,33 @@ test('cận cảnh em bé nằm trong cũi: cả cái đầu to nằm trong khun
     expect(y + 0.5 / zoom).toBeGreaterThan(0.77)
   }
 })
+
+describe('cận cảnh người không đứng thẳng', () => {
+  const looking = (pose?: string, extra: Partial<Clip> = {}) => cameraAt(scene(actor('a', 0.5, 0.5, { ...(pose && { poses: [{ start: 0, pose }] as Clip['poses'] }), ...extra }), camera('can', 'yen', { who: 'a' })), wide, 1)
+  const standing = looking()
+  test('ngồi bệt, quỳ, xuống tấn: camera hạ theo cái đầu', () => {
+    for (const pose of ['ngoi', 'quy', 'tan']) {
+      const drop = (looking(pose).y - standing.y) / 0.5
+      expect(drop, pose).toBeGreaterThan(pose === 'tan' ? 0.03 : 0.1)
+      expect(drop, pose).toBeLessThan(0.4)
+    }
+  })
+  test('cúi chào, bò: đầu chúi về phía đang nhìn', () => {
+    for (const pose of ['cui', 'bo']) {
+      expect(looking(pose, { turn: 'cheo', face: 'phai' }).x, pose).toBeGreaterThan(standing.x + 0.03)
+      expect(looking(pose, { turn: 'cheo', face: 'trai' }).x, pose).toBeLessThan(standing.x - 0.03)
+      expect(looking(pose, { turn: 'cheo', face: 'phai' }).y, pose).toBeGreaterThan(standing.y)
+    }
+  })
+  test('bò: khuôn mặt nằm giữa khung, không phải chóp đầu', () => {
+    // Mặt cao 0,76 người, hông 0,33, nên cách nhau 0,43; thân chúi 58 độ, người cao nửa khung.
+    const middle = 0.5 + (0.43 * Math.sin((58 * Math.PI) / 180) * 0.5 * 9) / 16
+    expect(looking('bo', { turn: 'cheo', face: 'phai' }).x).toBeCloseTo(middle, 2)
+  })
+  test('đứng, hay ngồi trên đồ vật, thì y như trước', () => {
+    expect(looking('dung')).toEqual(standing)
+    const seat = clip('ghế', 'prop', { place: at(0.5, 0.3) })
+    const on = (pose: string) => cameraAt(scene(seat, actor('a', 0.5, 0.5, { on: { prop: 'ghế' }, poses: [{ start: 0, pose }] as Clip['poses'] }), camera('can', 'yen', { who: 'a' })), wide, 1)
+    expect(on('ngoi')).toEqual(on('dung'))
+  })
+})

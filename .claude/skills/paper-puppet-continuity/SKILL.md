@@ -73,7 +73,7 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 - người đang ở nền này bỗng sang nền khác mà không có chuyển cảnh;
 - người đang nằm bỗng đứng;
 - đạo cụ trùng với thứ nền đã vẽ sẵn;
-- người đè lên đồ vật hay che mặt nhau, kèm số `x` gần nhất hết đè. Số đó chỉ tính cho một người trong một cảnh: xem lại hai bên và cảnh kế rồi mới dùng;
+- người đè lên đồ vật hay che mặt nhau, kèm số `x` gần nhất hết đè. `tidy_timeline` dời giúp, nhưng chỉ tính trong từng cảnh: xem lại cảnh kế bên;
 - người bỗng biến mất, hình đứng yên quá lâu, cỡ sai.
 
 Máy chỉ đo chỗ đè ở khung ngang, bỏ qua người đang đi, đang trúng đòn. Bản short thì tự nhìn.

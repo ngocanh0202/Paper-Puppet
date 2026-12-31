@@ -34,7 +34,9 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 
 | Storyboard viết | Đặt |
 |---|---|
-| đổi khung giữa cảnh, cắt sang mặt người nghe | `cuts` của cảnh, ghi lúc chia cảnh; dựng ra khối `camera` đi theo câu |
+| đổi khung giữa cảnh, cắt sang mặt người nghe | `cuts` của cảnh, ghi lúc chia cảnh; dựng ra khối `camera` đi theo câu. Giữa câu thì `part` (0,5 là nửa câu). Lời kể từ 4,5 giây mà cảnh đứng yên thì app tự cắt; đặt chỗ cắt của mình vào cảnh thì app thôi |
+| cùng một thứ sai ở nhiều cảnh | `edit_timeline` với `many`: `{"track": "prop", "ref": "Cây thị", "set": {"place": {"x": 0.12}}}`, ghi mỗi số cần đổi, `sceneIds` để giới hạn |
+| người, đạo cụ đè nhau | lúc dựng app tự dời khối chưa ai chỉnh; vẽ hình sau đó hoặc `check_render` còn báo thì `tidy_timeline` |
 | riêng cái đầu quay | tự quay theo người đang nói; đặt khác bằng `heads` lúc chia cảnh, hoặc `faces` có `head: true` trên khối `actor` |
 | toát mồ hôi, tối sầm mặt, xì khói, băng gạc | `fx` `mo-hoi`, `toi-mat`, `xi-khoi`, `bang-gac`, `who` là người đó, ở khung `can` |
 | trượt vào từ trái, phải, trồi lên | `slide-left`, `slide-right`, `slide-up`, `duration` 0.3-0.5, `start` đúng lúc cần vào |
@@ -78,7 +80,7 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 
 **Chủ kênh nói một phút giây** ("khúc 1:48 nhanh quá"): `get_moment` với `at: 108` trước khi sửa. Họ xem file đã xuất thì đưa `renderId` của file đó (`list_renders`; không rõ file nào thì lấy bản xong mới nhất), vì timeline có thể đã đổi từ lúc xuất. `found` là `line` hay `same` thì đúng đoạn; `scene`, `guess`, `gone` thì đọc `note`, mở hình trong file bằng `view_frame` có `renderId` và nói lại câu đang đọc ở đó để chủ kênh xác nhận. Trong kết quả có `clipId` để đưa vào `edit_timeline`, và `wordsPerSecond`: giọng thường khoảng 4-5, trên 5,5 là nghe vội.
 
-Mỗi cảnh vừa chỉnh: `view_frame` ở đầu, giữa và cuối. Có người đi, cử chỉ hay camera chạy thì `view_motion` cả đoạn: một khung không cho thấy hình đang đứng yên hay đang động. Soi: người có che nhau không, chữ có đè mặt không, đạo cụ có bị che không, biểu cảm có hợp câu không. Có short thì xem lại cả ở `shortId`; bố cục dọc chỉnh bằng `tall`, không đổi `place`.
+Rà hết hình: `view_scenes`, mỗi lần cắt khung một tấm, gọi tiếp tới khung cuối. Mỗi cảnh vừa chỉnh: `view_frame` ở đầu, giữa và cuối. Có người đi, cử chỉ hay camera chạy thì `view_motion` cả đoạn: một khung không cho thấy hình đang đứng yên hay đang động. Soi: người có che nhau không, chữ có đè mặt không, đạo cụ có bị che không, biểu cảm có hợp câu không. Có short thì xem lại cả ở `shortId`; app tự đặt đạo cụ xuống đất cạnh người, chưa đẹp thì chỉnh bằng `tall`, không đổi `place`.
 
 Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc và tiếng khác: `list_sounds`, `add_sound` kèm mô tả. Nhịp cắt, cỡ cảnh, khoảng lặng: skill `paper-puppet-director`. Chỉ dùng file được phép dùng cho video kiếm tiền, ghi đúng nguồn và giấy phép. Nhạc nền chạy qua nhiều cảnh thì `set_music` (tự lặp, tự nhỏ lại khi có người nói), đừng thêm khối `sound` dài. Chủ kênh sắp đăng thì đưa họ `get_credits`.
 
