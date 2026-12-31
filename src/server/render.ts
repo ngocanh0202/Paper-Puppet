@@ -190,6 +190,15 @@ export class RenderService {
     return { ...found, outdated: found.basis !== (await this.currentBasis(slug))(found.shortId) }
   }
 
+  /** Những bản xuất đang khớp ở máy gửi thì ở đây cũng khớp, dù đường dẫn hình và giọng đã khác. */
+  async settle(slug: string, ids: string[]): Promise<void> {
+    if (!ids.length) return
+    // Hình quay mặt, tờ mảnh phải vẽ xong trước, nếu không dấu tính ra từ hình tạm rồi lại lệch ngay sau đó.
+    await this.frames.assets(slug, undefined, true)
+    const now = await this.currentBasis(slug)
+    for (const id of ids) await mutate(this.store, this.path(slug, id), RenderSchema, (r) => void (r.basis = now(r.shortId) ?? r.basis))
+  }
+
   private async said(slug: string): Promise<Record<string, { text: string; speaker: string }>> {
     const script = await this.script.get(slug)
     return Object.fromEntries((script?.beats ?? []).flatMap((b) => b.lines.map(({ id, text, speaker }) => [id, { text, speaker }])))

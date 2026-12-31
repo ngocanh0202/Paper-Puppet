@@ -1,4 +1,4 @@
-import { StoryReviewsSchema, type PointInput, type ScriptView, type StoryPoint, type StoryReviews, type StoryReviewsView } from '../shared/episode.ts'
+import { StoryReviewsSchema, type PointInput, type Script, type ScriptView, type StoryPoint, type StoryReviews, type StoryReviewsView } from '../shared/episode.ts'
 import { mutate } from './assets.ts'
 import type { EpisodeService } from './episodes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
@@ -7,7 +7,7 @@ import { ConflictError, type Store } from './store.ts'
 
 const MAX_POINTS = 30
 const empty = (): StoryReviews => ({ rev: 0, reviews: [] })
-const basisOf = (script: ScriptView | null) => hash((script?.beats ?? []).map((b) => [b.id, b.idea, b.lines]))
+export const reviewBasis = (script: Pick<Script, 'beats'> | null) => hash((script?.beats ?? []).map((b) => [b.id, b.idea, b.lines]))
 
 /** Góp ý cho cả tập: agent đọc một mạch rồi gửi, chủ kênh chọn sửa điểm nào. */
 export class StoryReviewService {
@@ -16,7 +16,7 @@ export class StoryReviewService {
   /** Lượt mới nhất đứng đầu. */
   async get(slug: string): Promise<StoryReviewsView> {
     const [script, { rev, reviews }] = await Promise.all([this.script.get(slug), this.read(slug)])
-    const now = basisOf(script)
+    const now = reviewBasis(script)
     return { rev, reviews: reviews.map(({ basis, ...r }) => ({ ...r, stale: basis !== now })).reverse() }
   }
 
@@ -34,7 +34,7 @@ export class StoryReviewService {
       const lost = lineIds?.find((id) => !lines.some((l) => l.id === id))
       if (lost) throw new InvalidError(`Không có câu "${lost}" trong ${beat ? 'ý này' : 'kịch bản'}`)
     }
-    const review = { id: newId(), at: new Date().toISOString(), basis: basisOf(script), summary: summary.trim(), points: points.map((p): StoryPoint => ({ ...p, id: newId(), decision: 'open' })) }
+    const review = { id: newId(), at: new Date().toISOString(), basis: reviewBasis(script), summary: summary.trim(), points: points.map((p): StoryPoint => ({ ...p, id: newId(), decision: 'open' })) }
     await mutate(this.store, this.path(slug), StoryReviewsSchema, ({ reviews }) => void reviews.push(review), empty())
     return this.get(slug)
   }

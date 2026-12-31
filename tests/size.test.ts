@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { ConflictError } from '../src/server/store.ts'
 import { THINGS } from '../src/shared/paper/things.ts'
+import { seatOf } from '../src/shared/seats.ts'
 import { sizeOfCharacter, sizeOfProp } from '../src/shared/size.ts'
 import { DEFAULT_PROFILE } from '../src/server/profile.ts'
 import { startKit, CHANNEL, type Kit } from './kit.ts'
@@ -21,6 +22,11 @@ test('người: trẻ em 0,55, còn lại 1; hình đã lắp thì theo dáng ng
 
 test.each([['gà', 0.25], ['Ngựa sắt', 1.1], ['bát cơm', 0.12], ['cũi tre', 0.45], ['búa', 0.35], ['thứ gì đó lạ lắm', 0.44]])('đạo cụ "%s" cao %f lần người lớn', (name, size) => {
   expect(sizeOfProp(name)).toBe(size)
+})
+test('thêm số vào tên khi nhận tập từ máy khác không làm đổi cỡ hay chỗ ngồi', () => {
+  for (const name of ['gà', 'Ngựa sắt', 'bát cơm', 'cũi tre', 'búa', 'voi', 'Ghế gỗ', 'thuyền', 'trâu', 'thứ gì đó lạ lắm', ...Object.values(THINGS).map((t) => t.name)]) {
+    expect([name, sizeOfProp(`${name} (2)`), seatOf(`${name} (2)`)]).toEqual([name, sizeOfProp(name), seatOf(name)])
+  }
 })
 test('đạo cụ: mọi món của bộ khung giấy đều có cỡ riêng, và tên của nó cho đúng cỡ đó', () => {
   const recipe = (thing: string) => ({ description: '', options: [{ status: 'approved', recipe: { thing } }] }) as never

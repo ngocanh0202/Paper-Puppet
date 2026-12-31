@@ -1,4 +1,6 @@
 import { NARRATOR, type Episode, type Line, type Scene, type Script, type Storyboard } from '../../shared/episode.ts'
+import type { Mark } from '../../shared/moment.ts'
+import type { VideoNotes } from '../../shared/notes.ts'
 import type { Publish } from '../../shared/publish.ts'
 import type { Render } from '../../shared/render.ts'
 import type { Clip, TimelineScene } from '../../shared/timeline.ts'
@@ -18,8 +20,8 @@ export interface Names {
 }
 
 const given = <T, K extends string>(key: K, value: T | undefined): { [k in K]?: T } => (value === undefined ? {} : { [key]: value } as { [k in K]?: T })
-/** Giọng dẫn chuyện là tên app đặt sẵn, không bao giờ đổi. */
-const person = (n: Names) => (slug: string) => (slug === NARRATOR ? slug : n.character(slug))
+/** Giọng dẫn chuyện là tên app đặt sẵn: vẫn báo là có dùng, nhưng không bao giờ đổi. */
+const person = (n: Names) => (slug: string) => { const next = n.character(slug); return slug === NARRATOR ? slug : next }
 /** `who`, `foe` có thể là người hoặc đạo cụ: người thì có mặt trong cảnh. */
 const someone = (n: Names, people: string[]) => (x: string) => (people.includes(x) ? person(n)(x) : n.prop(x))
 const maybe = <T>(f: (x: string) => T, x: string | undefined) => (x === undefined ? undefined : f(x))
@@ -106,6 +108,6 @@ export const mapPublish = (publish: Publish, n: Names): Publish => ({
   covers: publish.covers.map((c) => ({ ...c, scene: mapTimelineScene(c.scene, n), parts: Object.fromEntries(Object.entries(c.parts).map(([id, p]) => [mapClipId(id, c.scene.id, n), p])) })),
 })
 
-export const mapRender = (render: Render, n: Names): Render => ({
-  ...render, ...given('marks', render.marks?.map((m) => ({ ...m, lines: m.lines.map((l) => ({ ...l, ...given('speaker', maybe(person(n), l.speaker)) })) }))),
-})
+const mapMarks = (marks: Mark[], n: Names): Mark[] => marks.map((m) => ({ ...m, lines: m.lines.map((l) => ({ ...l, ...given('speaker', maybe(person(n), l.speaker)) })) }))
+export const mapRender = (render: Render, n: Names): Render => ({ ...render, ...given('marks', render.marks && mapMarks(render.marks, n)) })
+export const mapNotes = (doc: VideoNotes, n: Names): VideoNotes => ({ ...doc, notes: doc.notes.map((x) => ({ ...x, marks: mapMarks(x.marks, n) })) })

@@ -205,7 +205,7 @@ test('món đang chờ duyệt không đổi được hình của nhân vật đ
   const { part } = await kit.parts.add({ kind: 'hat', name: 'Mu', svg, side })
   expect((await kit.parts.sides()).has(part.id)).toBe(false)
   await kit.parts.review(part.id, 'approved', (await kit.parts.view()).rev)
-  expect((await kit.parts.sides()).get(part.id)).toBe(side)
+  expect((await kit.parts.sides()).get(part.id)?.side).toBe(side)
   await kit.lockedStyle()
   const c = await kit.characters.create(CHANNEL, { name: 'Tướng', description: 'a general' })
   const own = { 'my-mu': { kind: 'hat', name: 'Mũ', svg, side: '<image href="x"/>', colors: ['#7d1f26', '#e0ab3f'], box: [250, 90, 340, 210] } }

@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto'
+import { readFile, readdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { SceneInput } from '../src/shared/episode.ts'
 import { PAPER_STYLE } from '../src/server/styles.ts'
-import { CHANNEL } from './kit.ts'
+import { CHANNEL, type Kit } from './kit.ts'
 import { scene, type EpisodeKit } from './episodeKit.ts'
 import { sound } from './sounds.ts'
 
@@ -65,4 +68,11 @@ export async function fullEpisode(kit: EpisodeKit, { draw = false } = {}) {
   const { shorts, rev } = await kit.shorts.propose(slug, { title: 'Ngắn', lineIds: [a] })
   await kit.shorts.approve(slug, shorts[0]!.id, true, rev)
   return { beat: beat.id, lines: [a, b] as const, sounds, turn: turn.id, gesture: gesture.id, scenes: [first!.id, second!.id] as const }
+}
+
+/** Mọi file trong kho kèm mã băm. */
+export async function everything(kit: Kit): Promise<Record<string, string>> {
+  const root = kit.settings.dataDir
+  const files = (await readdir(root, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name))
+  return Object.fromEntries(await Promise.all(files.map(async (f) => [f.slice(root.length), createHash('sha256').update(await readFile(f)).digest('hex')])))
 }

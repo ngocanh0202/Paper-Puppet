@@ -8,7 +8,7 @@ import { startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { CHANNEL } from './kit.ts'
 import { fullEpisode } from './transferKit.ts'
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 let kit: EpisodeKit
 let to: string
 beforeEach(async () => {

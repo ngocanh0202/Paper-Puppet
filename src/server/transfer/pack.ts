@@ -8,6 +8,7 @@ import { VideoChangesSchema } from '../../shared/changes.ts'
 import { nameKey } from '../../shared/names.ts'
 import { VideoNotesSchema } from '../../shared/notes.ts'
 import { OwnGesturesSchema } from '../../shared/paper/gesture.ts'
+import type { PersonRecipe } from '../../shared/paper/person.ts'
 import { OwnTurnsSchema } from '../../shared/paper/turn.ts'
 import { PublishSchema } from '../../shared/publish.ts'
 import { RenderSchema } from '../../shared/render.ts'
@@ -22,7 +23,7 @@ import { writeZip } from '../zip.ts'
 import { FORMAT, MANIFEST, filesIn, type Manifest } from './format.ts'
 import { mapBoard, mapPublish, mapScript, mapTimeline, type Names } from './names.ts'
 
-export type PackServices = Pick<Services, 'store' | 'episodes' | 'profiles' | 'characters' | 'library' | 'styles' | 'timeline' | 'renders'>
+export type PackServices = Pick<Services, 'store' | 'episodes' | 'profiles' | 'characters' | 'library' | 'styles' | 'timeline' | 'renders' | 'turns'>
 
 /** Ghi lại mọi tên được nhắc tới, thay vì đổi tên. */
 export function recorder() {
@@ -34,13 +35,14 @@ export function recorder() {
   return { used, names }
 }
 
-const versionsOf = (doc: Character | LibraryItem): number[] => [
+/** Những phiên bản style mà một nhân vật hoặc món nhắc tới. */
+export const versionsOf = (doc: Character | LibraryItem): number[] => [
   doc.styleVersion, ...('previous' in doc && doc.previous ? [doc.previous.styleVersion] : []), ...('previousStyle' in doc && doc.previousStyle !== undefined ? [doc.previousStyle] : []),
   ...[...doc.options, ...('expressions' in doc ? Object.values(doc.expressions).flat().flatMap((e) => [e.closed, e.open]) : [])].flatMap((a) => a?.styleVersion ?? []),
 ]
 
 /** Gom mọi tài liệu của tập và của những thứ tập dùng. JSON đọc trước, hình và tiếng tính sau, nên không bao giờ có JSON nhắc tới file chưa kể. */
-async function collect({ store, episodes, profiles, characters, library, styles }: PackServices, slug: string, withRenders: boolean) {
+async function collect({ store, episodes, profiles, characters, library, styles, turns: turning }: PackServices, slug: string, withRenders: boolean) {
   const docs = new Map<string, object>()
   const { names, used } = recorder()
   const at = (rest: string) => `episodes/${slug}/${rest}`
@@ -82,6 +84,8 @@ async function collect({ store, episodes, profiles, characters, library, styles 
   const channel = episode.channel
   for (const c of await characters.list()) {
     if (!used.character.has(c.slug)) continue
+    // Hình nhìn từ bên của món tự vẽ có thể được thêm về sau, và chỉ nằm trong kho của máy này.
+    for (const a of [...c.options, ...Object.values(c.expressions).flat().flatMap((e) => [e.closed, e.open])]) if (a?.recipe?.own) a.recipe = { ...(await turning.dressed(a.recipe as unknown as PersonRecipe)) }
     docs.set(`library/characters/${c.slug}/character.json`, c)
     versionsOf(c).forEach((v) => versions.add(v))
   }

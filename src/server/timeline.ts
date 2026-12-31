@@ -12,6 +12,7 @@ import { sizeOfCharacter, sizeOfProp } from '../shared/size.ts'
 import { isSteps, type Sound } from '../shared/sound.ts'
 import { MUSIC_VOLUME, MusicCueSchema, keepMusic, type MusicCue, type MusicInput } from '../shared/music.ts'
 import type { VoiceView } from '../shared/voice.ts'
+import { mutate } from './assets.ts'
 import type { CharacterService } from './characters.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import type { LibraryService } from './library.ts'
@@ -184,6 +185,12 @@ export class TimelineService {
   }
   /** Mỗi khối thuộc hàng nào. */
   tracks = async (slug: string) => new Map((await this.read(slug))?.scenes.flatMap((s) => s.clips.map((c) => [c.id, c.track] as const)))
+
+  /** Tập vừa nhận từ máy khác, ở đó timeline đang khớp với lời, cảnh và giọng: ghi nhận là ở đây cũng khớp. */
+  async settle(slug: string): Promise<void> {
+    const { basis } = await this.draft(slug)
+    await mutate(this.store, this.path(slug), TimelineDocSchema, (doc) => void (doc.basis = basis))
+  }
 
   private async change(slug: string, rev: number, edit: (doc: Doc, draft: Draft) => Doc): Promise<TimelineView> {
     const [doc, draft] = await Promise.all([this.read(slug), this.draft(slug)])
