@@ -64,7 +64,7 @@ const personAt = (scene: TimelineScene, who: string | undefined, t: number) => {
 /** Khối hiệu ứng này có điều khiển hình đó không. Bay lên thì người và vật cưỡi đi cùng nhau. */
 function moves(fx: Clip, name: ActName, clip: Clip, scene: TimelineScene): boolean {
   if (isTaking(name)) return clip.track === 'prop' && same(clip, fx.foe)
-  if (name === 'phun-lua') return false
+  if (name === 'phun-lua' || name === 'gay-tren-tay') return false
   if (name === 'chom-len' && clip.track === 'actor') return same(mountOf(clip, scene) ?? clip, fx.who)
   if (name !== 'bay-len') return clip.track === 'prop' && same(clip, fx.who)
   const mount = mountOf(clip, scene)

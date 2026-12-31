@@ -3,7 +3,7 @@ import { behindLayers } from './behind.ts'
 import { BACKS, BUILDS, LOWERS, OVERS, POSES, SHOES, armPieces, armRig, drawArm, neck } from './body.ts'
 import { FACE_AREA, drawBrows, drawEyes, drawMouth } from './face.ts'
 import { CX, EARS, NOSES } from './head.ts'
-import { HELD } from './held.ts'
+import { HELD, flexOf } from './held.ts'
 import { ownArt, ownOf } from './own.ts'
 import { legArt } from './legs.ts'
 import { L, n, svg, type View } from './paint.ts'
@@ -62,7 +62,7 @@ export function turnedLayers(recipe: PersonRecipe, { angle, move = {} }: Turn): 
   const rigOf = (side: -1 | 1) => {
     const a = armOf(side)
     const [x, y] = move[a.part] ?? [0, 0]
-    return armRig(a.m, side, a.pose, Boolean(a.held), a.dx + x, y)
+    return armRig(a.m, side, a.pose, Boolean(a.held), a.dx + x, y, flexOf(side < 0 ? q.holdLeft : q.holdRight))
   }
   const shirt = outfit.lining && sided.has('outfit') ? body(outfit.lining(m, cloth)) + outfit.art(m, cloth, q.outfitTrim) : body(outfit.draw(m, cloth, q.outfitTrim))
   const over = to('than', ownOver ? (sided.has('over') ? onBody(ownOver.art) : body(onBody(ownOver.art))) : body(OVERS[q.over]!.draw(m, q.overColor, q.outfitTrim)))

@@ -29,21 +29,21 @@ Trường `host` trong hồ sơ kênh là nhân vật đại diện chủ kênh.
 4. Gióng ra trận, thắng đúng như truyện gốc. Host chỉ là một chấm nhỏ đang chạy ở góc xa.
 
 ### Đưa host vào tập đã viết xong
-Tập đã có lời mà chủ kênh muốn thêm host. Giữ gần hết lời cũ, chỉ chen thêm.
+Dùng cả khi thêm tình tiết, câu đùa. Đọc mục 2b của `paper-puppet-continuity` (`read_guide continuity`) trước: viết chuỗi "vì... nên..." rồi mới viết câu. Giữ lời cũ nào còn làm được việc, đừng chỉ nhét thêm.
 
 1. Đọc cả tập một mạch (`pup ep read <tập>`, MCP: `read_episode`), rồi hỏi phe và vai như trên. ✋ Chờ trả lời.
-2. Chọn 3-5 chỗ chen cho tuyến của host. Chỗ tốt: trước một chuyện lạ để có người ngạc nhiên thay khán giả, đoạn lời kể dài có thể đổi thành đối thoại, và ngay sau câu chốt lớn để có người phản ứng. Đừng chen vào giữa câu mở và câu chốt của cùng một trò đùa.
+2. Chọn 3-5 chỗ chen cho tuyến của host. Chỗ tốt: trước một chuyện lạ để có người ngạc nhiên thay khán giả, đoạn lời kể dài có thể đổi thành đối thoại, và ngay sau câu chốt lớn để có người phản ứng.
 3. Gửi góp ý cả tập (`pup ep review`, MCP: `propose_story_review`): `summary` ghi phe, vai chủ kênh đã chọn và tuyến của host trong 2-3 câu; mỗi chỗ chen là một điểm `kind: "other"` có `beatId`, `lineIds` là câu đứng ngay trước chỗ chen, `suggestion` viết sẵn các câu định thêm. ✋ Mời chủ kênh chọn Sửa hoặc Bỏ qua.
 4. Mỗi ý có điểm được chọn Sửa: gửi **một** cách diễn gồm mọi câu của ý, câu cũ chép y nguyên từng chữ và đúng thứ tự, câu mới xen vào. Câu chép y nguyên thì giữ được giọng đã thu và cảnh; đổi một dấu phẩy là phải thu lại. Muốn bỏ hay đổi câu cũ thì đã phải nói rõ trong `suggestion`.
 5. ✋ Mời chủ kênh chọn cách diễn đó và duyệt lời. Lời của ý đã sửa tay thì app hỏi thêm một câu xác nhận: nói trước với họ là bản mới đã chứa đủ các câu họ sửa.
-6. Ý đã có cảnh: lấy cảnh đang dùng, giữ nguyên các cảnh cũ, thêm cảnh cho câu mới, gửi lại đủ cả ý (mục 3). Cảnh cũ nằm vắt qua chỗ chen thì tách làm đôi.
+6. Ý đã có cảnh: sửa bằng `edit_scenes`, **giữ id cảnh cũ** kẻo mất chỗ đã chỉnh trên timeline, thêm cảnh cho câu mới, gửi đủ cả ý. Cảnh cũ nằm vắt qua chỗ chen thì tách làm đôi.
 7. Báo xong từng góp ý (`pup ep done`, MCP: `finish_story_point`), rồi nói với chủ kênh còn những câu mới nào cần đọc giọng.
 
 ## 1. Tư liệu và góc kể
 1. `pup ep profile`: đọc giọng kể, kiểu hài, điều cần tránh và luật tư liệu. Mọi thứ viết ra phải theo hồ sơ này.
 2. `pup ep new --name "<tên>" --topic "<chủ đề>"`, hoặc `pup ep list` nếu tập đã có.
 3. Tìm nguồn và **mở ra đọc**. `quote` chép nguyên văn từ trang đã mở, tối đa 300 ký tự. Trang không mở được thì không dùng làm nguồn. Tìm không ra thì nói với chủ kênh là không tìm ra; không ghi theo trí nhớ. Chỗ các nguồn nói khác nhau thì `disputed: true`.
-4. Đưa 3 góc kể khác nhau thật sự: khác người kể, khác câu hỏi, hoặc khác mâu thuẫn. Đổi tên cho cùng một cách kể thì không tính. Mỗi góc có 3-15 ý, mỗi ý dẫn ít nhất một sự kiện. Kênh có `host` thì ✋ hỏi phe và vai trước khi viết góc kể. `role` nói host đứng phe nào, làm vai gì, muốn gì, bị ai cản; phe và vai là điều chủ kênh đã trả lời, ba góc cùng dùng vai đó.
+4. Đưa 3 góc kể khác nhau thật sự: khác người kể, khác câu hỏi, hoặc khác mâu thuẫn. Mỗi góc có 3-15 ý, mỗi ý dẫn ít nhất một sự kiện. Kênh có `host` thì ✋ hỏi phe và vai trước khi viết góc kể. `role` nói host đứng phe nào, làm vai gì, muốn gì, bị ai cản; phe và vai là điều chủ kênh đã trả lời, ba góc cùng dùng vai đó.
 5. Ghi ra file JSON rồi `pup ep research <tập> --file <file>`. `id` tự đặt, chữ thường không dấu. Gửi nhiều lần được, mỗi lần chỉ thêm mục mới.
 6. ✋ Dừng. Mời chủ kênh chọn góc kể trên trang.
 
@@ -97,7 +97,7 @@ Nút **Nhờ AI khác viết** (MCP: `get_story_prompt`) soạn sẵn lời nh�
 }
 ```
 
-Ví dụ rút ngắn để thấy cách ghi. Một ý thật dài hơn nhiều, như màn mẫu ở skill `paper-puppet-dialogue`.
+Ví dụ rút ngắn; ý thật dài hơn nhiều.
 
 Ý có `note`: mỗi cách diễn phải có `reply`, một câu nói bạn đã sửa theo nhận xét ra sao. Gửi kèm `"answeredNote": "<chép nguyên văn note đã đọc>"` để nhận xét được đánh dấu là đã trả lời.
 
@@ -132,4 +132,4 @@ Bản short cắt từ chính video dài, không viết lời mới. Sau khi l�
 - Tập **đã dựng video** thì hỏi chủ kênh trước khi đụng vào phần dựng, và không bao giờ sửa thẳng file trong `data/`: xem mục "Hỏi trước khi sửa" ở skill `paper-puppet-video`.
 - Phần ghi `stale: true` là đã cũ: nói với chủ kênh, đừng tự làm lại khi chưa được bảo.
 - `pup ep read <tập>` in cả kịch bản để đọc một mạch.
-- Lệnh lỗi thì đọc lời báo, sửa đúng chỗ đó rồi gửi lại. Cả lô bị từ chối thì chưa có gì được ghi.
+- Cả lô bị từ chối thì chưa có gì được ghi: sửa đúng chỗ báo lỗi rồi gửi lại.

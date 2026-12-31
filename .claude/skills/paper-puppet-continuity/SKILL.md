@@ -1,6 +1,6 @@
 ---
 name: paper-puppet-continuity
-description: Dùng khi chủ kênh muốn rà cả tập xem mọi thứ có ăn khớp với nhau không - lời với hình, cảnh trước với cảnh sau, nền có hợp chuyện không, đạo cụ có thừa hay bỗng dưng mất không, nhân vật có nhảy chỗ không - hoặc trước khi xuất bản thật.
+description: Dùng khi chủ kênh muốn rà cả tập xem mọi thứ có ăn khớp với nhau không - lời với hình, cảnh trước với cảnh sau, nền có hợp chuyện không, đạo cụ có thừa hay bỗng dưng mất không, nhân vật có nhảy chỗ không - trước khi xuất bản thật, hoặc khi thêm nhân vật, tình tiết, câu đùa vào một tập đã xong.
 ---
 
 # Rà liền mạch cho Paper Puppet
@@ -32,6 +32,8 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 - Thứ gì được nhắc kỹ ở đầu thì sau có dùng không? Thứ gì cứu cả trận ở cuối thì đầu đã thấy chưa?
 - Câu "có sách chép khác", "nhưng thật ra": người xem có nghe ra **khác ở chỗ nào** ngay trong câu đó không? Nói cả hai bản cạnh nhau, và cho hình khác hẳn.
 - Hai câu liền nhau có cùng một người nói hết ý không? Đại từ "nó", "ổng" có rõ là ai không?
+
+- Ai làm lại một việc lần thứ hai (nhổ thêm bụi nữa, chạy vòng nữa) thì **đã thấy vì sao phải làm lại** chưa? Thấy bằng hình, không chỉ nghe nửa câu.
 
 **Nền**
 - Nền có đúng nơi câu chuyện đang ở không? Đọc tên nền thôi không đủ, phải nhìn hình.
@@ -67,6 +69,17 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 - Che lời lại, nhìn hình: hình có nói ngược lời không? Lời "bỏ chạy" mà hình đứng, lời "đông lắm" mà hình hai người.
 - Lời gọi tên thứ gì thì hình có **đúng thứ đó, đủ lượng đó**: nói "bụi tre" mà tay cầm một cây là sai (món cầm tay `bui-tre` là cả bụi có gốc). Người, vật được nói tới phải nằm trong khung lúc đọc tới chữ đó.
 - Hành động ở trong câu thì xảy ra **đúng lúc** đọc tới chữ đó, không sớm hơn hai giây.
+
+## 2b. Thêm chuyện vào tập đã xong
+Tập viết liền từ đầu thường chắc; chỗ thêm sau mới hay lỏng, vì người thêm nghĩ ra câu đùa trước rồi mới tìm chỗ nhét. Làm ngược lại:
+
+1. **Đọc lại cả tập, không chỉ ý sắp sửa.** Ghi ra: ai đang muốn gì ở đoạn đó, thứ gì đã được cài ở đầu mà chưa dùng.
+2. **Viết chuỗi "vì... nên..." của đoạn đó trước khi viết câu nào**, gồm cả việc thật của truyện gốc. Ví dụ trận Thánh Gióng: chém trúng khiên nên gươm gãy → hết gươm nên nhìn sang bên đường → cần vũ khí nên nhổ bụi tre → quật mạnh nên tre nát → tre nát nên phải nhổ bụi khác. Mắt xích nào chỉ nằm trong lời kể thì cho nó thành **hình**, hoặc để một nhân vật nhận ra.
+3. **Tiếng cười mọc ra từ mắt xích.** Người của tuyến phụ phải cần đúng thứ mà nhân vật chính cũng đang cần (một bụi tre: người để nấp, người để đánh). Lần lặp thứ hai phải tệ hơn hoặc lật ngược lần một.
+4. **Thử bỏ.** Bỏ câu này đi mà chuyện vẫn y nguyên và không ai mất gì thì bỏ thật. Thêm được 5 câu thì xem có bỏ được 3 câu cũ không.
+5. **Cài trước, trả sau.** Thứ quan trọng ở đoạn mới phải được thấy hoặc nhắc từ sớm, lẫn trong một câu bình thường ở ý trước. Câu chốt hay nhất là câu nhắc lại nó.
+6. **Sửa cảnh bằng `edit_scenes`, giữ nguyên id cảnh cũ.** `propose_scenes` cho ý đã có cảnh sẽ cấp id mới, và mọi chỗ đã chỉnh tay trên timeline của ý đó mất theo. Dựng xong thì so lại từng cảnh cũ với bản trước.
+7. Xem bằng `view_scenes` khi **chưa đọc lời**: có hiểu vì sao người ta làm việc đó không? Không hiểu thì quay lại bước 2, đừng thêm lời giải thích.
 
 ## 3. Nhờ máy tìm
 `check_render`. Trong `warnings` có những chỗ máy tự thấy, kèm phút giây:

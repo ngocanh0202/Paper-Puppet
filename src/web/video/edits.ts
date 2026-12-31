@@ -189,6 +189,10 @@ export function actParts(name: ActName, { clips }: Pick<TimelineScene, 'clips'>,
   const [people, things] = (['actor', 'prop'] as const).map((track) => [...new Set(clips.filter((c) => c.track === track).map((c) => c.ref!))])
   const pick = (from: string[], now?: string) => (now !== undefined && from.includes(now) ? now : from[0])
   if (name === 'bay-len') return { who: pick([...people!, ...things!], who), foe: undefined }
+  if (name === 'gay-tren-tay') {
+    if (!people!.length) throw new Error('Hiệu ứng này cần một người đang cầm đồ trong cảnh')
+    return { who: pick(people!, who), foe: undefined }
+  }
   if (!things!.length) throw new Error('Hiệu ứng này cần một đạo cụ trong cảnh. Thêm đạo cụ trước')
   if (isTaking(name)) {
     if (!people!.length) throw new Error('Cần một người trong cảnh để nhổ hoặc mặc món đồ này')

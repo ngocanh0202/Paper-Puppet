@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { createCanvas } from '@napi-rs/canvas'
-import { drawPuppet, puppetParts, type Puppet } from '../src/shared/puppet.ts'
+import { armsAt, drawPuppet, drawShards, puppetParts, type Puppet } from '../src/shared/puppet.ts'
 import { GESTURES, TALK, flipElbow, framePose, handAt, keyFrom, poseArms, readGesture, reach, restPose, type Gesture, type RigBody } from '../src/shared/paper/gesture.ts'
 import { POSES } from '../src/shared/paper/body.ts'
 import { MANNEQUIN } from '../src/shared/paper/look.ts'
@@ -189,4 +189,73 @@ test('bóng của mảnh tay vẽ sẵn trên tờ, luôn đổ xuống dưới 
     expect(shadow.x - piece.x, piece.name).toBeCloseTo(4, 3)
     expect(shadow.y - piece.y, piece.name).toBeCloseTo(8, 3)
   }
+})
+
+test('chém: lấy đà thì vũ khí giơ chếch ra sau đầu, đúng lúc trúng thì chĩa thẳng về phía trước, rồi vung quá xuống dưới', () => {
+  for (const turned of [false, true]) {
+    const body = bodyOf({ holdRight: 'kiem', armRight: 'cam-ngang' }, turned)
+    const item = (t: number) => at(body, 'chem', t)[1].item
+    expect(item(0.62), 'lấy đà').toBeGreaterThan(-70)
+    expect(item(0.62), 'lấy đà').toBeLessThan(-20)
+    expect(item(0.8), 'trúng').toBeGreaterThan(75)
+    expect(item(0.8), 'trúng').toBeLessThan(110)
+    expect(item(0.95), 'quá đà').toBeGreaterThan(item(0.8) + 8)
+  }
+})
+
+const puppetOf = (q: Partial<PersonRecipe>): Puppet => {
+  const { body, parts } = puppetParts(personLayers(readPerson(q, MANNEQUIN)), 'vui')
+  return { rev: 0, view: { x: 0, y: 0 }, width: 1, scale: 1, body, pieces: Object.fromEntries(parts.map((p) => [p.name, [0, 0, 100, 400, -50, -330]])) }
+}
+test('đồ cầm uốn theo đà vung: tre uốn nhiều, kiếm chỉ hơi cong, vung xong thì rung rồi thẳng lại', () => {
+  const bend = (hold: string, t: number) => armsAt(puppetOf({ holdRight: hold, armRight: 'cam-ngang' }), [{ id: 'chem', start: 0, duration: 0 }], undefined, t, 6)[1].bend ?? 0
+  // Đang vung về trước thì ngọn trễ lại phía sau.
+  expect(bend('bui-tre', 0.79)).toBeLessThan(-25)
+  expect(bend('kiem', 0.79)).toBeLessThan(-1)
+  expect(Math.abs(bend('kiem', 0.79))).toBeLessThan(Math.abs(bend('bui-tre', 0.79)) / 3)
+  // Rồi bật quá sang phía kia.
+  expect(Math.max(...Array.from({ length: 20 }, (_, i) => bend('bui-tre', 0.85 + i * 0.03)))).toBeGreaterThan(5)
+  expect(Math.abs(bend('bui-tre', 4))).toBeLessThan(0.5)
+  expect(bend('khien', 0.79)).toBe(0)
+})
+
+/** Mọi lần dán mảnh `right` của con rối: góc trên bên trái, theo tọa độ của bộ khung. */
+function pasted(draw: (ctx: never, sheet: never) => void) {
+  const ctx = createCanvas(10, 10).getContext('2d')
+  const spots: { x: number; y: number; h: number }[] = []
+  const spy = new Proxy(ctx, {
+    get: (on, key) => key === 'drawImage' ? (_: unknown, sx: number, _sy: number, _w: number, _h: number, dx: number, dy: number, _dw: number, dh: number) => {
+      if (sx < 1000) return
+      const { a, b, c, d, e, f } = on.getTransform()
+      spots.push({ x: a * dx + c * dy + e, y: b * dx + d * dy + f, h: dh })
+    } : typeof on[key as 'save'] === 'function' ? on[key as 'save'].bind(on) : on[key as 'save'],
+  })
+  draw(spy as never, { source: ctx.canvas } as never)
+  return spots
+}
+const marked = (q: Partial<PersonRecipe>) => { const p = puppetOf(q); return { ...p, pieces: { ...p.pieces, right: [1000, 0, 100, 400, -50, -330] } } as Puppet }
+
+test('mảnh đang uốn vẽ thành nhiều lát nối liền nhau, ngọn lệch hẳn so với lúc thẳng, chỗ nắm đứng yên', () => {
+  const puppet = marked({ holdRight: 'bui-tre', armRight: 'cam-ngang' })
+  const [left, right] = armsAt(puppet, [], undefined, 0, 1)
+  const straight = pasted((c, s) => drawPuppet(c, s, puppet, [left, { ...right, bend: 0 }], false))
+  const bent = pasted((c, s) => drawPuppet(c, s, puppet, [left, { ...right, bend: 50 }], false))
+  expect(straight).toHaveLength(1)
+  expect(bent.length).toBeGreaterThan(8)
+  const top = bent.toSorted((a, b) => a.y - b.y)[0]!
+  expect(Math.hypot(top.x - straight[0]!.x, top.y - straight[0]!.y)).toBeGreaterThan(80)
+})
+
+test('gãy trên tay: phần gốc ở lại trong tay, phần ngọn văng ra rồi nằm dưới đất', () => {
+  const puppet = marked({ holdRight: 'kiem', armRight: 'cam-ngang' })
+  const poses = armsAt(puppet, [], undefined, 0, 1)
+  const stump = pasted((c, s) => drawPuppet(c, s, puppet, poses, false, undefined, false, undefined, true))
+  expect(stump.reduce((sum, p) => sum + p.h, 0)).toBeLessThan(250)
+  const fly = (after: number) => pasted((c, s) => drawShards(c, s, puppet, poses, after))
+  expect(fly(0.05).length).toBeGreaterThan(0)
+  expect(fly(3)).toEqual(fly(2))
+  expect(Math.max(...fly(2).map((p) => p.y))).toBeGreaterThan(Math.max(...fly(0.05).map((p) => p.y)) + 100)
+  // Đang cưỡi ngựa thì đất ở thấp hơn chân: mảnh phải rơi tiếp xuống tới đó.
+  const mounted = pasted((c, s) => drawShards(c, s, puppet, poses, 2, 300))
+  mounted.forEach((p, i) => expect(p.y - fly(2)[i]!.y).toBeCloseTo(300))
 })

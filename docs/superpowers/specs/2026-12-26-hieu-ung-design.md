@@ -32,6 +32,7 @@ Từ ghi chú của chủ kênh trên tập Thánh Gióng: roi gãy, nhổ tre, 
 | `name` | Làm gì | `who` | `foe` |
 |---|---|---|---|
 | `gay-doi` | rung rồi gãy làm hai nửa rơi xuống đất | đồ vật | |
+| `gay-tren-tay` (thêm 2026-12-31) | món đang cầm gãy đúng lúc đòn trúng: gốc còn trong tay, ngọn văng ra rồi nằm dưới đất | người cầm | |
 | `nho-len` | rung, bật lên rồi về tay người nhổ | người nhổ | đồ vật bị nhổ |
 | `roi-xuong` | hiện ra đúng lúc rơi, rơi từ người xuống đất rồi nảy nhẹ | đồ vật | người làm rơi |
 | `bay-len` | bay lên khỏi khung, người và vật cưỡi đi cùng nhau | người hoặc đồ vật | |

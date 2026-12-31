@@ -28,3 +28,11 @@ Nhân vật lắp từ bộ khung giấy có thêm một **bộ rối**: thân k
 - Bàn tay cao hơn vai thì nằm trước mặt. Đang cầm đồ ở tay này thì cử chỉ một tay dùng tay kia.
 - Nhân vật ComfyUI không có bộ rối: tay dính liền trong ảnh.
 - Đổi cách ráp hoặc cách vẽ mảnh thì tăng `RIG` trong `src/server/gestures.ts`.
+
+## Đồ cầm tay lúc vung (thêm 2026-12-31)
+
+Chủ kênh thấy Gióng vung bụi tre và gươm mà món đồ cứng đơ, thẳng đứng. Hai lỗi: cử chỉ `chem` để vũ khí dựng đứng đúng lúc chạm, và món đồ dán vào tay như một tờ bìa.
+
+- `chem`: vung ra sau đầu, trúng thì mũi chĩa vào người bị đánh, rồi theo đà xuống.
+- Mỗi món có độ mềm ở `FLEX` trong `held.ts` (bụi tre, cần câu mềm nhất, kiếm gần như cứng). `armsAt` cho ngọn đi trễ theo tay như lò xo, `drawItem` vẽ món đồ thành lát uốn cong. Tính lại từ đầu theo giây `t`, nên xem thử và xuất ra giống nhau.
+- Gãy trong tay: `gay-tren-tay`, giờ gãy tính ở `brokenAt` trong `fight.ts`, mảnh rơi ở `drawShards`.

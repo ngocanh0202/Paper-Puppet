@@ -17,7 +17,7 @@ import type { TurnService } from './turns.ts'
 
 const PATH = 'library/gestures.json'
 /** Đổi cách chia mảnh hoặc cách vẽ bộ khung thì tăng số này, để bộ rối đã cất được vẽ lại. */
-const RIG = 1
+const RIG = 2
 /** Như trên, cho riêng bộ rối có chân. */
 const LEGS = 2
 /** Tấm xem trước: số hình liên tiếp và cỡ mỗi hình. */

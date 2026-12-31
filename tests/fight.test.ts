@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { blowAt, hitSounds } from '../src/shared/fight.ts'
+import { blowAt, brokenAt, hitSounds } from '../src/shared/fight.ts'
+import { actProblem } from '../src/shared/fx.ts'
+import { actParts } from '../src/web/video/edits.ts'
 import { needsLegs } from '../src/shared/layout.ts'
 import { arrange, sceneSeconds, type Clip, type TimelineScene } from '../src/shared/timeline.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
@@ -78,4 +80,15 @@ test('đòn cần hai người khác nhau trong cảnh', async () => {
   await expect(send({ name: 'don-chem', who: a!.character, foe: a!.character })).rejects.toThrow('foe')
   await expect(send({ name: 'don-quet' })).rejects.toThrow('who')
   await expect(send({ name: 'mua', foe: a!.character })).rejects.toThrow('foe')
+})
+
+test('gãy trên tay: đặt cùng đòn thì gãy đúng lúc trúng, không có đòn thì gãy sau một nhịp; người khác không bị', () => {
+  const snap = (more: Partial<Clip> = {}): Clip => ({ ...base, id: 'gay', track: 'fx', ref: 'gay-tren-tay', start: 1, who: 'giong', auto: false, ...more })
+  const s = stage(actor('giong', 0.3), actor('giac', 0.7), strike('don-chem'), snap())
+  expect(brokenAt(who(s, 'giong'), s)).toBeCloseTo(1.8)
+  expect(brokenAt(who(s, 'giac'), s)).toBeUndefined()
+  expect(brokenAt(who(s, 'giong'), stage(actor('giong', 0.3), snap()))).toBeCloseTo(1.3)
+  expect(actProblem('gay-tren-tay', {}, () => true, () => true)).toContain('who')
+  expect(actProblem('gay-tren-tay', { who: 'giong' }, (x) => x === 'giong', () => false)).toBeUndefined()
+  expect(actParts('gay-tren-tay', s)).toEqual({ who: 'giong', foe: undefined })
 })

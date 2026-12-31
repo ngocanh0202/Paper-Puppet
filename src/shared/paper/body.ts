@@ -153,7 +153,7 @@ export function drawArm(m: Build, side: -1 | 1, pose: Pose, sleeve: Outfit['slee
 }
 
 /** Vai, độ dài hai khúc tay và dáng gốc, để ráp tay rời lúc dựng video. `dx`, `dy` là chỗ vai đã dời khi quay mặt. */
-export function armRig(m: Build, side: -1 | 1, pose: Pose, holds: boolean, dx = 0, dy = 0): ArmRig {
+export function armRig(m: Build, side: -1 | 1, pose: Pose, holds: boolean, dx = 0, dy = 0, flex = 0): ArmRig {
   const [from, mid, hand] = armPoints(m, side, pose) as [[number, number], [number, number], [number, number]]
   const bone = (m.arm ?? 1) * Math.max(0.9, reachOf(m))
   const [upper, fore] = [122 * bone, 118 * bone]
@@ -161,7 +161,7 @@ export function armRig(m: Build, side: -1 | 1, pose: Pose, holds: boolean, dx = 
   const bend = Math.sin(out(mid, hand) - out(from, mid)) >= 0 ? 'up' : 'down'
   return {
     x: from[0] + dx, y: from[1] + dy, upper, fore,
-    rest: { ...reach(upper, fore, side * (hand[0] - from[0]), hand[1] - from[1], bend), hand: pose.point ? 'chi' : 'nam', item: pose.tilt ?? 0, behind: Boolean(pose.behind), holds, loose: Boolean(pose.loose) },
+    rest: { ...reach(upper, fore, side * (hand[0] - from[0]), hand[1] - from[1], bend), hand: pose.point ? 'chi' : 'nam', item: pose.tilt ?? 0, behind: Boolean(pose.behind), holds, loose: Boolean(pose.loose), ...(holds && flex && { flex }) },
   }
 }
 /** Một khúc tay thẳng: khớp ở gốc tọa độ, đầu kia ở (0, len). Hai đầu tròn để gập kiểu nào cũng kín. */
