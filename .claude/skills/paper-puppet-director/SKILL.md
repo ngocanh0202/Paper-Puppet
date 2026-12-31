@@ -50,7 +50,7 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 
 - **Sang cảnh mới khi có gì đó đổi:** đổi chỗ, đổi người, lộ ra thông tin mới. Cùng một cuộc nói chuyện thì ở lại một cảnh và đổi khung bằng `cuts`.
 - **Nhịp:** lúc đối thoại căng thì đổi khung 2-4 giây một lần; đoạn kể, đoạn lắng thì để yên 4-8 giây (`check_render` có nhắc khung quá dài). Đứng yên cũng là lựa chọn. Càng gần lúc vỡ chuyện cắt càng nhanh, rồi dừng hẳn 1-2 giây ở mặt người vừa bị lộ.
-- **`cuts` của cảnh:** `[{"lineId": "<câu>", "size": "can"}, {"lineId": "<câu>", "at": "end", "size": "can", "who": "<người nghe>"}]`, tối đa 12 chỗ. Bỏ `who` là nhìn người nói. Một cuộc cãi nhau: mở `trung` cho thấy chỗ đứng → `can` người hỏi → `can` người nghe khi câu hỏi vừa dứt, trước khi họ trả lời → `qua-vai` khi giằng co.
+- **`cuts` của cảnh:** `[{"lineId": "<câu>", "size": "can"}, {"lineId": "<câu>", "at": "end", "size": "can", "who": "<người nghe>"}]`, tối đa 12 chỗ. Bỏ `who` là nhìn người nói. `"part": 0.5` là cắt giữa câu; lời kể dài thì app tự cắt. Một cuộc cãi nhau: mở `trung` cho thấy chỗ đứng → `can` người hỏi → `can` người nghe khi câu hỏi vừa dứt, trước khi họ trả lời → `qua-vai` khi giằng co.
 - **Cỡ cảnh và camera đặt bằng `shot` của cảnh**, ngay khi chia cảnh. Đừng phóng to nhân vật để giả cỡ cảnh.
 - **Toàn cảnh** (`toan`) để người xem biết đang ở đâu: mở ý mới, đổi chỗ, hoặc cho thấy một người bé xíu trước chuyện quá lớn. Mỗi ý mở bằng một cảnh `toan`.
 - **Trung cảnh** (`trung`) cho đối thoại.
@@ -163,6 +163,6 @@ Mốc thời gian là sự kiện lịch sử thì phải đúng tư liệu; m�
 
 ## 4. Xem lại trước khi mời chủ kênh
 - Rà liền mạch bằng skill `paper-puppet-continuity` (`read_guide continuity`): từng cặp cảnh liền nhau có nối được không, nền có hợp chuyện không.
-- Tắt tiếng trong đầu, chỉ nhìn hình qua `view_frame`: có hiểu đại ý không?
+- Tắt tiếng trong đầu, chỉ nhìn hình qua `view_scenes`: có hiểu đại ý không?
 - Chỉ đọc lời, không nhìn hình: có chỗ nào hình đang nói lại y hệt lời không? Hình nên thêm điều lời chưa nói.
 - Bản short: câu đầu và hình đầu đứng một mình có gây tò mò không?
