@@ -19,7 +19,7 @@ const WAYS: Record<ShareWay, [name: string, about: string]> = {
 }
 
 /** Gửi trọn tập đang mở sang máy khác. */
-export function Share({ episode, live, act }: { episode: Episode; live: LiveTransfer; act: Act }) {
+export function Share({ episode, live, act }: { episode: Pick<Episode, 'slug' | 'title'>; live: LiveTransfer; act: Act }) {
   const { value, put } = live
   const [way, setWay] = useState<ShareWay>('lan')
   const [renders, setRenders] = useState(true)

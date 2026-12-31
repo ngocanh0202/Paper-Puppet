@@ -14,7 +14,7 @@ public abstract record PageMessage
     /// <summary>Trang đã lưu nốt chữ đang gõ. <c>Unsaved</c>: vẫn còn chữ không lưu được.</summary>
     public sealed record Settled(bool Unsaved) : PageMessage;
 
-    public static readonly string[] Tabs = ["script", "style", "character", "library", "video", "settings"];
+    public static readonly string[] Tabs = ["studio", "script", "style", "character", "library", "video", "settings"];
     public static readonly string[] Themes = ["system", "light", "dark"];
 
     /// <summary>Null nếu tin không tới từ trang của Paper Puppet, hoặc không hiểu được.</summary>

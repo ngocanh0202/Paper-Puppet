@@ -238,7 +238,7 @@ Hai máy nên dùng cùng phiên bản app. Gói làm từ bản mới hơn thì
 
 | Phím | Việc |
 |---|---|
-| `Ctrl+1` tới `Ctrl+5`, `Ctrl+,` | Đổi màn, mở Cài đặt |
+| `Ctrl+1` tới `Ctrl+6`, `Ctrl+,` | Đổi màn, mở Cài đặt |
 | `Ctrl+↑`, `Ctrl+↓` | Ý hoặc cảnh trước, sau |
 | `Ctrl+Enter` | Duyệt mục đang hiện, rồi sang mục chưa duyệt kế tiếp |
 | `Phím cách`, `←`, `→` | Phát, dừng; đi từng khung hình |

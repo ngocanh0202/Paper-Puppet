@@ -1,0 +1,29 @@
+.episodes { padding: 16px; overflow-y: auto; }
+.episodes .bar { margin-bottom: 14px; }
+.episodes .bar h2 { margin: 0; }
+.episodes .buttons { display: flex; gap: 8px; align-items: center; position: relative; }
+.episodes .sheet { left: auto; right: 0; }
+.episodes .shut { margin: 0 16px 16px; }
+.episodes .danger { color: var(--alert); }
+.tapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.tape { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.tape .cover { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 9px 9px 0 0; background: var(--inset); overflow: hidden; }
+.tape .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tape .nocover { display: grid; place-items: center; width: 100%; height: 100%; background: var(--paper); color: var(--figure); font-size: 64px; font-weight: 700; }
+.tape .length { position: absolute; right: 8px; bottom: 8px; padding: 2px 7px; border-radius: 5px; background: var(--ink); color: var(--paper); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tape .about { flex: 1; padding: 12px 14px 0; }
+.tape h3 { margin: 0; font-size: 16px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tape .about p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.tape > .buttons, .tape .ask { padding: 12px 14px 14px; }
+.tape .ask p { margin: 0 0 10px; }
+.tape .ask label { display: block; margin-bottom: 10px; }
+.tape .ask input { width: 100%; box-sizing: border-box; }
+.tape .more { margin-left: auto; }
+.tape .tapemenu { position: absolute; right: 14px; bottom: calc(100% - 6px); z-index: 2; display: grid; min-width: 150px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px var(--shade); }
+.tape .tapemenu button { border: 0; background: none; text-align: left; }
+.tape .tapemenu button:hover { background: var(--button-hover); }
+.bin { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); }
+.bin summary { cursor: pointer; }
+.bin ul { margin: 0; padding: 0; list-style: none; }
+.bin li { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.bin li > [role] { flex-basis: 100%; }

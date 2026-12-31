@@ -3,6 +3,7 @@ import type { Character, ItemKind, LibraryItem, StyleCandidate, StyleSet } from 
 import { ApiError, api, type Doctor, type Job, type Meta, type StyleVersion } from './api.ts'
 import { CharacterTab } from './CharacterTab.tsx'
 import { LibraryTab } from './LibraryTab.tsx'
+import { StudioTab } from './studio/StudioTab.tsx'
 import { ScriptTab } from './script/ScriptTab.tsx'
 import { VideoTab } from './video/VideoTab.tsx'
 import { SettingsTab } from './SettingsTab.tsx'
@@ -30,11 +31,11 @@ export type Act = (work: () => Promise<unknown>) => Promise<boolean>
 /** Chuyển tới một tab; `step` là bước trong tab Kịch bản. */
 export type Go = (tab: Tab, step?: number) => void
 
-const NAMES: Record<Tab, string> = { script: 'Kịch bản', style: 'Style', character: 'Nhân vật', library: 'Kho', video: 'Dựng video', settings: 'Cài đặt' }
+const NAMES: Record<Tab, string> = { studio: 'Tập phim', script: 'Kịch bản', style: 'Style', character: 'Nhân vật', library: 'Kho', video: 'Dựng video', settings: 'Cài đặt' }
 const LAST = 'paper-puppet-tab'
 /** Địa chỉ ComfyUI mà chủ kênh đã tắt lời báo chưa nối. */
 const QUIET = 'paper-puppet-quiet-comfy'
-const firstTab = (): Tab => TABS.find((t) => t === localStorage.getItem(LAST)) ?? 'script'
+const firstTab = (): Tab => TABS.find((t) => t === localStorage.getItem(LAST)) ?? 'studio'
 
 const isActive = (j: Job) => j.state === 'queued' || j.state === 'waiting' || j.state === 'running'
 
@@ -109,7 +110,7 @@ export function App() {
     const keys = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.altKey || e.shiftKey) return
       const to = e.key === ',' ? 'settings' : TABS[Number(e.key) - 1]
-      if (!to || (e.key !== ',' && Number(e.key) > 5)) return
+      if (!to || (e.key !== ',' && Number(e.key) > 6)) return
       e.preventDefault()
       go(to)
     }
@@ -168,7 +169,7 @@ export function App() {
         </details>
       )}
       <div key={tab} className="screenful enter">
-      {tab === 'settings' ? settings && <SettingsTab settings={settings} put={putSettings} doctor={doctor} act={act} /> : data && (tab === 'script' ? <ScriptTab data={data} act={act} at={step} /> : tab === 'video' ? <VideoTab data={data} act={act} go={go} /> : tab === 'style'
+      {tab === 'settings' ? settings && <SettingsTab settings={settings} put={putSettings} doctor={doctor} act={act} /> : data && (tab === 'studio' ? <StudioTab data={data} act={act} go={go} /> : tab === 'script' ? <ScriptTab data={data} act={act} at={step} /> : tab === 'video' ? <VideoTab data={data} act={act} go={go} /> : tab === 'style'
         ? <StyleTab data={data} act={act} isDrawing={(id) => active.some((j) => j.target.kind === 'style' && j.target.candidateId === id)} />
         : tab === 'library' ? <LibraryTab data={data} act={act} active={active} />
           : <CharacterTab data={data} act={act} active={active} />)}

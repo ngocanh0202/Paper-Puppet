@@ -1,6 +1,6 @@
 import type { Theme } from '../shared/settings.ts'
 
-export const TABS = ['script', 'style', 'character', 'library', 'video', 'settings'] as const
+export const TABS = ['studio', 'script', 'style', 'character', 'library', 'video', 'settings'] as const
 export type Tab = (typeof TABS)[number]
 
 type ToShell =
