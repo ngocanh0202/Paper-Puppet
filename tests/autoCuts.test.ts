@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { autoCuts } from '../src/server/autoCuts.ts'
 import { NARRATOR, type Scene, type SceneActor } from '../src/shared/episode.ts'
-import { forShort, type Timeline, type TimelineScene } from '../src/shared/timeline.ts'
+import { forShort, type ClipPatch, type Timeline, type TimelineScene } from '../src/shared/timeline.ts'
 import { stillParts } from '../src/shared/watch.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { sound } from './sounds.ts'
@@ -93,5 +93,77 @@ describe('trong timeline', () => {
     expect(added).toHaveLength(1)
     expect(part(s, added[0]!.start)).toBeCloseTo(0.6)
     expect(part(s, added[0]!.start + added[0]!.duration)).toBeCloseTo(1)
+  })
+  describe('chủ kênh đã đụng vào camera của cảnh', () => {
+    const twoLong = async () => {
+      await kit.board.propose(kit.slug, beat, [scene(ids)])
+      await record(7)
+      return build()
+    }
+    const edit = (t: Timeline, ...patches: ClipPatch[]) => kit.timeline.edit(kit.slug, patches, t.rev, 'owner')
+    const self = (s: TimelineScene) => cameras(s).filter((c) => c.id.includes('.tu-cat.'))
+
+    test('sửa một chỗ app cắt rồi thu lại dài gấp đôi: giữ chỗ đã sửa, không cắt thêm', async () => {
+      const t = await twoLong()
+      const [near] = self(cut(t))
+      await edit(t, { sceneId: cut(t).id, id: near!.id, set: { shot: { size: 'dac-ta', move: 'yen' } } })
+      await record(14.5)
+      const s = cut(await build())
+      expect(cameras(s).map((c) => c.shot!.size)).toEqual(['trung', 'dac-ta', 'trung'])
+      expect(part(s, cameras(s)[1]!.start)).toBeCloseTo(0.5)
+    })
+    test('thêm một khối camera, dựng lại hay hoàn tác việc khác: các chỗ cắt đang có còn nguyên', async () => {
+      const t = await twoLong()
+      const cuts = self(cut(t)).map((c) => c.id)
+      const mine = { start: 1, duration: 0.5, shot: { size: 'can' as const, move: 'yen' as const }, who: 'linh-nam-han' }
+      const added = await edit(t, { sceneId: cut(t).id, track: 'camera', set: mine })
+      const other = cut(added.timeline).clips.find((c) => c.track === 'prop')!
+      const moved = await edit(added.timeline, { sceneId: cut(t).id, id: other.id, set: { layer: 3 } })
+      const back = await kit.timeline.undo(kit.slug, moved.timeline.rev)
+      expect(self(cut(back.timeline)).map((c) => c.id)).toEqual(cuts)
+      await record(8.5)
+      expect(self(cut(await build())).map((c) => c.id)).toEqual(cuts)
+    })
+    test('đổi khung chính: thu lại thành câu dài thì app không cắt đè lên', async () => {
+      await kit.board.propose(kit.slug, beat, [scene(ids)])
+      await record(4)
+      const t = await build()
+      await edit(t, { sceneId: cut(t).id, id: cameras(cut(t))[0]!.id, set: { shot: { size: 'can', move: 'yen' } } })
+      await record(7)
+      expect(cameras(cut(await build())).map((c) => c.shot!.size)).toEqual(['can'])
+    })
+    test('kéo chỗ app cắt sang chỗ khác: đi theo đúng phần đó của câu', async () => {
+      const t = await twoLong()
+      const at = voice(cut(t)).start + 4.2
+      await edit(t, { sceneId: cut(t).id, id: self(cut(t))[0]!.id, set: { start: at } })
+      await record(14)
+      const s = cut(await build())
+      expect(self(s).map((c) => Math.round(part(s, c.start) * 100) / 100)).toEqual([expect.closeTo(0.6, 1), 1])
+    })
+    test('bỏ chỗ app cắt: thu lại thì không mọc lại', async () => {
+      const t = await twoLong()
+      await edit(t, ...self(cut(t)).map((c) => ({ sceneId: cut(t).id, id: c.id, remove: true })))
+      await record(13)
+      expect(cameras(cut(await build()))).toHaveLength(1)
+    })
+    test('câu bị bỏ khỏi cảnh thì chỗ cắt của câu đó cũng đi', async () => {
+      const t = await twoLong()
+      await edit(t, { sceneId: cut(t).id, id: self(cut(t))[0]!.id, set: { shot: { size: 'dac-ta', move: 'yen' } } })
+      const { beats, rev } = await kit.board.get(kit.slug)
+      await kit.board.editScenes(kit.slug, beat, [{ id: 'moi', ...scene([ids[0]!]) }, { ...beats[0]!.current!.scenes[0]!, lineIds: [ids[1]!] }], rev)
+      expect(self((await build()).scenes.find((s) => s.id === cut(t).id)!)).toEqual([])
+    })
+  })
+
+  test('hoàn tác một chỗ khi timeline đang cũ thì chỉ trả chỗ đó, không cắt lại cả phim', async () => {
+    await kit.board.propose(kit.slug, beat, [scene(ids)])
+    await record(4)
+    const t = await build()
+    const prop = cut(t).clips.find((c) => c.track === 'prop')!
+    const edited = await kit.timeline.edit(kit.slug, [{ sceneId: cut(t).id, id: prop.id, set: { layer: 3 } }], t.rev, 'owner')
+    await record(9)
+    const back = await kit.timeline.undo(kit.slug, edited.timeline.rev)
+    expect(cut(back.timeline)).toEqual(cut(t))
+    expect(back.stale).toBe(true)
   })
 })

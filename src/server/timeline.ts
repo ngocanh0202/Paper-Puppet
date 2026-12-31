@@ -112,7 +112,7 @@ export class TimelineService {
         }
         if (set?.on?.prop && !doc.scenes.find((s) => s.id === sceneId)?.clips.some((c) => c.track === 'prop' && sameProp(c.ref, set.on!.prop))) throw new InvalidError(`Cảnh này không có đạo cụ "${set.on.prop}" để ngồi lên. Thêm khối đạo cụ trước`)
       }
-      const next = patches.some((p) => p.unlock?.length) ? (isOld(doc) ? mergeOnly(doc, draft, ids) : merge(doc, draft)) : { ...doc, scenes: doc.scenes.map((s) => (ids.has(s.id) ? arrange(s, doc.pause) : s)) }
+      const next = patches.some((p) => p.unlock?.length) ? (isOld(doc) || doc.basis !== draft.basis ? mergeOnly(doc, draft, ids) : merge(doc, draft)) : { ...doc, scenes: doc.scenes.map((s) => (ids.has(s.id) ? arrange(s, doc.pause) : s)) }
       const after = structuredClone(next.scenes.filter((s) => ids.has(s.id)))
       return { ...next, undo: [...doc.undo, { before, after }].slice(-MAX_UNDO), redo: [] }
     })
@@ -402,9 +402,9 @@ function merge(doc: Doc, { scenes, basis, pause }: Draft): Doc {
       const before = doc.scenes.find((s) => s.id === fresh.id)
       if (!before) return fresh
       const old = before.framed ? before : reframe(before, fresh)
-      // Đã có người tự đặt chỗ cắt thì app không cắt thêm vào cảnh đó.
-      const cutByHand = old.clips.some(isHandCut)
-      const clips = fresh.clips.filter((c) => !old.removed.includes(c.id) && !(cutByHand && c.id.startsWith(`${fresh.id}.camera.${SELF_CUT}.`))).map((c) => {
+      // Đã có người đụng vào camera của cảnh thì app thôi tự cắt: giữ đúng những chỗ cắt đang có, kể cả chỗ chưa ai sửa.
+      const planned = isFilmedByHand(old) ? withCuts(fresh.clips.filter((c) => !isSelfCut(c)), old.clips.filter(isSelfCut)) : fresh.clips
+      const clips = planned.filter((c) => !old.removed.includes(c.id)).map((c) => {
         const edited = old.clips.find((x) => x.id === c.id)
         return edited ? { ...nudged(c, edited), ...take(edited, [...edited.locked, ...edited.kept]), locked: edited.locked, kept: edited.kept, ...(isCut(edited) && { take: edited.take }) } : c
       })
@@ -424,7 +424,18 @@ function merge(doc: Doc, { scenes, basis, pause }: Draft): Doc {
 /** Chỗ đứng trong cảnh vẫn như lúc app dời thì giữ chỗ đã dời. */
 const nudged = (c: Clip, { nudge, locked, kept }: Clip): Clip =>
   (nudge && c.place && Math.abs(c.place.x - nudge.from) < 1e-6 && ![...locked, ...kept].includes('place') ? { ...c, nudge, place: { ...c.place, x: nudge.to } } : c)
-const isHandCut = (c: Clip) => c.track === 'camera' && !c.auto
+const isSelfCut = (c: Clip) => c.track === 'camera' && c.id.includes(`.camera.${SELF_CUT}.`)
+/** Có khối camera thêm tay, đã chỉnh, hoặc đã bị bỏ. */
+const isFilmedByHand = ({ clips, removed }: TimelineScene) =>
+  removed.some((id) => id.includes('.camera.')) || clips.some((c) => c.track === 'camera' && (!c.auto || c.locked.length + c.kept.length > 0))
+/** Xếp các chỗ cắt cũ vào sau những khối camera khác. Câu không còn trong cảnh thì chỗ cắt của câu đó cũng đi. */
+function withCuts(clips: Clip[], cuts: Clip[]): Clip[] {
+  const spoken = new Set(clips.filter((c) => c.track === 'voice').map((c) => c.ref))
+  const at = clips.findLastIndex((c) => c.track === 'camera') + 1
+  return clips.toSpliced(at, 0, ...cuts.filter((c) => spoken.has(c.anchor?.lineId)))
+}
+/** Khối camera nằm ở giây do người đặt, chứ không do câu nói quyết định. */
+const isHandCut = (c: Clip) => c.track === 'camera' && !(isFree(c, 'start') && isFree(c, 'duration'))
 /** Chỗ cắt khung đặt tay là đặt theo lời: câu dài ra hay ngắn đi thì nó vẫn ở đúng phần đó của câu. */
 function follow(old: TimelineScene, next: TimelineScene, pause: number): TimelineScene {
   if (!old.clips.some(isHandCut)) return next
@@ -472,14 +483,15 @@ function restore(doc: Doc, scenes: TimelineScene[], draft: Draft, music = doc.mu
   const ids = doc.scenes.map((s) => s.id)
   // Cảnh có thể đã bị bỏ từ lần đặt nhạc đó.
   const back = { ...doc, ...(music && { music: music.filter((m) => ids.includes(m.from) && ids.includes(m.to)) }), scenes: doc.scenes.map((s) => scenes.find((x) => x.id === s.id) ?? s) }
-  return isOld(doc) ? back : merge(back, draft)
+  // Timeline đang cũ thì chỉ trả đúng những cảnh đó: cả phim chỉ đổi theo bản mới khi bấm dựng lại.
+  return isOld(doc) || doc.basis !== draft.basis ? back : merge(back, draft)
 }
-/** Trả một trường về tự động ở tập cũ thì chỉ cảnh đó theo bản nháp mới. */
+/** Trả một trường về tự động khi timeline đang cũ thì chỉ cảnh đó theo bản nháp mới. */
 function mergeOnly(doc: Doc, draft: Draft, ids: Set<string>): Doc {
   const merged = merge(doc, draft)
   return { ...doc, scenes: doc.scenes.map((s) => (ids.has(s.id) ? merged.scenes.find((x) => x.id === s.id) ?? s : s)) }
 }
-/** Tập dựng từ bản chưa có camera chỉ đổi khi bấm dựng lại, không đổi theo một lần hoàn tác. */
+/** Tập dựng từ bản chưa có camera. */
 const isOld = (doc: Doc) => doc.scenes.some((s) => !s.framed)
 
 const without = (list: string[], gone: string[]) => list.filter((x) => !gone.includes(x))
