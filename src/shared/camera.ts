@@ -1,7 +1,7 @@
 import { NARRATOR } from './episode.ts'
 import { nameKey } from './names.ts'
-import { SAFE, aspect, facingAt, imageKey, isShown, isTall, lieAt, mountOf, seatFor, standOf, type Sizes } from './layout.ts'
-import { poseNow, type Stride } from './paper/stance.ts'
+import { SAFE, aspect, facingAt, imageKey, isShown, isTall, lieAt, mountOf, puppetKey, seatFor, standOf, type Sizes } from './layout.ts'
+import { headShift, poseNow, type Stride } from './paper/stance.ts'
 import type { Shot } from './shot.ts'
 import { clipEnd, type Clip, type Place, type TimelineScene } from './timeline.ts'
 
@@ -100,9 +100,16 @@ function clipOf(who: string, scene: TimelineScene, t: number): Clip {
   return scene.clips.filter((c) => (c.track === 'actor' || c.track === 'prop') && c.ref === who).reduce((a, b) => (away(b) < away(a) ? b : a))
 }
 
-/** Người nằm thì đầu ở một bên và thấp: dời chỗ đứng sao cho camera vẫn nhìn đúng mặt. */
-function lyingOf(clip: Clip, scene: TimelineScene, t: number, place: Place, input: Sizes): Pick<Place, 'x' | 'y' | 'scale'> {
-  if (!['nam', 'nga'].includes(poseNow(clip.poses, t - clip.start))) return place
+/** Người nằm, ngồi, cúi thì đầu không ở chỗ như lúc đứng: dời chỗ đứng sao cho camera vẫn nhìn đúng mặt. */
+function headOf(clip: Clip, scene: TimelineScene, t: number, place: Place, input: Sizes): Pick<Place, 'x' | 'y' | 'scale'> {
+  const pose = poseNow(clip.poses, t - clip.start)
+  if (!['nam', 'nga'].includes(pose)) {
+    // Ngồi trên đồ vật thì chỗ đứng đã tính theo cái ghế.
+    if (pose === 'dung' || clip.track !== 'actor' || mountOf(clip, scene)) return place
+    const facing = facingAt(clip, t - clip.start)
+    const { x, y } = headShift(pose, input.puppets?.[puppetKey({ ...clip, ...facing }) ?? '']?.body.legs)
+    return { x: place.x + ((facing.face === 'trai' ? -1 : 1) * x * place.scale * input.height) / input.width, y: place.y + y * place.scale, scale: place.scale }
+  }
   const { face } = facingAt(clip, t - clip.start)
   const away = face === 'trai' ? 1 : -1
   const wide = (away * place.scale * input.height) / input.width
@@ -181,7 +188,7 @@ export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number
   const who = subjectOf(clip.who, scene, clip.start)
   const stand = (at: number) => {
     const actor = clipOf(who!, scene, at)
-    const { x, y, scale } = lyingOf(actor, scene, at, standOf(actor, scene, input), input)
+    const { x, y, scale } = headOf(actor, scene, at, standOf(actor, scene, input), input)
     // Camera không chạy theo thì đợi sẵn ở chỗ người đó sẽ đứng.
     return { x: x + pathAt(move === 'theo' ? actor : { ...actor, from: undefined }, at - actor.start, tall).dx, y, scale }
   }
