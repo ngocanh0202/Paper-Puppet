@@ -59,7 +59,7 @@ const WROTE = (auto: AutoKind) => ({ config: { auto } })
 export const OWNER_MAY = { config: { ownerMay: true } }
 
 export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { episodes, trash, profiles, research, script, review, board, fill, shorts, auto } = services
+  const { episodes, trash, studio, profiles, research, script, review, board, fill, shorts, auto } = services
   const channel = DEFAULT_CHANNEL.slug
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
@@ -84,6 +84,7 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     const [e, r, s, b, needs, cuts, notes, look, running] = await Promise.all([episodes.get(slug), research.get(slug), script.get(slug), board.get(slug), board.needs(slug), shorts.get(slug), review.get(slug), fill.look(slug), auto.view(slug)])
     return { episode: e, research: r, script: s, board: b, needs, look, shorts: cuts, review: notes, auto: running }
   })
+  app.get('/api/studio', () => studio.view())
   // Xóa và đổi tên không gắn AUTO: chế độ tự động không được làm những việc này.
   app.post<Slug>('/api/episodes/:slug/rename', OWNER_ONLY, (req) => {
     const { title, rev } = Bodies.rename.parse(req.body)

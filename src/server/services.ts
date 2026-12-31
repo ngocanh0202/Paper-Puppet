@@ -25,6 +25,7 @@ import { SoundService } from './sounds.ts'
 import { Store } from './store.ts'
 import { StoryReviewService } from './storyReview.ts'
 import { StoryboardService } from './storyboard.ts'
+import { StudioService } from './studio.ts'
 import { StyleService } from './styles.ts'
 import { TimelineService } from './timeline.ts'
 import { DrawLine } from './drawLine.ts'
@@ -79,6 +80,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const ownerActions = new OwnerActions(store)
   const transfer = new TransferService(dirname(settings.file), { store, episodes, profiles, characters, library, styles, timeline, renders, turns, sounds }, opts.transfer)
   const trash = new TrashService(store, episodes, renders, speech, transfer)
+  const studio = new StudioService(store, episodes, research, script, board, voice, timeline, shorts, publish, trash)
   const start = async () => {
     await store.sweepTrash()
     await styles.ensureChannel(DEFAULT_CHANNEL.slug, DEFAULT_CHANNEL.name)
@@ -103,6 +105,6 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
   const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
-  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, trash, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, notes, changes, ownerActions, auto, publish, transfer, start }
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, trash, studio, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, notes, changes, ownerActions, auto, publish, transfer, start }
 }
 export type Services = ReturnType<typeof createServices>

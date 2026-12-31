@@ -30,7 +30,7 @@ const Bodies = {
   strip: z.object({ from: z.coerce.number().min(0), to: z.coerce.number().min(0), count: z.coerce.number().int().min(2).max(12).default(8), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(100).max(640).optional() }),
   takes: z.object({ short: z.string().optional() }),
   takeSheet: z.object({ from: z.coerce.number().int().min(1).default(1), count: z.coerce.number().int().min(1).max(16).default(12), short: z.string().optional(), width: z.coerce.number().int().min(100).max(640).optional() }),
-  frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional() }),
+  frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional(), v: z.string().optional() }),
   short: z.object({ short: z.string().optional() }),
   render: z.object({ shortId: z.string().optional(), draft: z.boolean(), width: z.number().int().min(160).max(1920).optional(), folder: z.string().optional() }),
   sound: SoundAboutSchema,
@@ -94,7 +94,9 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
   app.get<Slug>(cut, (req) => timeline.get(req.params.slug).then((v) => v ?? { timeline: null }))
   app.get<Slug>('/api/episodes/:slug/assets', (req) => frames.assets(req.params.slug))
   app.get<Slug>('/api/episodes/:slug/frame', async (req, reply) => {
-    const { at, short, render, width } = Bodies.frame.parse(req.query)
+    const { at, short, render, width, v } = Bodies.frame.parse(req.query)
+    // Có `v` là địa chỉ đổi theo timeline, nên trình duyệt giữ lại được.
+    if (v) reply.header('cache-control', 'private, max-age=86400')
     return reply.type('image/png').send(await moments.frame(req.params.slug, { at, shortId: short, renderId: render, width }))
   })
   app.get<Slug>('/api/episodes/:slug/strip', async (req, reply) => {
