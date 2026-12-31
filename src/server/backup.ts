@@ -11,7 +11,7 @@ import { writeZip } from './zip.ts'
 export interface Backup { file: string; files: number; bytes: number }
 
 /** Video đã xuất thì xuất lại được, file tạm thì bỏ. */
-const skipped = (rel: string) => rel.endsWith('.tmp') || /^episodes\/[^/]+\/renders\//.test(rel)
+const skipped = (rel: string) => rel.endsWith('.tmp') || rel.startsWith('trash/.xoa-') || /^(episodes|trash)\/[^/]+\/renders\//.test(rel)
 const stamp = (d: Date) => {
   const two = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`

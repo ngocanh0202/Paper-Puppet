@@ -16,6 +16,7 @@ const Rev = z.number().int()
 const Bodies = {
   storyPrompt: z.object({ topic: z.string().optional(), wish: z.string().optional(), episode: z.string().optional(), rewrite: z.literal('1').optional() }),
   create: z.object({ title: z.string(), topic: z.string() }),
+  rename: z.object({ title: z.string(), rev: Rev }),
   profile: ProfileSchema.omit({ rev: true }).partial().extend({ rev: Rev }),
   research: z.object({ sources: z.array(SourceSchema).optional(), facts: z.array(FactSchema).optional(), angles: z.array(AngleSchema).optional() }),
   fact: z.object({ text: z.string().optional(), citations: z.array(CitationSchema).optional(), disputed: z.boolean().optional() }),
@@ -58,7 +59,7 @@ const WROTE = (auto: AutoKind) => ({ config: { auto } })
 export const OWNER_MAY = { config: { ownerMay: true } }
 
 export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { episodes, profiles, research, script, review, board, fill, shorts, auto } = services
+  const { episodes, trash, profiles, research, script, review, board, fill, shorts, auto } = services
   const channel = DEFAULT_CHANNEL.slug
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
@@ -83,6 +84,14 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     const [e, r, s, b, needs, cuts, notes, look, running] = await Promise.all([episodes.get(slug), research.get(slug), script.get(slug), board.get(slug), board.needs(slug), shorts.get(slug), review.get(slug), fill.look(slug), auto.view(slug)])
     return { episode: e, research: r, script: s, board: b, needs, look, shorts: cuts, review: notes, auto: running }
   })
+  // Xóa và đổi tên không gắn AUTO: chế độ tự động không được làm những việc này.
+  app.post<Slug>('/api/episodes/:slug/rename', OWNER_ONLY, (req) => {
+    const { title, rev } = Bodies.rename.parse(req.body)
+    return episodes.rename(req.params.slug, title, rev)
+  })
+  app.post<Slug>('/api/episodes/:slug/trash', OWNER_ONLY, async ({ params: { slug } }) => { await trash.trash(slug); return { slug, trashed: true } })
+  app.post<Slug>('/api/trash/:slug/restore', OWNER_ONLY, async ({ params: { slug } }) => { await trash.restore(slug); return { slug, restored: true } })
+  app.post<Slug>('/api/trash/:slug/delete', OWNER_ONLY, async ({ params: { slug } }) => { await trash.remove(slug); return { slug, deleted: true } })
   app.get<Slug>('/api/episodes/:slug/markdown', async (req) => ({ markdown: await episodeMarkdown(services, req.params.slug) }))
   app.get<Slug>('/api/episodes/:slug/auto', (req) => auto.status(req.params.slug))
   app.post<Slug>('/api/episodes/:slug/auto', OWNER_MAY, (req) => {

@@ -162,6 +162,7 @@ export class TtsQueue {
     return count
   }
 
+  busyWith = (slug: string) => this.items.some((x) => x.slug === slug)
   get waiting(): number { return this.items.length }
 
   idle = async (): Promise<void> => { while (this.running) await this.running }

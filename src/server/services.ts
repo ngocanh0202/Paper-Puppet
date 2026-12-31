@@ -30,6 +30,7 @@ import { TimelineService } from './timeline.ts'
 import { DrawLine } from './drawLine.ts'
 import { TransferService, type TransferOptions } from './transfer/service.ts'
 import { GestureService } from './gestures.ts'
+import { TrashService } from './trash.ts'
 import { TurnService } from './turns.ts'
 import type { SettingsService } from './settings.ts'
 import { TtsClient, TtsQueue } from './tts.ts'
@@ -77,7 +78,9 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const changes = new VideoChanges(store, timeline, library)
   const ownerActions = new OwnerActions(store)
   const transfer = new TransferService(dirname(settings.file), { store, episodes, profiles, characters, library, styles, timeline, renders, turns, sounds }, opts.transfer)
+  const trash = new TrashService(store, episodes, renders, speech, transfer)
   const start = async () => {
+    await store.sweepTrash()
     await styles.ensureChannel(DEFAULT_CHANNEL.slug, DEFAULT_CHANNEL.name)
     await renders.recover()
     await transfer.tidy()
@@ -100,6 +103,6 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
   const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
-  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, notes, changes, ownerActions, auto, publish, transfer, start }
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, trash, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, notes, changes, ownerActions, auto, publish, transfer, start }
 }
 export type Services = ReturnType<typeof createServices>

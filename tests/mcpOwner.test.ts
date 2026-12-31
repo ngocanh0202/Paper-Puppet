@@ -403,6 +403,15 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect(log[0]).toMatchObject({ ownerSaid, action: '/api/profile', at: expect.any(String) })
   expect(log.some((x: any) => x.action === `/api/episodes/${slug}/beats/${beat}/approve`)).toBe(true)
 
+  // Quản lý tập: đổi tên, xóa, lấy lại, xóa hẳn
+  const spare = (await json('create_episode', { title: 'Tập nháp', topic: 'thử' })).slug
+  await json('rename_episode', { slug: spare, title: 'Tập thử', rev: (await json('get_episode', { slug: spare, part: 'research' })).episode.rev, ownerSaid })
+  expect((await call('trash_episode', { slug: spare })).isError).toBe(true)
+  await json('trash_episode', { slug: spare, ownerSaid: 'xóa tập thử đi' })
+  await json('restore_episode', { slug: spare, ownerSaid: 'lấy lại đi' })
+  await json('trash_episode', { slug: spare, ownerSaid: 'xóa tập thử đi' })
+  await json('delete_episode', { slug: spare, ownerSaid: 'xóa hẳn luôn' })
+
   const missing = app.apiRoutes.filter((r) => !used.has(r))
   expect(missing, 'Đường dẫn API chưa có công cụ MCP. Thêm công cụ rồi gọi nó trong test này').toEqual([])
   expect(app.apiRoutes.length).toBeGreaterThan(40)

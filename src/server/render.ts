@@ -229,6 +229,8 @@ export class RenderService {
     return render ? { title: render.title, progress: render.progress } : null
   }
 
+  busyWith = (slug: string) => this.tasks.some((t) => t.slug === slug)
+
   private finished({ render: { id, title, seconds } }: Task, state: 'done' | 'failed'): void {
     this.last = { id, title, seconds, state }
   }
