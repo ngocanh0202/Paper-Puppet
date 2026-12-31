@@ -1,8 +1,8 @@
 import { sameProp, seatOf } from '../shared/seats.ts'
 import { z } from 'zod'
-import { NARRATOR, type BoardView, type Scene, type SceneActor, type ScriptView } from '../shared/episode.ts'
+import { NARRATOR, type BoardView, type Scene, type SceneActor, type SceneCut, type ScriptView } from '../shared/episode.ts'
 import {
-  BED_SECONDS, FRAME, TimelineSceneSchema, TimelineSchema, arrange, findOverlaps, totalSeconds, withFill,
+  BED_SECONDS, FRAME, TimelineSceneSchema, TimelineSchema, arrange, clipEnd, findOverlaps, sceneSeconds, totalSeconds, withFill,
   type Clip, type ClipFields, type ClipPatch, type Effect, type Overlap, type Place, type Timeline, type TimelineScene, type TimelineView, type Track,
 } from '../shared/timeline.ts'
 import { ADULT, FOOT, MEDIUM, cameraAt, toWorld } from '../shared/camera.ts'
@@ -13,6 +13,7 @@ import { isSteps, type Sound } from '../shared/sound.ts'
 import { MUSIC_VOLUME, MusicCueSchema, keepMusic, type MusicCue, type MusicInput } from '../shared/music.ts'
 import type { VoiceView } from '../shared/voice.ts'
 import { mutate } from './assets.ts'
+import { autoCuts } from './autoCuts.ts'
 import type { CharacterService } from './characters.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import type { LibraryService } from './library.ts'
@@ -299,6 +300,8 @@ function goalOf({ go }: SceneActor, x: number, follow: boolean): number | undefi
   return follow ? x + side * OUT.run : 0.5 + side * (0.5 + OUT.past)
 }
 
+/** Phần đầu id của khối camera do app tự cắt giữa lời kể dài. */
+const SELF_CUT = 'tu-cat'
 /** Em bé nằm nôi: ngả bấy nhiêu độ, ở chỗ này của nôi. */
 const CRADLE = { rotate: -35, on: { x: 0.08, y: 0.62 } }
 function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean, sizes: Sizes, before: string[], tail: number, channelHost?: string, last?: string): TimelineScene {
@@ -317,13 +320,15 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
   const teller = channelHost && scene.actors.some((a) => a.character === channelHost) && lines.some((l) => l.speaker === NARRATOR) ? channelHost : NARRATOR
   const { size, move = 'yen', who } = scene.shot ?? { size: scene.actors.length === 1 || scene.actors.length === 2 ? 'trung' as const : 'toan' as const }
   add('camera', 'may-quay', { shot: { size, move }, ...(who && { who }) })
-  for (const { lineId, at = 'start', size: near, who: target } of scene.cuts ?? []) {
+  const cutTo = ({ lineId, at = 'start', part, size: near, who: target }: SceneCut, id: string) => {
     const line = lines.find((l) => l.lineId === lineId)
-    if (!line) continue
+    if (!line) return
     const speaker = line.speaker === NARRATOR ? teller : line.speaker
     const seen = target ?? scene.actors.find((a) => a.character === speaker)?.character
-    add('camera', 'cat', { shot: { size: near, move: 'yen' }, ...(seen && { who: seen }), anchor: { lineId, at, seconds: 0 } }, `cat.${lineId}.${at}`)
+    add('camera', 'cat', { shot: { size: near, move: 'yen' }, ...(seen && { who: seen }), anchor: { lineId, at, ...(part !== undefined && { part }), seconds: 0 } }, id)
   }
+  for (const c of scene.cuts ?? []) cutTo(c, `cat.${c.lineId}.${c.part ?? c.at ?? 'start'}`)
+  autoCuts(scene, lines).forEach((c, i) => cutTo(c, `${SELF_CUT}.${c.lineId}.${c.at ?? i}`))
   add('background', scene.background.trim())
   const tallness = (times: number) => Math.min(TALLEST, ADULT * times)
   const stands = scene.actors.map(({ position }, i) => {
@@ -380,7 +385,9 @@ function merge(doc: Doc, { scenes, basis, pause }: Draft): Doc {
       const before = doc.scenes.find((s) => s.id === fresh.id)
       if (!before) return fresh
       const old = before.framed ? before : reframe(before, fresh)
-      const clips = fresh.clips.filter((c) => !old.removed.includes(c.id)).map((c) => {
+      // Đã có người tự đặt chỗ cắt thì app không cắt thêm vào cảnh đó.
+      const cutByHand = old.clips.some(isHandCut)
+      const clips = fresh.clips.filter((c) => !old.removed.includes(c.id) && !(cutByHand && c.id.startsWith(`${fresh.id}.camera.${SELF_CUT}.`))).map((c) => {
         const edited = old.clips.find((x) => x.id === c.id)
         return edited ? { ...c, ...take(edited, [...edited.locked, ...edited.kept]), locked: edited.locked, kept: edited.kept, ...(isCut(edited) && { take: edited.take }) } : c
       })
@@ -391,10 +398,34 @@ function merge(doc: Doc, { scenes, basis, pause }: Draft): Doc {
         clips.splice(neighbour < 0 ? clips.length : neighbour + 1, 0, c)
       })
       const tail = [...old.locked, ...old.kept].includes('tail') ? old.tail : fresh.tail
-      const next = arrange({ ...fresh, clips, tail, removed: old.removed, locked: old.locked, kept: old.kept }, pause)
+      const next = follow(old, arrange({ ...fresh, clips, tail, removed: old.removed, locked: old.locked, kept: old.kept }, pause), pause)
       return before.framed ? next : hold(next, before, fresh)
     }),
   }
+}
+
+const isHandCut = (c: Clip) => c.track === 'camera' && !c.auto
+/** Chỗ cắt khung đặt tay là đặt theo lời: câu dài ra hay ngắn đi thì nó vẫn ở đúng phần đó của câu. */
+function follow(old: TimelineScene, next: TimelineScene, pause: number): TimelineScene {
+  if (!old.clips.some(isHandCut)) return next
+  const span = (s: TimelineScene, ref: string | undefined): [number, number] | undefined => {
+    const spoken = s.clips.filter((c) => c.track === 'voice' && c.ref === ref)
+    return spoken.length ? [Math.min(...spoken.map((c) => c.start)), Math.max(...spoken.map(clipEnd))] : undefined
+  }
+  const marks = [{ from: 0, to: 0 }]
+  const lines = [...new Set(old.clips.filter((c) => c.track === 'voice').map((c) => c.ref))]
+  const pairs = lines.flatMap((ref) => { const [was, now] = [span(old, ref), span(next, ref)]; return was && now ? [{ from: was[0], to: now[0] }, { from: was[1], to: now[1] }] : [] })
+  for (const m of [...pairs.sort((a, b) => a.from - b.from), { from: sceneSeconds(old), to: sceneSeconds(next) }]) {
+    const last = marks.at(-1)!
+    if (m.from > last.from + 1e-6 && m.to >= last.to) marks.push(m)
+  }
+  const move = (t: number) => {
+    const i = Math.max(1, marks.findIndex((m) => m.from >= t))
+    const [a, b] = [marks[i - 1]!, marks[i]]
+    return b && t <= b.from ? a.to + ((t - a.from) / (b.from - a.from)) * (b.to - a.to) : marks.at(-1)!.to + t - marks.at(-1)!.from
+  }
+  if (marks.every((m) => Math.abs(m.from - m.to) < 1e-6)) return next
+  return arrange({ ...next, clips: next.clips.map((c) => { if (!isHandCut(c)) return c; const start = move(c.start); return { ...c, start, duration: Math.max(FRAME, move(clipEnd(c)) - start) } }) }, pause)
 }
 
 /** Cỡ khung chỉ cần đúng tỉ lệ: chỗ đứng trong khung ngang không phụ thuộc hình. */

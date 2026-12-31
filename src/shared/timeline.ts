@@ -127,7 +127,7 @@ export const ClipSchema = z.object({
   /** Cảnh bảo người này vào từ ngoài khung, ở `x`. */
   entering: z.object({ x: z.number(), fast: z.boolean().optional() }).optional(),
   /** Khối tiếng hoặc hiệu ứng do cảnh đặt: đi theo câu nào (không có là đầu cảnh), và tự nó dài bao nhiêu giây. */
-  anchor: z.object({ lineId: z.string().optional(), at: z.enum(['start', 'end']), seconds: z.number(), /** Tiếng bước chân: dừng khi người dừng. */ steps: z.boolean().optional() }).optional(),
+  anchor: z.object({ lineId: z.string().optional(), at: z.enum(['start', 'end']), /** Giữa câu: đọc được bấy nhiêu phần. */ part: z.number().optional(), seconds: z.number(), /** Tiếng bước chân: dừng khi người dừng. */ steps: z.boolean().optional() }).optional(),
 })
 export type Clip = z.infer<typeof ClipSchema>
 export const TimelineSceneSchema = z.object({
@@ -332,7 +332,10 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
     } else if (clip.track !== 'voice') {
       if (clip.track === 'camera' && clip.anchor && isFree(clip, 'start')) {
         const spoken = voices.filter((v) => v.ref === clip.anchor!.lineId)
-        if (spoken.length) clip.start = clip.anchor.at === 'end' ? Math.max(...spoken.map(clipEnd)) : Math.min(...spoken.map((v) => v.start))
+        if (spoken.length) {
+          const [from, to] = [Math.min(...spoken.map((v) => v.start)), Math.max(...spoken.map(clipEnd))]
+          clip.start = clip.anchor.part !== undefined ? from + (to - from) * clip.anchor.part : clip.anchor.at === 'end' ? to : from
+        }
       }
       if (clip.fill || isFree(clip, 'duration')) clip.duration = Math.max(FRAME, seconds - clip.start)
       if ((clip.track === 'actor' || clip.track === 'prop') && isFree(clip, 'effects')) {

@@ -149,7 +149,7 @@ export function Frame({ scene, beat, script, data, tall, only, sounds }: { sound
         ].filter(Boolean).join(', ')}`).join('; ')}</small>}
         {scene.actors.some((a) => a.pose || a.on || a.depth) && <small>{scene.actors.filter((a) => a.pose || a.on || a.depth).map((a) => `${nameOf(a.character)} ${[a.pose && STANCES[a.pose].name.toLowerCase(), a.on && `ở trên ${a.on}`, a.depth && `đứng ${DEPTHS[a.depth].toLowerCase()}`].filter(Boolean).join(', ')}`).join('; ')}</small>}
         {scene.motion && <small>Chuyển động: {scene.motion}</small>}
-        {scene.cuts?.map((c, i) => <small key={i}>Cắt sang {SHOT_SIZES[c.size].toLowerCase()}{c.who && `, nhìn ${nameOf(c.who)}`}: {cueText(c, beat).toLowerCase()}</small>)}
+        {scene.cuts?.map((c, i) => <small key={i}>Cắt sang {SHOT_SIZES[c.size].toLowerCase()}{c.who && `, nhìn ${nameOf(c.who)}`}: {cutText(c, beat).toLowerCase()}</small>)}
         {sounds && scene.fx?.map((f, i) => <small key={i}>Hiệu ứng: {FX[f.name].name}{f.text && ` “${f.text}”`}{f.who && ` (${nameOf(f.who)}${f.foe ? ` đánh ${nameOf(f.foe)}` : ''})`}{!isTransition(f.name) && `, ${cueText(f, beat).toLowerCase()}`}</small>)}
         {sounds && scene.sounds?.map((cue, i) => <small key={i}>Tiếng: {soundName(sounds, cue.sound)}, {cueText(cue, beat).toLowerCase()}</small>)}
       </figcaption>
@@ -169,6 +169,8 @@ const cut = (text: string) => (text.length > 40 ? `${text.slice(0, 40)}…` : te
 type When = Pick<SceneSound, 'lineId' | 'at'>
 const cueText = ({ lineId, at }: When, { lines }: BeatView) =>
   lineId ? `${at === 'end' ? 'Sau câu' : 'Cùng câu'} “${cut(lines.find((l) => l.id === lineId)?.text ?? '')}”` : 'Đầu cảnh'
+
+const cutText = (c: SceneCut, beat: BeatView) => (c.part === undefined ? cueText(c, beat) : `Giữa câu “${cut(beat.lines.find((l) => l.id === c.lineId)?.text ?? '')}”`)
 
 /** Chọn tiếng và lúc nó vang lên. Độ to và vị trí chính xác thì chỉnh ở tab Dựng video. */
 function CueRow({ cue, scene, beat, sounds, change, remove }: { cue: SceneSound; scene: Scene; beat: BeatView; sounds: Sound[]; change: (cue: SceneSound) => void; remove: () => void }) {
@@ -205,10 +207,11 @@ function CutRow({ item, scene, beat, script, change, remove }: { item: SceneCut;
   const nameOf = (slug: string) => script.cast.find((c) => c.slug === slug)?.name ?? slug
   return (
     <div className="cue cut">
-      <select aria-label="Cắt khung lúc nào" value={`${item.at ?? 'start'}:${item.lineId}`} onChange={(e) => {
+      <select aria-label="Cắt khung lúc nào" value={`${item.part === undefined ? item.at ?? 'start' : 'part'}:${item.lineId}`} onChange={(e) => {
         const [at, ...id] = e.target.value.split(':')
-        change({ ...item, lineId: id.join(':'), at: at as 'start' | 'end' })
-      }}>{scene.lineIds.flatMap((id, i) => (['start', 'end'] as const).filter((at) => at === 'start' || i < scene.lineIds.length - 1).map((at) => <option key={at + id} value={`${at}:${id}`}>Cắt khung: {cueText({ lineId: id, at }, beat).toLowerCase()}</option>))}</select>
+        const { part, ...moved } = item
+        change({ ...moved, lineId: id.join(':'), at: at as 'start' | 'end' })
+      }}>{item.part !== undefined && <option value={`part:${item.lineId}`}>Cắt khung: {cutText(item, beat).toLowerCase()}</option>}{scene.lineIds.flatMap((id, i) => (['start', 'end'] as const).filter((at) => at === 'start' || i < scene.lineIds.length - 1).map((at) => <option key={at + id} value={`${at}:${id}`}>Cắt khung: {cueText({ lineId: id, at }, beat).toLowerCase()}</option>))}</select>
       <select aria-label="Cắt sang cỡ nào" value={item.size} onChange={(e) => {
         const size = e.target.value as ShotSize
         change({ ...item, size, ...(size === 'qua-vai' && !scene.actors.some((a) => a.character === who) && { who: scene.actors[0]?.character }) })
@@ -271,7 +274,7 @@ function FxRow({ item, scene, beat, script, change, remove }: { item: SceneFx; s
 }
 
 /** Câu đầu tiên, tính từ câu thứ hai, chưa có chỗ cắt lúc bắt đầu. */
-const freeCut = ({ lineIds, cuts = [] }: Scene) => lineIds.slice(1).find((id) => !cuts.some((c) => c.lineId === id && c.at !== 'end'))
+const freeCut = ({ lineIds, cuts = [] }: Scene) => lineIds.slice(1).find((id) => !cuts.some((c) => c.lineId === id && c.at !== 'end' && c.part === undefined))
 const cleanList = (text: string) => text.split(',').map((p) => p.trim()).filter(Boolean)
 
 function SceneEditor({ group, scene, index, count, beat, sounds, script, data, save }: {
@@ -313,7 +316,7 @@ function SceneEditor({ group, scene, index, count, beat, sounds, script, data, s
       ))}
       {scene.cuts?.map((item, i) => (
         <CutRow key={i} item={item} scene={scene} beat={beat} script={script} change={(next) => patch((s) => ({ cuts: s.cuts?.map((x, k) => (k === i ? next : x)) }))}
-          remove={() => patch((s) => ({ cuts: s.cuts?.filter((x, k) => k !== i || x.lineId !== item.lineId || x.at !== item.at) }))} />
+          remove={() => patch((s) => ({ cuts: s.cuts?.filter((x, k) => k !== i || x.lineId !== item.lineId || x.at !== item.at || x.part !== item.part) }))} />
       ))}
       {scene.sounds?.map((cue, i) => (
         <CueRow key={i} cue={cue} scene={scene} beat={beat} sounds={sounds} change={(next) => patch((s) => ({ sounds: s.sounds?.map((x, k) => (k === i ? next : x)) }))}
