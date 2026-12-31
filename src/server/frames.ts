@@ -9,12 +9,12 @@ import { THINGS } from '../shared/paper/things.ts'
 import { nameKey } from '../shared/names.ts'
 import { flameKey } from '../shared/flame.ts'
 import { gaitKey, type GaitPiece } from '../shared/gait.ts'
-import { gallops } from '../shared/layout.ts'
+import { gallops, mountOf } from '../shared/layout.ts'
 import { crowded, spotsOf, type Crowd } from '../shared/crowd.ts'
 import type { Sprite } from '../shared/sprite.ts'
 import { blinks } from '../shared/motion.ts'
 import type { Puppet } from '../shared/puppet.ts'
-import { forShort, totalSeconds, type Timeline, type TimelineScene } from '../shared/timeline.ts'
+import { forShort, isFree, totalSeconds, type Clip, type Moved, type Timeline, type TimelineScene } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
 import { contextOf, layers, loadSprite, loadSprites, newCanvas } from './canvas.ts'
 import type { BackdropService } from './backdrops.ts'
@@ -34,6 +34,9 @@ import type { VoiceService } from './voice.ts'
 /** Những nhóm món mà thấy hai cái trong một cảnh thì lạ mắt. */
 const ALONE = new Set(['Đồ dùng', 'Con vật'])
 
+/** Dời nhiều nhất bấy nhiêu lượt, mỗi lượt một khối mỗi cảnh; xa nhất bấy nhiêu bề ngang. */
+const ROUNDS = 6
+const FARTHEST = 0.25
 const alone = (scene: TimelineScene): Timeline => ({ rev: 0, basis: '', pause: 0, scenes: [scene] })
 
 export class FrameService {
@@ -155,6 +158,44 @@ export class FrameService {
       return [nameKey(name), Array.isArray(recipe?.things) ? spotsOf(recipe.things, recipe.own) : []] as const
     }))
     return crowded(cut, { images: { get: (key) => this.measured.get(images[key] ?? '') }, width: 1920, height: 1080 }, (name) => spots.get(nameKey(name)) ?? [])
+  }
+
+  /**
+   * Dời người và đạo cụ đang đè nhau tới chỗ trống gần nhất. `all`: dời cả khối agent từng chỉnh, và hoàn tác được; không thì chỉ khối chưa ai chỉnh.
+   * Khối chủ kênh khóa, khối chưa có hình, chỗ trống quá xa hoặc phải bước qua người khác thì để nguyên và vẫn cảnh báo.
+   */
+  async tidy(slug: string, { all }: { all: boolean }): Promise<Moved[]> {
+    const saved = await this.timeline(slug)
+    const { images, names } = await this.assets(slug, saved)
+    const cut = structuredClone(saved)
+    const clipIn = (t: Timeline, sceneId: string, id: string) => t.scenes.find((s) => s.id === sceneId)!.clips.find((c) => c.id === id)!
+    const movable = (c: Clip) => Boolean(c.place && images[imageKey(c)!]) && !c.locked.includes('place') && (all || isFree(c, 'place'))
+    const crosses = (scene: TimelineScene, c: Clip, to: number) => c.track === 'actor' && scene.clips.some((o) => o.track === 'actor' && o.ref !== c.ref && (o.place!.x - c.place!.x) * (o.place!.x - to) <= 0)
+    const first = await this.crowded(cut, images)
+    let hits = first
+    for (let round = 0; round < ROUNDS && hits.length; round++) {
+      const done = new Set<string>()
+      for (const { sceneId, clipId, to } of hits) {
+        const scene = cut.scenes.find((s) => s.id === sceneId)!
+        const clip = clipIn(cut, sceneId, clipId)
+        if (to === undefined || done.has(sceneId) || !movable(clip) || crosses(scene, clip, to) || Math.abs(to - clipIn(saved, sceneId, clipId).place!.x) > FARTHEST) continue
+        // Người ngồi trên thì đi cùng đồ vật.
+        for (const c of [clip, ...scene.clips.filter((o) => mountOf(o, scene) === clip && o.place && !o.locked.includes('place'))]) c.place = { ...c.place!, x: to }
+        done.add(sceneId)
+      }
+      if (!done.size) break
+      hits = await this.crowded({ ...cut, scenes: cut.scenes.filter((s) => done.has(s.id)) }, images)
+    }
+    // Dời rồi mà vẫn vướng như cũ thì trả cảnh đó về.
+    const count = (list: Crowd[], id: string) => list.filter((c) => c.sceneId === id).length
+    const after = await this.crowded(cut, images)
+    const moves = cut.scenes.flatMap((s) => (count(after, s.id) < count(first, s.id) ? s.clips.flatMap((c) => {
+      const was = clipIn(saved, s.id, c.id).place?.x
+      return was !== undefined && c.place!.x !== was ? [{ sceneId: s.id, id: c.id, ref: c.ref!, from: was, x: c.place!.x }] : []
+    }) : []))
+    if (!moves.length) return []
+    await this.timelines.nudge(slug, moves, saved.rev, all)
+    return moves.map(({ sceneId, ref, from, x }) => ({ sceneId, who: names[ref] ?? ref, from, to: x }))
   }
 
   /** Đạo cụ mà nền của cảnh đã vẽ sẵn, kèm cảnh đầu tiên thấy cả hai. Cây cỏ, nhà cửa có nhiều cái là thường nên bỏ qua. */

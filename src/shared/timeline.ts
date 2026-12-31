@@ -120,6 +120,8 @@ export const ClipSchema = z.object({
   shoulder: z.boolean().optional(),
   /** Có đòn đánh trong lúc này, nên cần bộ rối có chân. Tự tính khi xếp lại cảnh. */
   fighting: z.boolean().optional(),
+  /** App đã dời khối này từ `from` sang `to` cho khỏi đè lên thứ khác. Cảnh đổi chỗ đứng thì thôi hiệu lực. */
+  nudge: z.object({ from: z.number(), to: z.number() }).optional(),
   /** Dáng cảnh chọn cho người này. */
   posing: z.enum(STANCE_NAMES).optional(),
   /** Đầu tự quay theo người đang nói. `last` là người nói câu cuối của cảnh liền trước; có `heads` thì chỉ quay đúng những chỗ đó. */
@@ -171,7 +173,11 @@ export const ManyPatchSchema = z.strictObject({
 })
 export type ManyPatch = z.infer<typeof ManyPatchSchema>
 export interface Overlap { sceneId: string; clipIds: string[]; message: string }
+/** Một khối app vừa dời cho khỏi đè. `who` là tên để hiện. */
+export interface Moved { sceneId: string; who: string; from: number; to: number }
 export interface TimelineView {
+  /** Chỉ có ngay sau khi dựng: app đã dời những gì. */
+  moved?: Moved[]
   timeline: Timeline
   /** Giọng, lời hoặc cảnh đã đổi từ lần dựng gần nhất. */
   stale: boolean

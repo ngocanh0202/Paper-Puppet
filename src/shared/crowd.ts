@@ -76,7 +76,7 @@ const rests = ({ clip, box }: Body, under: Box) => {
 const inside = (prop: Body, person: Body) =>
   seatOf(prop.clip.ref!).rim !== undefined && layerOf(prop.clip) > layerOf(person.clip) && Math.abs(person.box.x + person.box.w / 2 - prop.box.x - prop.box.w / 2) < prop.box.w * 0.3
 
-export interface Crowd { sceneId: string; start: number; seconds: number; /** Người hoặc đạo cụ nên dời. */ who: string; what: string; kind: 'backdrop' | 'prop' | 'face'; share: number; /** `x` gần nhất mà không đè lên gì. */ to?: number }
+export interface Crowd { sceneId: string; /** Khối nên dời. */ clipId: string; start: number; seconds: number; /** Người hoặc đạo cụ nên dời. */ who: string; what: string; kind: 'backdrop' | 'prop' | 'face'; share: number; /** `x` gần nhất mà không đè lên gì. */ to?: number }
 type Hit = Pick<Crowd, 'who' | 'what' | 'kind' | 'share'> & { mover: Body }
 
 function hitsAt(bodies: Body[], spots: Spot[], sees: (b: Box) => boolean): Hit[] {
@@ -145,7 +145,7 @@ export function crowded(timeline: Timeline, input: Sizes, spots: (background: st
     }
     return [...found.values()].filter((h) => h.count * STEP >= Math.min(LONG, seconds / 2)).map(({ who, what, kind, share: over, from, count, mover, bodies, sees }): Crowd => {
       const to = roomFor(mover, bodies, things, sees)
-      return { sceneId: scene.id, start: start + from, seconds: count * STEP, who, what, kind, share: Math.round(over * 100) / 100, ...(to !== undefined && { to }) }
+      return { sceneId: scene.id, clipId: mover.clip.id, start: start + from, seconds: count * STEP, who, what, kind, share: Math.round(over * 100) / 100, ...(to !== undefined && { to }) }
     })
   })
 }

@@ -28,6 +28,6 @@ export const RenderSchema = z.object({
 export type Render = z.infer<typeof RenderSchema>
 export type RenderView = Omit<Render, 'basis' | 'rev' | 'marks'> & { outdated: boolean }
 /** `go`: nơi trên trang để sửa. */
-export interface RenderIssue { message: string; go?: 'script' | 'voice' | 'library' | 'timeline'; sceneId?: string }
+export interface RenderIssue { message: string; go?: 'script' | 'voice' | 'library' | 'timeline'; sceneId?: string; /** App dời giúp được. */ tidy?: true }
 /** `folder`: nơi lưu khi không chọn chỗ khác. */
 export interface RenderCheck { blockers: RenderIssue[]; warnings: RenderIssue[]; folder: string }

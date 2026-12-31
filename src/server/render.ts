@@ -142,7 +142,7 @@ export class RenderService {
         const on = all.filter((c) => c.kind !== 'face').map((c) => `"${c.what}"${c.kind === 'backdrop' ? ' có sẵn trong nền' : ''}`)
         const faces = all.filter((c) => c.kind === 'face').map((c) => names[c.what] ?? c.what)
         const what = [on.length && `đè lên ${on.join(', ')}`, faces.length && `che mất ${faces.join(', ')}`].filter(Boolean).join(' và ')
-        return { message: `${clock(start)}: ${names[who] ?? who} ${what}. ${to === undefined ? 'Cảnh đang chật: bớt đồ, hoặc cho đứng gần, đứng xa' : `Dời sang x = ${String(to).replace('.', ',')} là hết`}`, sceneId, go: 'timeline' }
+        return { message: `${clock(start)}: ${names[who] ?? who} ${what}. ${to === undefined ? 'Cảnh đang chật: bớt đồ, hoặc cho đứng gần, đứng xa' : `Dời sang x = ${String(to).replace('.', ',')} là hết`}`, sceneId, go: 'timeline', ...(to !== undefined && { tidy: true as const }) }
       }),
       ...(await this.frames.doubled(cut)).map(({ sceneId, background, prop }): RenderIssue => ({ message: `Đạo cụ "${prop}" cũng đang được vẽ sẵn trong nền "${background}", nên người xem thấy hai cái. Bỏ đạo cụ, hoặc vẽ lại nền không có nó`, sceneId, go: 'timeline' })),
       ...(await this.frames.oversized(cut)).map(({ sceneId, background, name, times }): RenderIssue => ({ message: `Nền "${background}": ${name.toLowerCase()} to gấp ${String(times).replace('.', ',')} lần cỡ thật. Vẽ lại nền với size nhỏ hơn`, sceneId, go: 'library' })),

@@ -146,7 +146,10 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     const { missing, images, voices } = await get(at(slug, 'assets'))
     return { missing, images, voices }
   })
-  tool('build_timeline', 'Dựng timeline nháp, hoặc cập nhật theo giọng, lời và cảnh mới. Không đè chỗ đã chỉnh.', { slug: Slug, asked: Asked }, false, async ({ slug, asked }) => timelineView(await post(at(slug, 'timeline/build'), {}, undefined, undefined, asked)))
+  tool('build_timeline', 'Dựng timeline nháp, hoặc cập nhật theo giọng, lời và cảnh mới. Không đè chỗ đã chỉnh. App tự dời người và đạo cụ đè nhau (xem moved), tự đổi khung giữa lời kể dài.', { slug: Slug, asked: Asked }, false, async ({ slug, asked }) => timelineView(await post(at(slug, 'timeline/build'), {}, undefined, undefined, asked)))
+  tool('tidy_timeline', 'Dời giúp người và đạo cụ đang đè lên nhau, che mặt nhau hay đè lên đồ vẽ sẵn trong nền tới chỗ trống gần nhất. build_timeline đã tự làm việc này với khối chưa ai chỉnh; gọi khi vẽ hình sau lúc dựng, hoặc khi check_render còn báo đè. Dời cả khối bạn từng chỉnh, chừa khối chủ kênh khóa. moved trống mà check_render vẫn báo thì cảnh quá chật: bớt đồ hoặc đổi depth. Xem lại bằng view_scenes.', {
+    slug: Slug, asked: Asked,
+  }, false, ({ slug, asked }) => post(at(slug, 'timeline/tidy'), {}, undefined, undefined, asked))
   tool('edit_timeline', 'Chỉnh khối trên timeline: thời điểm, vị trí, biểu cảm, hiệu ứng (track fx), chữ, âm lượng. Cùng một đạo cụ hay người lặp lại ở nhiều cảnh thì dùng many thay vì viết từng khối. Trường chủ kênh đã khóa thì cả lô bị từ chối.', {
     slug: Slug, patches: Patches, many: Many, rev: z.number().int().describe('rev trong get_timeline'), asked: Asked,
   }, false, async ({ slug, asked, ...body }) => {

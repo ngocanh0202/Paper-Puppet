@@ -134,7 +134,18 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
     await renders.cancel(req.params.slug, req.params.id)
     return { cancelled: true }
   })
-  app.post<Slug>(`${cut}/build`, BUILD, (req) => changes.track(req.params.slug, req.permit, { what: ['Dựng lại theo lời, cảnh, giọng mới'] }, () => timeline.build(req.params.slug)))
+  app.post<Slug>(`${cut}/build`, BUILD, (req) => changes.track(req.params.slug, req.permit, { what: ['Dựng lại theo lời, cảnh, giọng mới'] }, async () => {
+    const { slug } = req.params
+    const before = await timeline.rev(slug)
+    const view = await timeline.build(slug)
+    // Không có gì mới thì để nguyên, kể cả chỗ chủ kênh vừa hoàn tác.
+    const moved = view.timeline.rev === before ? [] : await frames.tidy(slug, { all: false })
+    return moved.length ? { ...(await timeline.get(slug))!, moved } : view
+  }))
+  app.post<Slug>(`${cut}/tidy`, CUT, (req) => changes.track(req.params.slug, req.permit, ({ moved }) => (moved.length ? { what: ['Dời chỗ đè nhau'], sceneIds: [...new Set(moved.map((m) => m.sceneId))] } : undefined), async () => {
+    const moved = await frames.tidy(req.params.slug, { all: true })
+    return { moved, rev: (await timeline.rev(req.params.slug))! }
+  }))
   app.post<Slug>(`${cut}/edit`, CUT_OWNER_MAY, async (req) => {
     const { patches: single, many, rev } = Bodies.edit.parse(req.body)
     if (!single.length && !many.length) throw new InvalidError('Chưa có gì để sửa: gửi patches (từng khối) hoặc many (một lần cho nhiều cảnh)')

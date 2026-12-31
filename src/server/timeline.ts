@@ -2,7 +2,7 @@ import { sameProp, seatOf } from '../shared/seats.ts'
 import { z } from 'zod'
 import { NARRATOR, type BoardView, type Scene, type SceneActor, type SceneCut, type ScriptView } from '../shared/episode.ts'
 import {
-  BED_SECONDS, FRAME, TimelineSceneSchema, TimelineSchema, arrange, clipEnd, findOverlaps, sceneSeconds, totalSeconds, withFill,
+  BED_SECONDS, FRAME, TimelineSceneSchema, TimelineSchema, arrange, clipEnd, findOverlaps, isFree, sceneSeconds, totalSeconds, withFill,
   type Clip, type ClipFields, type ClipPatch, type Effect, type Overlap, type Place, type Timeline, type TimelineScene, type TimelineView, type Track,
 } from '../shared/timeline.ts'
 import { ADULT, FOOT, MEDIUM, cameraAt, toWorld } from '../shared/camera.ts'
@@ -115,6 +115,23 @@ export class TimelineService {
       const next = patches.some((p) => p.unlock?.length) ? (isOld(doc) ? mergeOnly(doc, draft, ids) : merge(doc, draft)) : { ...doc, scenes: doc.scenes.map((s) => (ids.has(s.id) ? arrange(s, doc.pause) : s)) }
       const after = structuredClone(next.scenes.filter((s) => ids.has(s.id)))
       return { ...next, undo: [...doc.undo, { before, after }].slice(-MAX_UNDO), redo: [] }
+    })
+  }
+
+  /** Ghi những khối app dời cho khỏi đè. Khối chưa ai chỉnh thì vẫn là tự động; khối chủ kênh khóa thì chừa ra. */
+  async nudge(slug: string, moves: { sceneId: string; id: string; x: number }[], rev: number, undoable: boolean): Promise<TimelineView> {
+    return this.change(slug, rev, (doc) => {
+      const ids = new Set(moves.map((m) => m.sceneId))
+      const pick = (d: Doc) => structuredClone(d.scenes.filter((s) => ids.has(s.id)))
+      const before = pick(doc)
+      for (const { sceneId, id, x } of moves) {
+        const clip = doc.scenes.find((s) => s.id === sceneId)?.clips.find((c) => c.id === id)
+        if (!clip?.place || clip.locked.includes('place')) continue
+        if (isFree(clip, 'place')) clip.nudge = { from: clip.nudge?.from ?? clip.place.x, to: x }
+        clip.place = { ...clip.place, x }
+      }
+      const next = { ...doc, scenes: doc.scenes.map((s) => (ids.has(s.id) ? arrange(s, doc.pause) : s)) }
+      return undoable ? { ...next, undo: [...doc.undo, { before, after: pick(next) }].slice(-MAX_UNDO), redo: [] } : next
     })
   }
 
@@ -389,7 +406,7 @@ function merge(doc: Doc, { scenes, basis, pause }: Draft): Doc {
       const cutByHand = old.clips.some(isHandCut)
       const clips = fresh.clips.filter((c) => !old.removed.includes(c.id) && !(cutByHand && c.id.startsWith(`${fresh.id}.camera.${SELF_CUT}.`))).map((c) => {
         const edited = old.clips.find((x) => x.id === c.id)
-        return edited ? { ...c, ...take(edited, [...edited.locked, ...edited.kept]), locked: edited.locked, kept: edited.kept, ...(isCut(edited) && { take: edited.take }) } : c
+        return edited ? { ...nudged(c, edited), ...take(edited, [...edited.locked, ...edited.kept]), locked: edited.locked, kept: edited.kept, ...(isCut(edited) && { take: edited.take }) } : c
       })
       // Khối tự thêm đứng lại sau đúng khối nó từng đứng sau, để nửa sau của câu bị cắt đôi vẫn nối liền.
       old.clips.forEach((c, i) => {
@@ -404,6 +421,9 @@ function merge(doc: Doc, { scenes, basis, pause }: Draft): Doc {
   }
 }
 
+/** Chỗ đứng trong cảnh vẫn như lúc app dời thì giữ chỗ đã dời. */
+const nudged = (c: Clip, { nudge, locked, kept }: Clip): Clip =>
+  (nudge && c.place && Math.abs(c.place.x - nudge.from) < 1e-6 && ![...locked, ...kept].includes('place') ? { ...c, nudge, place: { ...c.place, x: nudge.to } } : c)
 const isHandCut = (c: Clip) => c.track === 'camera' && !c.auto
 /** Chỗ cắt khung đặt tay là đặt theo lời: câu dài ra hay ngắn đi thì nó vẫn ở đúng phần đó của câu. */
 function follow(old: TimelineScene, next: TimelineScene, pause: number): TimelineScene {
@@ -514,6 +534,7 @@ function apply({ scenes }: Doc, patch: ClipPatch, by: EditedBy, takes: Draft['ta
   if (locked) refuse(label(clip), locked)
   if (patch.set && 'ref' in patch.set) known(clip.track, patch.set.ref)
   Object.assign(clip, withFill(patch.set ?? {}))
+  if (patch.set?.place) delete clip.nudge
   if (clip.track === 'voice' && fields.some((f) => f === 'duration' || f === 'offset')) clip.take = takes.get(clip.ref ?? '')
   mark(clip, fields)
   // Khối tự thêm không có bản tự động; bỏ khung đã kéo thì camera tính lại theo cỡ cảnh, bỏ đường đi thì đứng yên.
