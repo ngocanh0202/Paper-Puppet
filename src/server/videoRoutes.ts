@@ -146,7 +146,8 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
     const before = await timeline.rev(slug)
     const view = await timeline.build(slug)
     // Không có gì mới thì để nguyên, kể cả chỗ chủ kênh vừa hoàn tác.
-    const moved = view.timeline.rev === before ? [] : await frames.tidy(slug, { all: false })
+    // Timeline đã ghi xong rồi, nên dời không được (hình hỏng, có người vừa sửa) thì vẫn trả bản vừa dựng.
+    const moved = view.timeline.rev === before ? [] : await frames.tidy(slug, { all: false }).catch((e) => { console.error('Không tự dời được chỗ đè nhau:', e); return [] })
     return moved.length ? { ...(await timeline.get(slug))!, moved } : view
   }))
   app.post<Slug>(`${cut}/tidy`, CUT, (req) => changes.track(req.params.slug, req.permit, ({ moved }) => (moved.length ? { what: ['Dời chỗ đè nhau'], sceneIds: [...new Set(moved.map((m) => m.sceneId))] } : undefined), async () => {

@@ -170,7 +170,7 @@ export class FrameService {
     const cut = structuredClone(saved)
     const clipIn = (t: Timeline, sceneId: string, id: string) => t.scenes.find((s) => s.id === sceneId)!.clips.find((c) => c.id === id)!
     const movable = (c: Clip) => Boolean(c.place && images[imageKey(c)!]) && !c.locked.includes('place') && (all || isFree(c, 'place'))
-    const crosses = (scene: TimelineScene, c: Clip, to: number) => c.track === 'actor' && scene.clips.some((o) => o.track === 'actor' && o.ref !== c.ref && (o.place!.x - c.place!.x) * (o.place!.x - to) <= 0)
+    const crosses = (scene: TimelineScene, c: Clip, to: number) => c.track === 'actor' && scene.clips.some((o) => o.track === 'actor' && o.ref !== c.ref && ((o.place?.x ?? 0.5) - c.place!.x) * ((o.place?.x ?? 0.5) - to) <= 0)
     const first = await this.crowded(cut, images)
     let hits = first
     for (let round = 0; round < ROUNDS && hits.length; round++) {

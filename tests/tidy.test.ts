@@ -77,3 +77,17 @@ test('chưa dựng thì báo lỗi dễ hiểu', async () => {
   const res = await createApp(kit).inject({ method: 'POST', url: `/api/episodes/${kit.slug}/timeline/tidy`, headers: { host: '127.0.0.1' }, payload: {} })
   expect([res.statusCode, res.json().error]).toEqual([400, expect.stringContaining('chưa dựng')])
 })
+
+test('cảnh có người thêm tay mà chưa đặt chỗ đứng: vẫn dựng và dời được', async () => {
+  const view = await kit.timeline.build(kit.slug)
+  await kit.timeline.edit(kit.slug, [{ sceneId: view.timeline.scenes[0]!.id, track: 'actor', set: { ref: soldier.slug + '-2', start: 0, duration: 2 } }], view.timeline.rev, 'agent')
+  expect((await post('tidy')).moved).toHaveLength(1)
+})
+
+test('dời chỗ bị vướng giữa chừng thì bản vừa dựng vẫn được trả về, không báo lỗi', async () => {
+  vi.spyOn(kit.frames, 'tidy').mockRejectedValue(new Error('bận'))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const view: TimelineView = await post('build')
+  expect(view.timeline.scenes.length).toBeGreaterThan(0)
+  expect(view.moved ?? []).toEqual([])
+})
