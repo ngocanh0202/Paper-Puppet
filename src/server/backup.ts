@@ -1,13 +1,12 @@
-import { createWriteStream, existsSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { mkdir, readdir, rm, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
-import { pipeline } from 'node:stream/promises'
 import { crc32 } from 'node:zlib'
 import yauzl, { type Entry, type ZipFile as OpenZip } from 'yauzl'
-import { ZipFile } from 'yazl'
 import { InvalidError } from './errors.ts'
 import { isInside } from './settings.ts'
 import { replaceFile, type Store } from './store.ts'
+import { writeZip } from './zip.ts'
 
 export interface Backup { file: string; files: number; bytes: number }
 
@@ -39,24 +38,8 @@ export async function backup(store: Store, dataDir: string, toDir: string, now =
   const file = name(n)
   const part = `${file}.${process.pid}.part`
   try {
-    const zip = new ZipFile()
-    const failed = new Promise<never>((_, reject) => zip.on('error', reject))
-    const written = pipeline(zip.outputStream, createWriteStream(part))
-    const add = async () => {
-      for (const [rel, data] of texts) zip.addBuffer(data, `data/${rel}`)
-      // Hình và tiếng không bao giờ bị ghi đè nên đọc thẳng được.
-      for (const rel of media) zip.addFile(store.mediaPath(rel), `data/${rel}`, { compress: false })
-      zip.end()
-      await written
-    }
-    written.catch(() => {})
-    try {
-      await Promise.race([add(), failed])
-    } catch (e) {
-      ;(zip.outputStream as unknown as { destroy(e: Error): void }).destroy(e as Error)
-      await written.catch(() => {})
-      throw e
-    }
+    // Hình và tiếng không bao giờ bị ghi đè nên đọc thẳng được.
+    await writeZip(part, texts.map(([rel, data]) => [`data/${rel}`, data]), media.map((rel) => [`data/${rel}`, store.mediaPath(rel)]))
     let read = 0
     await eachEntry(part, async () => void read++)
     if (read !== files) throw new Error('Bản sao lưu bị thiếu file. Hãy thử lại')
