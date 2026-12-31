@@ -1,10 +1,12 @@
 import { stat } from 'node:fs/promises'
 import { RenderSchema } from '../shared/render.ts'
 import type { EpisodeCard, StudioView } from '../shared/studio.ts'
+import type { Timeline } from '../shared/timeline.ts'
 import type { EpisodeService } from './episodes.ts'
+import type { FrameService } from './frames.ts'
 import type { PublishService } from './publish.ts'
 import type { ResearchService } from './research.ts'
-import type { ScriptService } from './script.ts'
+import { hash, type ScriptService } from './script.ts'
 import type { ShortService } from './shorts.ts'
 import type { Store } from './store.ts'
 import type { StoryboardService } from './storyboard.ts'
@@ -24,7 +26,7 @@ export class StudioService {
   constructor(
     private readonly store: Store, private readonly episodes: EpisodeService, private readonly research: ResearchService, private readonly script: ScriptService,
     private readonly board: StoryboardService, private readonly voice: VoiceService, private readonly timeline: TimelineService, private readonly shorts: ShortService,
-    private readonly publish: PublishService, private readonly trash: TrashService,
+    private readonly publish: PublishService, private readonly trash: TrashService, private readonly frames: Pick<FrameService, 'assets'>,
   ) {}
 
   /** Vừa sửa thì đứng trước. */
@@ -61,11 +63,17 @@ export class StudioService {
     const cover = post.covers.find((c) => c.id === post.coverId)
     const at = `/api/episodes/${slug}`
     const name = post.posts.find((p) => !p.shortId)?.title.trim()
-    const image = cover ? `${at}/publish/covers/${cover.id}/image?v=${cover.version}` : cut ? `${at}/frame?at=${Math.min(PEEK, cut.seconds / 2)}&width=480&v=${cut.timeline.rev}` : undefined
+    const image = cover ? `${at}/publish/covers/${cover.id}/image?v=${cover.version}` : cut ? `${at}/frame?at=${Math.min(PEEK, cut.seconds / 2)}&width=480&v=${await this.look(slug, cut.timeline, episode.title + episode.topic)}` : undefined
     return {
       slug, rev: episode.rev, title: episode.title, ...(name && { name }), seconds: cut?.seconds ?? (script?.seconds || null), estimated: !cut || silent > 0,
       stage: await this.stage(slug, script, silent, cut !== null), built: cut !== null, shorts: shorts.length, ...(image && { image }), changedAt,
     }
+  }
+
+  /** Đổi khi timeline đổi, và cả khi hình trong cảnh đầu được duyệt hay thay. */
+  private async look(slug: string, timeline: Timeline, about: string): Promise<string> {
+    const { images } = await this.frames.assets(slug, { ...timeline, scenes: timeline.scenes.slice(0, 2) })
+    return `${timeline.rev}-${hash([about, Object.entries(images).sort()]).slice(0, 12)}`
   }
 
   private async stage(slug: string, script: Awaited<ReturnType<ScriptService['get']>>, silent: number, built: boolean): Promise<string> {

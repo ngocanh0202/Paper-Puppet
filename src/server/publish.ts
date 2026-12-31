@@ -178,9 +178,9 @@ export class PublishService {
       data = await sharp(png).flatten({ background: '#ffffff' }).jpeg({ quality, chromaSubsampling: '4:4:4' }).toBuffer()
       if (data.length < MAX_BYTES) break
     }
+    const save = () => saveInto(to, `${slug}-anh-bia`, '.jpg', data)
     // Tập chưa xuất video lần nào thì chưa có thư mục mặc định.
-    if (to === usual) await mkdir(to, { recursive: true })
-    return { path: await saveInto(to, `${slug}-anh-bia`, '.jpg', data), bytes: data.length }
+    return { path: to === usual ? await this.store.inside(slug, async () => { await mkdir(to, { recursive: true }); return save() }) : await save(), bytes: data.length }
   }
 
   /** Còn thiếu gì để đăng, cho chế độ tự động. */

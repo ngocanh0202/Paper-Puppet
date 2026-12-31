@@ -93,6 +93,9 @@ export class Store {
     for (const name of await this.list('trash')) if (name.startsWith(DROPPING)) await sweep(this.mediaPath(`trash/${name}`))
   }
 
+  /** Việc tự ghi file vào thư mục của tập mà không qua các hàm ở dưới: cũng bị từ chối khi tập đã bị xóa. */
+  inside = <T>(slug: string, work: () => Promise<T>): Promise<T> => this.entering(`episodes/${slug}/`, work)
+
   /** Ghi vào một tập: từ chối nếu tập đã bị xóa, và để `moveEpisode` biết mà chờ. */
   private entering<T>(rel: string, work: () => Promise<T>, reading = false): Promise<T> {
     const slug = EPISODE.exec(rel)?.[1]

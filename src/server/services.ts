@@ -80,7 +80,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const ownerActions = new OwnerActions(store)
   const transfer = new TransferService(dirname(settings.file), { store, episodes, profiles, characters, library, styles, timeline, renders, turns, sounds }, opts.transfer)
   const trash = new TrashService(store, episodes, renders, speech, transfer)
-  const studio = new StudioService(store, episodes, research, script, board, voice, timeline, shorts, publish, trash)
+  const studio = new StudioService(store, episodes, research, script, board, voice, timeline, shorts, publish, trash, frames)
   const start = async () => {
     await store.sweepTrash()
     await styles.ensureChannel(DEFAULT_CHANNEL.slug, DEFAULT_CHANNEL.name)
