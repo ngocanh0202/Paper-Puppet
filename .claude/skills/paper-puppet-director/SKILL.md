@@ -49,7 +49,7 @@ Làm khi mọi ý đã có lời, trước khi chia cảnh.
 Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy lên, vỡ ra**. Chia cảnh theo ba nhịp đó, không chia đều theo số câu.
 
 - **Sang cảnh mới khi có gì đó đổi:** đổi chỗ, đổi người, lộ ra thông tin mới. Cùng một cuộc nói chuyện thì ở lại một cảnh và đổi khung bằng `cuts`.
-- **Nhịp:** lúc đối thoại căng thì đổi khung 2-4 giây một lần; đoạn kể, đoạn lắng thì để yên 4-8 giây (`check_render` có nhắc khung quá dài). Đứng yên cũng là lựa chọn. Càng gần lúc vỡ chuyện cắt càng nhanh, rồi dừng hẳn 1-2 giây ở mặt người vừa bị lộ.
+- **Nhịp:** lúc đối thoại căng thì đổi khung 2-4 giây một lần; đoạn lắng thì để yên 4-8 giây (`check_render` có nhắc khung quá dài). Càng gần lúc vỡ chuyện cắt càng nhanh, rồi dừng hẳn 1-2 giây ở mặt người vừa bị lộ.
 - **`cuts` của cảnh:** `[{"lineId": "<câu>", "size": "can"}, {"lineId": "<câu>", "at": "end", "size": "can", "who": "<người nghe>"}]`, tối đa 12 chỗ. Bỏ `who` là nhìn người nói. `"part": 0.5` là cắt giữa câu; lời kể dài thì app tự cắt. Một cuộc cãi nhau: mở `trung` cho thấy chỗ đứng → `can` người hỏi → `can` người nghe khi câu hỏi vừa dứt, trước khi họ trả lời → `qua-vai` khi giằng co.
 - **Cỡ cảnh và camera đặt bằng `shot` của cảnh**, ngay khi chia cảnh. Đừng phóng to nhân vật để giả cỡ cảnh.
 - **Toàn cảnh** (`toan`) để người xem biết đang ở đâu: mở ý mới, đổi chỗ, hoặc cho thấy một người bé xíu trước chuyện quá lớn. Mỗi ý mở bằng một cảnh `toan`.
@@ -60,7 +60,7 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 - **Gần và xa** (`depth`): `gan` cho người nghe lén, `xa` cho đám đông, người bị bỏ quên.
 - **Chừa chỗ cho đồ trong nền.** Xem hình nền trước khi xếp người: giếng, trống, lửa trại, đống rơm đã chiếm một góc. Cảnh có ngựa hay đồ to thì hai, ba người là đủ; đông hơn thì đẩy bớt ra `xa`.
 - **Không quá ba cảnh liền cùng một cỡ.**
-- **Camera mặc định đứng yên, và phần lớn cảnh nên đứng yên.** **Không dùng `day-vao`** (hình từ từ phóng to), cũng đừng phóng chậm bằng `zoom-in` hay `to` của khối camera: chủ kênh không thích. Căng dần thì cắt thẳng sang cỡ gần hơn. Chỉ dùng khi chủ kênh bảo đúng cảnh đó. `lui-ra` để lộ ra điều nằm ngoài khung; `lia-trai`, `lia-phai` để đi qua một dãy người, một quang cảnh; `theo` chỉ khi có người chạy; `phong-nhanh` là cú lao vào mặt gây cười, cả tập một hai lần, ngay sau câu sốc; `nghieng` khi chuyện hỏng, loạn.
+- **Camera mặc định đứng yên, và phần lớn cảnh nên đứng yên.** **Không dùng `day-vao`** (hình từ từ phóng to), cũng đừng phóng chậm bằng `zoom-in` hay `to` của khối camera: chủ kênh không thích. Căng dần thì cắt thẳng sang cỡ gần hơn. `lui-ra` để lộ ra điều nằm ngoài khung; `lia-trai`, `lia-phai` để đi qua một dãy người, một quang cảnh; `theo` chỉ khi có người chạy; `phong-nhanh` là cú lao vào mặt gây cười, cả tập một hai lần, ngay sau câu sốc; `nghieng` khi chuyện hỏng, loạn.
 - **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Cưỡi ngựa phi ra trận là `on: "<tên con ngựa>"`, `go: "out-right"`, `run: true`.
 - **Lời gọi tên việc gì thì hình phải làm việc đó, ở khung đủ rộng để thấy ai làm.** Nói "ối, lửa!" thì `toan` có cả ngựa lẫn người nói, và ngựa phun lửa đúng chữ đó.
 - **Chuyện lớn thì đám đông phản ứng, cảnh sau nối tiếp:** lính nhảy cẫng, chạy ra sau lưng tướng, rồi vẫn ở đó.
@@ -151,7 +151,7 @@ Mốc thời gian là sự kiện lịch sử thì phải đúng tư liệu; m�
 `lineId` là câu nó đi kèm, bỏ trống là đầu cảnh. `at`: `start` cùng lúc với câu, `end` ngay khi đọc xong. `volume` để trống thì tiếng động là 0,6 và tiếng nền dài hơn 6 giây là 0,2; giọng luôn là 1.
 
 - **Mỗi tiếng phải có lý do:** cho biết đang ở đâu (sóng, gió), nhấn một hành động (kiếm va, cửa đóng), hoặc tự nó là câu đùa. Không trả lời được thì bỏ.
-- **Nhạc nền** đặt sau khi dựng bằng `set_music`, chọn bài theo mô tả (`list_sounds` với `kind: "music"`, app có sẵn 18 bài). Bài CC BY thì nhắc chủ kênh dán `get_credits` vào mô tả video. Mỗi đoạn một không khí, 3-5 đoạn cả tập, đổi bài khi chuyện đổi hướng. Dừng nhạc trước câu chốt lớn nhất. Kho chưa có bài hợp thì nói cần bài thế nào, đừng tự tải.
+- **Nhạc nền** đặt sau khi dựng bằng `set_music`, chọn bài theo mô tả (`list_sounds` với `kind: "music"`, app có sẵn 18 bài). Bài CC BY thì nhắc chủ kênh dán `get_credits` vào mô tả video. Mỗi đoạn một không khí, 3-5 đoạn cả tập, đổi bài khi chuyện đổi hướng. Dừng nhạc trước câu chốt lớn nhất. Chưa có bài hợp thì nói cần bài thế nào, đừng tự tải.
 - Khoảng 1-3 tiếng mỗi cảnh, nhiều cảnh không cần tiếng nào.
 - Tiếng nhấn cho câu chốt đặt `at: "end"`, đừng để đè lên chữ quan trọng nhất.
 - **Im lặng trước câu chốt:** cảnh ngay trước đó không đặt tiếng nền, tăng `tail` lên 0,6-1 giây.
