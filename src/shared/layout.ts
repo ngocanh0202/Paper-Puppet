@@ -74,6 +74,7 @@ export const imageKeys = ({ scenes }: Pick<Timeline, 'scenes'>): string[] => [..
   s.clips.flatMap((c) => (c.track === 'background' && s.framed ? [imageKey(c)!, ...backdropKeys(c)] : c.track === 'actor' ? posesOf(c).flatMap((p) => [imageKey(p)!, imageKey(p, 'open')!, ...(puppetKey(p) ? [puppetKey(p)!] : [])]) : c.track === 'prop' && gallops(c, s) ? [imageKey(c)!, ...gaitKeys(imageKey(c)!)] : c.track === 'prop' && c.ref ? flameKeys(imageKey(c)!) : imageKey(c) ?? []))))]
 
 export const isTall = ({ width, height }: { width: number; height: number }) => height > width
+/** `propY` chỉ còn cho cảnh dựng từ bản cũ, đạo cụ treo phía trên người. */
 const TALL_SPLIT = { actor: 0.46, prop: 0.18, propY: 0.33 }
 export const PLACEHOLDER = { actor: 0.48, prop: 1 }
 export const aspect = (clip: Clip, images: Images) => {
@@ -95,6 +96,32 @@ function rowOf(track: Clip['track'], scene: TimelineScene): Clip[][] {
     else row.push([c])
   }
   return row
+}
+
+/** Chân người lớn trong toàn cảnh; cao hơn mức này bấy nhiêu thì là không đặt dưới đất. */
+const LAND = { y: 0.95, off: 0.06 }
+/** Món thấp hơn nửa người thì đứng gần ống kính hơn chân người bấy nhiêu, để không khuất sau họ. */
+const NEARER = 0.08
+/** Khung dọc: chỗ của đạo cụ trong cảnh có người. `k` là hệ số co của mọi người. */
+function tallProp(clip: Clip, base: Place, people: { place: Place; x: number }[], k: number, spots: number, input: Sizes): Place {
+  const shape = (aspect(clip, input.images) * input.height) / input.width
+  const scale = Math.min(base.scale * k, TALL_TOP, 0.9 / (spots * shape))
+  const inside = (x: number) => { const half = Math.min(0.5, (scale * shape) / 2); return Math.min(1 - half, Math.max(half, x)) }
+  // Một phần bề ngang của khung ngang bằng bấy nhiêu phần bề ngang của khung dọc, khi hình to như nhau.
+  const stretch = (16 / 9) * (input.height / input.width)
+  const raised = LAND.y - base.y
+  const away = (p: Place) => Math.abs(base.x - p.x)
+  const holder = people.toSorted((a, b) => away(a.place) - away(b.place))[0]!
+  const reach = ((PLACEHOLDER.actor * holder.place.scale + aspect(clip, input.images) * base.scale) / 2) * (9 / 16)
+  if (raised > LAND.off && raised < holder.place.scale && away(holder.place) <= reach) {
+    return { ...base, x: inside(holder.x + (base.x - holder.place.x) * k * stretch), y: SAFE.tall.bottom + (base.y - holder.place.y) * k, scale }
+  }
+  const marks = [{ from: 0, to: 0 }, ...people.map(({ place, x }) => ({ from: place.x, to: x })).filter(({ from }) => from > 0 && from < 1).sort((a, b) => a.from - b.from), { from: 1, to: 1 }]
+  const next = Math.max(1, marks.findIndex((m) => m.from >= Math.min(1, Math.max(0, base.x))))
+  const [a, b] = [marks[next - 1]!, marks[next]!]
+  const x = a.to + ((Math.min(1, Math.max(0, base.x)) - a.from) / Math.max(1e-6, b.from - a.from)) * (b.to - a.to)
+  const tallest = Math.max(...people.map(({ place }) => place.scale)) * k
+  return { ...base, x: inside(x), y: SAFE.tall.bottom + (scale < tallest / 2 ? NEARER : 0), scale }
 }
 
 /** Đồ vật mà người này đang ở trên. */
@@ -139,12 +166,16 @@ export function standOf(clip: Clip, scene: TimelineScene, input: Sizes): Place {
   // Có cả người lẫn đạo cụ thì đạo cụ nằm phía trên, người thấp lại, để không che nhau.
   const mixed = track === 'prop' ? has('actor') : has('prop')
   const widest = (c: Clip, spots: number) => (((1 / spots) * 0.9 * input.width) / (aspect(c, input.images) * input.height))
+  const want = (c: Clip) => (c.place?.scale ?? 0.5) * TALL_GROW
+  // Mọi người co theo cùng một hệ số, để trẻ con vẫn thấp hơn người lớn; đạo cụ co theo người.
+  const people = rowOf('actor', scene)
+  const shrink = Math.min(1, ...people.flat().map((c) => Math.min(has('prop') ? TALL_SPLIT.actor : TALL_TOP, widest(c, people.length)) / want(c)))
+  if (scene.framed && track === 'prop' && mixed) {
+    const stands = people.map((spot, i) => ({ place: spot[0]!.place ?? { ...base, x: 0.5, y: LAND.y, scale: 0.5 }, x: spot[0]!.tall?.x ?? (i + 0.5) / people.length }))
+    return { ...tallProp(clip, base, stands, TALL_GROW * shrink, row.length, input), ...clip.tall }
+  }
   const fit = () => {
     if (!scene.framed) return Math.min(track === 'actor' ? Math.min(base.scale * 0.92, mixed ? TALL_SPLIT.actor : 1) : Math.min(base.scale * 0.6, TALL_SPLIT.prop), widest(clip, row.length))
-    // Mọi người co theo cùng một hệ số, để trẻ con vẫn thấp hơn người lớn; đạo cụ co theo người.
-    const people = rowOf('actor', scene)
-    const want = (c: Clip) => (c.place?.scale ?? 0.5) * TALL_GROW
-    const shrink = Math.min(1, ...people.flat().map((c) => Math.min(has('prop') ? TALL_SPLIT.actor : TALL_TOP, widest(c, people.length)) / want(c)))
     return track === 'actor' ? want(clip) * shrink : Math.min(want(clip) * shrink, TALL_SPLIT.prop, widest(clip, row.length))
   }
   return { ...base, x: (row.findIndex((spot) => spot.includes(clip)) + 0.5) * slot, y: mixed && track === 'prop' ? TALL_SPLIT.propY : SAFE.tall.bottom, scale: fit(), ...clip.tall }
