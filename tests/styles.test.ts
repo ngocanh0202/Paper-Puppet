@@ -108,3 +108,18 @@ test('khóa style không cần nhập gì: bảng màu tự đọc từ hình', 
   await kit.queue.idle()
   expect((await kit.styles.lock(CHANNEL, a!.id, {})).palette).toContain('#ffffff')
 })
+
+test('đổi style của kênh sang một phiên bản đã khóa, rồi đổi lại', async () => {
+  const [a, b] = await kit.styles.seed(CHANNEL)
+  for (const s of [a!, b!]) await kit.styles.generate(CHANNEL, s.id)
+  await kit.queue.idle()
+  for (const s of [a!, b!]) await kit.styles.lock(CHANNEL, s.id, lockInfo)
+  expect((await kit.styles.locked(CHANNEL)).map((s) => s.version)).toEqual([1, 2])
+  const { rev } = await kit.styles.channel(CHANNEL)
+  expect(await kit.styles.use(CHANNEL, 1, rev)).toMatchObject({ activeStyle: 1 })
+  expect((await kit.styles.active(CHANNEL))!.name).toBe(a!.name)
+  await expect(kit.styles.use(CHANNEL, 2, rev)).rejects.toThrow(/vừa được thay đổi/)
+  await expect(kit.styles.use(CHANNEL, 9, rev + 1)).rejects.toThrow(/phiên bản 9/)
+  expect(await kit.styles.use(CHANNEL, 2, rev + 1)).toMatchObject({ activeStyle: 2 })
+  expect(await kit.styles.locked(CHANNEL)).toHaveLength(2)
+})

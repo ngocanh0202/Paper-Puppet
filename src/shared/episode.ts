@@ -43,6 +43,8 @@ export const EpisodeSchema = z.object({
   channel: z.string(),
   title: z.string(),
   topic: z.string(),
+  /** Tập nhận từ máy khác: nhân vật của kênh và nhịp đọc nơi nó được làm, để sửa tiếp ở đây video không đổi. */
+  made: z.object({ host: HostSchema.nullable(), secondsPerWord: z.number(), pauseSeconds: z.number() }).optional(),
 })
 export type Episode = z.infer<typeof EpisodeSchema>
 

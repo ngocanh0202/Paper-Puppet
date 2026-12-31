@@ -46,8 +46,9 @@ const ENTER = { left: 'slide-left', center: 'slide-up', right: 'slide-right' } a
 /** Nội dung các cảnh trước và sau một lần chỉnh. */
 const StepSchema = z.object({ before: z.array(TimelineSceneSchema), after: z.array(TimelineSceneSchema), music: z.object({ before: z.array(MusicCueSchema), after: z.array(MusicCueSchema) }).optional() })
 type Step = z.infer<typeof StepSchema>
-const DocSchema = TimelineSchema.extend({ undo: z.array(StepSchema), redo: z.array(StepSchema) })
-type Doc = z.infer<typeof DocSchema>
+export const TimelineDocSchema = TimelineSchema.extend({ undo: z.array(StepSchema), redo: z.array(StepSchema) })
+export type TimelineDoc = Doc
+type Doc = z.infer<typeof TimelineDocSchema>
 export type EditedBy = 'owner' | 'agent'
 
 /** Cao bằng bao nhiêu lần người lớn. */
@@ -163,7 +164,7 @@ export class TimelineService {
   keep = (slug: string, timeline: Timeline) => this.archive(slug, { ...timeline, undo: [], redo: [] })
   /** Trả các cảnh `ids` (và nhạc) về như ở bản đã cất. Là một bước hoàn tác được. */
   async restore(slug: string, version: number, ids: string[], music: boolean, rev: number): Promise<TimelineView> {
-    const old = await this.store.read(this.versionPath(slug, version), DocSchema)
+    const old = await this.store.read(this.versionPath(slug, version), TimelineDocSchema)
     if (!old) throw new InvalidError('Không còn bản cũ của đợt sửa này')
     return this.change(slug, rev, (doc, draft) => {
       const pick = (d: Doc) => structuredClone(d.scenes.filter((s) => ids.includes(s.id) && doc.scenes.some((x) => x.id === s.id)))
@@ -210,7 +211,7 @@ export class TimelineService {
     })
   }
 
-  private read = (slug: string) => this.store.read(this.path(slug), DocSchema)
+  private read = (slug: string) => this.store.read(this.path(slug), TimelineDocSchema)
   private path = (slug: string) => `episodes/${slug}/timeline.json`
   private versionPath = (slug: string, rev: number) => `episodes/${slug}/versions/timeline-${rev}.json`
 }

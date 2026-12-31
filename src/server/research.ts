@@ -59,7 +59,7 @@ export class ResearchService {
   /** Chỉ thêm, không sửa mục đã có. Sai một mục thì cả lô không được ghi. */
   async add(slug: string, batch: { sources?: Source[]; facts?: Fact[]; angles?: Angle[] }): Promise<Research> {
     const { sources = [], facts = [], angles = [] } = batch
-    const { host } = await this.profiles.get((await this.episodes.get(slug)).channel)
+    const { host } = await this.profiles.of(await this.episodes.get(slug))
     const idle = host && angles.find((a) => !a.role?.trim())
     if (idle) throw new InvalidError(`Góc kể "${idle.id}" chưa nói ${host.name} đóng vai gì. Hỏi chủ kênh muốn đứng phe nào, làm vai gì, rồi ghi vào role`)
     return mutate(this.store, this.path(slug), ResearchSchema, (r) => {

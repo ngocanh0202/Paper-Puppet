@@ -208,7 +208,7 @@ export class ScriptService {
 
   private async view(slug: string): Promise<ScriptView> {
     const episode = await this.episodes.get(slug)
-    const [script, research, profile] = await Promise.all([this.existing(slug), this.research.get(slug), this.profiles.get(episode.channel)])
+    const [script, research, profile] = await Promise.all([this.existing(slug), this.research.get(slug), this.profiles.of(episode)])
     const beats = script.beats.map((beat) => {
       const approved = beat.approvedBasis === beatBasis(beat, research)
       const times = beat.lines.map((l) => [l.id, lineSeconds(l.text, profile)] as const)
@@ -242,7 +242,7 @@ export class ScriptService {
   }
 
   private async host(slug: string): Promise<CastMember | undefined> {
-    const { host } = await this.profiles.get((await this.episodes.get(slug)).channel)
+    const { host } = await this.profiles.of(await this.episodes.get(slug))
     return host ? { slug: host.slug ?? slugify(host.name), name: host.name, description: host.description } : undefined
   }
 
