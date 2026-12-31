@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve, sep } from 'node:path'
 import type { ZodType } from 'zod'
-import { DamagedError, InvalidError } from './errors.ts'
+import { DamagedError, InvalidError, NotFoundError } from './errors.ts'
 
 export class ConflictError extends Error {
   constructor() {
@@ -17,25 +17,36 @@ const sealOf = (value: object) => createHash('sha256').update(JSON.stringify(val
 
 const isMissing = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT'
 
+const isBusy = (e: unknown) => ['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')
+const RETRIES = 20
+const pause = (attempt: number) => new Promise((r) => setTimeout(r, attempt * 5))
+
 /** Phần mềm diệt virus hoặc đồng bộ có thể đang giữ file trên Windows, nên thử lại một lát. */
 export async function replaceFile(from: string, to: string): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await rename(from, to)
     } catch (e) {
-      const busy = ['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')
-      if (!busy || attempt === 20) {
+      if (!isBusy(e) || attempt === RETRIES) {
         await rm(from, { force: true })
         throw e
       }
-      await new Promise((r) => setTimeout(r, attempt * 5))
+      await pause(attempt)
     }
   }
 }
 
+const EPISODE = /^episodes\/([^/]+)\//
+/** Tập đang xóa hẳn mang tên này. Tên tập chỉ có chữ, số và gạch nối nên không bao giờ trùng. */
+const DROPPING = '.xoa-'
+
 export class Store {
   private readonly root: string
   private readonly locks = new Map<string, Promise<unknown>>()
+  /** Tập đã vào thùng rác hay đã xóa hẳn từ lúc mở app: không nhận ghi nữa. */
+  private readonly closed = new Set<string>()
+  /** Những lần đọc, ghi đang chạy của từng tập. */
+  private readonly active = new Map<string, Set<Promise<unknown>>>()
   /** Được gọi khi một file trong `SEALED` bị sửa thẳng. File đó đã được niêm lại, với `rev` mới. */
   onOutside?: (rel: string) => Promise<void>
 
@@ -43,12 +54,65 @@ export class Store {
     this.root = resolve(root)
   }
 
+  /** Tên thư mục đã có người dùng: tập đang có, tập trong thùng rác, và tập vừa xóa hẳn. */
+  async episodeNames(): Promise<string[]> {
+    const trash = (await this.list('trash')).filter((x) => !x.startsWith(DROPPING))
+    return [...new Set([...(await this.list('episodes')), ...trash, ...this.closed])]
+  }
+
+  /** Dời nguyên thư mục một tập, trong cùng ổ đĩa: hoặc dời trọn, hoặc không đổi gì. */
+  async moveEpisode(slug: string, to: 'trash' | 'episodes'): Promise<void> {
+    const [from, dest] = [this.mediaPath(`${to === 'trash' ? 'episodes' : 'trash'}/${slug}`), this.mediaPath(`${to}/${slug}`)]
+    if (!existsSync(from)) throw new NotFoundError(to === 'trash' ? `Không có tập "${slug}"` : 'Tập này không có trong Thùng rác')
+    if (existsSync(dest)) throw new InvalidError(to === 'trash' ? 'Trong Thùng rác đã có một tập cùng tên thư mục. Lấy lại hoặc xóa hẳn tập đó trước' : 'Đang có một tập cùng tên thư mục nên chưa lấy lại được')
+    // Chặn ghi mới, chờ những lần đang chạy xong, rồi mới dời.
+    if (to === 'trash') this.closed.add(slug)
+    try {
+      await Promise.allSettled(this.active.get(slug) ?? [])
+      await mkdir(dirname(dest), { recursive: true })
+      await moveFolder(from, dest)
+      if (to === 'episodes') this.closed.delete(slug)
+    } catch (e) {
+      if (to === 'trash') this.closed.delete(slug)
+      throw e
+    }
+  }
+
+  /** Xóa hẳn một tập đang ở thùng rác. Đổi tên trước, để app tắt giữa chừng thì không còn tập dở dang nào hiện ra. */
+  async dropTrash(slug: string): Promise<void> {
+    const from = this.mediaPath(`trash/${slug}`)
+    if (slug.startsWith(DROPPING) || !existsSync(from)) throw new NotFoundError('Tập này không có trong Thùng rác')
+    this.closed.add(slug)
+    const gone = this.mediaPath(`trash/${DROPPING}${slug}-${randomUUID()}`)
+    await moveFolder(from, gone)
+    await sweep(gone)
+  }
+
+  /** Dọn những tập xóa hẳn còn dở từ lần chạy trước. */
+  async sweepTrash(): Promise<void> {
+    for (const name of await this.list('trash')) if (name.startsWith(DROPPING)) await sweep(this.mediaPath(`trash/${name}`))
+  }
+
+  /** Ghi vào một tập: từ chối nếu tập đã bị xóa, và để `moveEpisode` biết mà chờ. */
+  private entering<T>(rel: string, work: () => Promise<T>, reading = false): Promise<T> {
+    const slug = EPISODE.exec(rel)?.[1]
+    if (!slug) return work()
+    if (!reading && (this.closed.has(slug) || existsSync(this.mediaPath(`trash/${slug}`)))) return Promise.reject(new NotFoundError('Tập này đã bị xóa nên không lưu được. Lấy lại từ Thùng rác ở tab Tập phim rồi làm tiếp'))
+    const running = this.active.get(slug) ?? new Set()
+    this.active.set(slug, running)
+    const run = work()
+    running.add(run)
+    const done = () => { running.delete(run); if (!running.size) this.active.delete(slug) }
+    run.then(done, done)
+    return run
+  }
+
   async read<T>(rel: string, schema: ZodType<T>): Promise<T | null> {
     const path = this.mediaPath(rel)
     let text: string
     try {
       // Đọc cũng xếp hàng: Windows không cho thay file đang được đọc.
-      text = await this.locked(path, () => this.intact(rel, path))
+      text = await this.entering(rel, () => this.locked(path, () => this.intact(rel, path)), true)
     } catch (e) {
       if (isMissing(e)) return null
       throw e
@@ -63,27 +127,27 @@ export class Store {
   /** Đọc nguyên file, xếp hàng với các lần ghi. */
   readBytes(rel: string): Promise<Buffer> {
     const path = this.mediaPath(rel)
-    return this.locked(path, () => readFile(path))
+    return this.entering(rel, () => this.locked(path, () => readFile(path)), true)
   }
 
   write<T extends { rev: number }>(rel: string, value: T, expectedRev: number): Promise<T> {
     const path = this.mediaPath(rel)
-    return this.locked(path, async () => {
+    return this.entering(rel, () => this.locked(path, async () => {
       if ((await this.currentRev(rel, path)) !== expectedRev) throw new ConflictError()
       const next = { ...value, rev: expectedRev + 1 }
       await this.put(rel, path, next)
       return next
-    })
+    }))
   }
 
   /** Tạo file mang về từ kho khác, giữ nguyên `rev`: các bản cũ và nhật ký của tập trỏ theo số đó. */
   create<T extends { rev: number }>(rel: string, value: T): Promise<T> {
     const path = this.mediaPath(rel)
-    return this.locked(path, async () => {
+    return this.entering(rel, () => this.locked(path, async () => {
       if (existsSync(path)) throw new ConflictError()
       await this.put(rel, path, value)
       return value
-    })
+    }))
   }
 
   private async put(rel: string, path: string, value: object): Promise<string> {
@@ -114,7 +178,8 @@ export class Store {
   /** Chép một file có sẵn trên đĩa vào kho, không đọc cả file vào bộ nhớ. */
   place = (rel: string, from: string): Promise<string> => this.addFile(rel, (temp) => copyFile(from, temp))
 
-  private async addFile(rel: string, fill: (temp: string) => Promise<void>): Promise<string> {
+  private addFile = (rel: string, fill: (temp: string) => Promise<void>): Promise<string> => this.entering(rel, () => this.fillFile(rel, fill))
+  private async fillFile(rel: string, fill: (temp: string) => Promise<void>): Promise<string> {
     const path = this.mediaPath(rel)
     await mkdir(dirname(path), { recursive: true })
     const temp = `${path}.${randomUUID()}.tmp`
@@ -160,3 +225,17 @@ export class Store {
     return run
   }
 }
+
+/** Windows không cho đổi tên thư mục khi có file bên trong đang mở, nên thử lại một lát. Không bao giờ xóa nguồn. */
+async function moveFolder(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rename(from, to)
+    } catch (e) {
+      if (!isBusy(e)) throw e
+      if (attempt === RETRIES) throw new InvalidError('Có file của tập đang được mở, ví dụ video đang phát hoặc thư mục đang mở trong Explorer. Đóng lại rồi thử lần nữa. Tập vẫn còn nguyên')
+      await pause(attempt)
+    }
+  }
+}
+const sweep = (path: string) => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch((e) => console.error('Chưa dọn hết tập đã xóa, lần mở app sau sẽ dọn tiếp:', e))

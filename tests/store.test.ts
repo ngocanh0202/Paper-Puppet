@@ -1,7 +1,8 @@
-import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, open, readFile, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vitest'
 import { z } from 'zod'
 import { ConflictError, Store } from '../src/server/store.ts'
 
@@ -106,4 +107,72 @@ test('đặt file có sẵn trên đĩa vào kho: chép đúng, không đè', as
   await expect(store.place('library/x/a.png', from)).rejects.toMatchObject({ code: 'EEXIST' })
   expect(await readFile(join(root, 'library/x/a.png'), 'utf8')).toBe('một')
   expect(await store.list('library/x')).toEqual(['a.png'])
+})
+
+describe('dời một tập vào thùng rác', () => {
+  const file = 'episodes/bach-dang/episode.json'
+  const here = () => existsSync(join(root, 'episodes/bach-dang'))
+  const binned = () => existsSync(join(root, 'trash/bach-dang/episode.json'))
+  beforeEach(() => store.write(file, { rev: 0, text: 'gốc' }, 0))
+
+  test('dời đi rồi thì ghi trễ bị từ chối, và thư mục cũ không mọc lại', async () => {
+    await store.moveEpisode('bach-dang', 'trash')
+    expect([here(), binned()]).toEqual([false, true])
+    // Mở lại app thì tập trong thùng rác vẫn bị chặn ghi.
+    for (const s of [store, new Store(root)]) {
+      await expect(s.write(file, { rev: 1, text: 'trễ' }, 1)).rejects.toThrow('đã bị xóa')
+      await expect(s.create('episodes/bach-dang/moi.json', { rev: 1 })).rejects.toThrow('đã bị xóa')
+      await expect(s.saveMedia('episodes/bach-dang/voice/a.wav', Buffer.from('a'))).rejects.toThrow('đã bị xóa')
+    }
+    expect(here()).toBe(false)
+    expect(await store.write('episodes/khac/episode.json', { rev: 0, text: 'tập khác' }, 0)).toMatchObject({ rev: 1 })
+  })
+  test('dời đúng lúc đang ghi dồn dập: không mất tập, không sót thư mục rỗng', async () => {
+    const writes = Array.from({ length: 20 }, (_, i) => store.saveMedia(`episodes/bach-dang/voice/${i}.wav`, Buffer.alloc(20_000)))
+    const move = store.moveEpisode('bach-dang', 'trash')
+    const late = Promise.allSettled(Array.from({ length: 20 }, (_, i) => store.saveMedia(`episodes/bach-dang/voice/tre-${i}.wav`, Buffer.alloc(20_000))))
+    expect((await Promise.allSettled(writes)).every((r) => r.status === 'fulfilled')).toBe(true)
+    expect((await late).every((r) => r.status === 'rejected')).toBe(true)
+    await move
+    expect([here(), binned()]).toEqual([false, true])
+    expect(await store.list('trash/bach-dang/voice')).toHaveLength(20)
+  })
+  test('lấy về thì đọc và ghi lại được', async () => {
+    await store.moveEpisode('bach-dang', 'trash')
+    await store.moveEpisode('bach-dang', 'episodes')
+    expect(binned()).toBe(false)
+    expect(await store.write(file, { rev: 1, text: 'tiếp' }, 1)).toEqual({ rev: 2, text: 'tiếp' })
+  })
+  test('nơi tới đã có tập cùng tên thì từ chối, hai bên còn nguyên', async () => {
+    await mkdir(join(root, 'trash/bach-dang'), { recursive: true })
+    await writeFile(join(root, 'trash/bach-dang/cu.txt'), 'bản cũ')
+    await expect(store.moveEpisode('bach-dang', 'trash')).rejects.toThrow('Thùng rác')
+    expect([here(), existsSync(join(root, 'trash/bach-dang/cu.txt'))]).toEqual([true, true])
+  })
+  test.runIf(process.platform === 'win32')('có chương trình đang giữ file: báo rõ, tập còn nguyên và vẫn ghi được', async () => {
+    const held = await open(join(root, file))
+    try {
+      await expect(store.moveEpisode('bach-dang', 'trash')).rejects.toThrow('đang được mở')
+      expect([here(), binned()]).toEqual([true, false])
+    } finally { await held.close() }
+    expect(await store.write(file, { rev: 1, text: 'tiếp' }, 1)).toMatchObject({ rev: 2 })
+  })
+  test('xóa hẳn: chỉ xóa trong thùng rác, tên cũ vẫn giữ chỗ tới khi mở lại app', async () => {
+    await expect(store.dropTrash('bach-dang')).rejects.toThrow('Thùng rác')
+    expect(here()).toBe(true)
+    await store.moveEpisode('bach-dang', 'trash')
+    expect(await store.episodeNames()).toEqual(['bach-dang'])
+    await store.dropTrash('bach-dang')
+    expect(await store.list('trash')).toEqual([])
+    // Cửa sổ nào còn mở tập đó mà lưu trễ thì không được dựng lại nó, hay ghi nhầm vào tập mới cùng tên.
+    expect(await store.episodeNames()).toEqual(['bach-dang'])
+    await expect(store.write(file, { rev: 0, text: 'ma' }, 0)).rejects.toThrow('đã bị xóa')
+    expect(await new Store(root).episodeNames()).toEqual([])
+  })
+  test('app tắt lúc đang xóa hẳn: lần mở sau dọn nốt, tập khác trong thùng rác còn nguyên', async () => {
+    await store.moveEpisode('bach-dang', 'trash')
+    await mkdir(join(root, 'trash/.xoa-tam-cam-1'), { recursive: true })
+    await store.sweepTrash()
+    expect(await store.list('trash')).toEqual(['bach-dang'])
+  })
 })
