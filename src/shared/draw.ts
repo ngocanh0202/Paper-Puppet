@@ -2,7 +2,7 @@ import { drawBehind, drawCover, drawFire, drawStrike, drawMark, drawTurn, joltAt
 import { drawPast, drawSign, yearPages } from './drawPast.ts'
 import { NARRATOR } from './episode.ts'
 import { FX, SIGN_TEXT, isAct, isFx, isPast, isPlaced, isStrike, isTransition, type FxName } from './fx.ts'
-import { blowAt, boutOf, hitSpot, moveOf } from './fight.ts'
+import { blowAt, boutOf, brokenAt, hitSpot, moveOf } from './fight.ts'
 import { actAt, fireAt } from './acts.ts'
 import { burning } from './flame.ts'
 import { drawGait, gaitKey } from './gait.ts'
@@ -14,7 +14,7 @@ import { WHOLE, backdropWidth, cameraAt, pathAt, shoulderOf, strideAt, toScreen,
 import { PLACEHOLDER, SAFE, aspect, facingAt, imageKey, isFlipped, isShown, isTall, isTurned, layerOf, lieAt, mountFlip, mountOf, puppetKey, riderOf, seatFor, sheetKeys, standOf, type Images, type Sizes } from './layout.ts'
 import type { Context2D, Layers, Sprite } from './sprite.ts'
 import { TALK, type Gesture } from './paper/gesture.ts'
-import { armsAt, drawPuppet as drawRig, type Puppet } from './puppet.ts'
+import { armsAt, drawPuppet as drawRig, drawShards, type Puppet } from './puppet.ts'
 import { clipEnd, layoutTimes, type Clip, type Effect, type Place, type Timeline, type TimelineScene } from './timeline.ts'
 import { MOUTH_FPS } from './voice.ts'
 
@@ -447,13 +447,16 @@ const handsOf = (clip: Clip, t: number) => (crawls(clip, t) ? [{ id: 'bo', start
 const handsTime = (clip: Clip, t: number) => (crawls(clip, t) && !strideAt(clip, t) ? 0 : t)
 const PUPPET_PAGE = 40
 /** `from`: chỉ vẽ phần từ mức này (theo chiều cao, tính từ chân) trở xuống, là phần đồ vật che trước người ngồi trong nó. */
-function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number, from?: number): void {
+function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: FrameInput, t: number, sceneT: number, from?: number, shards?: number): void {
   const { width, height, images, draft, names } = input
   const { scale, alpha, spin: flick, ...push } = effectAt(whole.effects, t, whole.duration)
   const { spin: turning, head: gaze, ...facing } = facingAt(whole, t)
   const [clip, spin] = [whole.track === 'actor' ? { ...whole, ...facing } : whole, flick * turning]
   // Đồ vật có người ngồi thì đi theo người đó.
   const rider = riderOf(whole, scene, sceneT)
+  // Khúc vừa gãy rơi từ chỗ người đó đứng lúc gãy, không đi theo họ nữa.
+  const snapped = shards === undefined ? brokenAt(whole, scene) : undefined
+  if (snapped !== undefined && sceneT >= snapped) drawPuppet(ctx, whole, scene, input, snapped - whole.start, snapped, undefined, sceneT - snapped)
   const steps = moved(rider ?? clip, sceneT, input)
   const blow = blowAt(rider ?? whole, scene, input, sceneT)
   const act = actAt(whole, scene, input, sceneT)
@@ -519,7 +522,9 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
     // Đặt trùng khít với hình liền, nên cỡ và chỗ đứng không đổi.
     on.translate(pad - (box.x + box.w / 2) - puppet.view.x * puppet.scale, pad - (box.y + box.h) - puppet.view.y * puppet.scale)
     on.scale(puppet.scale, puppet.scale)
-    drawRig(on, sheet, puppet, blow?.gesture ? armsAt(puppet, [blow.gesture], input.gestures, blow.t, 60) : armsAt(puppet, handsOf(clip, t), input.gestures, handsTime(clip, t), clip.duration), open, stance, isBlinking(whole.effects, t, whole.duration), head)
+    const arms = blow?.gesture ? armsAt(puppet, [blow.gesture], input.gestures, blow.t, 60) : armsAt(puppet, handsOf(clip, t), input.gestures, handsTime(clip, t), clip.duration)
+    if (shards !== undefined) drawShards(on, sheet, puppet, arms, shards, mount && under ? (seatFor(whole).y * under.scale * height) / (k * puppet.scale) : 0)
+    else drawRig(on, sheet, puppet, arms, open, stance, isBlinking(whole.effects, t, whole.duration), head, snapped !== undefined && sceneT >= snapped)
     on.restore()
     if (page) {
       on.restore()
@@ -531,6 +536,7 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
     }
     return
   }
+  if (shards !== undefined) return
   stand(ctx)
   // Hình liền một khối thì cả người đổ xuống.
   if (blow?.fallen && !rider) ctx.rotate((blow.dir * 82 * blow.fallen * Math.PI) / 180)

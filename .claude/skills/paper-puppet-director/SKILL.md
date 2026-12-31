@@ -12,24 +12,26 @@ Lệnh `npx tsx src/cli/main.ts` viết tắt là `pup`. Công cụ MCP `paper-p
 ## 1. Xem lại cốt truyện
 Làm khi mọi ý đã có lời, trước khi chia cảnh.
 
-1. `pup ep profile`, rồi `pup ep read <tập>`: đọc một mạch từ đầu tới cuối như người xem, chưa ghi gì. Nhớ lại chỗ nào mình muốn lướt.
+1. `pup ep profile`, rồi `pup ep read <tập>`: đọc một mạch từ đầu tới cuối như người xem, chưa ghi gì.
 2. Viết ra cho chính bạn, mỗi ý một dòng: người xem đang **muốn biết điều gì** khi ý này bắt đầu, và ý này trả lời hay mở thêm câu hỏi nào. Ý không làm cả hai là ý đang đứng yên.
 3. Soi từng mục:
 
 | `kind` | Tự hỏi |
 |---|---|
 | `hook` | 15 giây đầu có một chuyện lạ, một người gặp rắc rối, hay một câu hỏi chưa? Mở bằng năm sinh, bối cảnh, lời chào là chưa |
-| `conflict` | Rắc rối ở ý sau có lớn hơn ý trước không? Ai đang muốn gì, và vì sao chưa có được? |
+| `conflict` | Rắc rối ở ý sau có lớn hơn ý trước không? Ai đang muốn gì, và vì sao chưa có được? **Mỗi việc lớn có thấy vì sao nó xảy ra không**, nhất là việc làm lại lần hai? |
 | `pace` | Chỗ nào quá 30 giây chỉ có giải thích? Chuyện có đổi rắc rối khi rắc rối cũ chưa xong không? Hai ý dài liền nhau cùng một kiểu? |
-| `repeat` | Cùng một kiểu đùa, một câu cửa miệng, một thông tin xuất hiện lần thứ ba mà không có gì mới? Lặp lần cuối để đảo ngược thì được |
+| `repeat` | Cùng một kiểu đùa, một câu cửa miệng, một thông tin xuất hiện lần thứ ba mà không có gì mới? |
 | `other` | Tuyến phụ của nhân vật của kênh (`host`) có đầu có đuôi không, có đúng phe và vai chủ kênh chọn (`role`) không, có lúc nào họ lấn nhân vật chính không? Họ là gia vị: vắng ở vài ý là bình thường. Tập chưa có họ thì hỏi chủ kênh có muốn thêm không, làm theo mục "Đưa host vào tập đã viết xong" ở skill `paper-puppet-script`. `narrated` trên 0,35 là đang thuật lại. Lời nghe như máy viết không? Chạy `check_dialogue`, cách sửa ở skill `paper-puppet-dialogue` |
 | `punchline` | Câu chốt có nằm cuối không, có câu nào giải thích sau nó không, người xem có đoán trước được không? |
 | `history` | Câu `invented: false` có đúng với sự kiện và câu trích không? Câu đùa có làm hiểu sai ai thắng, vì sao thắng không? Chỗ `disputed` có nói là còn tranh cãi không? |
 | `picture` | Có câu nào chỉ nghe mà không hình dung ra cảnh nào không? |
 | `sound` | Có khoảnh khắc nào nên để tiếng động hoặc im lặng kể thay lời không? |
 
-4. Chọn **3-8 góp ý đáng nhất**, xếp từ quan trọng nhất. Tập đang ổn thì nói là ổn, đừng bịa ra lỗi.
-5. Mỗi góp ý: `problem` nói rõ chỗ nào và người xem sẽ thấy gì; `suggestion` cụ thể tới mức làm được ngay. "Cần hấp dẫn hơn" không phải góp ý.
+Thêm người, tình tiết hay câu đùa vào tập đã xong: đọc mục 2b của skill `paper-puppet-continuity` (`read_guide continuity`) **trước khi viết**. Viết chuỗi "vì... nên..." trước, câu đùa sau.
+
+4. Chọn **3-8 góp ý đáng nhất**, xếp từ quan trọng nhất. Tập ổn thì nói là ổn.
+5. Mỗi góp ý: `problem` nói rõ chỗ nào và người xem sẽ thấy gì; `suggestion` cụ thể tới mức làm được ngay.
 6. `pup ep review <tập> --file <file>`:
 
 ```json
@@ -51,7 +53,7 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 - **Sang cảnh mới khi có gì đó đổi:** đổi chỗ, đổi người, lộ ra thông tin mới. Cùng một cuộc nói chuyện thì ở lại một cảnh và đổi khung bằng `cuts`.
 - **Nhịp:** lúc đối thoại căng thì đổi khung 2-4 giây một lần; đoạn lắng thì để yên 4-8 giây (`check_render` có nhắc khung quá dài). Càng gần lúc vỡ chuyện cắt càng nhanh, rồi dừng hẳn 1-2 giây ở mặt người vừa bị lộ.
 - **`cuts` của cảnh:** `[{"lineId": "<câu>", "size": "can"}, {"lineId": "<câu>", "at": "end", "size": "can", "who": "<người nghe>"}]`, tối đa 12 chỗ. Bỏ `who` là nhìn người nói. `"part": 0.5` là cắt giữa câu; lời kể dài thì app tự cắt. Một cuộc cãi nhau: mở `trung` cho thấy chỗ đứng → `can` người hỏi → `can` người nghe khi câu hỏi vừa dứt, trước khi họ trả lời → `qua-vai` khi giằng co.
-- **Cỡ cảnh và camera đặt bằng `shot` của cảnh**, ngay khi chia cảnh. Đừng phóng to nhân vật để giả cỡ cảnh.
+- **Cỡ cảnh và camera đặt bằng `shot` của cảnh**, ngay khi chia cảnh.
 - **Toàn cảnh** (`toan`) để người xem biết đang ở đâu: mở ý mới, đổi chỗ, hoặc cho thấy một người bé xíu trước chuyện quá lớn. Mỗi ý mở bằng một cảnh `toan`.
 - **Trung cảnh** (`trung`) cho đối thoại.
 - **Cận cảnh** (`can`, kèm `who`) cho phản ứng, cho lúc nhận ra mình sai, cho người đang giấu chuyện. Đối thoại thì dùng thoải mái, xen với `trung` và `qua-vai`. Ở `can` đạo cụ và người khác thường ra khỏi khung, nên câu nào cần thấy đạo cụ thì đừng dùng.
@@ -62,13 +64,13 @@ Nghĩ mỗi ý như một tiểu phẩm nhỏ: **đặt tình huống, đẩy l�
 - **Không quá ba cảnh liền cùng một cỡ.**
 - **Camera mặc định đứng yên, và phần lớn cảnh nên đứng yên.** **Không dùng `day-vao`** (hình từ từ phóng to), cũng đừng phóng chậm bằng `zoom-in` hay `to` của khối camera: chủ kênh không thích. Căng dần thì cắt thẳng sang cỡ gần hơn. `lui-ra` để lộ ra điều nằm ngoài khung; `lia-trai`, `lia-phai` để đi qua một dãy người, một quang cảnh; `theo` chỉ khi có người chạy; `phong-nhanh` là cú lao vào mặt gây cười, cả tập một hai lần, ngay sau câu sốc; `nghieng` khi chuyện hỏng, loạn.
 - **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Cưỡi ngựa phi ra trận là `on: "<tên con ngựa>"`, `go: "out-right"`, `run: true`.
-- **Lời gọi tên việc gì thì hình phải làm việc đó, ở khung đủ rộng để thấy ai làm.** Nói "ối, lửa!" thì `toan` có cả ngựa lẫn người nói, và ngựa phun lửa đúng chữ đó.
+- **Lời gọi tên việc gì thì hình phải làm việc đó, ở khung đủ rộng để thấy ai làm.**
 - **Chuyện lớn thì đám đông phản ứng, cảnh sau nối tiếp:** lính nhảy cẫng, chạy ra sau lưng tướng, rồi vẫn ở đó.
 - **Cao trào cần nhịp kết:** cho thấy tên đầu sỏ thua ra sao đã.
 - **Dáng kể chuyện trước lời** (`pose`): quỳ khi lạy hay van xin, ngồi bệt khi nản, `cui` khi chào hay xin lỗi (cả đám cúi cùng câu), `tan` khi sắp đánh, `nga` khi sốc, `bo` khi trốn hoặc lết đi vì sợ (có `go` hay `enter` thì tay chân tự bò). Ai ngồi, nằm, cưỡi trên đồ vật thì đặt `on`, đừng cho đứng phía sau đồ vật.
 - **Một trận đánh** cần ít nhất ba cảnh: `toan` hoặc `qua-vai` cho thấy hai bên và ai mạnh hơn; đòn (`don-...`) ở `toan` hoặc `trung` để thấy cả người đánh lẫn người ngã; rồi `can` vào mặt người vừa trúng hoặc người đứng xem. Cả tập một `don-quet`. Cái cười nằm ở sau đòn, nên để yên khoảng 1 giây.
 - **Một người đánh cả đám thì hạ từng người một.** Mỗi kẻ địch một khối `don-...` riêng, cách nhau 1,5-2 giây; kẻ sau `enter` lao vào khi kẻ trước vừa ngã. Khối kéo tới hết cảnh thì người ngã nằm yên. Đổi đòn cho khỏi lặp, và để lại một kẻ cuối cùng chưa bị đánh đã tự ngã vì sợ.
-- **Vũ khí gãy thì gãy lúc đang đánh trúng:** `gay-doi` đặt đúng giây chạm của đòn, trong cùng cảnh.
+- **Vũ khí gãy lúc đang đánh trúng:** đặt `gay-tren-tay` cùng câu với đòn, `who` là người đánh; cảnh sau đổi sang bản tay không. Nhổ cây rồi đánh: `nho-len`, hết khối thì đổi sang bản cầm cây đó.
 - **Chạy vào báo tin, rồi chạy ra.** Người nghe (tướng, vua) đứng `right` hoặc `center`, quay mặt về khán giả để thấy họ biến sắc; người báo tin `enter` từ một bên, đứng nghiêng nhìn người nghe (mặc định, đừng đặt `look: "lung"`: người xem mất mặt người đang nói), `go` ra đúng bên vừa vào, `goAt` là câu người nghe đáp lại, `run: true`. Cảnh cần ít nhất hai câu, dài 4 giây trở lên. Thêm tiếng chân ở đầu cảnh; người dừng thì tiếng tự dừng.
 - **Quay lưng thì mất mặt.** Dùng khi cái cười nằm ở mặt người nghe, khi giấu chuyện, khi bỏ đi, khi lính đứng xem tướng cãi nhau. Đừng để ai quay lưng lúc nói câu chốt, đừng để host quay lưng lúc kể với khán giả, và không quá một người quay lưng trong một cảnh. Chỉ nhân vật bộ khung giấy có hình quay lưng.
 - **Host là cầu nối với khán giả.** Lúc họ quay ra than thì `trung` hoặc `can` với `who` là host, người khác vẫn làm việc phía sau. Lúc chuyện lớn diễn ra thì họ nhỏ ở góc `toan`.
@@ -109,7 +111,8 @@ Máy không đọc `motion`, `action`: muốn camera hay người di chuyển th
 | Đánh nhau (`who` đánh `foe`, `fall` là có ngã không) | `don-chem`, `don-dam` | trúng một người |
 | | `don-do` | bị đỡ, ngang sức |
 | | `don-huc`, `don-quet` | húc văng; quét ngã cả đám phía trước |
-| Đồ vật tự chuyển động | `gay-doi` (`who` là đạo cụ) | vũ khí gãy, hai nửa văng ra |
+| Đồ vật tự chuyển động | `gay-tren-tay` (`who` là người cầm) | món đang cầm gãy: gốc còn trong tay, ngọn văng ra |
+| | `gay-doi` (`who` là đạo cụ) | đồ không ai cầm gãy đôi |
 | | `nho-len` (`who` là người, `foe` là đạo cụ) | nhổ cây, giật lấy đồ rồi cầm trên tay |
 | | `mac-vao` (`who` là người, `foe` là áo, mũ, giáp) | món đồ bay vào người; ngay sau đó đổi người sang bản đã mặc |
 | | `roi-xuong` (`who` là đạo cụ, `foe` là người làm rơi) | cởi giáp, tụt quần, đánh rơi |
@@ -138,7 +141,7 @@ Mốc thời gian là sự kiện lịch sử thì phải đúng tư liệu; m�
 - `fx` không tự có tiếng: thêm vào `sounds` nếu cần.
 
 ## 3. Đạo diễn tiếng
-1. `list_sounds`, tìm bằng `text` hoặc `kind`. Bạn **không nghe được**: chỉ chọn theo tên và mô tả. Mô tả trống hoặc mơ hồ thì hỏi chủ kênh, đừng đoán theo tên file.
+1. `list_sounds`, tìm bằng `text` hoặc `kind`. Bạn **không nghe được**: chỉ chọn theo tên và mô tả. Mô tả mơ hồ thì hỏi chủ kênh.
 2. Đặt tiếng ngay khi chia cảnh, trong `sounds` của cảnh:
 
 ```json
@@ -150,19 +153,19 @@ Mốc thời gian là sự kiện lịch sử thì phải đúng tư liệu; m�
 
 `lineId` là câu nó đi kèm, bỏ trống là đầu cảnh. `at`: `start` cùng lúc với câu, `end` ngay khi đọc xong. `volume` để trống thì tiếng động là 0,6 và tiếng nền dài hơn 6 giây là 0,2; giọng luôn là 1.
 
-- **Mỗi tiếng phải có lý do:** cho biết đang ở đâu (sóng, gió), nhấn một hành động (kiếm va, cửa đóng), hoặc tự nó là câu đùa. Không trả lời được thì bỏ.
+- **Mỗi tiếng phải có lý do:** cho biết đang ở đâu (sóng, gió), nhấn một hành động (kiếm va, cửa đóng), hoặc tự nó là câu đùa.
 - **Nhạc nền** đặt sau khi dựng bằng `set_music`, chọn bài theo mô tả (`list_sounds` với `kind: "music"`, app có sẵn 18 bài). Bài CC BY thì nhắc chủ kênh dán `get_credits` vào mô tả video. Mỗi đoạn một không khí, 3-5 đoạn cả tập, đổi bài khi chuyện đổi hướng. Dừng nhạc trước câu chốt lớn nhất. Chưa có bài hợp thì nói cần bài thế nào, đừng tự tải.
 - Khoảng 1-3 tiếng mỗi cảnh, nhiều cảnh không cần tiếng nào.
 - Tiếng nhấn cho câu chốt đặt `at: "end"`, đừng để đè lên chữ quan trọng nhất.
 - **Im lặng trước câu chốt:** cảnh ngay trước đó không đặt tiếng nền, tăng `tail` lên 0,6-1 giây.
 - Một tiếng hài dùng tối đa hai, ba lần cả tập. Lần cuối nên đảo ngược kỳ vọng.
 - Đoạn có người chết thật: không dùng tiếng hài.
-- Cần tiếng mà kho không có: nói rõ cần tiếng gì, ở câu nào, để chủ kênh thêm ở tab **Kho**, phần Âm thanh. Đừng thay bằng tiếng không đúng nghĩa. Tìm giúp thì chỉ lấy loại CC0 và để chủ kênh nghe trước.
+- Cần tiếng mà kho không có: nói rõ cần tiếng gì, ở câu nào, để chủ kênh thêm ở tab **Kho**, phần Âm thanh. Đừng thay bằng tiếng không đúng nghĩa.
 
-4. `build_timeline` tự đặt tiếng đúng câu, thu lại giọng thì tiếng đi theo. Chỗ chủ kênh đã kéo hoặc xóa thì giữ nguyên.
+4. `build_timeline` tự đặt tiếng đúng câu, thu lại giọng thì tiếng đi theo.
 
 ## 4. Xem lại trước khi mời chủ kênh
 - Rà liền mạch bằng skill `paper-puppet-continuity` (`read_guide continuity`): từng cặp cảnh liền nhau có nối được không, nền có hợp chuyện không.
 - Tắt tiếng trong đầu, chỉ nhìn hình qua `view_scenes`: có hiểu đại ý không?
-- Chỉ đọc lời, không nhìn hình: có chỗ nào hình đang nói lại y hệt lời không? Hình nên thêm điều lời chưa nói.
+- Hình có nói lại y hệt lời không? Hình nên thêm điều lời chưa nói.
 - Bản short: câu đầu và hình đầu đứng một mình có gây tò mò không?

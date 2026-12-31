@@ -64,7 +64,7 @@ export const GESTURES: Record<string, NamedGesture> = {
   ] } },
   vay: { name: 'Vẫy chào', when: 'chào, tạm biệt', gesture: { frames: [one(0), one(0.35, pose(115, 20, 'xoe')), one(0.6, pose(115, 80, 'xoe')), one(0.85, pose(115, 20, 'xoe')), one(1.1, pose(115, 80, 'xoe')), one(1.35, pose(115, 20, 'xoe')), one(1.8)] } },
   'chi-tay': { name: 'Chỉ tay ra lệnh', when: 'ra lệnh, buộc tội, chỉ đường', gesture: { frames: [one(0), one(0.3, pose(70, 105, 'chi')), one(0.48, pose(88, 4, 'chi')), one(1.5, pose(88, 0, 'chi')), one(1.9)] } },
-  chem: { name: 'Chém', when: 'đánh nhau, dọa dẫm; tay đang cầm vũ khí', gesture: { item: true, frames: [one(0), one(0.45, pose(150, 45, 'nam', -10)), one(0.65, pose(155, 52, 'nam', -20)), one(0.8, pose(62, -14, 'nam', 40)), one(1.15, pose(56, -14, 'nam', 46)), one(1.6)] } },
+  chem: { name: 'Chém', when: 'đánh nhau, dọa dẫm; tay đang cầm vũ khí', gesture: { item: true, frames: [one(0), one(0.45, pose(140, 40, 'nam', -55)), one(0.65, pose(148, 46, 'nam', -56)), one(0.8, pose(80, -6, 'nam', -76)), one(0.95, pose(58, -10, 'nam', -76)), one(1.2, pose(54, -10, 'nam', -62)), one(1.7)] } },
   dam: { name: 'Đấm', when: 'đấm thẳng một cú', gesture: { frames: [{ at: 0 }, { at: 0.4, left: to(60, 60), right: pose(-50, 120) }, { at: 0.65, left: to(60, 60), right: pose(-58, 128) }, { at: 0.8, left: to(60, 90), right: pose(92, 0) }, { at: 1.1, left: to(60, 90), right: pose(88, 4) }, { at: 1.5 }] } },
   'do-don': { name: 'Giơ lên đỡ', when: 'đỡ đòn, che đầu', gesture: { item: true, frames: [{ at: 0 }, { at: 0.55, left: pose(110, 60), right: pose(120, 62, 'nam', 60) }, { at: 0.8, left: pose(104, 72), right: pose(112, 74, 'nam', 60) }, { at: 1.2, left: pose(110, 60), right: pose(120, 62, 'nam', 60) }, { at: 1.6 }] } },
   'trung-don': { name: 'Trúng đòn', when: 'bị đánh trúng, tay văng lên', gesture: { frames: [{ at: 0.0 }, { at: 0.78 }, both(1.06, pose(138, 22, 'xoe')), both(1.35, pose(118, 30, 'xoe')), { at: 2 }] } },
@@ -113,13 +113,13 @@ export function readGesture(input: { frames: unknown; loop?: boolean; item?: boo
 
 // ---------- tính dáng tay ở một thời điểm ----------
 /** Dáng tay gốc. `item` là góc của đồ cầm so với phương thẳng đứng. */
-export interface ArmRest { shoulder: number; elbow: number; hand: Hand; item: number; behind: boolean; holds: boolean; /** Tay đang rảnh, khua thoải mái được. */ loose: boolean }
+export interface ArmRest { shoulder: number; elbow: number; hand: Hand; item: number; behind: boolean; holds: boolean; /** Tay đang rảnh, khua thoải mái được. */ loose: boolean; /** Đồ cầm mềm tới đâu: 0 là cứng, 1 là cành tre. */ flex?: number }
 /** Vai ở (x, y); hai khúc tay dài `upper` và `fore`. */
 export interface ArmRig { x: number; y: number; upper: number; fore: number; rest: ArmRest }
 /** `arms` là tay bên trái hình rồi tay bên phải hình. (cx, chin) là cằm. */
 export interface RigBody { cx: number; chin: number; head: number; turned: boolean; /** Quay lưng: hai tay ở phía xa, luôn khuất sau thân. */ behind?: boolean; arms: [ArmRig, ArmRig]; /** Có khi bộ rối tách được chân. */ legs?: LegRig }
 export type Depth = 'behind' | 'body' | 'top'
-export interface ArmPose { shoulder: number; elbow: number; wrist: number; item: number; hand: Hand; depth: Depth; holds: boolean }
+export interface ArmPose { shoulder: number; elbow: number; wrist: number; item: number; hand: Hand; depth: Depth; holds: boolean; /** Ngọn của đồ cầm trễ lại bấy nhiêu độ so với tay, dương là về phía ngoài. */ bend?: number }
 export interface GestureUse { id: string; start: number; duration: number }
 
 const RAD = Math.PI / 180

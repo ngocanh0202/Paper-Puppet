@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { GESTURES, HANDS, poseArms, type ArmPose, type ArmRig, type Gesture, type GestureUse, type Hand, type RigBody } from './paper/gesture.ts'
+import { GESTURES, HANDS, handAt, poseArms, type ArmPose, type ArmRig, type Gesture, type GestureUse, type Hand, type RigBody } from './paper/gesture.ts'
 import { GROUND, type LegRig } from './paper/legs.ts'
 import type { PersonLayers } from './paper/person.ts'
 import type { Leg, Stance } from './paper/stance.ts'
@@ -7,7 +7,7 @@ import type { Context2D, Sprite } from './sprite.ts'
 
 const ArmRigSchema: z.ZodType<ArmRig> = z.object({
   x: z.number(), y: z.number(), upper: z.number(), fore: z.number(),
-  rest: z.object({ shoulder: z.number(), elbow: z.number(), hand: z.enum(Object.keys(HANDS) as [Hand, ...Hand[]]), item: z.number(), behind: z.boolean(), holds: z.boolean(), loose: z.boolean() }),
+  rest: z.object({ shoulder: z.number(), elbow: z.number(), hand: z.enum(Object.keys(HANDS) as [Hand, ...Hand[]]), item: z.number(), behind: z.boolean(), holds: z.boolean(), loose: z.boolean(), flex: z.number().optional() }),
 })
 const LegRigSchema: z.ZodType<LegRig> = z.object({ hips: z.tuple([z.number(), z.number()]), y: z.number(), thigh: z.number(), shin: z.number(), foot: z.number(), half: z.number(), lie: z.number(), robe: z.boolean().optional() })
 const BodySchema: z.ZodType<RigBody> = z.object({ cx: z.number(), chin: z.number(), head: z.number(), turned: z.boolean(), behind: z.boolean().optional(), arms: z.tuple([ArmRigSchema, ArmRigSchema]), legs: LegRigSchema.optional() })
@@ -51,8 +51,74 @@ export interface OtherHead { sheet: Pick<Sprite, 'source'>; puppet: Puppet; mirr
 /** Trục của đầu. Thân quay chếch ghi `cx` ở hông áo, lệch xa hơn đầu. */
 const neckOf = ({ cx, turned }: RigBody) => (turned ? 420 + (cx - 420) * 0.4 : cx)
 
-/** Vẽ con rối trong hệ tọa độ của bộ khung. */
-export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { pieces, scale, body }: Puppet, [left, right]: [ArmPose, ArmPose], open: boolean, stance?: Stance, shut = false, head?: OtherHead): void {
+/** Món đồ uốn được vẽ thành bấy nhiêu lát. */
+const SLICES = 14
+/** Gãy ở bấy nhiêu phần chiều dài, tính từ chỗ nắm. */
+const BREAK = 0.3
+type Piece = Puppet['pieces'][string]
+/** Đồ cầm tay trong hệ tọa độ của nó: gốc là chỗ nắm, ngọn hướng lên. Ngọn cong dần thành một cung, phần dưới chỗ nắm thì cứng. `stump`: chỉ vẽ khúc còn lại trên tay. */
+function drawItem(ctx: Context2D, source: CanvasImageSource, [sx, sy, w, h, x, y]: Piece, scale: number, bend: number, stump: boolean): void {
+  const long = Math.max(0, -y)
+  const wide = w / scale
+  if (!stump && (Math.abs(bend) < 0.5 || !long)) return void ctx.drawImage(source, sx, sy, w, h, x, y, wide, h / scale)
+  const strip = (from: number, to: number) => {
+    const top = Math.max(0, (from - y) * scale)
+    // Chồng lên lát dưới một chút để không hở đường nối.
+    const tall = Math.min(h - top, (to - from) * scale + 1.5)
+    if (tall > 0) ctx.drawImage(source, sx, sy + top, w, tall, x, y + top / scale, wide, tall / scale)
+  }
+  strip(Math.max(0, y), y + h / scale)
+  const step = long / SLICES
+  // Hướng của ngọn lệch đúng `bend`, nên chỗ cong nhất ở ngọn gấp hơn thế một chút.
+  const turn = (i: number) => (bend * 1.3 * RAD * (i + 0.5)) / SLICES
+  let [px, py] = [0, 0]
+  for (let i = 0; i < (stump ? Math.round(SLICES * BREAK) : SLICES); i++) {
+    const [dx, dy] = [Math.sin(turn(i)), Math.cos(turn(i))]
+    ctx.save()
+    // Xô ngang chứ không xoay từng lát: mép hai bên vẫn liền nhau dù món đồ to bề ngang.
+    ctx.transform(1, 0, -dx, dy, px - dx * step * i, py + dy * step * i)
+    strip(-step * (i + 1), -step * i)
+    ctx.restore()
+    px += dx * step
+    py -= dy * step
+  }
+}
+const FALL = 0.6
+/** Khúc ngọn vừa gãy khỏi tay: văng ra trước, rơi xuống rồi nằm yên. `poses` là dáng tay đúng lúc gãy, `after` là số giây từ lúc đó, `below` là mặt đất thấp hơn chân bao nhiêu (người đang cưỡi). */
+export function drawShards(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { pieces, scale, body }: Puppet, poses: [ArmPose, ArmPose], after: number, below = 0): void {
+  poses.forEach((pose, side) => {
+    const piece = pose.holds ? pieces[side ? 'right' : 'left'] : undefined
+    if (!piece || after < 0) return
+    const [sx, sy, w, h, x, y] = piece
+    const out = side ? 1 : -1
+    const rig = body.arms[side]!
+    const [hx, hy] = handAt(rig, pose)
+    const long = Math.max(0, -y) * (1 - BREAK)
+    // Bụi tre thì nát thành nhiều khúc, thanh kiếm thì gãy làm đôi.
+    const [cols, rows] = w / scale > long * 0.6 ? [3, 2] : [1, 1]
+    const [cw, ch] = [w / scale / cols, long / rows]
+    const item = pose.item * out
+    for (let i = 0; i < cols * rows; i++) {
+      const [col, row] = [i % cols, Math.floor(i / cols)]
+      const [left, top] = [x + col * cw, y + row * ch]
+      const [mx, my] = [left + cw / 2, top + ch / 2]
+      const p = clamp01(after / (FALL + i * 0.05))
+      const ease = 1 - (1 - p) ** 2
+      const [c, s] = [Math.cos(item * RAD), Math.sin(item * RAD)]
+      const [fromX, fromY] = [rig.x + out * hx + mx * c - my * s, rig.y + hy + mx * s + my * c]
+      const lying = out * (90 + ((i * 47) % 50) - 25)
+      ctx.save()
+      ctx.translate(fromX + out * (120 + ((i * 83) % 190)) * ease, fromY + (GROUND + below - 18 - fromY) * p * p - 420 * p * (1 - p))
+      ctx.rotate((item + (lying + out * 360 - item) * ease) * RAD)
+      ctx.drawImage(sheet.source, sx + col * cw * scale, sy + row * ch * scale, cw * scale, ch * scale, -cw / 2, -ch / 2, cw, ch)
+      ctx.restore()
+    }
+  })
+}
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+
+/** Vẽ con rối trong hệ tọa độ của bộ khung. `broken`: đồ cầm tay đã gãy, chỉ còn khúc gốc. */
+export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { pieces, scale, body }: Puppet, [left, right]: [ArmPose, ArmPose], open: boolean, stance?: Stance, shut = false, head?: OtherHead, broken = false): void {
   const put = (name: string, dx = 0, dy = 0) => {
     const piece = pieces[name]
     if (!piece) return
@@ -85,7 +151,16 @@ export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { piec
       ctx.rotate((pose.item + bent) * RAD)
       // Đồ cầm không soi gương theo tay, để chữ trên cờ không bị ngược.
       ctx.scale(out, 1)
-      lay(side ? 'right' : 'left', -pose.item * out, 1)
+      const name = side ? 'right' : 'left'
+      const turn = -pose.item * out * RAD
+      for (const shadow of [true, false]) {
+        const piece = pieces[shadow ? name + SHADE : name]
+        if (!piece) continue
+        ctx.save()
+        if (shadow) ctx.translate(Math.cos(turn) * SHADOW.x - Math.sin(turn) * SHADOW.y, Math.sin(turn) * SHADOW.x + Math.cos(turn) * SHADOW.y)
+        drawItem(ctx, sheet.source, piece, scale, (pose.bend ?? 0) * out, broken)
+        ctx.restore()
+      }
       ctx.restore()
     }
     ctx.rotate(-pose.wrist * RAD)
@@ -172,4 +247,21 @@ function drawLeg(ctx: Context2D, paste: (name: string, turn: number, mirror: num
   ctx.restore()
 }
 
-export const armsAt = (puppet: Puppet, uses: GestureUse[], own: Record<string, Gesture> | undefined, t: number, seconds: number) => poseArms(puppet.body, uses, gestureOf(own), t, seconds)
+/** Đồ mềm như một lò xo: ngọn đuổi theo tay, trễ lại khi vung và bật quá đà khi dừng. */
+const SPRING = { rate: 15, damp: 0.24, memory: 0.9, step: 1 / 60, most: 70 }
+/** Dáng hai tay ở giây `t`, kèm độ uốn của món đang cầm. Tính lại từ gần một giây trước, nên khung nào cũng vẽ được một mình. */
+export function armsAt(puppet: Puppet, uses: GestureUse[], own: Record<string, Gesture> | undefined, t: number, seconds: number): [ArmPose, ArmPose] {
+  const at = (x: number) => poseArms(puppet.body, uses, gestureOf(own), x, seconds)
+  const now = at(t)
+  const flex = puppet.body.arms.map((a) => a.rest.flex ?? 0)
+  if (!uses.length || !now.some((p, i) => p.holds && flex[i])) return now
+  const { rate, damp, memory, step, most } = SPRING
+  const count = Math.round(memory / step)
+  const tip = at(t - memory).map((p) => ({ angle: p.item, speed: 0 }))
+  for (let i = 1; i <= count; i++) at(t - memory + i * step).forEach(({ item }, side) => {
+    const s = tip[side]!
+    s.speed += (rate * rate * (item - s.angle) - 2 * damp * rate * s.speed) * step
+    s.angle += s.speed * step
+  })
+  return now.map((pose, i) => (pose.holds && flex[i] ? { ...pose, bend: Math.max(-most, Math.min(most, tip[i]!.angle - pose.item)) * flex[i]! } : pose)) as [ArmPose, ArmPose]
+}

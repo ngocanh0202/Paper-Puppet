@@ -3,7 +3,7 @@ import { BACKS, BUILDS, LOWERS, OUTFITS, OVERS, POSES, SHOES, armPieces, armRig,
 import type { RigBody } from './gesture.ts'
 import { FACE_AREA, MOODS, drawBrows, drawFace } from './face.ts'
 import { BEARDS, BROWS, CX, EARS, EYES, HAIR, HATS, HEADS, MARKS, NOSES, fitW, sideburns } from './head.ts'
-import { HELD } from './held.ts'
+import { HELD, flexOf } from './held.ts'
 import { legArt, type LegArt } from './legs.ts'
 import { hasWord, matchPart } from './match.ts'
 import { gatherOwns, keepOwns, ownArt, ownBack, ownOf, ownParts, type OwnKind, type Owns } from './own.ts'
@@ -195,7 +195,7 @@ export function personLayers(recipe: PersonRecipe): PersonLayers {
     faceArea: { x: x + FACE_AREA.x * m.head, y: y + FACE_AREA.y * m.head, w: FACE_AREA.w * m.head, h: FACE_AREA.h * m.head },
     rig: () => ({
       back, middle, front, legged: { back, trunk, art: legArt(m, legWear(q), lowerColors) }, pieces: { ...armPieces(m, outfit.sleeve, cloth, q.skin), ...heldPieces(held) },
-      body: { cx: CX + (m.lean ?? 0) * 0.6, chin: m.top - 60, head: m.head, turned: false, arms: [armRig(m, -1, poses[0], Boolean(held[0])), armRig(m, 1, poses[1], Boolean(held[1]))] },
+      body: { cx: CX + (m.lean ?? 0) * 0.6, chin: m.top - 60, head: m.head, turned: false, arms: [armRig(m, -1, poses[0], Boolean(held[0]), 0, 0, flexOf(q.holdLeft)), armRig(m, 1, poses[1], Boolean(held[1]), 0, 0, flexOf(q.holdRight))] },
     }),
   }
 }

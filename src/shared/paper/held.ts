@@ -6,6 +6,12 @@ const WOOD = '#8a6238'
 const STEEL = '#a9b0b8'
 const held = (name: string, words: string, box: Held['box'], colors: Held['colors'], draw: Held['draw'], modern?: true): Held => ({ name, words, box, colors, draw, ...(modern && { modern }) })
 
+/** Món mềm thì uốn theo đà vung: 1 là cành tre, chừng 0,1 là thép. Món tròn hay cứng thì không ghi. */
+const FLEX: Record<string, number> = {
+  'bui-tre': 1, 'can-cau': 1, hoa: 0.6, 'quat-long': 0.35, gay: 0.3, co: 0.25, giao: 0.2, kich: 0.15, kiem: 0.14, dao: 0.12, cheo: 0.12, duoc: 0.1, cuoc: 0.1, riu: 0.08, bua: 0.08, chuy: 0.08,
+}
+export const flexOf = (id: string) => FLEX[id] ?? 0
+
 export const HELD: Record<string, Held> = {
   kiem: held('Kiếm', 'thanh kiem|kiếm gỗ|kiếm báu|đeo kiếm|cam kiem|sword|guom', [-60, -330, 120, 400], [STEEL, GOLD], (c, d) => L(p('M-15 -30 L-13 -270 L0 -318 L13 -270 L15 -30 Z', c), line('M0 -40 V-268', shade(c, -0.25), 5)) + L(r(-9, -20, 18, 78, '#5b3a29', 6)) + L(p('M-50 -42 Q0 -22 50 -42 L46 -18 Q0 0 -46 -18 Z', d, 6), e(0, 62, 14, 14, d, 5))),
   dao: held('Đại đao', '=con dao|sabre|saber|machete|ma tau|dai dao|broadsword', [-60, -316, 150, 450], [STEEL, '#c43a3c'], (c, d) => L(p('M-14 -30 L-22 -240 Q-14 -300 72 -306 Q86 -190 22 -30 Z', c), line('M-4 -46 L-8 -230', shade(c, -0.25), 5)) + L(r(-10, -30, 20, 90, WOOD, 6)) + L(p('M-34 -44 h68 v22 h-68 Z', GOLD, 5), p('M-6 58 q-40 20 -30 60 q20 -10 26 -34 q8 26 30 30 q0 -40 -18 -56 Z', d, 5))),

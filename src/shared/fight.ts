@@ -127,6 +127,16 @@ export function blowAt(clip: Clip, scene: TimelineScene, input: Sizes, sceneT: n
   return { dx: dir * thrown(clip, bout, scene, input) * easeOut(fly) * (1 - up), dy, rotate: 0, t, poses, ...(after >= 0 && after < 1 && { gesture }), fallen: easeOut(part(after, 0, 0.25)) * (1 - up), dir }
 }
 
+/** Không có đòn nào thì đồ cầm gãy sau bấy nhiêu giây của khối. */
+const SNAP = 0.3
+/** Giây của cảnh mà món đồ người đó đang cầm bị gãy: đúng lúc đòn của họ trúng, nếu hai khối đi cùng nhau. */
+export function brokenAt(clip: Clip, scene: Pick<TimelineScene, 'clips'>): number | undefined {
+  const fx = clip.track === 'actor' && scene.clips.find((c) => c.track === 'fx' && c.ref === 'gay-tren-tay' && c.who === clip.ref && c.start < clipEnd(clip) && clipEnd(c) > clip.start)
+  if (!fx) return undefined
+  const hits = boutsOf(scene).filter((b) => b.by.ref === clip.ref).map((b) => b.strike.start + b.move.hit)
+  return hits.find((hit) => hit >= fx.start - 0.05 && hit <= fx.start + 1.2) ?? fx.start + SNAP
+}
+
 /** Chỗ trúng đòn, theo khung của cảnh, và chỗ người ngã rơi xuống. */
 export function hitSpot(bout: Bout, scene: TimelineScene, input: Sizes): { x: number; y: number; from: number; size: number; landings: { x: number; y: number; at: number }[] } {
   const { by, foes, dir, move, strike, falls } = bout

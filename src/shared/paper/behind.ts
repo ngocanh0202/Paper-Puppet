@@ -2,7 +2,7 @@ import { cleanArt } from './art.ts'
 import { BACKS, BUILDS, LOWERS, OVERS, POSES, SHOES, armPieces, armRig, drawArm, neck, torso, type Build } from './body.ts'
 import { FACE_AREA } from './face.ts'
 import { CX, EARS, fitW } from './head.ts'
-import { HELD } from './held.ts'
+import { HELD, flexOf } from './held.ts'
 import { ownArt, ownOf } from './own.ts'
 import { legArt } from './legs.ts'
 import { L, line, n, p, shade } from './paint.ts'
@@ -76,7 +76,7 @@ export function behindLayers(recipe: PersonRecipe): PersonLayers {
     faceArea: { x: x + FACE_AREA.x * m.head, y: y + FACE_AREA.y * m.head, w: FACE_AREA.w * m.head, h: FACE_AREA.h * m.head },
     rig: () => ({
       back, middle: '', front, legged: { back: '', trunk: '', art: legArt(m, legWear(q), lowerColors) }, pieces: { ...armPieces(m, outfit.sleeve, cloth, q.skin), ...heldPieces(held) },
-      body: { cx: CX + m.lean! * 0.6, chin: m.top - 60, head: m.head, turned: false, behind: true, arms: [armRig(m, -1, poses[0], Boolean(held[0])), armRig(m, 1, poses[1], Boolean(held[1]))] },
+      body: { cx: CX + m.lean! * 0.6, chin: m.top - 60, head: m.head, turned: false, behind: true, arms: [armRig(m, -1, poses[0], Boolean(held[0]), 0, 0, flexOf(q.holdRight)), armRig(m, 1, poses[1], Boolean(held[1]), 0, 0, flexOf(q.holdLeft))] },
     }),
   }
 }

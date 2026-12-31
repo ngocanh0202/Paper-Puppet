@@ -31,7 +31,8 @@ const differ = (a: Buffer, b: Buffer) => {
 }
 
 describe.each([['ngang', 320, 180], ['dọc', 180, 320]] as const)('khung %s', (_, w, h) => {
-  test.each(FX_NAMES)('%s: hiện ra, cùng giờ cho cùng hình, hết giờ thì trả lại cảnh như cũ, trừ thứ đã bay mất', (name) => {
+  // Gãy trên tay cần người có tay khớp đang cầm đồ: xem gesture.test.ts và fight.test.ts.
+  test.each(FX_NAMES.filter((n) => n !== 'gay-tren-tay'))('%s: hiện ra, cùng giờ cho cùng hình, hết giờ thì trả lại cảnh như cũ, trừ thứ đã bay mất', (name) => {
     const pair = isStrike(name) ? [actor('b', 0.3), actor('c', 0.7)].map((c) => ({ ...c, fighting: true })) : [actor('b'), ...(isAct(name) ? [clip('cay', 'prop', { place: { x: 0.8, y: 0.95, scale: 0.5, rotate: 0, flip: false } })] : [])]
     const plain = film(scene('A', actor('a')), scene('B', ...pair))
     const start = FX[name].group === 'transition' ? 0 : 0.5
