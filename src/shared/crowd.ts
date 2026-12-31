@@ -66,6 +66,12 @@ function bodiesAt(scene: TimelineScene, input: Sizes, t: number): Body[] {
 /** Đồ đang cầm: lơ lửng trên mặt đất và nhỏ hơn người, hoặc mảnh như cây gậy. */
 const held = (prop: Body, person: Body) => prop.box.w < person.box.w * 0.45 || (prop.box.y + prop.box.h < person.box.y + person.box.h - 0.06 && prop.box.h < person.box.h * 0.6)
 
+/** Món nhỏ đặt trên một món lớn hơn: đĩa trên bàn. Đáy nó nằm từ mép trên tới nửa món kia. */
+const rests = ({ clip, box }: Body, under: Box) => {
+  const foot = box.y + box.h
+  return clip.track === 'prop' && box.w < under.w && foot > under.y - 0.02 && foot < under.y + under.h / 2
+}
+
 /** Đang ở trong nôi, trong chum: món đồ có thành, che phía trước, và người ở ngay giữa nó. */
 const inside = (prop: Body, person: Body) =>
   seatOf(prop.clip.ref!).rim !== undefined && layerOf(prop.clip) > layerOf(person.clip) && Math.abs(person.box.x + person.box.w / 2 - prop.box.x - prop.box.w / 2) < prop.box.w * 0.3
@@ -79,6 +85,7 @@ function hitsAt(bodies: Body[], spots: Spot[], sees: (b: Box) => boolean): Hit[]
   bodies.forEach((one, i) => {
     if (one.moving) return
     for (const { name, box } of spots) {
+      if (rests(one, box)) continue
       const body = narrow(one.box, one.lying ? 0.9 : 0.85)
       // Che kín hẳn thì người xem không thấy món đó nữa.
       if (area(meet(body, box)) < area(box) * HIDDEN) add(one, name, 'backdrop', body, box)
@@ -86,6 +93,7 @@ function hitsAt(bodies: Body[], spots: Spot[], sees: (b: Box) => boolean): Hit[]
     for (const other of bodies.slice(i + 1)) {
       if (other.moving || other.clip.ref === one.clip.ref) continue
       const [prop, person] = one.clip.track === 'prop' ? [one, other] : [other, one]
+      if (one.clip.track === 'prop' && other.clip.track === 'prop' && (rests(one, other.box) || rests(other, one.box))) continue
       if (prop.clip.track === 'prop') {
         if (person.clip.track === 'actor' ? !held(prop, person) && !inside(prop, person) : true) add(person, prop.clip.ref!, 'prop', person.core, prop.core)
       } else {
