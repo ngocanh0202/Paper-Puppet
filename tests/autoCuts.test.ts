@@ -17,6 +17,13 @@ describe('chọn chỗ cắt cho lời kể dài', () => {
   test('13 giây: gần, về, và lần sau nhìn người khác', () => {
     expect(autoCuts(board({ lineIds: ['k'] }), told(13).slice(0, 1)).map(({ part, size, who }) => [part, size, who])).toEqual([[0.25, 'can', 'a'], [0.5, 'trung', undefined], [0.75, 'can', 'b']])
   })
+  test('người đứng khuất sau người khác thì không nhìn gần, nhìn người đứng trước', () => {
+    const near = (actors: SceneActor[]) => autoCuts(board({ actors }), told(7))[0]?.who
+    expect(near([actor('a'), actor('b')])).toBe('b')
+    expect(near([actor('a', { depth: 'gan' }), actor('b')])).toBe('a')
+    expect(near([actor('a'), actor('b', { depth: 'xa' })])).toBe('a')
+    expect(near([actor('a'), actor('b', { look: 'lung' })])).toBeUndefined()
+  })
   test('câu cuối cảnh thì khỏi về; đang ở khung gần thì lùi ra', () => {
     expect(autoCuts(board({ lineIds: ['k'], shot: { size: 'can', who: 'b' } }), told(7).slice(0, 1))).toEqual([{ lineId: 'k', part: 0.5, size: 'trung' }])
   })

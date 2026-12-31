@@ -1,4 +1,4 @@
-import { NARRATOR, type Scene, type SceneCut } from '../shared/episode.ts'
+import { NARRATOR, type Scene, type SceneActor, type SceneCut } from '../shared/episode.ts'
 import { isAct, isStrike } from '../shared/fx.ts'
 
 /** Lời kể từ bấy nhiêu giây trở lên mà hình đứng nguyên thì chùng. */
@@ -10,7 +10,11 @@ interface Line { lineId: string; speaker: string; seconds: number }
 /** Chỗ tự đổi khung giữa lời kể dài: xen khung gần của từng người với khung đang dùng, hết câu thì trả khung cũ. Có gì đang chuyển động, hay đã có người đặt chỗ cắt trong câu, thì thôi. */
 export function autoCuts({ actors, shot, cuts = [], fx = [] }: Scene, lines: Line[]): SceneCut[] {
   if ((shot?.move ?? 'yen') !== 'yen' || actors.some((a) => a.go || a.enter) || fx.some((f) => isStrike(f.name) || isAct(f.name))) return []
-  const seen = actors.filter((a) => a.look !== 'lung' && a.depth !== 'xa').map((a) => a.character)
+  // Cùng một chỗ thì người gần ống kính hơn, hoặc xếp sau trong danh sách, đứng trước và che người kia.
+  const here = actors.filter((a) => a.depth !== 'xa')
+  const near = (a: SceneActor) => (a.depth === 'gan' ? 100 : 0) + (a.look === 'lung' ? 10 : 0) + here.indexOf(a)
+  const covered = (a: SceneActor) => here.some((b) => b.position === a.position && near(b) > near(a))
+  const seen = here.filter((a) => a.look !== 'lung' && !covered(a)).map((a) => a.character)
   if (!seen.length) return []
   const faces = shot?.who && seen.includes(shot.who) ? [shot.who, ...seen.filter((x) => x !== shot.who)] : seen
   const at = (lineId: string, when: 'start' | 'end') => cuts.find((c) => c.lineId === lineId && c.part === undefined && (c.at ?? 'start') === when)

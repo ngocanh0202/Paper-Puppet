@@ -53,10 +53,13 @@ export function stanceOf(rig: LegRig, name: StanceName, turned: boolean, on = fa
 
 /** Người mẫu, dùng khi chưa có con rối thật. */
 const TYPICAL: LegRig = { hips: [380, 460], y: 818, thigh: 139, shin: 139, foot: 60, half: 100, lie: 170 }
-/** So với lúc đứng thì cái đầu dời đi bao nhiêu phần chiều cao người: `x` dương là về phía đang nhìn, `y` dương là xuống. Không dùng cho dáng nằm. */
+/** Giữa khuôn mặt cách mặt đất bấy nhiêu phần chiều cao người. */
+export const FACE_HEIGHT = 0.76
+/** So với lúc đứng thì khuôn mặt dời đi bao nhiêu phần chiều cao người: `x` dương là về phía đang nhìn, `y` dương là xuống. Không dùng cho dáng nằm. */
 export function headShift(name: StanceName, rig: LegRig = TYPICAL): { x: number; y: number } {
   const [stand, now] = [stanceOf(rig, 'dung', true), stanceOf(rig, name, true)]
-  const [neck, tilt, tall] = [rig.y - HEAD, (now.tilt * Math.PI) / 180, GROUND - HEAD]
+  const [tilt, tall] = [(now.tilt * Math.PI) / 180, GROUND - HEAD]
+  const neck = rig.y - (GROUND - FACE_HEIGHT * tall)
   return { x: (Math.sin(tilt) * neck) / tall, y: (stand.lift - now.lift + neck * (1 - Math.cos(tilt))) / tall }
 }
 

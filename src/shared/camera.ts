@@ -1,7 +1,7 @@
 import { NARRATOR } from './episode.ts'
 import { nameKey } from './names.ts'
 import { SAFE, aspect, facingAt, imageKey, isShown, isTall, lieAt, mountOf, puppetKey, seatFor, standOf, type Sizes } from './layout.ts'
-import { headShift, poseNow, type Stride } from './paper/stance.ts'
+import { FACE_HEIGHT, headShift, poseNow, type Stride } from './paper/stance.ts'
 import type { Shot } from './shot.ts'
 import { clipEnd, type Clip, type Place, type TimelineScene } from './timeline.ts'
 
@@ -18,7 +18,7 @@ const BUST = 0.55
 /** Người lớn phóng tối đa 3 lần; trẻ con nhỏ hơn nên phóng thêm, miễn hình trên màn hình không to hơn người lớn lúc cận cảnh. */
 const CLOSE = { min: 1.2, tallest: 1.5, max: 4.5, tall: 2.2 }
 /** Đặc tả: thấy bấy nhiêu phần chiều cao của người. */
-const FACE = { part: 0.3, middle: 0.76, max: 5 }
+const FACE = { part: 0.3, middle: FACE_HEIGHT, max: 5 }
 /** Qua vai: thấy bấy nhiêu phần trên của người, và dời họ khỏi giữa khung. */
 const OVER = { part: 0.8, aside: 0.13 }
 /** Phóng nhanh: đứng yên rồi lao vào trong bấy nhiêu giây. */
@@ -136,7 +136,8 @@ export function backdropWidth(scene: TimelineScene, { images, width, height }: S
   return Math.max(1, ((sprite ? sprite.width / sprite.height : 16 / 9) * height) / width)
 }
 
-const cameraClip = (scene: Pick<TimelineScene, 'clips'>, t: number): Clip | undefined => {
+/** Khối camera đang dùng ở giây `t`. */
+export const cameraClip = (scene: Pick<TimelineScene, 'clips'>, t: number): Clip | undefined => {
   const cameras = scene.clips.filter((c) => c.track === 'camera').toSorted((a, b) => a.start - b.start)
   return cameras.findLast((c) => isShown(c, t)) ?? cameras.findLast((c) => c.start <= t) ?? cameras[0]
 }

@@ -52,8 +52,9 @@ export function RenderPanel({ slug, rev, shorts, shortId, act, go, jump }: {
       {check && check.blockers.length > 0 && <><p className="warning">Chưa xuất thật được. Bản nháp vẫn xuất được, chỗ thiếu hình có khung thế chỗ:</p><ul>{check.blockers.map(issue)}</ul></>}
       {check && check.warnings.length > 0 && <details open={check.warnings.length < 6}><summary>{check.warnings.length} điều nên xem lại</summary><ul>{check.warnings.map(issue)}</ul>
         {check.warnings.some((w) => w.tidy) && <p className="line"><button onClick={() => act(async () => {
-          const { moved } = await api.tidyTimeline(slug)
-          setTidied(moved.length ? `Đã dời ${moved.map((m) => m.who).join(', ')}. Không ưng thì bấm Hoàn tác` : 'Không dời được: khối đã khóa, hoặc cảnh quá chật')
+          setTidied('Đang dời, chừng mười giây...')
+          const { moved } = await api.tidyTimeline(slug).catch((e: unknown) => { setTidied(''); throw e })
+          setTidied(moved.length ? `Đã dời ${[...new Set(moved.map((m) => m.who))].join(', ')}. Không ưng thì bấm Hoàn tác` : 'Không dời được: khối đã khóa, hoặc cảnh quá chật')
           await recheck()
         })}>Dời giúp chỗ đè nhau</button></p>}
       </details>}
