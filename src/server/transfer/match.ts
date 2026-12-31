@@ -1,6 +1,7 @@
 import { NARRATOR, type Episode } from '../../shared/episode.ts'
 import { baseName, nameKey } from '../../shared/names.ts'
 import { GESTURE_PREFIX, OwnGesturesSchema, readGesture, type OwnGesture } from '../../shared/paper/gesture.ts'
+import type { PersonRecipe } from '../../shared/paper/person.ts'
 import { OwnTurnsSchema, TURN_PREFIX, readTurn, type OwnTurn } from '../../shared/paper/turn.ts'
 import type { Character, ImageAsset, LibraryItem, StyleSet } from '../../shared/schema.ts'
 import { sizeOfCharacter, sizeOfProp } from '../../shared/size.ts'
@@ -32,6 +33,8 @@ export interface Match {
   /** Phiên bản style trong gói thành phiên bản nào ở đây, chỉ gồm những cái cần tới. */
   styles: Map<number, { version: number; name: string; isNew: boolean }>
   notes: string[]
+  /** Có khi người dẫn chuyện ở đây khác bên gửi. `size`: khác cả chiều cao, nên chỗ đứng cũng khác. */
+  teller?: { size: boolean }
   names: Names
 }
 
@@ -132,17 +135,23 @@ export async function match(services: ReceiveServices, opened: Opened): Promise<
   const faces = facesUsed(episodeDocs.map(([, d]) => d))
   const facesOf = (c: Character) => [...(faces.get(c.slug) ?? [])].filter((name) => approvedInUse(c)[name]).sort()
   const notes: string[] = []
-  const myCharacters = await services.characters.list()
+  const myCharacters = await Promise.all((await services.characters.list()).map(async (c) => {
+    // Gói luôn kèm hình nhìn từ bên mới nhất của món tự vẽ, nên nhân vật ở đây cũng phải lấy bản mới nhất rồi mới so.
+    const dress = async (a: ImageAsset): Promise<ImageAsset> => (a.recipe?.own ? { ...a, recipe: { ...(await services.turns.dressed(a.recipe as unknown as PersonRecipe)) } } : a)
+    return { ...c, options: await Promise.all(c.options.map(dress)) }
+  }))
   const theirCharacters = under<Character>('library/characters/')
   const characters = await settle(theirCharacters.filter((c) => c.slug !== NARRATOR), myCharacters, { slugs: await store.list('library/characters'), names: used.character, bySlug: true }, {
     theirs: (c) => characterKey(c, facesOf(c), theirSha, (v) => theirs.get(v)), mine: (c, like) => characterKey(c, facesOf(like), mySha, (v) => mine.get(v)),
   })
+  let differs: Match['teller']
   const teller = theirCharacters.find((c) => c.slug === NARRATOR)
   if (teller) {
     const has = myCharacters.find((c) => c.slug === NARRATOR)
     characters.set(NARRATOR, { slug: NARRATOR, name: (has ?? teller).name, from: teller.name, state: has ? 'reused' : 'added' })
     if (has && await characterKey(has, facesOf(teller), mySha, (v) => mine.get(v)) !== await characterKey(teller, facesOf(teller), theirSha, (v) => theirs.get(v))) {
-      notes.push(`Người dẫn chuyện "${has.name}" ở máy này khác máy gửi. App giữ hình của máy này`)
+      notes.push(`Người dẫn chuyện "${has.name}" ở máy này khác máy gửi. App giữ hình của máy này, nên muốn video khớp thì xuất lại`)
+      differs = { size: sizeOfCharacter(has) !== sizeOfCharacter(teller) }
     }
   }
   const items = async (kind: 'background' | 'prop') => settle(under<LibraryItem>(`library/${kind}s/`), await services.library.list(kind), { slugs: await store.list(`library/${kind}s`), names: used[kind], bySlug: false }, {
@@ -193,7 +202,7 @@ export async function match(services: ReceiveServices, opened: Opened): Promise<
   const byId = (fates: Map<string, Fate>) => (id: string) => fates.get(id)?.slug ?? id
   return {
     slug: uniqueSlug(manifest.slug, dirs), title: again ? freeName(wanted, titles) : wanted,
-    characters, background, prop, sounds, turns, gestures, styles, notes,
+    characters, background, prop, sounds, turns, gestures, styles, notes, teller: differs,
     names: { character: byId(characters), background: byName(background), prop: byName(prop), sound: byId(sounds), turn: byId(turns), gesture: byId(gestures) },
   }
 }

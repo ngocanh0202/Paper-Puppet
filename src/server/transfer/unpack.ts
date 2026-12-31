@@ -17,6 +17,8 @@ import { FORMAT, MANIFEST, ManifestSchema, filesIn, isMedia, schemaOf, type Mani
 const GB = 1024 ** 3
 const MAX_TOTAL = 20 * GB
 const MAX_JSON = 64 * 1024 ** 2
+/** Mọi tài liệu nằm trong bộ nhớ cùng lúc, nên có trần cho cả gói. */
+const MAX_ALL_JSON = 256 * 1024 ** 2
 const MAX_PIXELS = 64_000_000
 const BROKEN = 'File này không phải gói tập phim, hoặc đã hỏng. Tải hoặc xuất lại từ máy gửi rồi thử lại'
 const bad = (why: string) => new InvalidError(`Gói tập phim không dùng được: ${why}. Tải hoặc xuất lại từ máy gửi`)
@@ -58,10 +60,10 @@ export async function checkSpace(dir: string, needed: number): Promise<void> {
 }
 
 /** Mở gói vào thư mục `dir` và kiểm tra hết mọi thứ. Chưa đụng gì tới kho. */
-export async function openPackage(file: string, dir: string, { maxBytes = MAX_TOTAL } = {}): Promise<Opened> {
+export async function openPackage(file: string, dir: string, { maxBytes = MAX_TOTAL, maxJson = MAX_ALL_JSON } = {}): Promise<Opened> {
   const zip = await openZip(file).catch(() => { throw new InvalidError(BROKEN) })
   try {
-    return await unpack(zip, dir, maxBytes)
+    return await unpack(zip, dir, maxBytes, maxJson)
   } catch (e) {
     if (e instanceof InvalidError || ['ENOSPC', 'EACCES', 'EPERM'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e
     throw new InvalidError(BROKEN, { cause: e })
@@ -70,7 +72,7 @@ export async function openPackage(file: string, dir: string, { maxBytes = MAX_TO
   }
 }
 
-async function unpack(zip: ZipFile, dir: string, maxBytes: number): Promise<Opened> {
+async function unpack(zip: ZipFile, dir: string, maxBytes: number, maxJson: number): Promise<Opened> {
   const entries = await entriesOf(zip)
   const head = entries.get(MANIFEST)
   if (!head) throw new InvalidError(BROKEN)
@@ -90,6 +92,7 @@ async function unpack(zip: ZipFile, dir: string, maxBytes: number): Promise<Open
   }
   const bytes = manifest.files.reduce((sum, f) => sum + f.size, 0)
   if (bytes > maxBytes) throw new InvalidError(`Gói này lớn quá mức app nhận được (${Math.round(maxBytes / GB)} GB). Bảo máy gửi bỏ phần video đã xuất rồi gửi lại`)
+  if (manifest.files.reduce((sum, f) => sum + (schemaOf(f.path) ? f.size : 0), 0) > maxJson) throw bad('có tài liệu lớn bất thường')
   await mkdir(dir, { recursive: true })
   await checkSpace(dir, bytes)
 
@@ -145,6 +148,7 @@ function checkDocs(manifest: Manifest, docs: Map<string, any>): void {
       Object.values((doc as StyleSet).samples).forEach((s) => checkRecipe(s.recipe))
     } else if (/\/renders\//.test(path)) {
       if (!path.endsWith(`/${doc.id}.json`)) throw bad('bản xuất sai chỗ')
+      if (doc.state !== 'done') throw bad('có bản xuất chưa xong')
     } else if (path === 'library/sounds.json') ids(doc.sounds)
     else if (path === 'library/turns.json') {
       ids(doc.turns)

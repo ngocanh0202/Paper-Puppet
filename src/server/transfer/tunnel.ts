@@ -28,6 +28,8 @@ export class Tunnel {
       await writeFile(config, '')
       args = ['tunnel', '--config', config, '--no-autoupdate', '--url', `http://127.0.0.1:${port}`]
     } else args = ['http', `127.0.0.1:${port}`, '--log', 'stdout', '--log-format', 'json']
+    // Bấm dừng trước khi kịp bật thì đừng bật nữa: lúc đó `close` không thấy chương trình nào để tắt.
+    if (this.closing) throw new InvalidError('Đã dừng chia sẻ')
     const child = spawn(exe!, [...before, ...args], {
       windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
       // Token đi qua biến môi trường: tham số lệnh thì chương trình nào trong máy cũng đọc được.

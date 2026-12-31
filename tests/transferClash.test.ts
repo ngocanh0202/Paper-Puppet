@@ -3,13 +3,15 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
+import { PAPER_STYLE } from '../src/server/styles.ts'
 import { packEpisode } from '../src/server/transfer/pack.ts'
 import { planReceive, receive } from '../src/server/transfer/receive.ts'
 import { openPackage } from '../src/server/transfer/unpack.ts'
-import { startApprovedKit, type EpisodeKit } from './episodeKit.ts'
+import { NARRATOR } from '../src/shared/episode.ts'
+import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { CHANNEL, startKit, type Kit } from './kit.ts'
 import { sound } from './sounds.ts'
-import { KING, everything, fullEpisode } from './transferKit.ts'
+import { KING, drawAll, everything, fullEpisode } from './transferKit.ts'
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 let from: EpisodeKit
@@ -107,5 +109,51 @@ describe('khi trùng', () => {
     const used = (await to.timeline.get(slug))!.timeline.scenes.flatMap((s) => s.clips).find((c) => c.track === 'sound')
     expect(used?.ref).toBe(mine!.id)
     expect(await to.sounds.all()).toHaveLength(2)
+  })
+
+  test('người dẫn chuyện ở hai máy khác nhau thì video cũ không được tính là còn mới', async () => {
+    const kit = await startApprovedKit()
+    const beat = (await kit.script.get(kit.slug))!.beats[0]!
+    await kit.board.propose(kit.slug, beat.id, [scene(beat.lines.map((l) => l.id), { actors: [{ character: NARRATOR, expression: 'tinh-bo', position: 'left' }] })])
+    await kit.board.approve(kit.slug, beat.id, true, (await kit.board.get(kit.slug)).rev)
+    await drawAll(kit)
+    await kit.timeline.build(kit.slug)
+    await kit.renders.start(kit.slug, { draft: true, width: 160 })
+    await kit.renders.idle()
+    const pack = join(await temp(), 'a.paperpuppet')
+    await packEpisode(kit, kit.slug, { renders: true, to: pack })
+    const fresh = async (slug: string, at = to) => [(await at.timeline.get(slug))!.stale, (await at.renders.list(slug))[0]!.outdated]
+    expect(await fresh((await take(pack)).slug)).toEqual([false, false])
+    const mine = await to.characters.get(NARRATOR)
+    await to.characters.setSize(NARRATOR, 0.7, 'owner', mine.rev)
+    const got = await take(pack)
+    expect(got.notes.join()).toMatch(/Người dẫn chuyện/)
+    // Cỡ đã nằm sẵn trong timeline nên file cũ vẫn đúng hình; dựng lại thì mới khác.
+    expect(await fresh(got.slug)).toEqual([true, false])
+
+    const third = await startKit()
+    await third.styles.seedPaper(CHANNEL)
+    await third.styles.lock(CHANNEL, PAPER_STYLE, {})
+    const own = await third.characters.create(CHANNEL, { name: 'Người dẫn chuyện', description: 'a fisherman in a straw hat' })
+    expect(own.slug).toBe(NARRATOR)
+    const { asset } = await third.characters.addPaper(NARRATOR, {})
+    await third.characters.chooseBase(NARRATOR, asset.id, (await third.characters.get(NARRATOR)).rev)
+    const there = await receive(third, await open(pack))
+    expect(there.notes.join()).toMatch(/Người dẫn chuyện/)
+    expect((await fresh(there.slug, third))[1]).toBe(true)
+    await third.close()
+    await kit.close()
+  })
+
+  test('món tự vẽ có thêm hình nhìn từ bên sau khi vẽ nhân vật: gói quay về máy cũ vẫn nhận ra', async () => {
+    const back = await open()
+    const doc = back.docs.get(`library/characters/${KING}/character.json`)
+    const art = { kind: 'hat', name: 'Mũ thử', words: [], svg: '<circle cx="0" cy="0" r="20" fill="#222222"/>' }
+    for (const o of doc.options) o.recipe = { ...o.recipe, own: { 'own-mu': art } }
+    await receive(to, back)
+    const side = '<circle cx="5" cy="0" r="20" fill="#222222"/>'
+    vi.spyOn(to.parts, 'sides').mockResolvedValue(new Map([['own-mu', { svg: art.svg, side }]]))
+    for (const o of doc.options) o.recipe = { ...o.recipe, own: { 'own-mu': { ...art, side } } }
+    expect((await planReceive(to, back)).renamed).toEqual([])
   })
 })

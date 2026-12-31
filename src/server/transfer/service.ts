@@ -30,8 +30,10 @@ export interface TransferOptions {
   addresses?: () => string[]
   folder?: string
   reachMs?: number
+  /** Thay việc gọi thử link từ ngoài vào, để thử. */
+  reach?: (link: string) => Promise<boolean>
 }
-interface Sharing { view: ShareView; dir?: string; host?: ShareHost; tunnel?: Tunnel; stopped: boolean }
+interface Sharing { view: ShareView; dir?: string; host?: ShareHost; tunnel?: Tunnel; stopped: boolean; /** Đường hầm đã tự chết. */ lost?: boolean }
 interface Incoming { view: IncomingView; dir?: string; opened?: Opened; stop: AbortController; work: Promise<void> }
 
 const say = (e: unknown, otherwise: string) => {
@@ -105,6 +107,8 @@ export class TransferService {
       await mkdir(folder!, { recursive: true })
       await checkSpace(folder!, made.bytes)
       view.file = await saveInto(folder!, slugify(view.title), PACKAGE, made.file)
+      // Bấm dừng lúc đang lưu: bỏ đúng file vừa tạo, `saveInto` không bao giờ đè lên file có sẵn.
+      if (run.stopped) await rm(view.file, { force: true })
       await this.release(run)
       view.state = 'saved'
       return
@@ -123,11 +127,15 @@ export class TransferService {
       const kind = view.way as TunnelKind
       const tunnel = run.tunnel = new Tunnel(kind, this.opts.command?.(kind) ?? [this.tools.find(kind)!], run.dir, (why) => {
         if (run.stopped) return
+        run.lost = true
         void this.release(run).then(() => Object.assign(view, { state: 'failed', links: [], error: why }))
       })
       const base = await tunnel.open(host.port, kind === 'ngrok' ? await this.tools.token() : undefined)
       const link = `${base}${host.path()}`
-      if (!(await reaches(link, run, this.opts.reachMs ?? REACH_MS))) view.note = 'Link đã mở nhưng máy này chưa tự gọi thử được. Đợi một phút rồi hãy gửi; bên kia vẫn không mở được thì dừng rồi chia sẻ lại'
+      const reached = await reaches(link, run, this.opts.reachMs ?? REACH_MS, this.opts.reach)
+      // Đường hầm chết trong lúc gọi thử: `onLost` đã báo lỗi, đừng báo đè là đang chia sẻ.
+      if (run.lost) return
+      if (!reached) view.note = 'Link đã mở nhưng máy này chưa tự gọi thử được. Đợi một phút rồi hãy gửi; bên kia vẫn không mở được thì dừng rồi chia sẻ lại'
       view.links = [link]
     }
     if (run.stopped) return this.release(run)
@@ -177,6 +185,9 @@ export class TransferService {
       saved()
       return file
     })
+    // Hỏng trước cả lúc đọc file gửi lên (như không tạo được chỗ tạm) thì cũng phải trả lời.
+    const run = this.incoming!
+    void run.work.then(() => failed(new InvalidError(run.view.error ?? 'Chưa nhận được file')))
     await whole
     return this.view()
   }
@@ -251,10 +262,10 @@ const temp = () => mkdtemp(join(tmpdir(), `${TEMP}${process.pid}-`))
 const clear = (dir: string) => rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch((e) => console.error(e))
 
 /** Đường hầm vừa mở cần ít giây mới gọi được từ ngoài. */
-async function reaches(link: string, run: Sharing, limit: number): Promise<boolean> {
-  for (const until = Date.now() + limit; Date.now() < until && !run.stopped;) {
-    const ok = await fetch(link, { headers: { 'ngrok-skip-browser-warning': '1', 'user-agent': 'paper-puppet' }, signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false)
-    if (ok) return true
+const call = (link: string) => fetch(link, { headers: { 'ngrok-skip-browser-warning': '1', 'user-agent': 'paper-puppet' }, signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false)
+async function reaches(link: string, run: Sharing, limit: number, reach = call): Promise<boolean> {
+  for (const until = Date.now() + limit; Date.now() < until && !run.stopped && !run.lost;) {
+    if (await reach(link)) return true
     await new Promise((r) => setTimeout(r, 1500))
   }
   return false

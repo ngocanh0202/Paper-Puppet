@@ -34,6 +34,7 @@ const page = ({ title, bytes }: PackageInfo) => {
 export class ShareHost {
   readonly token = randomBytes(16).toString('base64url')
   private server?: Server
+  private closed = false
   port = 0
   done = 0
   private readonly active = new Map<ServerResponse, { sent: number; total: number }>()
@@ -52,6 +53,8 @@ export class ShareHost {
       }
       server.on('error', (e) => console.error(e))
       this.server = server
+      // Bị đóng trong lúc còn đang mở cổng.
+      if (this.closed) return this.close()
       this.port = (server.address() as { port: number }).port
       return
     }
@@ -65,6 +68,7 @@ export class ShareHost {
   }
 
   async close(): Promise<void> {
+    this.closed = true
     const { server } = this
     this.server = undefined
     if (!server) return

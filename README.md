@@ -9,7 +9,7 @@ Bạn duyệt và chỉnh trong app; agent (Claude Code, Codex, opencode, Strata
 
 - [Cài app](#cài-app) · [Lần mở đầu tiên](#lần-mở-đầu-tiên) · [Nối ComfyUI](#nối-comfyui) · [Vẽ bằng bộ khung giấy](#vẽ-bằng-bộ-khung-giấy) · [Nối agent](#nối-agent-mcp)
 - [Chọn style và nhân vật](#chọn-style-và-nhân-vật) · [Làm một tập](#làm-một-tập) · [Để AI tự làm nguyên tập](#để-ai-tự-làm-nguyên-tập) · [Dựng video](#dựng-video) · [Giọng AI](#giọng-ai-không-bắt-buộc)
-- [Cài đặt, sao lưu, cập nhật](#cài-đặt-sao-lưu-cập-nhật) · [Khi gặp lỗi](#khi-gặp-lỗi) · [Cho người viết code](#cho-người-viết-code)
+- [Gửi tập sang máy khác](#gửi-trọn-một-tập-sang-máy-khác) · [Cài đặt, sao lưu, cập nhật](#cài-đặt-sao-lưu-cập-nhật) · [Khi gặp lỗi](#khi-gặp-lỗi) · [Cho người viết code](#cho-người-viết-code)
 
 ## Cài app
 

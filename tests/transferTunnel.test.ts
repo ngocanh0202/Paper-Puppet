@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { TunnelTools } from '../src/server/transfer/tools.ts'
+import { ShareHost } from '../src/server/transfer/host.ts'
 import { Tunnel } from '../src/server/transfer/tunnel.ts'
 import { writeZip } from '../src/server/zip.ts'
 
@@ -44,6 +45,21 @@ describe('đường hầm', () => {
   })
   test('không có chương trình', async () => {
     await expect(new Tunnel('ngrok', [join(dir, 'khong-co.exe')], dir).open(1)).rejects.toThrow(/Lưu ra file/)
+  })
+  test.each(['cloudflare', 'ngrok'] as const)('%s: đóng trước khi kịp mở thì không bật chương trình nào', async (kind) => {
+    const tunnel = new Tunnel(kind, command(kind), dir)
+    if (kind === 'ngrok') await tunnel.close()
+    const opening = expect(tunnel.open(1)).rejects.toThrow(/Đã dừng/)
+    await tunnel.close()
+    await opening
+    expect(existsSync(join(dir, 'runs.txt'))).toBe(false)
+  })
+  test('server gửi bị đóng lúc đang mở cổng thì không nghe nữa', async () => {
+    const host = new ShareHost(FAKE, { app: 'paper-puppet', title: 'A', bytes: 1, sha256: 'a'.repeat(64) }, false)
+    const listening = host.listen(0).catch(() => {})
+    await host.close()
+    await listening
+    await expect(fetch(`http://127.0.0.1:${host.port || 9}${host.path()}`)).rejects.toThrow()
   })
   test('chết giữa chừng thì báo', async () => {
     const lost = await new Promise<string>((ok, no) => void new Tunnel('cloudflare', command('dies'), dir, ok).open(1).catch(no))

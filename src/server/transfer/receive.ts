@@ -1,11 +1,13 @@
 import { existsSync } from 'node:fs'
 import { rm, rmdir } from 'node:fs/promises'
 import { dirname, extname } from 'node:path'
-import type { ZodType } from 'zod'
+import type { ZodType, infer as Infer } from 'zod'
 import type { Episode, Research, Script, Shorts, StoryReviews, Storyboard } from '../../shared/episode.ts'
+import type { VideoChangesSchema } from '../../shared/changes.ts'
 import { nameKey } from '../../shared/names.ts'
 import { OwnGesturesSchema } from '../../shared/paper/gesture.ts'
 import { OwnTurnsSchema } from '../../shared/paper/turn.ts'
+import type { Render } from '../../shared/render.ts'
 import type { Character, LibraryItem, StyleSet } from '../../shared/schema.ts'
 import { SoundsSchema } from '../../shared/sound.ts'
 import type { ReceivePlan, Received } from '../../shared/transfer.ts'
@@ -23,6 +25,7 @@ import { mapBoard, mapEpisode, mapNotes, mapPublish, mapRender, mapScript, mapTi
 import { sha256 } from './pack.ts'
 import { checkSpace, type Opened } from './unpack.ts'
 
+type VideoChanges = Infer<typeof VideoChangesSchema>
 const channel = DEFAULT_CHANNEL.slug
 
 /** Đổi tên trong lời làm lệch dấu duyệt. Ý nào trước khi đổi còn khớp thì đóng dấu lại; ý đã cũ thì để là cũ. */
@@ -57,6 +60,10 @@ function restyle<T extends Character | LibraryItem>(doc: T, styles: Match['style
   return { ...walk(doc), channel, styleVersion: at(doc.styleVersion), ...('previousStyle' in doc && doc.previousStyle !== undefined && { previousStyle: at(doc.previousStyle) }) }
 }
 
+/** Máy gửi đã bỏ những phần này. Gói nào còn là gói làm giả: đường dẫn lạ bấm vào là mở, lời chủ kênh thì không phải của người ở đây. */
+const local = ({ folder, savedTo, saveError, ...render }: Render): Render => render
+const unsaid = (doc: VideoChanges): VideoChanges => ({ ...doc, changes: doc.changes.map(({ said, ...c }) => c) })
+
 /** Mọi tài liệu sẽ ghi, đã đổi tên, theo đúng thứ tự ghi. `episode.json` nằm cuối vì có nó thì tập mới hiện ra. */
 function adapt({ docs, manifest }: Opened, m: Match): Map<string, any> {
   const out = new Map<string, any>()
@@ -87,7 +94,7 @@ function adapt({ docs, manifest }: Opened, m: Match): Map<string, any> {
     const name = path.slice(from.length)
     const next = name === 'script.json' ? after : /^versions\/script-/.test(name) ? script(doc) : name === 'storyboard.json' ? keepBoard(doc, mapBoard(doc, m.names), before, after)
       : /^(versions\/timeline-\d+|timeline)\.json$/.test(name) ? mapTimeline(doc, m.names) : name === 'shorts.json' ? keepShorts(doc, before, after) : name === 'story-review.json' ? keepReviews(doc, before, after)
-        : name === 'publish.json' ? mapPublish(doc, m.names) : name === 'video-notes.json' ? mapNotes(doc, m.names) : name.startsWith('renders/') ? mapRender(doc, m.names) : doc
+        : name === 'publish.json' ? mapPublish(doc, m.names) : name === 'video-notes.json' ? mapNotes(doc, m.names) : name.startsWith('renders/') ? local(mapRender(doc, m.names)) : name === 'changes.json' ? unsaid(doc) : doc
     out.set(to + name, next)
   }
   out.set(`${to}episode.json`, { ...mapEpisode(get<Episode>('episode.json')!, m.names), slug: m.slug, title: m.title, channel })
@@ -150,11 +157,15 @@ export async function receive(services: ReceiveServices, opened: Opened): Promis
   const { moved, fresh } = await placeFiles(services, opened, m, docs)
   await checkSpace(dirname(store.mediaPath('episodes')), opened.bytes)
   const undo: (() => Promise<unknown>)[] = []
-  const added = (path: string) => undo.push(async () => {
-    await rm(store.mediaPath(path), { force: true, maxRetries: 5 })
-    // rmdir chỉ xóa được thư mục trống, nên thư mục đang có gì thì vẫn nguyên.
-    for (let dir = dirname(path); dir.split('/').length > 1; dir = dirname(dir)) await rmdir(store.mediaPath(dir)).catch(() => {})
-  })
+  /** Ghi hỏng vẫn có thể để lại thư mục trống, nên hẹn dọn thư mục trước; còn file thì chỉ gỡ khi chính lần này đã ghi. */
+  const add = async (path: string, write: () => Promise<unknown>) => {
+    undo.push(async () => {
+      // rmdir chỉ xóa được thư mục trống, nên thư mục đang có gì thì vẫn nguyên.
+      for (let dir = dirname(path); dir.split('/').length > 1; dir = dirname(dir)) await rmdir(store.mediaPath(dir)).catch(() => {})
+    })
+    await write()
+    undo.push(() => rm(store.mediaPath(path), { force: true, maxRetries: 5 }))
+  }
   const join = async <K extends string>(path: string, key: K, schema: ZodType<any>, items: { id: string }[]) => {
     await mutate(store, path, schema, (doc) => {
       if (items.some((x) => doc[key].some((y: { id: string }) => y.id === x.id))) throw new ConflictError()
@@ -164,17 +175,11 @@ export async function receive(services: ReceiveServices, opened: Opened): Promis
   }
   const shared: Record<string, [string, ZodType<any>]> = { 'library/sounds.json': ['sounds', SoundsSchema], 'library/turns.json': ['turns', OwnTurnsSchema], 'library/gestures.json': ['gestures', OwnGesturesSchema] }
   try {
-    for (const { path, from } of fresh) {
-      await store.place(path, from)
-      added(path)
-    }
+    for (const { path, from } of fresh) await add(path, () => store.place(path, from))
     for (const [path, raw] of docs) {
       const doc = moveFiles(raw, moved)
       if (shared[path]) await join(path, ...shared[path], doc[shared[path][0]])
-      else {
-        await store.create(path, doc)
-        added(path)
-      }
+      else await add(path, () => store.create(path, doc))
     }
   } catch (e) {
     for (const back of undo.reverse()) await back().catch((x) => console.error(x))
@@ -186,8 +191,9 @@ export async function receive(services: ReceiveServices, opened: Opened): Promis
   // Đường dẫn hình và số liệu ở máy này khác máy gửi, nên dấu "còn mới" phải tính lại sau khi mọi thứ đã vào chỗ.
   const notes = [...m.notes]
   try {
-    if (opened.manifest.timelineFresh) await services.timeline.settle(m.slug)
-    await services.renders.settle(m.slug, opened.manifest.freshRenders.filter((id) => docs.has(`episodes/${m.slug}/renders/${id}.json`)))
+    // Người dẫn chuyện ở đây khác bên gửi thì video cũ không còn đúng hình nữa: để nó hiện là đã cũ.
+    if (opened.manifest.timelineFresh && !m.teller?.size) await services.timeline.settle(m.slug)
+    if (!m.teller) await services.renders.settle(m.slug, opened.manifest.freshRenders.filter((id) => docs.has(`episodes/${m.slug}/renders/${id}.json`)))
   } catch (e) {
     console.error(e)
     notes.push('Tập đã nhận đủ, nhưng video có thể hiện là đã cũ dù không đổi gì')

@@ -3,9 +3,12 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { EpisodeSchema } from '../src/shared/episode.ts'
 import type { TransferView } from '../src/shared/transfer.ts'
+import { mutate } from '../src/server/assets.ts'
 import { createApp } from '../src/server/app.ts'
 import type { TransferOptions } from '../src/server/transfer/service.ts'
 import { startApprovedKit } from './episodeKit.ts'
@@ -85,7 +88,7 @@ test('agent không có lời chủ kênh thì không mở, không nhận đượ
 test('khác wifi: server chỉ nghe ở máy này, link lấy từ đường hầm; đường hầm chết thì báo', async () => {
   const runs = join(await mkdtemp(join(tmpdir(), 'pup-')), 'runs.txt')
   const make = async (mode: string) => {
-    const kit = await other({ port: 0, reachMs: 1, tools: { path: [] }, command: () => [process.execPath, fileURLToPath(new URL('./fakeTunnel.mjs', import.meta.url)), mode, runs] })
+    const kit = await other({ port: 0, reach: async () => mode !== 'cloudflare' && new Promise((ok) => setTimeout(() => ok(true), 1000)), reachMs: 1, tools: { path: [] }, command: () => [process.execPath, fileURLToPath(new URL('./fakeTunnel.mjs', import.meta.url)), mode, runs] })
     const m = machine(kit)
     return { ...m, slug: (await kit.episodes.create(CHANNEL, { title: 'A', topic: 'b' })).slug }
   }
@@ -97,6 +100,20 @@ test('khác wifi: server chỉ nghe ở máy này, link lấy từ đường h�
   const dead = await make('dies')
   await dead.call('/share', { slug: dead.slug, way: 'cloudflare' })
   expect((await dead.until('share', 'failed')).error).toMatch(/tắt giữa chừng/)
+  // Lúc đường hầm chết, app còn đang tự gọi thử link. Gọi xong cũng không được báo là đang chia sẻ.
+  await new Promise((ok) => setTimeout(ok, 1500))
+  expect((await dead.call('')).body.share).toMatchObject({ state: 'failed', links: [], error: expect.stringMatching(/tắt giữa chừng/) })
+  expect(dead.kit.transfer.busy()).toBe(false)
+})
+
+test('không tạo được chỗ tạm khi gửi file lên thì báo lỗi, không treo', async () => {
+  const usual = { TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR }
+  for (const k of Object.keys(usual)) process.env[k] = join(tmpdir(), 'pup-khong-co')
+  try {
+    await expect(receiver.kit.transfer.upload(Readable.from(['x']))).rejects.toThrow(/Chưa mở được gói/)
+  } finally {
+    for (const [k, v] of Object.entries(usual)) if (v === undefined) delete process.env[k]; else process.env[k] = v
+  }
 })
 
 test('chưa có công cụ thì nói phải làm gì; link sai bị từ chối ngay', async () => {
@@ -116,4 +133,11 @@ test('bấm dừng khi đang gói thì không mở link nữa; mở app dọn g�
   expect((await stat(alive)).isDirectory()).toBe(true)
   const { rm } = await import('node:fs/promises')
   await rm(alive, { recursive: true }); await rm(stranger, { recursive: true })
+})
+
+test('lời nhờ AI khác viết lại một tập nhận về dùng nhân vật của kênh đã làm ra tập đó', async () => {
+  const host = { slug: 'bac-tu', name: 'Bác Tư', description: 'an old farmer', personality: 'hay cãi' }
+  await mutate(sender.kit.store, `episodes/${from.slug}/episode.json`, EpisodeSchema, (e) => void (e.made = { host, secondsPerWord: 0.3, pauseSeconds: 0.2 }))
+  const res = await sender.app.inject({ url: `/api/story-prompt?episode=${from.slug}`, headers: { host: '127.0.0.1' } })
+  expect(res.json().prompt).toContain('Bác Tư')
 })
