@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises'
 import sharp from 'sharp'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { sceneSeconds } from '../src/shared/timeline.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { sound } from './sounds.ts'
 
@@ -81,6 +82,24 @@ test('xem hình ngay trong file đã xuất, và một dải nhiều khung', asy
   await expect(kit.moments.strip(kit.slug, { from: 2, to: 1, count: 4 })).rejects.toThrow('sau')
   await rm(kit.store.mediaPath((await kit.renders.list(kit.slug))[0]!.file!))
   await expect(kit.moments.frame(kit.slug, { at: 0, renderId: id })).rejects.toThrow('không còn')
+})
+
+test('mỗi khung hình một tấm: đủ mọi cảnh và mọi lần cắt, chụp giữa khung đó', async () => {
+  const { timeline } = (await kit.timeline.get(kit.slug))!
+  const [a] = timeline.scenes
+  const seconds = sceneSeconds(a!)
+  // Cắt sang gần ở giữa cảnh, rồi hết khối thì về khung của cảnh.
+  await kit.timeline.edit(kit.slug, [{ sceneId: a!.id, track: 'camera', set: { start: seconds / 3, duration: seconds / 3, shot: { size: 'can', move: 'yen' }, who: 'linh-nam-han' } }], timeline.rev, 'agent')
+  const takes = await kit.moments.takes(kit.slug)
+  expect(takes).toHaveLength(timeline.scenes.length + 2)
+  expect(takes.map((t) => t.number)).toEqual(takes.map((_, i) => i + 1))
+  expect(takes.slice(0, 4).map((t) => [t.scene, t.sceneId, t.shot])).toEqual([[1, a!.id, 'Trung cảnh'], [1, a!.id, 'Cận cảnh'], [1, a!.id, 'Trung cảnh'], [2, timeline.scenes[1]!.id, 'Trung cảnh']])
+  expect(takes[1]).toMatchObject({ who: 'Lính Nam Hán', at: expect.closeTo(seconds / 2), seconds: expect.closeTo(seconds / 3) })
+  const size = async (from: number, count: number) => { const { width, height } = await sharp(await kit.moments.takeSheet(kit.slug, { from, count, width: 160 })).metadata(); return [width, height] }
+  expect(await size(1, 2)).toEqual([160 * 2 + 6, 90])
+  // Còn ít hơn số xin thì trả đúng số còn lại.
+  expect(await size(takes.length, 8)).toEqual([160, 90])
+  await expect(kit.moments.takeSheet(kit.slug, { from: takes.length + 1, count: 4 })).rejects.toThrow(String(takes.length))
 })
 
 test('kiểm tra trước khi xuất chỉ ra chỗ đứng hình và người biến mất', async () => {

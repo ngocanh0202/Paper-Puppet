@@ -28,6 +28,8 @@ const Bodies = {
   watch: z.object({ short: z.string().optional(), render: z.string().optional() }),
   moment: z.object({ at: z.coerce.number().min(0), short: z.string().optional(), render: z.string().optional() }),
   strip: z.object({ from: z.coerce.number().min(0), to: z.coerce.number().min(0), count: z.coerce.number().int().min(2).max(12).default(8), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(100).max(640).optional() }),
+  takes: z.object({ short: z.string().optional() }),
+  takeSheet: z.object({ from: z.coerce.number().int().min(1).default(1), count: z.coerce.number().int().min(1).max(16).default(12), short: z.string().optional(), width: z.coerce.number().int().min(100).max(640).optional() }),
   frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional() }),
   short: z.object({ short: z.string().optional() }),
   render: z.object({ shortId: z.string().optional(), draft: z.boolean(), width: z.number().int().min(160).max(1920).optional(), folder: z.string().optional() }),
@@ -98,6 +100,11 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
   app.get<Slug>('/api/episodes/:slug/strip', async (req, reply) => {
     const { short, render, ...span } = Bodies.strip.parse(req.query)
     return reply.type('image/png').send(await moments.strip(req.params.slug, { ...span, shortId: short, renderId: render }))
+  })
+  app.get<Slug>('/api/episodes/:slug/takes', (req) => moments.takes(req.params.slug, Bodies.takes.parse(req.query).short))
+  app.get<Slug>('/api/episodes/:slug/takes/sheet', async (req, reply) => {
+    const { short, ...what } = Bodies.takeSheet.parse(req.query)
+    return reply.type('image/png').send(await moments.takeSheet(req.params.slug, { ...what, shortId: short }))
   })
   app.get<Slug>('/api/episodes/:slug/watch', (req) => {
     const { short, render } = Bodies.watch.parse(req.query)

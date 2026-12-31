@@ -214,6 +214,9 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
     const still = (await client.callTool({ name: 'view_frame', arguments: { slug, at: 0.5, ...more } })) as { content: { type: string }[] }
     expect(still.content[0]).toMatchObject({ type: 'image' })
   }
+  const shots = (await client.callTool({ name: 'view_scenes', arguments: { slug, count: 2 } })) as { content: { type: string; text?: string }[] }
+  expect(shots.content.map((c) => c.type)).toEqual(['text', 'image'])
+  expect(shots.content[0]!.text).toContain('Cảnh 1')
   await json('add_video_note', { slug, from: 0, to: 0.5, text: 'Chậm lại', ownerSaid })
   let noted = await json('get_video_notes', { slug })
   expect(noted.notes).toMatchObject([{ text: 'Chậm lại', state: 'open', clock: '0:00.0 - 0:00.5', scenes: [{ scene: { number: 1 } }] }])
