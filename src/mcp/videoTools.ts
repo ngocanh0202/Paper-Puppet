@@ -10,7 +10,7 @@ import { OwnerSaid } from './ownerTools.ts'
 import { FX, FX_GROUPS, type FxGroup, type FxName } from '../shared/fx.ts'
 import { STANCES, STANCE_NAMES } from '../shared/paper/stance.ts'
 import { EFFECTS } from '../shared/motion.ts'
-import { ClipPatchSchema, layoutTimes, type TimelineView } from '../shared/timeline.ts'
+import { ClipPatchSchema, ManyPatchSchema, layoutTimes, type TimelineView } from '../shared/timeline.ts'
 import { clock } from '../shared/moment.ts'
 import type { ReadView } from '../server/moments.ts'
 import type { Api, Tool } from './episodeTools.ts'
@@ -60,7 +60,8 @@ export const Asked = z.string().trim().min(1).optional().describe('Bắt buộc 
 const ShortId = z.string().optional().describe('id của bản short, xem get_episode phần shorts')
 const AUDIO = ['.wav', '.mp3', '.m4a', '.webm', '.ogg']
 
-export const Patches = z.array(ClipPatchSchema).min(1).describe('Mỗi mục sửa một khối: { sceneId, id, set }. Xóa: { sceneId, id, remove: true }. Thêm: { sceneId, track, set: { start, duration, ref, ... }, after? }. Khoảng nghỉ cuối cảnh: { sceneId, tail }. Giờ tính bằng giây từ đầu cảnh')
+export const Many = z.array(ManyPatchSchema).max(50).optional().describe('Sửa cùng một thứ ở nhiều cảnh bằng một mục: { track: "prop", ref: "Cây thị", set: { place: { x: 0.12 } } }. place và tall ghi thiếu được, phần không ghi giữ nguyên. sceneIds để giới hạn, bỏ trống là cả tập; remove: true là bỏ hẳn')
+export const Patches = z.array(ClipPatchSchema).optional().describe('Mỗi mục sửa một khối: { sceneId, id, set }. Xóa: { sceneId, id, remove: true }. Thêm: { sceneId, track, set: { start, duration, ref, ... }, after? }. Khoảng nghỉ cuối cảnh: { sceneId, tail }. Giờ tính bằng giây từ đầu cảnh')
 
 /** Viết thành chữ cho gọn: cùng nội dung mà JSON dài gấp đôi. */
 function readable({ renderId, title, outdated, seconds, scenes }: ReadView): string {
@@ -146,8 +147,8 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     return { missing, images, voices }
   })
   tool('build_timeline', 'Dựng timeline nháp, hoặc cập nhật theo giọng, lời và cảnh mới. Không đè chỗ đã chỉnh.', { slug: Slug, asked: Asked }, false, async ({ slug, asked }) => timelineView(await post(at(slug, 'timeline/build'), {}, undefined, undefined, asked)))
-  tool('edit_timeline', 'Chỉnh khối trên timeline: thời điểm, vị trí, biểu cảm, hiệu ứng (track fx), chữ, âm lượng. Trường chủ kênh đã khóa thì cả lô bị từ chối.', {
-    slug: Slug, patches: Patches, rev: z.number().int().describe('rev trong get_timeline'), asked: Asked,
+  tool('edit_timeline', 'Chỉnh khối trên timeline: thời điểm, vị trí, biểu cảm, hiệu ứng (track fx), chữ, âm lượng. Cùng một đạo cụ hay người lặp lại ở nhiều cảnh thì dùng many thay vì viết từng khối. Trường chủ kênh đã khóa thì cả lô bị từ chối.', {
+    slug: Slug, patches: Patches, many: Many, rev: z.number().int().describe('rev trong get_timeline'), asked: Asked,
   }, false, async ({ slug, asked, ...body }) => {
     const { timeline, overlaps }: TimelineView = await post(at(slug, 'timeline/edit'), body, undefined, undefined, asked)
     return { saved: true, rev: timeline.rev, overlaps }

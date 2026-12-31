@@ -150,6 +150,8 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   const clip = (await json('get_timeline', { slug, sceneId })).scenes[0].clips.find((c: any) => c.track === 'caption')
   await json('edit_timeline', { slug, patches: [{ sceneId, id: clip.id, set: { size: 1.2 } }], rev: cut.rev, asked })
   cut = await json('get_timeline', { slug })
+  await json('edit_timeline', { slug, many: [{ track: 'background', ref: cut.scenes[0].background, set: { layer: 0 } }], rev: cut.rev, asked })
+  cut.rev = (await json('get_timeline', { slug })).rev
   await json('edit_timeline_as_owner', { slug, patches: [{ sceneId, id: clip.id, set: { text: 'To lên' } }], rev: cut.rev, ownerSaid })
   await json('undo_timeline', { slug, rev: cut.rev + 1, ownerSaid })
   await json('redo_timeline', { slug, rev: cut.rev + 2, ownerSaid })

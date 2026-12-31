@@ -161,6 +161,15 @@ export const ClipPatchSchema = z.strictObject({
   tail: z.number().min(0).max(30).optional(),
 })
 export type ClipPatch = z.infer<typeof ClipPatchSchema>
+/** Một lần sửa cho mọi cảnh có cùng đạo cụ, người, tiếng... `place` ghi thiếu được. Bỏ `sceneIds` là cả tập. */
+export const ManyPatchSchema = z.strictObject({
+  track: z.enum(['prop', 'actor', 'background', 'fx', 'sound']),
+  ref: z.string().min(1),
+  sceneIds: z.array(z.string()).min(1).optional(),
+  set: ClipFieldsSchema.omit({ ref: true, gestures: true, place: true }).extend({ place: PlaceSchema.partial() }).partial().optional(),
+  remove: z.boolean().optional(),
+})
+export type ManyPatch = z.infer<typeof ManyPatchSchema>
 export interface Overlap { sceneId: string; clipIds: string[]; message: string }
 export interface TimelineView {
   timeline: Timeline

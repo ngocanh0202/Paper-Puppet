@@ -2,11 +2,12 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { SoundAboutSchema } from '../shared/sound.ts'
 import { MusicInputSchema } from '../shared/music.ts'
-import { ClipPatchSchema } from '../shared/timeline.ts'
+import { ClipPatchSchema, ManyPatchSchema } from '../shared/timeline.ts'
 import { touchedBy } from './changes.ts'
 import { isAgent, ownerSaid } from './actor.ts'
 import { OWNER_MAY, OWNER_ONLY } from './episodeRoutes.ts'
 import { InvalidError } from './errors.ts'
+import { expandMany } from './many.ts'
 import type { Services } from './services.ts'
 
 export const MAX_AUDIO_BYTES = 20_000_000
@@ -16,7 +17,7 @@ const Bodies = {
   sample: z.object({ voice: z.string().min(1) }),
   take: z.object({ source: z.enum(['record', 'upload']).default('upload'), text: z.string().optional() }),
   speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), voice: z.string().optional(), start: z.boolean().optional() }),
-  edit: z.object({ patches: z.array(ClipPatchSchema).min(1), rev: Rev }),
+  edit: z.object({ patches: z.array(ClipPatchSchema).default([]), many: z.array(ManyPatchSchema).max(50).default([]), rev: Rev }),
   music: z.object({ music: z.array(MusicInputSchema).max(100), rev: Rev }),
   rev: z.object({ rev: Rev }),
   notes: z.object({ brief: z.enum(['1']).optional(), all: z.enum(['1']).optional() }),
@@ -135,7 +136,12 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
   })
   app.post<Slug>(`${cut}/build`, BUILD, (req) => changes.track(req.params.slug, req.permit, { what: ['Dựng lại theo lời, cảnh, giọng mới'] }, () => timeline.build(req.params.slug)))
   app.post<Slug>(`${cut}/edit`, CUT_OWNER_MAY, async (req) => {
-    const { patches, rev } = Bodies.edit.parse(req.body)
+    const { patches: single, many, rev } = Bodies.edit.parse(req.body)
+    if (!single.length && !many.length) throw new InvalidError('Chưa có gì để sửa: gửi patches (từng khối) hoặc many (một lần cho nhiều cảnh)')
+    const current = many.length ? await timeline.snapshot(req.params.slug) : null
+    if (many.length && !current) throw new InvalidError('Tập này chưa dựng timeline')
+    // Sửa chung trước, sửa riêng từng khối sau, nên chỗ sửa riêng thắng.
+    const patches = [...(current ? expandMany(current, many) : []), ...single]
     const touched = touchedBy(patches, req.permit ? await timeline.tracks(req.params.slug) : new Map())
     return changes.track(req.params.slug, req.permit, touched, () => timeline.edit(req.params.slug, patches, rev, isAgent(req) && !ownerSaid(req.headers) ? 'agent' : 'owner'))
   })
