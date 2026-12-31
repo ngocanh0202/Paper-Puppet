@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createApp } from '../src/server/app.ts'
-import { NARRATOR, hostScenes, type Line } from '../src/shared/episode.ts'
+import { mutate } from '../src/server/assets.ts'
+import { EpisodeSchema, NARRATOR, hostScenes, type Line } from '../src/shared/episode.ts'
 import { CHANNEL } from './kit.ts'
 import { angle, scene, soldier, startEpisodeKit, type EpisodeKit } from './episodeKit.ts'
 
@@ -118,4 +119,18 @@ test('hồ sơ đã lưu từ bản trước khi có nhân vật thì tự có; 
   const off = await kit.profiles.save(CHANNEL, { host: null }, p.rev)
   expect((await kit.profiles.save(CHANNEL, { voice: 'Mới' }, off.rev)).host).toBeNull()
   expect((await kit.profiles.get(CHANNEL)).host).toBeNull()
+})
+
+test('tập mang theo nhân vật kênh và nhịp nghỉ của máy khác: không theo hồ sơ kênh ở máy này', async () => {
+  const { slug } = kit
+  const scene = await stage([say(NARRATOR, 'Mở đầu.'), say(HOST, 'Khổ thân tôi.')], [HOST, soldier.slug])
+  expect(scene.clips.find((c) => c.track === 'voice')!.speaker).toBe(HOST)
+  const before = (await kit.timeline.get(slug))!
+  const p = await kit.profiles.get(CHANNEL)
+  await mutate(kit.store, `episodes/${slug}/episode.json`, EpisodeSchema, (e) => void (e.made = { host: p.host!, secondsPerWord: p.secondsPerWord, pauseSeconds: p.pauseSeconds }))
+  await kit.profiles.save(CHANNEL, { host: null, pauseSeconds: 2, secondsPerWord: 1 }, p.rev)
+  expect(await kit.script.get(slug)).toMatchObject({ host: HOST, pauseSeconds: p.pauseSeconds })
+  expect(await kit.timeline.get(slug)).toEqual(before)
+  const plain = await kit.episodes.create(CHANNEL, { title: 'Khác', topic: 'x' })
+  expect(await kit.profiles.of(plain)).toMatchObject({ host: null, pauseSeconds: 2 })
 })

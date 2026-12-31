@@ -14,6 +14,7 @@ import type { SettingsView, UpdateView } from '../shared/settings.ts'
 import type { VideoNotesView } from '../shared/notes.ts'
 import type { SoundAbout, SoundsView } from '../shared/sound.ts'
 import type { ClipPatch, TimelineView } from '../shared/timeline.ts'
+import type { EpisodeWeight, ShareWay, TransferView, TunnelKind } from '../shared/transfer.ts'
 import type { TtsView, VoiceHostView, VideoAssets, VoiceView } from '../shared/voice.ts'
 import type { Filled, DrawSource } from '../server/fill.ts'
 import type { Job } from '../server/jobs.ts'
@@ -21,6 +22,8 @@ import type { Job } from '../server/jobs.ts'
 export type { Job }
 export interface Meta { samples: Record<string, { name: string }>; expressions: Record<string, { name: string; core: boolean }> }
 export interface Doctor { ok: boolean; device: string; vramTotalGb: number; problems: string[] }
+/** Một phiên bản style đã khóa. `file` là hình đại diện. */
+export interface StyleVersion { version: number; name: string; lockedAt: string; file?: string }
 export type ReviewTarget = { assetId: string } | { expression: string; index: number }
 
 export class ApiError extends Error {
@@ -29,11 +32,11 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, body?: object | Blob): Promise<T> {
+async function call<T>(path: string, body?: object | Blob, type = 'application/octet-stream'): Promise<T> {
   const binary = body instanceof Blob
   let res: Response
   try {
-    res = await fetch(path, body && { method: 'POST', headers: { 'content-type': binary ? 'application/octet-stream' : 'application/json' }, body: binary ? body : JSON.stringify(body) })
+    res = await fetch(path, body && { method: 'POST', headers: { 'content-type': binary ? type : 'application/json' }, body: binary ? body : JSON.stringify(body) })
   } catch {
     throw new ApiError(0, 'Mất kết nối với Paper Puppet. Hãy mở lại app, hoặc chạy npm start nếu dùng bản mã nguồn')
   }
@@ -70,7 +73,19 @@ export const api = {
   jobs: () => call<Job[]>('/api/jobs'),
   cancelAll: () => call<{ cancelled: number }>('/api/jobs/cancel-all', {}),
   retry: (id: string) => call<Job>(`/api/jobs/${id}/retry`, {}),
-  styles: () => call<{ candidates: StyleCandidate[]; active: StyleSet | null }>('/api/styles'),
+  styles: () => call<{ candidates: StyleCandidate[]; active: StyleSet | null; versions: StyleVersion[]; rev: number }>('/api/styles'),
+  useStyle: (version: number, rev: number) => call(`/api/styles/versions/${version}/use`, { rev }),
+  transfer: () => call<TransferView>('/api/transfer'),
+  weigh: (slug: string) => call<EpisodeWeight>(episode(slug, '/transfer')),
+  share: (slug: string, way: Exclude<ShareWay, 'file'>, renders: boolean) => call<TransferView>('/api/transfer/share', { slug, way, renders }),
+  exportEpisode: (slug: string, renders: boolean, folder?: string) => call<TransferView>('/api/transfer/export', { slug, renders, folder }),
+  stopSharing: () => call<TransferView>('/api/transfer/stop', {}),
+  fetchEpisode: (link: string) => call<TransferView>('/api/transfer/fetch', { link }),
+  uploadEpisode: (file: File) => call<TransferView>('/api/transfer/upload', file, 'application/x-paper-puppet'),
+  receiveEpisode: () => call<TransferView>('/api/transfer/receive', {}),
+  discardEpisode: () => call<TransferView>('/api/transfer/discard', {}),
+  installTunnel: (kind: TunnelKind) => call<TransferView>(`/api/transfer/tools/${kind}`, {}),
+  ngrokToken: (token: string | null) => call<TransferView>('/api/transfer/ngrok-token', { token }),
   seedStyles: () => call<StyleCandidate[]>('/api/styles/seed', {}),
   paperStyle: () => call<StyleCandidate>('/api/styles/paper', {}),
   generateStyle: (id: string, sample?: string) => call<Job[]>(`/api/styles/${id}/generate`, { sample }),

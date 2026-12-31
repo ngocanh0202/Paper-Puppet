@@ -76,7 +76,7 @@ test('mọi công cụ làm việc của chủ kênh đều bắt buộc có own
   const { tools } = await client.listTools()
   // Các việc của agent; ownerSaid chỉ cần khi đổi cỡ, nhạc hoặc ảnh bìa chủ kênh đã đặt, tải model hoặc bật chế độ tự động, server chặn nếu thiếu.
   const owner = tools.filter((t) => 'ownerSaid' in (t.inputSchema.properties ?? {}) && !['set_size', 'start_voice', 'set_auto_mode', 'set_music', 'make_cover', 'edit_cover'].includes(t.name))
-  expect(owner.map((t) => t.name).sort()).toEqual(['add_video_note', 'answer_scene_proposal', 'approve', 'back_up', 'change_settings', 'choose_angle', 'choose_base', 'choose_publish', 'choose_staging', 'choose_take', 'connect_agent', 'decide_story_point', 'edit_gesture', 'edit_lines', 'edit_my_part', 'edit_scenes', 'edit_short', 'edit_sound', 'edit_timeline_as_owner', 'edit_turn', 'edit_video_note', 'install_update', 'pick_style_image', 'redo_timeline', 'remove_cover', 'remove_gesture', 'remove_my_part', 'remove_short', 'remove_sound', 'remove_turn', 'remove_video_note', 'restore_video', 'review_gesture', 'review_image', 'review_library_item', 'review_my_part', 'review_turn', 'set_beats', 'set_update_token', 'settle_video_note', 'switch_episode_style', 'undo_lines', 'undo_timeline', 'update_profile', 'use_data_folder', 'write_note'])
+  expect(owner.map((t) => t.name).sort()).toEqual(['add_video_note', 'answer_scene_proposal', 'approve', 'back_up', 'change_settings', 'choose_angle', 'choose_base', 'choose_publish', 'choose_staging', 'choose_take', 'connect_agent', 'decide_story_point', 'discard_shared_episode', 'edit_gesture', 'edit_lines', 'edit_my_part', 'edit_scenes', 'edit_short', 'edit_sound', 'edit_timeline_as_owner', 'edit_turn', 'edit_video_note', 'export_episode', 'install_tunnel', 'install_update', 'open_shared_episode', 'pick_style_image', 'receive_episode', 'redo_timeline', 'remove_cover', 'remove_gesture', 'remove_my_part', 'remove_short', 'remove_sound', 'remove_turn', 'remove_video_note', 'restore_video', 'review_gesture', 'review_image', 'review_library_item', 'review_my_part', 'review_turn', 'set_beats', 'set_ngrok_token', 'set_update_token', 'settle_video_note', 'share_episode', 'stop_sharing', 'switch_episode_style', 'undo_lines', 'undo_timeline', 'update_profile', 'use_data_folder', 'use_style_version', 'write_note'])
   // Các bước của tập bỏ trống được khi tập đang bật chế độ tự động; ngoài lúc đó server từ chối.
   const auto = ['choose_angle', 'set_beats', 'choose_staging', 'edit_lines', 'approve', 'answer_scene_proposal', 'edit_scenes', 'edit_short', 'decide_story_point', 'choose_base', 'review_image', 'review_library_item', 'choose_publish']
   for (const t of owner) {
@@ -87,7 +87,7 @@ test('mọi công cụ làm việc của chủ kênh đều bắt buộc có own
 
 test('công cụ chỉ đọc được đánh dấu để agent không hỏi phép thừa', async () => {
   const readOnly = (await client.listTools()).tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort()
-  expect(readOnly).toEqual(['check_comfyui', 'check_dialogue', 'check_render', 'check_voice', 'get_auto_mode', 'get_channel_profile', 'get_character', 'get_credits', 'get_drawing_needs', 'get_episode', 'get_moment', 'get_publish', 'get_settings', 'get_status', 'get_story_prompt', 'get_timeline', 'get_update', 'get_video_assets', 'get_video_notes', 'get_voice', 'list_agents', 'list_characters', 'list_episodes', 'list_gestures', 'list_jobs', 'list_library', 'list_my_parts', 'list_owner_actions', 'list_paper_parts', 'list_renders', 'list_sounds', 'list_styles', 'list_turns', 'list_video_changes', 'preview_gesture', 'preview_my_part', 'preview_paper', 'preview_turn', 'read_episode', 'read_guide', 'read_video', 'view_cover', 'view_frame', 'view_image', 'view_motion'])
+  expect(readOnly).toEqual(['check_comfyui', 'check_dialogue', 'check_render', 'check_voice', 'get_auto_mode', 'get_channel_profile', 'get_character', 'get_credits', 'get_drawing_needs', 'get_episode', 'get_moment', 'get_publish', 'get_settings', 'get_status', 'get_story_prompt', 'get_timeline', 'get_transfer', 'get_update', 'get_video_assets', 'get_video_notes', 'get_voice', 'list_agents', 'list_characters', 'list_episodes', 'list_gestures', 'list_jobs', 'list_library', 'list_my_parts', 'list_owner_actions', 'list_paper_parts', 'list_renders', 'list_sounds', 'list_styles', 'list_turns', 'list_video_changes', 'measure_episode', 'preview_gesture', 'preview_my_part', 'preview_paper', 'preview_turn', 'read_episode', 'read_guide', 'read_video', 'view_cover', 'view_frame', 'view_image', 'view_motion'])
 })
 
 test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớt kết nối', async () => {
@@ -102,7 +102,7 @@ test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớ
 test('chạy thật qua stdio từ thư mục khác', async () => {
   const c = new Client({ name: 'test', version: '1' })
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../scripts/mcp.mjs', import.meta.url))], cwd: tmpdir() }))
-  expect((await c.listTools()).tools).toHaveLength(143)
+  expect((await c.listTools()).tools).toHaveLength(154)
   expect(c.getInstructions()).toContain('chủ kênh')
   await c.close()
 })

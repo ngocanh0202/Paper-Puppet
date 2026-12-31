@@ -28,6 +28,7 @@ import { StoryboardService } from './storyboard.ts'
 import { StyleService } from './styles.ts'
 import { TimelineService } from './timeline.ts'
 import { DrawLine } from './drawLine.ts'
+import { TransferService, type TransferOptions } from './transfer/service.ts'
 import { GestureService } from './gestures.ts'
 import { TurnService } from './turns.ts'
 import type { SettingsService } from './settings.ts'
@@ -39,7 +40,7 @@ import { VoiceHost } from './voiceHost.ts'
 export { DEFAULT_CHANNEL }
 
 /** `restart`: bật lại server, sau khi đổi thư mục dữ liệu. */
-export function createServices(opts: { settings: SettingsService; restart?: () => void; agents?: AgentOptions; updates?: UpdateOptions; pollMs?: number; voiceCommand?: string[] }) {
+export function createServices(opts: { settings: SettingsService; restart?: () => void; agents?: AgentOptions; updates?: UpdateOptions; pollMs?: number; voiceCommand?: string[]; transfer?: TransferOptions }) {
   const { settings } = opts
   const store = new Store(settings.dataDir)
   const client = new ComfyClient(settings.get().comfyUrl, 'paper-puppet')
@@ -75,9 +76,11 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const auto = new AutoService(store, DEFAULT_CHANNEL.slug, episodes, research, script, board, review, shorts, characters, library, voice, timeline, renders, styles, profiles, publish)
   const changes = new VideoChanges(store, timeline, library)
   const ownerActions = new OwnerActions(store)
+  const transfer = new TransferService(dirname(settings.file), { store, episodes, profiles, characters, library, styles, timeline, renders, turns, sounds }, opts.transfer)
   const start = async () => {
     await styles.ensureChannel(DEFAULT_CHANNEL.slug, DEFAULT_CHANNEL.name)
     await renders.recover()
+    await transfer.tidy()
     await queue.start()
   }
   const applySettings = () => {
@@ -88,6 +91,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   /** Dừng gọn: bản xuất dở được đánh dấu hủy, lượt vẽ dở được nhớ để lần sau vẽ tiếp. */
   const stop = async () => {
     updates.stop()
+    await transfer.quit()
     speech.cancel()
     await voiceHost.stop()
     await renders.stop()
@@ -96,6 +100,6 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
   const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
-  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, notes, changes, ownerActions, auto, publish, start }
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, notes, changes, ownerActions, auto, publish, transfer, start }
 }
 export type Services = ReturnType<typeof createServices>

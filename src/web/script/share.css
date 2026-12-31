@@ -1,0 +1,18 @@
+/* Bảng Chia sẻ tập và Nhận tập phim. */
+.transfer h3, .transfer p { margin: 0; }
+.transfer h3 { overflow-wrap: anywhere; }
+.transfer h3 small { font-weight: 400; margin-left: 6px; }
+.transfer .line { margin: 0; align-items: end; flex-wrap: wrap; }
+.transfer .line > label { flex: 1 1 280px; min-width: 0; }
+.transfer .line > span { align-self: center; }
+.transfer progress { width: 100%; }
+.transfer .ways { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; }
+.transfer .ways legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
+.sheet .transfer .ways label.check { align-items: start; padding: 4px 0; }
+.sheet .transfer .ways label.check input { margin-top: 4px; }
+.transfer .ways small { display: block; }
+.transfer .link { flex-wrap: nowrap; align-items: center; }
+.transfer .link code { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: all; }
+.transfer details .link { margin-top: 8px; }
+.transfer .tool { display: grid; gap: 8px; justify-items: start; padding: 10px; background: var(--inset); border-radius: 6px; }
+.sheet.share { left: auto; right: 16px; }

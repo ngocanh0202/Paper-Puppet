@@ -1,4 +1,4 @@
-import { NARRATOR, ProfileSchema, type Host, type Profile } from '../shared/episode.ts'
+import { NARRATOR, ProfileSchema, type Episode, type Host, type Profile } from '../shared/episode.ts'
 import { cleanTags } from '../shared/publish.ts'
 import { InvalidError } from './errors.ts'
 import { slugify } from './slug.ts'
@@ -38,6 +38,9 @@ export class ProfileService {
     // Hồ sơ lưu từ bản cũ chưa có nhân vật của kênh; `null` mới là chủ kênh đã tắt.
     return saved.host === undefined ? { ...saved, host: structuredClone(DEFAULT_PROFILE.host) } : saved
   }
+
+  /** Hồ sơ dùng cho một tập: tập nhận từ máy khác giữ nhân vật và nhịp đọc của nơi làm ra nó. */
+  of = async ({ channel, made }: Pick<Episode, 'channel' | 'made'>): Promise<Profile> => ({ ...(await this.get(channel)), ...made })
 
   async save(channel: string, patch: Partial<Omit<Profile, 'rev'>>, rev: number): Promise<Profile> {
     const profile = { ...(await this.get(channel)), ...patch }

@@ -7,7 +7,7 @@ import { ConflictError, type Store } from './store.ts'
 /** Giới hạn của YouTube Shorts. */
 const MAX_SECONDS = 180
 const empty = (): Shorts => ({ rev: 0, shorts: [] })
-const basisOf = (title: string, lines: Line[]) => hash([title, lines])
+export const shortBasis = (title: string, lines: Line[]) => hash([title, lines])
 
 /** Bản short dọc cắt từ video dài: chỉ ghi lấy những câu nào, lời luôn là lời của kịch bản. */
 export class ShortService {
@@ -20,7 +20,7 @@ export class ShortService {
       shorts: shorts.map((short) => {
         const { lines, seconds, unapproved } = pick(script, short.lineIds)
         const missing = short.lineIds.length - lines.length
-        const matches = short.approvedBasis === basisOf(short.title, lines) && !missing && !unapproved
+        const matches = short.approvedBasis === shortBasis(short.title, lines) && !missing && !unapproved
         return { ...short, seconds, missing, approved: matches, stale: missing > 0 || (short.approvedBasis !== undefined && !matches) }
       }),
     }
@@ -54,7 +54,7 @@ export class ShortService {
       const { lines, unapproved } = pick(script, short.lineIds)
       if (lines.length !== short.lineIds.length) throw new InvalidError('Có câu đã bị bỏ khỏi kịch bản. Hãy chọn lại câu cho bản short này')
       if (unapproved) throw new InvalidError(`Lời của ý "${unapproved}" chưa được duyệt`)
-      short.approvedBasis = basisOf(short.title, lines)
+      short.approvedBasis = shortBasis(short.title, lines)
     })
   }
 

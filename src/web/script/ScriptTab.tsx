@@ -4,6 +4,9 @@ import { parseTags, writeTags } from '../../shared/publish.ts'
 import type { Act, Data } from '../App.tsx'
 import { api } from '../api.ts'
 import { useKept } from '../useKept.ts'
+import { useLive } from '../useLive.ts'
+import { Receive } from './Receive.tsx'
+import { Share } from './Share.tsx'
 import { AutoPanel } from './AutoPanel.tsx'
 import { ScriptStep } from './BeatCard.tsx'
 import { ResearchStep } from './ResearchStep.tsx'
@@ -16,10 +19,12 @@ import './script.css'
 
 const REMEMBERED = 'paper-puppet-episode'
 
+type Panel = 'new' | 'profile' | 'auto' | 'ask' | 'share' | 'receive'
 export function ScriptTab({ data, act, at }: { data: Data; act: Act; at?: number }) {
   const [episodes, setEpisodes] = useState<Episode[] | null>(null)
   const [slug, setSlug] = useState(() => localStorage.getItem(REMEMBERED))
-  const [panel, setPanel] = useState<'new' | 'profile' | 'auto' | 'ask' | null>(null)
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const transfer = useLive(() => api.transfer(), panel === 'share' || panel === 'receive' ? 700 : 3000, [])
   const load = useCallback(() => api.episodes().then(setEpisodes, () => {}), [])
   useEffect(() => {
     void load()
@@ -36,17 +41,21 @@ export function ScriptTab({ data, act, at }: { data: Data; act: Act; at?: number
     if (current) open(current.slug)
   }, [current?.slug])
   if (!episodes) return null
-  const toggle = (name: 'new' | 'profile' | 'auto' | 'ask') => setPanel(panel === name ? null : name)
+  const { share, incoming } = transfer.value ?? {}
+  const toggle = (name: Panel) => setPanel(panel === name ? null : name)
   const picker = (
     <>
       {current && <label>Tập <select value={current.slug} onChange={(e) => open(e.target.value)}>{episodes.map((e) => <option key={e.slug} value={e.slug}>{e.title}</option>)}</select></label>}
       <button aria-pressed={panel === 'new'} onClick={() => toggle('new')}>+ Tập mới</button>
+      <button className={incoming ? 'running' : ''} aria-pressed={panel === 'receive'} onClick={() => toggle('receive')} title="Nhận trọn một tập từ máy khác, bằng link hoặc file">Nhận tập phim</button>
     </>
   )
-  const profile = <><button aria-pressed={panel === 'ask'} onClick={() => toggle('ask')} title="Chép lời nhờ ChatGPT, Gemini tìm truyện và viết kịch bản">Nhờ AI khác viết</button> <button aria-pressed={panel === 'profile'} onClick={() => toggle('profile')}>Hồ sơ kênh</button></>
+  const profile = <>{current && <button className={share?.state === 'on' ? 'running' : ''} aria-pressed={panel === 'share'} onClick={() => toggle('share')} title="Gửi trọn tập này sang máy khác">{share?.state === 'on' ? 'Đang chia sẻ' : 'Chia sẻ tập'}</button>} <button aria-pressed={panel === 'ask'} onClick={() => toggle('ask')} title="Chép lời nhờ ChatGPT, Gemini tìm truyện và viết kịch bản">Nhờ AI khác viết</button> <button aria-pressed={panel === 'profile'} onClick={() => toggle('profile')}>Hồ sơ kênh</button></>
   const sheet = panel && panel !== 'auto' && (
     <div className={`sheet pop ${panel}`} onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
       {panel === 'new' ? <NewEpisode act={act} onCreated={async (s) => { await load(); open(s); setPanel(null) }} />
+        : panel === 'share' ? current && <Share key={current.slug} episode={current} live={transfer} act={act} />
+          : panel === 'receive' ? <Receive live={transfer} act={act} data={data} onOpen={async (s) => { await load(); open(s); setPanel(null) }} />
         : panel === 'ask' ? <StoryPrompt key={current?.slug} episode={current} />
           : <ProfileForm act={act} onDone={() => setPanel(null)} />}
     </div>

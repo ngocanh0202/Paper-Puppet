@@ -23,6 +23,8 @@ Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn
 
 export type Tool = <S extends z.ZodRawShape>(name: string, description: string, inputSchema: S, readOnlyHint: boolean, run: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) => void
 export interface Api { get: (path: string) => Promise<any>; post: (path: string, body?: object, ownerSaid?: string, auto?: string, asked?: string) => Promise<any>; upload: (path: string, data: Buffer, asked?: string) => Promise<any> }
+/** Gửi file có sẵn trên đĩa theo dòng. */
+export type SendFile = { sendFile: (path: string, file: string, ownerSaid?: string) => Promise<any> }
 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập, xem list_episodes')

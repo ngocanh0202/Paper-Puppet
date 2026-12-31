@@ -6,3 +6,5 @@ config.local.json
 .out
 bin
 obj
+/tools/
+*.dat

@@ -150,6 +150,22 @@ export class StyleService {
     return locked
   }
 
+  async channel(channel: string): Promise<Channel> {
+    const found = await this.store.read(`channels/${channel}/channel.json`, ChannelSchema)
+    if (!found) throw new NotFoundError(`Không có kênh "${channel}"`)
+    return found
+  }
+
+  /** Mọi phiên bản đã khóa, cũ trước mới sau. */
+  locked = async (channel: string): Promise<StyleSet[]> =>
+    Promise.all((await this.versions(channel)).sort((a, b) => a - b).map((v) => this.version(channel, v)))
+
+  /** Đổi style của kênh sang một phiên bản đã khóa. Không vẽ lại hay sửa hình nào. */
+  async use(channel: string, version: number, rev: number): Promise<Channel> {
+    await this.version(channel, version)
+    return this.store.write(`channels/${channel}/channel.json`, { ...(await this.channel(channel)), activeStyle: version }, rev)
+  }
+
   async active(channel: string): Promise<StyleSet | null> {
     const found = await this.store.read(`channels/${channel}/channel.json`, ChannelSchema)
     return found?.activeStyle ? this.version(channel, found.activeStyle) : null

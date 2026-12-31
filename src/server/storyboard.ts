@@ -22,8 +22,8 @@ const MAX_ACTORS = 8
 const MAX_SOUNDS = 6
 const MAX_FX = 4
 const MAX_CUTS = 12
-const linesBasis = (beat: BeatView) => hash(beat.lines)
-const approvalBasis = ({ basis, current }: BoardBeat) => hash([basis, current?.scenes])
+export const linesBasis = (beat: Pick<BeatView, 'lines'>) => hash(beat.lines)
+export const approvalBasis = ({ basis, current }: BoardBeat) => hash([basis, current?.scenes])
 interface Moves { turns: NamedTurns; gestures: NamedGestures }
 const movesOf = (scenes: Scene[]) => new Set(scenes.flatMap((s) => s.actors.flatMap((a) => [a.turn, a.gesture])))
 const empty = (): Storyboard => ({ rev: 0, beats: {} })

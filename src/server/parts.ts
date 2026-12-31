@@ -37,8 +37,8 @@ export class PartService {
   }
 
   /** Hình nhìn từ bên của từng món đã duyệt, kể cả món đã bỏ. */
-  async sides(): Promise<Map<string, string | undefined>> {
-    return new Map((await this.read()).parts.filter((p) => p.status === 'approved').map((p) => [p.id, p.side]))
+  async sides(): Promise<Map<string, { svg: string; side?: string }>> {
+    return new Map((await this.read()).parts.filter((p) => p.status === 'approved').map((p) => [p.id, { svg: p.svg, side: p.side }]))
   }
 
   async add(input: PartInput): Promise<{ part: OwnPart; image: string }> {

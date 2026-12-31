@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve, sep } from 'node:path'
 import type { ZodType } from 'zod'
 import { DamagedError, InvalidError } from './errors.ts'
@@ -76,6 +76,16 @@ export class Store {
     })
   }
 
+  /** Tạo file mang về từ kho khác, giữ nguyên `rev`: các bản cũ và nhật ký của tập trỏ theo số đó. */
+  create<T extends { rev: number }>(rel: string, value: T): Promise<T> {
+    const path = this.mediaPath(rel)
+    return this.locked(path, async () => {
+      if (existsSync(path)) throw new ConflictError()
+      await this.put(rel, path, value)
+      return value
+    })
+  }
+
   private async put(rel: string, path: string, value: object): Promise<string> {
     await mkdir(dirname(path), { recursive: true })
     const temp = `${path}.${randomUUID()}.tmp`
@@ -100,14 +110,18 @@ export class Store {
     return fixed
   }
 
-  async saveMedia(rel: string, data: Buffer): Promise<string> {
+  saveMedia = (rel: string, data: Buffer): Promise<string> => this.addFile(rel, (temp) => writeFile(temp, data))
+  /** Chép một file có sẵn trên đĩa vào kho, không đọc cả file vào bộ nhớ. */
+  place = (rel: string, from: string): Promise<string> => this.addFile(rel, (temp) => copyFile(from, temp))
+
+  private async addFile(rel: string, fill: (temp: string) => Promise<void>): Promise<string> {
     const path = this.mediaPath(rel)
     await mkdir(dirname(path), { recursive: true })
     const temp = `${path}.${randomUUID()}.tmp`
     return this.locked(path, async () => {
       if (existsSync(path)) throw Object.assign(new Error(`Đã có file ${rel}`), { code: 'EEXIST' })
       try {
-        await writeFile(temp, data)
+        await fill(temp)
         await replaceFile(temp, path)
       } finally {
         await rm(temp, { force: true })

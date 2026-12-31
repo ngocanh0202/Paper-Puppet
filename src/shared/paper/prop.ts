@@ -1,3 +1,4 @@
+import { baseName } from '../names.ts'
 import { ArtError, cleanArt, placeArt } from './art.ts'
 import { matchPart } from './match.ts'
 import { gatherOwns, keepOwns, ownArt, ownOf, ownThings, type Owns } from './own.ts'
@@ -42,7 +43,7 @@ export function propSvg({ thing, color, trim, svg: art, own }: PropRecipe, size:
 /** Món khớp với tên, không khớp thì tìm trong mô tả. Không có thì undefined: phải vẽ riêng. */
 export function suggestProp(name: string, description = '', mine: Owns = {}): PropRecipe | undefined {
   const known = { ...ownThings(mine), ...THINGS }
-  const said = name.trim().normalize('NFC').toLowerCase()
+  const said = baseName(name.trim()).normalize('NFC').toLowerCase()
   const thing = Object.keys(known).find((id) => known[id]!.name.normalize('NFC').toLowerCase() === said) ?? matchPart(known, name) ?? matchPart(known, description)
   return thing ? { thing, ...keepOwns(mine, [thing]) } : undefined
 }

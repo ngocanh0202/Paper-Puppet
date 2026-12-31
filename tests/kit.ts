@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openSettings } from '../src/server/settings.ts'
 import { createServices } from '../src/server/services.ts'
+import type { TransferOptions } from '../src/server/transfer/service.ts'
 import { fileURLToPath } from 'node:url'
 import { startFakeComfy } from './fakeComfy.ts'
 import { objectInfo } from './objectInfo.ts'
@@ -11,14 +12,14 @@ import { puppet } from './drawing.ts'
 export const CHANNEL = 'lich-su-hai'
 
 /** Toàn bộ hệ thống chạy thật trên thư mục tạm, chỉ ComfyUI là giả. */
-export async function startKit({ voiceUrl, app = false, restart, github = 'http://127.0.0.1:9' }: { voiceUrl?: string; app?: boolean; restart?: () => void; github?: string } = {}) {
+export async function startKit({ voiceUrl, app = false, restart, github = 'http://127.0.0.1:9', transfer = { tools: { path: [] }, port: 0, addresses: () => ['127.0.0.1'] } }: { voiceUrl?: string; app?: boolean; restart?: () => void; github?: string; transfer?: TransferOptions } = {}) {
   const comfy = await startFakeComfy()
   comfy.objectInfo = objectInfo()
   comfy.setImage(() => puppet())
   const home = await mkdtemp(join(tmpdir(), 'pup-home-'))
   await writeFile(join(home, 'settings.json'), JSON.stringify({ comfyUrl: comfy.url, voiceUrl }))
   const settings = await openSettings({ file: join(home, 'settings.json'), app, dataDir: await mkdtemp(join(tmpdir(), 'pup-kit-')), resultsDir: join(home, 'results') })
-  const services = createServices({ settings, restart, agents: { home, path: '' }, updates: { api: github }, pollMs: 5, voiceCommand: [process.execPath, fileURLToPath(new URL('./fakeVieneu.mjs', import.meta.url))] })
+  const services = createServices({ settings, restart, agents: { home, path: '' }, updates: { api: github }, transfer, pollMs: 5, voiceCommand: [process.execPath, fileURLToPath(new URL('./fakeVieneu.mjs', import.meta.url))] })
   await services.start()
   const lockedStyle = async () => {
     const [style] = await services.styles.seed(CHANNEL)

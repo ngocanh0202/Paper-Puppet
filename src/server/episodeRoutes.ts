@@ -71,8 +71,8 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
 
   app.get('/api/story-prompt', async (req) => {
     const { topic, wish, episode: slug, rewrite } = Bodies.storyPrompt.parse(req.query)
-    const profile = await profiles.get(channel)
     const [found, saved, lines] = slug ? await Promise.all([episodes.get(slug), research.get(slug), script.get(slug)]) : []
+    const profile = await (found ? profiles.of(found) : profiles.get(channel))
     const about = topic?.trim() || (found && `${found.title}: ${found.topic}`)
     if (!about) throw new InvalidError('Hãy ghi truyện muốn làm, ví dụ "Sự tích Hồ Gươm"')
     return { prompt: storyPrompt({ topic: about, wish, profile, research: saved, script: rewrite ? lines : null }), hasLines: Boolean(lines?.beats.some((b) => b.lines.length)) }

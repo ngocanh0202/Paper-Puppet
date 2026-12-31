@@ -1,3 +1,5 @@
+import { openAsBlob } from 'node:fs'
+
 /** Cổng khác chỉ để thử, vì trang, CLI và MCP phải cùng nói chuyện với một server. */
 export const DEFAULT_URL = `http://127.0.0.1:${process.env.PAPER_PUPPET_PORT || 4310}`
 
@@ -8,12 +10,13 @@ const AGENT = { 'x-paper-puppet-actor': 'agent' }
 interface Words { ownerSaid?: string; auto?: string; asked?: string }
 
 async function send(url: string, body?: object, { ownerSaid, auto, asked }: Words = {}): Promise<Response> {
+  const file = body instanceof Blob
   const binary = Buffer.isBuffer(body)
   const headers = { ...AGENT, ...(ownerSaid && { 'x-paper-puppet-owner-said': encodeURIComponent(ownerSaid) }), ...(auto && { 'x-paper-puppet-auto': encodeURIComponent(auto) }), ...(asked && { 'x-paper-puppet-asked': encodeURIComponent(asked) }) }
   let res: Response
   try {
     res = await fetch(url, body
-      ? { method: 'POST', headers: { ...headers, 'content-type': binary ? 'application/octet-stream' : 'application/json' }, body: binary ? new Uint8Array(body) : JSON.stringify(body) }
+      ? { method: 'POST', headers: { ...headers, 'content-type': file ? 'application/x-paper-puppet' : binary ? 'application/octet-stream' : 'application/json' }, body: file ? body : binary ? new Uint8Array(body) : JSON.stringify(body) }
       : { headers })
   } catch {
     throw new Error('Paper Puppet chưa mở. Hãy mở app Paper Puppet, hoặc chạy npm start nếu dùng bản mã nguồn')
@@ -43,3 +46,9 @@ export async function requestBinary(url: string): Promise<Buffer> {
 
 export const requestImage = (baseUrl: string, file: string): Promise<Buffer> =>
   requestBinary(`${baseUrl}/media/${file.split('/').map(encodeURIComponent).join('/')}`)
+
+/** Gửi một file theo dòng, không đọc cả file vào bộ nhớ. */
+export async function requestFile(baseUrl: string, path: string, file: string, ownerSaid?: string): Promise<any> {
+  const blob = await openAsBlob(file).catch(() => { throw new Error(`Không đọc được file ${file}`) })
+  return (await send(baseUrl + path, blob, { ownerSaid })).json()
+}

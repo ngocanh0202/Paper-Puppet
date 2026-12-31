@@ -130,11 +130,13 @@ export class TurnService {
   }
 
   /** Công thức giữ bản vẽ của lúc lắp hình; hình nhìn từ bên có thể được thêm về sau nên lấy bản mới nhất trong kho. */
-  private async dressed(recipe: PersonRecipe): Promise<PersonRecipe> {
+  async dressed(recipe: PersonRecipe): Promise<PersonRecipe> {
     if (!recipe.own) return recipe
     const sides = await this.parts.sides()
     const own = Object.fromEntries(Object.entries(recipe.own).map(([id, { side, ...art }]) => {
-      const now = sides.has(id) ? sides.get(id) : side
+      // Cùng id mà khác bản vẽ là món khác, của máy làm ra nhân vật này.
+      const known = sides.get(id)
+      const now = known?.svg === art.svg ? known.side : side
       return [id, { ...art, ...(now && { side: now }) }]
     }))
     return { ...recipe, own }

@@ -3,8 +3,9 @@ import { LineSchema, ProfileSchema, SceneSchema, StoryPointSchema } from '../sha
 import { AutoNoteSchema } from '../shared/auto.ts'
 import { SoundAboutSchema } from '../shared/sound.ts'
 import { AssetStatusSchema, ITEM_KINDS } from '../shared/schema.ts'
-import type { Api, Tool } from './episodeTools.ts'
+import type { Api, SendFile, Tool } from './episodeTools.ts'
 import { addPublishTools } from './publishTools.ts'
+import { addTransferTools } from './transferTools.ts'
 import { addSettingsTools } from './settingsTools.ts'
 import { Patches } from './videoTools.ts'
 
@@ -28,7 +29,7 @@ const ForEpisode = Id.optional().describe('slug của tập đang bật chế đ
 /** Công cụ cho đường dẫn OWNER_ONLY: `to` trả về đường dẫn và nội dung gửi đi. */
 export type Owner = <S extends z.ZodRawShape>(name: string, description: string, shape: S, to: (args: any) => [string, object], auto?: 'episode' | 'image') => void
 
-export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void {
+export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendFile): void {
   const { get, post } = api
   const id = encodeURIComponent
   const at = (slug: string, rest: string) => `/api/episodes/${id(slug)}/${rest}`
@@ -40,6 +41,7 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'>): void 
     })
 
   addPublishTools(tool, api, owner)
+  addTransferTools(tool, api, owner)
   tool('switch_episode_style', 'Đổi cả tập sang style kênh đang chốt, ví dụ từ bản nháp bằng bộ khung giấy sang ComfyUI: vẽ lại mọi nhân vật, nền, đạo cụ của tập. Video dùng hình cũ tới khi chủ kênh duyệt hình mới; nhân vật thay trọn bộ khi đủ biểu cảm. Phải khóa style mới bằng lock_style trước. Sau đó chủ kênh chọn hình gốc, đặt khung mặt, rồi gọi draw_missing để vẽ biểu cảm. keepDraft: true thì thôi đổi, dùng tiếp hình cũ cho thứ chưa thay xong.', {
     slug: Slug, keepDraft: z.boolean().optional(), ownerSaid: OwnerSaid,
   }, false, ({ slug, keepDraft, ownerSaid }) => post(at(slug, 'restyle'), { keepDraft }, ownerSaid))

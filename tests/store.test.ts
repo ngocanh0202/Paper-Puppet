@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, stat } from 'node:fs/promises'
+import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, expect, test } from 'vitest'
@@ -88,4 +88,22 @@ test('file chỉ xuất hiện khi đã ghi xong', async () => {
     if (size !== null && size !== big.length) partial++
   }
   expect(partial).toBe(0)
+})
+
+test('tạo file từ nơi khác mang về: giữ nguyên rev, có dấu niêm, không đè file có sẵn', async () => {
+  const rel = 'episodes/a/timeline.json'
+  expect((await store.create(rel, { rev: 7, text: 'gốc' })).rev).toBe(7)
+  expect(JSON.parse(await readFile(join(root, rel), 'utf8'))).toMatchObject({ rev: 7, text: 'gốc', seal: expect.any(String) })
+  await expect(store.create(rel, { rev: 9, text: 'đè' })).rejects.toBeInstanceOf(ConflictError)
+  expect(await store.read(rel, Doc)).toEqual({ rev: 7, text: 'gốc' })
+})
+
+test('đặt file có sẵn trên đĩa vào kho: chép đúng, không đè', async () => {
+  const from = join(await mkdtemp(join(tmpdir(), 'pup từ ')), 'a.png')
+  await writeFile(from, 'một')
+  await store.place('library/x/a.png', from)
+  await writeFile(from, 'hai')
+  await expect(store.place('library/x/a.png', from)).rejects.toMatchObject({ code: 'EEXIST' })
+  expect(await readFile(join(root, 'library/x/a.png'), 'utf8')).toBe('một')
+  expect(await store.list('library/x')).toEqual(['a.png'])
 })
