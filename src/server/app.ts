@@ -178,7 +178,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   })
 
   app.get('/api/styles', async () => ({
-    rev: (await styles.channel(channel)).rev, versions: (await styles.locked(channel)).map(({ version, name, lockedAt, refs }) => ({ version, name, lockedAt, file: refs[0] })),
+    rev: (await styles.channel(channel)).rev, versions: (await styles.locked(channel)).map(({ version, name, lockedAt, refs, samples }) => ({ version, name, lockedAt, file: Object.values(samples).find((s) => s.file === refs[0])?.cutoutFile ?? refs[0] })),
     active: await styles.active(channel), candidates: await styles.list(channel),
   }))
   app.post<{ Params: { version: string } }>('/api/styles/versions/:version/use', OWNER_ONLY, (req) =>

@@ -107,3 +107,12 @@ input[type='range'], input[type='checkbox'], progress { accent-color: var(--red)
 .splitter { flex: none; height: 9px; cursor: row-resize; touch-action: none; position: relative; }
 .splitter::after { content: ''; position: absolute; left: calc(50% - 22px); top: 3px; width: 44px; height: 3px; border-radius: 2px; background: var(--edge); }
 .splitter:hover::after, .splitter:focus-visible::after { background: var(--red); }
+.versions { margin: 0 0 18px; text-align: left; }
+.versions h3 { margin: 0 0 6px; }
+.versions ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 760px; }
+.versions li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; flex-wrap: wrap; }
+.versions li.now { border-color: var(--ok); }
+.versions img { width: 44px; height: 56px; object-fit: contain; background: var(--paper); border-radius: 4px; }
+.versions li > span { flex: 1; min-width: 180px; }
+.versions small { display: block; }
+.versions .confirm { flex-basis: 100%; }

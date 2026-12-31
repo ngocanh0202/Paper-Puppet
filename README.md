@@ -215,6 +215,25 @@ Muốn nhắn nhanh một chỗ: dừng ở đó, bấm *Chép mốc này* rồi
 
 Nhờ agent thì nhắn: *dựng video tập Bạch Đằng*, *cảnh 3 cho rung lúc hô xung phong*, *xuất nháp cả tập và các short*.
 
+## Gửi trọn một tập sang máy khác
+
+Gửi cả tập trong một lần: lời, cảnh, hình, giọng, nhạc, timeline, ảnh bìa. Cài đặt, khóa, hồ sơ kênh và các tập khác không đi theo.
+
+**Máy gửi:** mở tập ở tab **Kịch bản**, bấm *Chia sẻ tập*, chọn một cách:
+
+| Cách | Dùng khi | Cần gì |
+|---|---|---|
+| Máy cùng wifi | hai máy chung một mạng | Lần đầu Windows hỏi tường lửa thì bấm cho phép ở mạng riêng |
+| Qua Cloudflare | hai máy ở nơi khác nhau | Chương trình `cloudflared`; chưa có thì app xin phép rồi tải (55 MB) |
+| Qua ngrok | như trên | Tài khoản ngrok. Bản miễn phí chỉ gửi được 1 GB mỗi tháng, và Windows Security có thể chặn ngrok |
+| Lưu ra file | hai máy không mở cùng lúc | Tự chuyển file `.paperpuppet` qua USB, Drive, Zalo |
+
+Chép link gửi cho bên kia, giữ app mở tới khi họ tải xong, rồi bấm *Dừng chia sẻ*. Ai có link đều tải được tập, nhưng không vào được phần nào khác của app.
+
+**Máy nhận:** bấm *Nhận tập phim*, dán link hoặc chọn file, xem trước rồi bấm *Nhận tập này*. Tập vào kho thành một tập mới và không đè thứ gì đang có: hình y hệt thì dùng lại, cùng tên mà khác thì thêm bản "(2)". Tập vẽ theo style khác thì có nút *Dùng style này cho kênh*; các style đã khóa đều nằm ở tab **Style** để đổi qua lại.
+
+Hai máy nên dùng cùng phiên bản app. Gói làm từ bản mới hơn thì app cũ báo cần cập nhật.
+
 ## Phím tắt
 
 | Phím | Việc |

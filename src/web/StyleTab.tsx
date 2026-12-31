@@ -1,11 +1,43 @@
 import { useEffect, useState } from 'react'
 import { pickedImage, type ImageAsset } from '../shared/schema.ts'
 import type { Act, Data } from './App.tsx'
-import { api, media } from './api.ts'
+import { api, media, type StyleVersion } from './api.ts'
 import { useArrivals } from './useArrivals.ts'
 
+/** Những style đã khóa, kể cả style đi kèm tập nhận từ máy khác. */
+function Versions({ versions, active, channelRev, act }: { versions: StyleVersion[]; active: Data['active']; channelRev: number; act: Act }) {
+  const [asked, setAsked] = useState<number | null>(null)
+  return (
+    <section className="versions" aria-label="Các style đã khóa">
+      <h3>Các style đã khóa</h3>
+      <ul>
+        {versions.toReversed().map((v) => (
+          <li key={v.version} className={v.version === active?.version ? 'now' : ''}>
+            {v.file && <img src={media(v.file)} alt="" />}
+            <span><b>{v.name}</b><small className="dim">Phiên bản {v.version}, khóa ngày {new Date(v.lockedAt).toLocaleDateString('vi-VN')}</small></span>
+            {v.version === active?.version ? <em className="tag done">Đang dùng</em>
+              : asked === v.version ? <UseStyle version={v.version} rev={channelRev} act={act} close={() => setAsked(null)} />
+                : <button onClick={() => setAsked(v.version)}>Dùng style này cho kênh</button>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Hỏi lại trước khi đổi, vì nó ảnh hưởng tới mọi tập. */
+export function UseStyle({ version, rev, act, close }: { version: number; rev: number; act: Act; close: () => void }) {
+  return (
+    <div className="confirm">
+      <p>Từ giờ hình mới của <b>mọi tập</b> trên máy này vẽ theo style này. Hình đã có giữ nguyên, và chuyển lại được ở tab Style.</p>
+      <button className="main" onClick={async () => (await act(() => api.useStyle(version, rev))) && close()}>Đổi style</button>{' '}
+      <button onClick={close}>Chưa</button>
+    </div>
+  )
+}
+
 export function StyleTab({ data, act, isDrawing }: { data: Data; act: Act; isDrawing: (id: string) => boolean }) {
-  const { candidates, active, meta } = data
+  const { candidates, active, versions, channelRev, meta } = data
   const [making, setMaking] = useState(false)
   const paper = async () => {
     setMaking(true)
@@ -21,10 +53,12 @@ export function StyleTab({ data, act, isDrawing }: { data: Data; act: Act; isDra
     return () => removeEventListener('keydown', close)
   }, [])
 
+  const locked = versions.length > (active && candidates.length ? 1 : 0) && <Versions {...{ versions, active, act, channelRev }} />
   if (candidates.length === 0) {
     return (
-      <main className="empty">
-        <p>Chưa có style nào. Style giấy xếp lớp có hình ngay, app tự lắp từ bộ khung có sẵn.<br />Hoặc tạo 5 style mẫu rồi vẽ bằng ComfyUI. Style nào cũng vẽ cùng 3 nhân vật để bạn so.</p>
+      <main className={versions.length ? 'page scroll' : 'empty'}>
+        {locked}
+        <p>{active ? 'Kênh đang dùng style đi kèm tập nhận từ máy khác. Muốn có style của riêng máy này thì tạo ở đây.' : 'Chưa có style nào.'} Style giấy xếp lớp có hình ngay, app tự lắp từ bộ khung có sẵn.<br />Hoặc tạo 5 style mẫu rồi vẽ bằng ComfyUI. Style nào cũng vẽ cùng 3 nhân vật để bạn so.</p>
         <button className="main" disabled={making} onClick={paper}>{making ? 'Đang vẽ' : 'Tạo style giấy xếp lớp'}</button>{' '}
         <button onClick={() => act(api.seedStyles)}>Tạo 5 style mẫu</button>
       </main>
@@ -38,6 +72,7 @@ export function StyleTab({ data, act, isDrawing }: { data: Data; act: Act; isDra
       </p>
       {!candidates.some((s) => s.id === 'giay-xep-lop') && <p><button disabled={making} onClick={paper}>{making ? 'Đang vẽ' : 'Thêm style giấy xếp lớp'}</button> <span className="dim">Có hình ngay, không cần ComfyUI.</span></p>}
       {candidates.every((s) => s.id === 'giay-xep-lop') && <p><button onClick={() => act(api.seedStyles)}>Thêm 5 style mẫu</button> <span className="dim">Vẽ bằng ComfyUI. Chốt một style ở đây rồi thì đổi được cả tập từ bản nháp sang style đó.</span></p>}
+      {locked}
       <table className="styles">
         <thead><tr><th>Style</th>{samples.map(([id, s]) => <th key={id}>{s.name}</th>)}</tr></thead>
         <tbody>

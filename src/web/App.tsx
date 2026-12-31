@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Character, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
-import { ApiError, api, type Doctor, type Job, type Meta } from './api.ts'
+import { ApiError, api, type Doctor, type Job, type Meta, type StyleVersion } from './api.ts'
 import { CharacterTab } from './CharacterTab.tsx'
 import { LibraryTab } from './LibraryTab.tsx'
 import { ScriptTab } from './script/ScriptTab.tsx'
@@ -18,6 +18,9 @@ export interface Data {
   jobs: Job[]
   candidates: StyleCandidate[]
   active: StyleSet | null
+  /** Mọi phiên bản style đã khóa, và rev để đổi phiên bản kênh đang dùng. */
+  versions: StyleVersion[]
+  channelRev: number
   characters: Character[]
   library: Record<ItemKind, LibraryItem[]>
 }
@@ -50,7 +53,7 @@ export function App() {
       const [meta, jobs, styles, characters, background, prop] = await Promise.all([
         api.meta(), api.jobs(), api.styles(), api.characters(), api.library('background'), api.library('prop'),
       ])
-      setData({ meta, jobs, ...styles, characters, library: { background, prop } })
+      setData({ meta, jobs, candidates: styles.candidates, active: styles.active, versions: styles.versions, channelRev: styles.rev, characters, library: { background, prop } })
       setOffline('')
     } catch (e) {
       setOffline((e as Error).message)
