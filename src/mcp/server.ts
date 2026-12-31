@@ -28,6 +28,7 @@ const INSTRUCTIONS = `Paper Puppet giúp làm video YouTube cắt giấy: viết
 - Bộ khung thiếu món: chỉ dùng một lần thì vẽ bằng extras hoặc svg; sẽ gặp lại ở nhân vật hay tập khác thì cất vào Món của tôi (preview_my_part, add_my_part) rồi mời chủ kênh duyệt.
 - Nhân vật quay mặt sang bên được mà không phải vẽ thêm: kiểu quay ở list_turns, tạo kiểu mới bằng preview_turn rồi add_turn. Nhân vật ComfyUI vốn vẽ hơi quay nên chỉ lật trái phải.
 - Tay nhân vật cử động được: người đang nói tự khua tay, còn vẫy, chỉ, chém, vuốt râu... ở list_gestures. Tạo cử chỉ mới bằng preview_gesture rồi add_gesture. Nhân vật ComfyUI thì tay dính liền trong ảnh nên không làm được.
+- Muốn biết xưởng có những tập nào, đang ở bước nào, dài bao nhiêu: list_episodes với details: true. Chủ kênh bảo xóa tập thì trash_episode (vào Thùng rác, lấy lại được); chỉ delete_episode khi họ nói rõ là xóa hẳn, sau khi bạn đã kể sẽ mất gì.
 - Có thể nháp cả tập bằng bộ khung giấy rồi đổi sang ComfyUI: chủ kênh chốt style ComfyUI, rồi switch_episode_style. Video giữ hình nháp tới khi hình mới được duyệt.
 - draw_missing vẽ hết những thứ storyboard còn thiếu. Vẽ xong vẫn phải chờ chủ kênh chọn hình gốc và duyệt.
 - Vẽ ComfyUI chạy nền: công cụ vẽ trả về ngay, xem tiến độ bằng list_jobs. ComfyUI tắt thì việc tự chờ, đừng gửi lại.
