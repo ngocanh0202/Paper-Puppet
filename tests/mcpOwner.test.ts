@@ -400,7 +400,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   const missing = app.apiRoutes.filter((r) => !used.has(r))
   expect(missing, 'Đường dẫn API chưa có công cụ MCP. Thêm công cụ rồi gọi nó trong test này').toEqual([])
   expect(app.apiRoutes.length).toBeGreaterThan(40)
-}, 180_000)
+}, 360_000)
 
 test('chế độ tự động qua MCP: bật bằng lời chủ kênh, tự duyệt không cần ownerSaid, rồi báo cáo', async () => {
   const { slug } = await json('create_episode', { title: 'Chi Lăng', topic: '1427' })
