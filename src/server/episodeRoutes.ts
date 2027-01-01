@@ -4,6 +4,7 @@ import {
   AngleSchema, CastInputSchema, CitationInputSchema, FactInputSchema, LineSchema, PointInputSchema, ProfileSchema, SceneInputSchema, SceneSchema, SourceSchema, StagingInputSchema, StoryPointSchema,
   type EpisodeDetail,
 } from '../shared/episode.ts'
+import { MARKS } from '../shared/studio.ts'
 import { AutoNoteSchema, AutoStopSchema } from '../shared/auto.ts'
 import type { AutoKind } from './auto.ts'
 import { InvalidError } from './errors.ts'
@@ -17,6 +18,7 @@ const Bodies = {
   storyPrompt: z.object({ topic: z.string().optional(), wish: z.string().optional(), episode: z.string().optional(), rewrite: z.literal('1').optional() }),
   create: z.object({ title: z.string(), topic: z.string() }),
   rename: z.object({ title: z.string(), rev: Rev }),
+  mark: z.object({ mark: z.enum(MARKS), rev: Rev }),
   profile: ProfileSchema.omit({ rev: true }).partial().extend({ rev: Rev }),
   research: z.object({ sources: z.array(SourceSchema).optional(), facts: z.array(FactInputSchema).optional(), angles: z.array(AngleSchema).optional() }),
   quotes: z.object({ fresh: z.boolean().optional(), facts: z.array(z.string()).optional() }),
@@ -88,10 +90,14 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     return { episode: e, research: r, script: s, board: b, needs, look, shorts: cuts, review: notes, auto: running }
   })
   app.get('/api/studio', () => studio.view())
-  // Xóa và đổi tên không gắn AUTO: chế độ tự động không được làm những việc này.
+  // Xóa, đổi tên và đánh dấu không gắn AUTO: chế độ tự động không được làm những việc này.
   app.post<Slug>('/api/episodes/:slug/rename', OWNER_ONLY, (req) => {
     const { title, rev } = Bodies.rename.parse(req.body)
     return episodes.rename(req.params.slug, title, rev)
+  })
+  app.post<Slug>('/api/episodes/:slug/mark', OWNER_ONLY, (req) => {
+    const { mark, rev } = Bodies.mark.parse(req.body)
+    return episodes.setMark(req.params.slug, mark, rev)
   })
   app.post<Slug>('/api/episodes/:slug/trash', OWNER_ONLY, async ({ params: { slug } }) => { await trash.trash(slug); return { slug, trashed: true } })
   app.post<Slug>('/api/trash/:slug/restore', OWNER_ONLY, async ({ params: { slug } }) => { await trash.restore(slug); return { slug, restored: true } })

@@ -33,6 +33,7 @@ test('gói đủ mọi thứ tập dùng, không kèm đồ của tập khác, l
   const { rev, scenes } = (await kit.timeline.get(kit.slug))!.timeline
   await kit.changes.track(kit.slug, { said: 'sửa thoải mái đi' }, { what: ['Nhịp'], sceneIds: [scenes[0]!.id] }, () => kit.timeline.edit(kit.slug, [{ sceneId: scenes[0]!.id, tail: 1 }], rev, 'agent'))
   await kit.auto.set(kit.slug, true)
+  await kit.episodes.setMark(kit.slug, 'posted', 0)
   const { made, names, text } = await pack()
   expect(made.manifest).toMatchObject({ format: 1, title: 'Bạch Đằng', slug: kit.slug, timelineFresh: true })
   for (const doc of ['episode', 'research', 'script', 'storyboard', 'voice', 'timeline', 'shorts', 'publish', 'changes']) expect(names).toContain(`episodes/${kit.slug}/${doc}.json`)
@@ -40,7 +41,7 @@ test('gói đủ mọi thứ tập dùng, không kèm đồ của tập khác, l
   expect(names.some((n) => /^episodes\/.*\/versions\/timeline-\d+\.json$/.test(n))).toBe(true)
   expect(names.filter((n) => n.endsWith('.mp4'))).toHaveLength(1)
   for (const id of [...sounds, turn, gesture]) expect(text).toContain(id)
-  expect(names.join('\n')).not.toMatch(/nguoi-ngoai|auto\.json|\/(turned|puppet|sheets|gait|fire)\//)
+  expect(names.join('\n')).not.toMatch(/nguoi-ngoai|auto\.json|mark\.json|\/(turned|puppet|sheets|gait|fire)\//)
   expect(text).not.toContain('thoải mái')
   expect(text).not.toContain('pup-rieng-')
   expect(made.manifest.files.map((f) => f.path).sort()).toEqual(names.filter((n) => n !== 'manifest.json').sort())

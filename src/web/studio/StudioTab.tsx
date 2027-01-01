@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { EpisodeCard, TrashCard } from '../../shared/studio.ts'
+import { findEpisodes, MARK_NAMES, MARKS, type EpisodeCard, type Mark, type TrashCard } from '../../shared/studio.ts'
 import type { Act, Data, Go } from '../App.tsx'
 import { api } from '../api.ts'
 import { Receive } from '../script/Receive.tsx'
@@ -10,12 +10,25 @@ import { useLive } from '../useLive.ts'
 import '../script/script.css'
 import './studio.css'
 
+const LOOKS = ['grid', 'board'] as const
+const FILTERS = ['all', ...MARKS] as const
+/** Lựa chọn còn nhớ cả khi mở lại app. */
+function useStored<T extends string>(key: string, options: readonly T[]): [T, (value: T) => void] {
+  const [value, setValue] = useState<T>(() => options.find((o) => o === localStorage.getItem(key)) ?? options[0]!)
+  return [value, (next) => { localStorage.setItem(key, next); setValue(next) }]
+}
+
 type Panel = { kind: 'new' } | { kind: 'receive' } | { kind: 'share'; card: EpisodeCard }
 
 /** Mọi tập trong xưởng: xem, mở, đổi tên, chia sẻ, xóa, lấy lại. */
 export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
   const { value, reload } = useLive(() => api.studio(), 3000, [])
   const [panel, setPanel] = useState<Panel | null>(null)
+  const [look, setLook] = useStored('paper-puppet-studio-look', LOOKS)
+  const [filter, setFilter] = useStored('paper-puppet-studio-filter', FILTERS)
+  const [text, setText] = useState('')
+  const [dragged, setDragged] = useState<EpisodeCard | null>(null)
+  const [over, setOver] = useState<Mark | null>(null)
   const transfer = useLive(() => api.transfer(), panel && panel.kind !== 'new' ? 700 : 3000, [])
   if (!value) return null
   const { episodes, trash } = value
@@ -25,6 +38,14 @@ export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
     go(built ? 'video' : 'script')
   }
   const toggle = (kind: 'new' | 'receive') => setPanel(panel?.kind === kind ? null : { kind })
+  const board = look === 'board'
+  const { shown, counts } = findEpisodes(episodes, text, board || filter === 'all' ? undefined : filter)
+  const card = (c: EpisodeCard) => <Card key={c.slug} card={c} run={run} open={open} share={() => setPanel({ kind: 'share', card: c })} {...(board && { drag: (on: boolean) => { setDragged(on ? c : null); setOver(null) } })} />
+  const drop = (mark: Mark) => {
+    if (dragged && dragged.mark !== mark) void run(() => api.markEpisode(dragged.slug, mark, dragged.markRev))
+    setDragged(null)
+    setOver(null)
+  }
   const { incoming } = transfer.value ?? {}
   return (
     <main className="episodes">
@@ -45,11 +66,28 @@ export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
           </div>
         )}
       </div>
-      {episodes.length ? (
-        <ul className="tapes">
-          {episodes.map((c) => <Card key={c.slug} card={c} run={run} open={open} share={() => setPanel({ kind: 'share', card: c })} />)}
-        </ul>
-      ) : <div className="empty"><p>Chưa có tập nào. Nhắn agent: <code>làm tập về trận Bạch Đằng</code></p><p className="dim">hoặc bấm <i>+ Tập mới</i> để tạo tập trống.</p></div>}
+      {episodes.length > 0 && (
+        <div className="sift">
+          <input type="search" aria-label="Tìm tập" placeholder="Tìm tập" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setText('') }} />
+          {!board && <div className="buttons" role="group" aria-label="Lọc theo nhãn">{FILTERS.map((f) => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === 'all' ? 'Tất cả' : MARK_NAMES[f]} <span className="dim">{counts[f]}</span></button>)}</div>}
+          <div className="buttons end" role="group" aria-label="Chế độ xem"><button aria-pressed={!board} onClick={() => setLook('grid')}>Lưới</button><button aria-pressed={board} onClick={() => setLook('board')}>Kanban</button></div>
+        </div>
+      )}
+      {!episodes.length ? <div className="empty"><p>Chưa có tập nào. Nhắn agent: <code>làm tập về trận Bạch Đằng</code></p><p className="dim">hoặc bấm <i>+ Tập mới</i> để tạo tập trống.</p></div>
+        : !shown.length ? <div className="empty"><p>{text.trim() ? `Không có tập nào khớp “${text.trim()}”${!board && filter !== 'all' ? ` trong ${MARK_NAMES[filter]}` : ''}.` : `Chưa có tập nào ở ${filter === 'all' ? 'đây' : MARK_NAMES[filter]}.`}</p><button onClick={() => { setText(''); setFilter('all') }}>Xem tất cả</button></div>
+          : !board ? <ul className="tapes">{shown.map(card)}</ul> : (
+            <div className="kanban">
+              {MARKS.map((m) => (
+                <section key={m} className={over === m && dragged?.mark !== m ? 'over' : ''} aria-label={MARK_NAMES[m]}
+                  onDragOver={(e) => { if (dragged) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== m) setOver(m) } }}
+                  onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null) }}
+                  onDrop={(e) => { if (dragged) { e.preventDefault(); drop(m) } }}>
+                  <h3><i className={`markdot ${m}`} />{MARK_NAMES[m]} <span className="dim">{counts[m]}</span></h3>
+                  {counts[m] ? <ul>{shown.filter((c) => c.mark === m).map(card)}</ul> : <p className="dim">{text.trim() ? 'Không có tập nào khớp' : 'Kéo tập vào đây'}</p>}
+                </section>
+              ))}
+            </div>
+          )}
       {trash.length > 0 && (
         <details className="bin">
           <summary>Thùng rác ({trash.length})</summary>
@@ -63,9 +101,10 @@ export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
 
 type Run = (work: () => Promise<unknown>) => Promise<boolean>
 
-function Card({ card, run, open, share }: { card: EpisodeCard; run: Run; open: (slug: string, built: boolean) => void; share: () => void }) {
-  const { slug, title, name, seconds, estimated, stage, built, shorts, image, broken } = card
-  const [mode, setMode] = useState<'menu' | 'rename' | 'remove' | null>(null)
+/** `drag` chỉ có ở Kanban: báo lúc bắt đầu và lúc thôi kéo. */
+function Card({ card, run, open, share, drag }: { card: EpisodeCard; run: Run; open: (slug: string, built: boolean) => void; share: () => void; drag?: (on: boolean) => void }) {
+  const { slug, title, name, seconds, estimated, stage, built, shorts, image, broken, mark, markRev } = card
+  const [mode, setMode] = useState<'menu' | 'mark' | 'rename' | 'remove' | null>(null)
   const [lost, setLost] = useState<string>()
   const [busy, setBusy] = useState(false)
   const box = useRef<HTMLLIElement>(null)
@@ -83,12 +122,20 @@ function Card({ card, run, open, share }: { card: EpisodeCard; run: Run; open: (
     setBusy(false)
   }
   return (
-    <li ref={box} className="tape" onKeyDown={(e) => { if (e.key === 'Escape') setMode(null) }}>
+    <li ref={box} className="tape" draggable={Boolean(drag) && !mode && !busy} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', shown); drag?.(true) }} onDragEnd={() => drag?.(false)} onKeyDown={(e) => { if (e.key === 'Escape') setMode(null) }}>
       <button className="cover" onClick={() => open(slug, built)} disabled={Boolean(broken)} aria-label={`Mở ${shown}`}>
-        {image && image !== lost ? <img src={image} alt="" loading="lazy" onError={() => setLost(image)} /> : <span className="nocover" aria-hidden="true">{shown.trim()[0]?.toUpperCase()}</span>}
+        {image && image !== lost ? <img src={image} alt="" draggable={false} loading="lazy" onError={() => setLost(image)} /> : <span className="nocover" aria-hidden="true">{shown.trim()[0]?.toUpperCase()}</span>}
         {seconds !== null && <span className="length" title={estimated ? 'Độ dài ước tính, vì chưa đủ giọng' : 'Độ dài video'}>{estimated && '≈ '}{minutes(seconds)}</span>}
       </button>
       <div className="about">
+        <div className="marked">
+          <button className="tapemark" disabled={busy} aria-expanded={mode === 'mark'} title="Bấm để đổi nhãn" onClick={() => setMode(mode === 'mark' ? null : 'mark')}><i className={`markdot ${mark}`} />{MARK_NAMES[mark]}</button>
+          {mode === 'mark' && (
+            <div className="tapemenu pop">
+              {MARKS.map((m) => <button key={m} aria-pressed={m === mark} disabled={busy} onClick={() => (m === mark ? setMode(null) : work(() => api.markEpisode(slug, m, markRev)))}><i className={`markdot ${m}`} />{MARK_NAMES[m]}</button>)}
+            </div>
+          )}
+        </div>
         <h3 title={shown}>{shown}</h3>
         {name && name !== title && <p className="dim">{title}</p>}
         <p className={broken ? 'warning' : 'dim'}>{broken ?? stage}{shorts > 0 && ` · ${shorts} short`}</p>

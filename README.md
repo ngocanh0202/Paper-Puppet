@@ -163,7 +163,7 @@ kiểm chứng được câu đó có thật hay không, nên hãy chỉ nối n
 
 Không cần ComfyUI, và không cần chốt style trước.
 
-Tab **Tập phim** cho thấy mọi tập: ảnh bìa, tên, độ dài, đang ở bước nào. Bấm *Mở* để làm tiếp; nút *⋯* để đổi tên, chia sẻ hoặc xóa. Tập đã xóa nằm ở *Thùng rác* cuối trang và lấy lại được, cho tới khi bạn bấm *Xóa hẳn*.
+Tab **Tập phim** cho thấy mọi tập: ảnh bìa, tên, độ dài, đang ở bước nào. Bấm *Mở* để làm tiếp; nút *⋯* để đổi tên, chia sẻ hoặc xóa. Tập đã xóa nằm ở *Thùng rác* cuối trang và lấy lại được, cho tới khi bạn bấm *Xóa hẳn*. Mỗi tập có một nhãn bạn tự đặt: *Đang làm*, *Tạm dừng*, *Hoàn thành*, *Đã đăng* (đã lên YouTube). Xem dạng *Lưới* thì lọc theo nhãn, xem dạng *Kanban* thì kéo tập sang cột khác để đổi nhãn. Ô *Tìm tập* tìm theo tên, gõ không dấu cũng được.
 
 1. Nhắn agent: *làm tập về trận Bạch Đằng*. Agent tìm tư liệu, ghi nguồn và đưa 3 góc kể. Bạn chọn ở tab **Kịch bản**, bước *Góc kể*. Nút *Kiểm câu trích với trang nguồn* ở đó tìm câu trích không có thật.
 2. Nhắn: *viết cách diễn*. Mỗi ý có 2-3 cách; bạn bấm để chọn, sửa chữ ngay tại chỗ (tự lưu), hoặc ghi nhận xét rồi nhắn *sửa theo nhận xét*.

@@ -417,6 +417,8 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   // Quản lý tập: đổi tên, xóa, lấy lại, xóa hẳn
   const spare = (await json('create_episode', { title: 'Tập nháp', topic: 'thử' })).slug
   await json('rename_episode', { slug: spare, title: 'Tập thử', rev: (await json('get_episode', { slug: spare, part: 'research' })).episode.rev, ownerSaid })
+  await json('mark_episode', { slug: spare, mark: 'paused', rev: 0, ownerSaid: 'tạm dừng tập thử' })
+  expect((await json('list_episodes', { details: true })).episodes.find((e: any) => e.slug === spare)).toMatchObject({ mark: 'paused', markRev: 1 })
   expect((await call('trash_episode', { slug: spare })).isError).toBe(true)
   await json('trash_episode', { slug: spare, ownerSaid: 'xóa tập thử đi' })
   expect((await json('list_episodes', { details: true })).trash).toMatchObject([{ slug: spare, title: 'Tập thử' }])
