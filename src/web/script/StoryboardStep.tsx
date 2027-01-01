@@ -12,7 +12,9 @@ import { STILL } from '../../shared/paper/gesture.ts'
 import { GestureOptions } from '../paper/Gestures.tsx'
 import { TurnOptions } from '../paper/Turns.tsx'
 import { DraftText, Status, runSettled, type Run } from './common.tsx'
+import { Looks } from './Looks.tsx'
 import { Review } from './Review.tsx'
+import { Sketch, StagingNotes } from './Sketch.tsx'
 import { STANCES, type StanceName } from '../../shared/paper/stance.ts'
 import { sameProp } from '../../shared/seats.ts'
 import { CAMERA_MOVES, DEPTHS, GO, SHOT_SIZES, type CameraMove, type ShotSize } from '../../shared/shot.ts'
@@ -33,26 +35,27 @@ export function StoryboardStep({ detail, data, run, act }: { detail: EpisodeDeta
   return (
     <>
       {board.beats.every((b) => !b.current) && <p className="dim">Duyệt lời ở bước Lời, rồi nhắn agent: <code>chia cảnh cho tập {detail.episode.title}</code></p>}
-      <Review name={`${detail.episode.slug}/storyboard`} label="Cảnh của các ý" extra={wanted || (data.active && board.beats.some((b) => b.current)) ? { id: NEEDS, title: 'Cần vẽ', note: wanted ? `${wanted} thứ` : 'Đã đủ hình' } : undefined}
+      <Review name={`${detail.episode.slug}/storyboard`} label="Cảnh của các ý" extra={wanted || board.beats.some((b) => b.current) ? { id: NEEDS, title: 'Cần vẽ', note: wanted ? `${wanted} thứ` : 'Đã đủ hình' } : undefined}
         items={script.beats.map((beat) => {
           const entry = board.beats.find((b) => b.beatId === beat.id)
           const count = entry?.current?.scenes.length
           return { id: beat.id, title: beat.idea, note: entry?.proposal ? 'Có đề xuất mới' : count ? `${count} cảnh` : 'Chưa chia cảnh', approved: Boolean(entry?.approved), stale: entry?.stale }
         })}>
         {(id) => {
-          if (id === NEEDS) return <NeedsList detail={detail} data={data} act={act} />
+          if (id === NEEDS) return <><NeedsList detail={detail} data={data} act={act} /><StagingNotes script={script} board={board} /><Looks detail={detail} run={run} /></>
           const entry = board.beats.find((b) => b.beatId === id)
-          return entry && <BeatScenes beat={script.beats.find((b) => b.id === id)!} entry={entry} index={script.beats.findIndex((b) => b.id === id)} script={script} data={data} run={run} sounds={sounds} />
+          return entry && <BeatScenes key={id} slug={detail.episode.slug} board={board} beat={script.beats.find((b) => b.id === id)!} entry={entry} index={script.beats.findIndex((b) => b.id === id)} script={script} data={data} run={run} sounds={sounds} />
         }}
       </Review>
     </>
   )
 }
 
-function BeatScenes({ beat, entry, index, script, data, run, sounds }: { sounds: Sound[]; beat: BeatView; entry: Entry; index: number; script: ScriptView; data: Data; run: Run }) {
+function BeatScenes({ slug, board, beat, entry, index, script, data, run, sounds }: { slug: string; board: BoardView; sounds: Sound[]; beat: BeatView; entry: Entry; index: number; script: ScriptView; data: Data; run: Run }) {
   const group = `${beat.id}-scenes`
   // Còn chữ chưa lưu từ lần trước thì mở sẵn khung sửa để chủ kênh thấy.
   const [editing, setEditing] = useState(() => hasKept(group))
+  const [sketching, setSketching] = useState(false)
   const { current, proposal } = entry
   const lineIds = beat.lines.map((l) => l.id)
   /** Sửa trên bản mới nhất, và luôn xếp lại câu cho khớp với lời hiện tại. */
@@ -81,11 +84,14 @@ function BeatScenes({ beat, entry, index, script, data, run, sounds }: { sounds:
       <header>
         <b>Ý {index + 1}</b><span className="grow">{beat.idea}</span>
         <Status approved={entry.approved} stale={entry.stale} ready={Boolean(current)} />
+        {current && <button aria-pressed={sketching} title="Xem thử từng khung hình, chưa cần vẽ hay đọc giọng" onClick={() => setSketching(!sketching)}>Phác thảo</button>}
         {current && <button aria-pressed={editing} onClick={toggleEditing}>{editing ? 'Xong' : 'Sửa cảnh'}</button>}
       </header>
       {!current && (beat.approved
         ? <p className="dim">Chưa chia cảnh. <button onClick={() => save(() => [{ id: crypto.randomUUID().slice(0, 8), background: 'Nền chưa đặt tên', props: [], actors: [], lineIds }])}>Tự tạo cảnh đầu tiên</button></p>
         : <p className="dim">Lời của ý này chưa được duyệt.</p>)}
+      {current && <StagingNotes script={script} board={board} beatId={beat.id} />}
+      {current && sketching && <Sketch slug={slug} beatId={beat.id} version={`${board.rev}.${script.rev}`} />}
       <div className={proposal ? 'compare' : ''}>
         {current && (
           <div>
@@ -297,7 +303,7 @@ function SceneEditor({ group, scene, index, count, beat, sounds, script, data, s
       </div>
       {scene.actors.map((a, i) => (
         <div key={i} className="speech">
-          <select aria-label="Nhân vật" value={a.character} onChange={(e) => actor(i, { character: e.target.value })}>{script.cast.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
+          <select aria-label="Nhân vật" value={a.character} onChange={(e) => actor(i, { character: e.target.value })}>{script.cast.map((c) => <option key={c.slug} value={c.slug}>{c.name}{c.of && ` (bản của ${script.cast.find((x) => x.slug === c.of)?.name ?? c.of})`}</option>)}</select>
           <select aria-label="Biểu cảm" value={a.expression} onChange={(e) => actor(i, { expression: e.target.value })}>{Object.entries(data.meta.expressions).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}</select>
           <select aria-label="Vị trí" value={a.position} onChange={(e) => actor(i, { position: e.target.value as SceneActor['position'] })}>{Object.entries(POSITIONS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
           <select aria-label="Hướng mặt" value={a.look ?? ''} onChange={(e) => actor(i, { look: (e.target.value || undefined) as SceneActor['look'] })}><option value="">Nhìn nhau</option>{Object.entries(LOOKS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>

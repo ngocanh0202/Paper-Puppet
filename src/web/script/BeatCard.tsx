@@ -91,7 +91,7 @@ function BeatCard({ beat, index, detail, run }: { beat: BeatView; index: number;
       {beat.lines.map((l, i) => (
         <div key={l.id} className="speech">
           <select aria-label={`Người nói câu ${i + 1}`} value={l.speaker} onChange={(e) => editLine(l.id, { speaker: e.target.value, kind: e.target.value === NARRATOR ? 'narration' : 'dialogue' })}>
-            {cast.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+            {cast.filter((c) => !c.of).map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
           </select>
           <DraftText group={beat.id} id={l.id} label={`Lời câu ${i + 1} của ý ${index + 1}`} saved={l.text} save={(text) => editLine(l.id, { text })} />
           {l.kind === 'narration'

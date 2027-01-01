@@ -125,7 +125,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
     if (item === 'background') return
     const said = ownerSaid(req.headers) || askedFor(req.headers)
     const touched = kind === 'size' ? (await changes.using(item ? 'prop' : 'character', slug)).slugs : (await timeline.rev(slug)) === undefined ? [] : [slug]
-    const free = await Promise.all(touched.map((s) => auto.isOn(s)))
+    const free = await Promise.all(touched.map((s) => auto.isOn(s, 'video')))
     req.permit = said ? { said } : { auto: true }
     if (said || free.every(Boolean)) return
     // Dựng lại mà không có gì mới thì video không đổi.

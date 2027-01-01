@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { reaches, type AutoStop, type AutoView } from '../shared/auto.ts'
 import { checkDialogue } from '../shared/dialogue.ts'
 import { hostScenes, AngleSchema, CastInputSchema, CitationInputSchema, FactInputSchema, POINT_KINDS, PointInputSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail, type Research } from '../shared/episode.ts'
 
@@ -55,7 +56,11 @@ function quotesOf({ facts, sources }: Research, only?: string[]) {
 export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post'>): void {
   const at = (slug: string, rest = '') => `/api/episodes/${encodeURIComponent(slug)}${rest}`
   const beatAt = (slug: string, beat: string, rest: string) => at(slug, `/beats/${encodeURIComponent(beat)}/${rest}`)
-  const saved = { saved: true, next: 'Mời chủ kênh xem ở tab Kịch bản trên trang.' }
+  /** Lời nhắc sau khi gửi: tập đang chạy tự động tới chặng này thì agent tự duyệt, không mời chủ kênh. */
+  const saved = async (slug: string, step: AutoStop, ask = 'Mời chủ kênh xem ở tab Kịch bản trên trang.') => {
+    const auto: AutoView | null = await get(at(slug, '/auto?brief=1')).catch(() => null)
+    return { saved: true, next: auto?.on && reaches(auto.until, step) ? 'Tập đang chạy tự động: tự đọc lại, sửa chỗ chưa ổn, rồi tự chọn và tự duyệt. Không cần mời chủ kênh.' : ask }
+  }
 
   tool('get_channel_profile', 'Hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, luật tư liệu. Đọc trước khi viết.', {}, true, () => get('/api/profile'))
   tool('list_episodes', 'Danh sách các tập. details: true thì có thêm tiêu đề video, độ dài (estimated là ước tính), đang làm tới đâu (stage), số short, và những tập trong Thùng rác (trash).', {
@@ -79,7 +84,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     slug: Slug, title: Id, reason: z.string().optional().describe('Vì sao đoạn này đứng một mình vẫn hiểu và vui'), lineIds: z.array(Id).min(1),
   }, false, async ({ slug, ...short }) => {
     const { shorts } = await post(at(slug, '/shorts'), short)
-    return { ...saved, seconds: Math.round(shorts.at(-1).seconds) }
+    return { ...await saved(slug, 'video'), seconds: Math.round(shorts.at(-1).seconds) }
   })
   tool('check_dialogue', 'Soát lời cả tập bằng những thứ đếm được: kể nhiều quá, câu cụt đều, đối đáp ngắn, hỏi một câu đáp một câu chốt, người kể bình phẩm, khuôn câu quen của AI, người chưa có cách nói riêng, câu nhắc chuyện cũ mà trước đó chưa ai nói tới. Gọi sau khi viết xong lời, trước khi mời chủ kênh duyệt. Hết lời nhắc chưa có nghĩa là lời đã hay: vẫn phải đọc to.', { slug: Slug }, true, async ({ slug }) => {
     const { script } = await get(at(slug)) as EpisodeDetail
@@ -91,7 +96,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     points: z.array(PointInputSchema).min(1).describe(`Quan trọng nhất đứng đầu. kind: ${Object.entries(POINT_KINDS).map(([k, v]) => `${k} (${v})`).join(', ')}. suggestion phải đủ cụ thể để làm ngay`),
   }, false, async ({ slug, ...batch }) => {
     await post(at(slug, '/review'), batch)
-    return { saved: true, next: 'Mời chủ kênh chọn ở tab Kịch bản, bước Lời, mục "Góp ý cả tập". Chỉ sửa góp ý có decision là fix.' }
+    return saved(slug, 'script', 'Mời chủ kênh chọn ở tab Kịch bản, bước Lời, mục "Góp ý cả tập". Chỉ sửa góp ý có decision là fix.')
   })
   tool('finish_story_point', 'Báo đã làm xong một góp ý mà chủ kênh chọn sửa, kèm một câu nói đã sửa thế nào.', { slug: Slug, id: Id.describe('id của góp ý'), reply: Id }, false, async ({ slug, id, reply }) => {
     await post(at(slug, `/review/${encodeURIComponent(id)}/finish`), { reply })
@@ -104,7 +109,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     const { sources, facts, angles } = await post(at(slug, '/research'), batch)
     // Tư liệu đã ghi xong, nên kiểm câu trích trục trặc cũng không tính là lỗi.
     const checked: Research | null = batch.facts?.length ? await post(at(slug, '/check-quotes'), { fresh: true }).catch(() => null) : null
-    return { ...saved, total: { sources: sources.length, facts: facts.length, angles: angles.length }, ...(checked && { quotes: quotesOf(checked, batch.facts!.map((f) => f.id)) }) }
+    return { ...await saved(slug, 'script'), total: { sources: sources.length, facts: facts.length, angles: angles.length }, ...(checked && { quotes: quotesOf(checked, batch.facts!.map((f) => f.id)) }) }
   })
   tool('check_quotes', 'Mở lại mọi trang nguồn và tìm từng câu trích của tập, bỏ qua cách gõ dấu, hoa thường, dấu câu. Chỉ nhắc, không đổi sự kiện nào. no: trang có mở được mà không thấy câu đó, phải đọc lại trang rồi sửa bằng correct_fact. unread: trang không mở được, là PDF hoặc cần trình duyệt.', { slug: Slug }, false, async ({ slug }) => quotesOf(await post(at(slug, '/check-quotes'), {})))
   tool('correct_fact', 'Sửa một sự kiện bị sai. Ý và cảnh dùng nó sẽ được đánh dấu đã cũ.', {
@@ -121,13 +126,13 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     cast: z.array(CastInputSchema).optional().describe('Nhân vật mới trong lời thoại; slug bỏ trống thì app đặt theo tên, lệch tên thì app sửa lại và sửa luôn speaker; description tả ngoại hình bằng tiếng Anh. manner là cách nói {address: xưng hô với từng người, habit: tật nói, hides: điều đang giấu}: đặt trước khi viết lời, cả cho người đã có'), answeredNote: AnsweredNote,
   }, false, async ({ slug, beat, ...batch }) => {
     const { beats, cast } = await post(beatAt(slug, beat, 'stagings'), batch)
-    return { ...saved, cast: Object.fromEntries(cast.map((c: { slug: string; name: string }) => [c.slug, c.name])), stagings: beats.find((b: { id: string }) => b.id === beat).stagings.map((s: { id: string }) => s.id) }
+    return { ...await saved(slug, 'script'), cast: Object.fromEntries(cast.map((c: { slug: string; name: string }) => [c.slug, c.name])), stagings: beats.find((b: { id: string }) => b.id === beat).stagings.map((s: { id: string }) => s.id) }
   })
   tool('propose_scenes', 'Gửi cảnh cho một ý đã duyệt lời. Cảnh chủ kênh chưa đụng tới thì bản này thay thẳng bản trước (waiting: false); đã duyệt, sửa hay nhận xét rồi thì bản này là đề xuất chờ nhận (waiting: true). Sai chỗ nào thì báo hết một lần, kèm số cảnh. lineIds của các cảnh phải đủ và đúng thứ tự các câu của ý. sounds là tiếng động: id ở list_sounds, lineId là câu nó đi kèm (bỏ trống là đầu cảnh), at end là ngay khi đọc xong câu. fx là hiệu ứng cắt giấy (lật trang, xé giấy, mưa, chớp, dấu "!?"...), gắn vào câu giống sounds; who là người được nhấn, text là chữ trên bảng thời gian. Đồ vật tự chuyển động: gay-tren-tay (who là người đang cầm món đó; đặt cùng câu với đòn don-... thì gãy đúng lúc trúng), gay-doi (who là đạo cụ), nho-len và mac-vao (who là người, foe là đạo cụ), roi-xuong (who là đạo cụ, foe là người làm rơi), bay-len (who là người hoặc đạo cụ), chom-len và phun-lua (who là con vật trong props); cảnh cuối của tập đặt khep-man ở câu cuối, at end; đạo cụ phải có trong props của cảnh. shot là cỡ cảnh và camera: size toan (thấy hết nền), trung (đối thoại), can (cận mặt who), dac-ta (sát mặt who, hoặc sát một đạo cụ khi who là tên đạo cụ), qua-vai (nhìn who qua vai người kia, cần hai người); move yen, day-vao, lui-ra, lia-trai, lia-phai, theo (chạy theo who), phong-nhanh (lao vào mặt who sau nửa giây), nghieng (máy lệch); bỏ trống shot thì 1-2 người là trung, còn lại là toan. cuts là đổi khung ngay giữa cảnh, tối đa 12 chỗ: lineId và at (start hoặc end của câu), hoặc part thay cho at để cắt giữa câu (0.5 là nửa câu), size, who (người hoặc đạo cụ được nhìn, bỏ trống là người nói câu đó); đối thoại thì khoảng 2-4 giây một lần, hay nhìn người nghe. Người đi ngang trong cảnh thì đặt go (left, center, right, out-left, out-right) và goAt là câu bắt đầu đi. enter (left, right) là vào từ ngoài khung bên đó, run là chạy thay vì đi: lính chạy vào báo tin rồi chạy ra là enter, look lung, go out-left hoặc out-right, goAt là câu ngay sau lời báo tin, run true; app tự quay người theo hướng chạy ở hai đầu. Người trong cảnh tự quay mặt vào nhau; riêng cái đầu tự quay về phía người đang nói, muốn khác thì đặt heads của người đó, danh sách {lineId, look: trai | thang | phai}, [] là đầu đứng yên; muốn cả người hướng khác thì đặt look (trai, thang, phai, tính theo người xem; lung là quay lưng về phía khán giả, chỉ có ở nhân vật bộ khung) và turn (id ở list_turns). Người đang nói tự khua tay nhẹ; muốn cử chỉ rõ ý thì đặt gesture (id ở list_gestures), khong là đứng yên tay. pose là dáng cả người (dung, ngoi, cuoi, nam, quy, nga, tan, da). on là tên một đạo cụ trong props mà người đó ngồi, cưỡi hay nằm lên, chép đúng tên; bỏ trống pose thì theo đồ vật (ngựa: cưỡi, nôi: nằm, ghế: ngồi), và đồ vật đi cùng người đó. depth gan là đứng sát ống kính, xa là nhỏ ở phía sau. Đánh nhau thì đặt fx don-chem, don-dam, don-do (bị đỡ), don-huc, don-quet (hạ cả đám): who đánh foe, fall là có ngã không; tiếng va tự có.', {
     slug: Slug, beat: Beat, scenes: z.array(SceneInputSchema), answeredNote: AnsweredNote,
   }, false, async ({ slug, beat, ...batch }) => {
     const { beats } = await post(beatAt(slug, beat, 'scenes'), batch)
-    return { ...saved, waiting: Boolean(beats.find((b: { beatId: string }) => b.beatId === beat).proposal) }
+    return { ...await saved(slug, 'scenes'), waiting: Boolean(beats.find((b: { beatId: string }) => b.beatId === beat).proposal) }
   })
   tool('check_scenes', 'Kiểm thử cảnh mà không lưu gì. beats là các cảnh định gửi, nhiều ý một lần; bỏ trống thì kiểm mọi cảnh đang có của tập. problems là lỗi phải sửa mới gửi được. hints là lời nhắc dàn cảnh, xét cả tập: khung hình quá ngắn, người nói không có trong hình, nhiều cảnh liền cùng cỡ, hai bản hình của một người, băng gạc bỗng mất. Nhắc thì cân nhắc, cố ý thì bỏ qua.', {
     slug: Slug, beats: z.array(z.object({ beat: Beat, scenes: z.array(SceneInputSchema) })).min(1).optional(),

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { LineSchema, ProfileSchema, SceneSchema, StoryPointSchema } from '../shared/episode.ts'
-import { AutoNoteSchema } from '../shared/auto.ts'
+import { AutoNoteSchema, AutoStopSchema } from '../shared/auto.ts'
 import { SoundAboutSchema } from '../shared/sound.ts'
 import { AssetStatusSchema, ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, SendFile, Tool } from './episodeTools.ts'
@@ -151,9 +151,9 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendF
   owner('redo_timeline', 'Làm lại lần chỉnh timeline vừa hoàn tác.', { slug: Slug }, ({ slug }) => [at(slug, 'timeline/redo'), {}])
 
   tool('set_auto_mode', 'Bật hoặc tắt chế độ tự động cho một tập: đang bật thì bạn tự chọn, tự duyệt các bước của tập đó. Bật cần ownerSaid là câu chủ kênh giao làm tự động; tắt thì không cần. Đọc read_guide auto trước.', {
-    slug: Slug, on: z.boolean(), ownerSaid: OwnerSaid.optional(),
-  }, false, ({ slug, on, ownerSaid }) => post(at(slug, 'auto'), { on }, ownerSaid))
-  tool('get_auto_mode', 'Chế độ tự động của tập: đang bật không, setup (thứ chủ kênh phải chọn trước), todo (còn thiếu gì thì tập mới xong), nhật ký và báo cáo.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'auto')))
+    slug: Slug, on: z.boolean(), until: AutoStopSchema.optional().describe('Chủ kênh giao tới đâu: script (lời đã duyệt), scenes (cảnh đã duyệt), video (xuất xong). Bỏ trống là video, hoặc giữ mốc đang có. Chưa nói rõ mà chỉ nhắc tới kịch bản thì hỏi'), ownerSaid: OwnerSaid.optional(),
+  }, false, ({ slug, on, until, ownerSaid }) => post(at(slug, 'auto'), { on, until }, ownerSaid))
+  tool('get_auto_mode', 'Chế độ tự động của tập: đang bật không, until (giao tới đâu), setup (thứ chủ kênh phải chọn trước), todo (còn thiếu gì thì tới được mốc đó), nhật ký và báo cáo.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'auto')))
   tool('log_auto_step', 'Ghi một dòng nhật ký khi chạy tự động để chủ kênh đọc trên trang. kind: did (xong một bước), decided (tự quyết, kèm lý do), unsure (chưa chắc), ask (cần chủ kênh).', {
     slug: Slug, kind: AutoNoteSchema.shape.kind, text: Id,
   }, false, async ({ slug, kind, text }) => { const { todo } = await post(at(slug, 'auto/log'), { kind, text }); return { saved: true, todo } })

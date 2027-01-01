@@ -257,3 +257,38 @@ test('qua MCP: tự chọn hình gốc và duyệt hình bằng cách ghi tập'
   expect((await client.callTool({ name: 'choose_base', arguments: { ...args, episode: slug } })).isError).toBeFalsy()
   await client.close()
 })
+
+test('giao tới kịch bản: todo chỉ tính lời, lời duyệt xong là báo cáo được, không tự duyệt cảnh hay hình', async () => {
+  const on = await ok(at('auto'), { on: true, until: 'script' }, { said: 'tự làm tới hết kịch bản thôi' })
+  expect(on).toMatchObject({ on: true, until: 'script', setup: [] })
+  await pickAngle()
+  const { beats } = await script()
+  for (const { id } of beats) { await write(id); expect((await approveLines(id)).status).toBe(200) }
+  const { id } = beats[0]!
+  const lines = (await script()).beats[0]!.lines.map((l) => l.id)
+  // Gửi cảnh là việc thường của agent, chỉ không được tự duyệt.
+  await ok(at(`beats/${id}/scenes`), { scenes: [scene(lines)] })
+  const refused = await send(at(`board/${id}/approve`), { approved: true, rev: (await board()).rev })
+  expect(refused.status).toBe(400)
+  expect(refused.body.error).toMatch(/chỉ giao tới hết kịch bản/)
+  expect((await kit.auto.status(slug)).todo).toEqual([])
+  expect(await ok(at('auto/finish'), { summary: 'Xong lời' })).toMatchObject({ on: false, report: { summary: 'Xong lời' } })
+  // Báo cáo không nhắc chuyện dựng video khi chưa giao tới đó.
+  expect((await kit.auto.status(slug)).report!.check.join()).not.toMatch(/timeline/i)
+})
+
+test('đổi mốc dừng khi đang bật; bật lại mà không nói mốc thì làm tới video', async () => {
+  await ok(at('auto'), { on: true, until: 'scenes' }, { said: 'làm tới cảnh' })
+  expect((await kit.auto.status(slug)).setup).toEqual([])
+  await pickAngle()
+  expect((await kit.auto.status(slug)).todo.join()).toMatch(/lời.*cảnh/)
+  expect((await kit.auto.status(slug)).todo).toHaveLength(2)
+  expect(await ok(at('auto'), { on: true }, { said: 'cứ làm tiếp' })).toMatchObject({ until: 'scenes' })
+  expect(await kit.auto.isOn(slug, 'scenes')).toBe(true)
+  expect(await kit.auto.isOn(slug, 'video')).toBe(false)
+  // Agent không tự nới mốc mà thiếu lời chủ kênh.
+  expect((await send(at('auto'), { on: true, until: 'video' })).status).toBe(400)
+  await ok(at('auto'), { on: false })
+  expect(await turnOn()).toMatchObject({ until: 'video' })
+  expect(await kit.auto.isOn(slug, 'video')).toBe(true)
+})

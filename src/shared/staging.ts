@@ -17,7 +17,7 @@ export const STAGING_KINDS = {
   same: 'Nhiều cảnh liền nhau cùng một cỡ khung mà không đổi lần nào. Xen toàn cảnh, cận cảnh hoặc thêm cuts',
   twins: 'Hai bản hình của cùng một người đứng chung một cảnh. Giữ lại một',
   swap: 'Một người bỗng đổi sang bản hình khác ngay tại chỗ. Thêm chuyển cảnh, hoặc dùng lại đúng bản cũ',
-  bandage: 'Người đã dán băng gạc, ở cảnh này lại không thấy băng. Dán lại bằng fx bang-gac ở mọi cảnh sau đó, trừ khi vết thương đã lành',
+  bandage: 'Người đã dán băng gạc, ở cảnh này lại không thấy băng. Dán lại bằng fx bang-gac ở mọi cảnh sau đó, trừ khi vết thương đã lành hoặc chuyện đang lùi về trước',
 } as const
 export type StagingKind = keyof typeof STAGING_KINDS
 export interface StagingPlace { beatId: string; sceneId: string; where: string; note?: string }

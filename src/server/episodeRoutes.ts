@@ -4,7 +4,7 @@ import {
   AngleSchema, CastInputSchema, CitationInputSchema, FactInputSchema, LineSchema, PointInputSchema, ProfileSchema, SceneInputSchema, SceneSchema, SourceSchema, StagingInputSchema, StoryPointSchema,
   type EpisodeDetail,
 } from '../shared/episode.ts'
-import { AutoNoteSchema } from '../shared/auto.ts'
+import { AutoNoteSchema, AutoStopSchema } from '../shared/auto.ts'
 import type { AutoKind } from './auto.ts'
 import { InvalidError } from './errors.ts'
 import { isAgent, ownerSaid } from './actor.ts'
@@ -41,7 +41,8 @@ const Bodies = {
   drawMissing: z.object({ source: z.enum(['paper', 'comfy']) }),
   short: z.object({ title: z.string(), reason: z.string().optional(), lineIds: z.array(z.string()) }),
   editShort: z.object({ title: z.string().optional(), lineIds: z.array(z.string()).optional(), rev: Rev }),
-  auto: z.object({ on: z.boolean() }),
+  auto: z.object({ on: z.boolean(), until: AutoStopSchema.optional() }),
+  autoView: z.object({ brief: z.literal('1').optional() }),
   autoLog: AutoNoteSchema.pick({ kind: true, text: true }),
   autoFinish: z.object({ summary: z.string(), unfinished: z.string().optional() }),
   approve: z.object({ approved: z.boolean(), rev: Rev }),
@@ -96,11 +97,11 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
   app.post<Slug>('/api/trash/:slug/restore', OWNER_ONLY, async ({ params: { slug } }) => { await trash.restore(slug); return { slug, restored: true } })
   app.post<Slug>('/api/trash/:slug/delete', OWNER_ONLY, async ({ params: { slug } }) => { await trash.remove(slug); return { slug, deleted: true } })
   app.get<Slug>('/api/episodes/:slug/markdown', async (req) => ({ markdown: await episodeMarkdown(services, req.params.slug) }))
-  app.get<Slug>('/api/episodes/:slug/auto', (req) => auto.status(req.params.slug))
+  app.get<Slug>('/api/episodes/:slug/auto', (req) => (Bodies.autoView.parse(req.query).brief ? auto.view(req.params.slug) : auto.status(req.params.slug)))
   app.post<Slug>('/api/episodes/:slug/auto', OWNER_MAY, (req) => {
-    const { on } = Bodies.auto.parse(req.body)
+    const { on, until } = Bodies.auto.parse(req.body)
     if (on && isAgent(req) && !ownerSaid(req.headers)) throw new InvalidError('Bật chế độ tự động cần chủ kênh đồng ý: chủ kênh bật trên trang, hoặc bảo bạn làm rồi gửi kèm ownerSaid')
-    return auto.set(req.params.slug, on)
+    return auto.set(req.params.slug, on, until)
   })
   app.post<Slug>('/api/episodes/:slug/auto/log', (req) => {
     const { kind, text } = Bodies.autoLog.parse(req.body)

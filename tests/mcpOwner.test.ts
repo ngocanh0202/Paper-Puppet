@@ -427,12 +427,21 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
 
 test('chế độ tự động qua MCP: bật bằng lời chủ kênh, tự duyệt không cần ownerSaid, rồi báo cáo', async () => {
   const { slug } = await json('create_episode', { title: 'Chi Lăng', topic: '1427' })
-  await json('add_research', { slug, ...research() })
+  expect((await json('add_research', { slug, ...research() })).next).toMatch(/Mời chủ kênh/)
   const { rev } = await json('get_episode', { slug, part: 'research' })
   expect((await call('choose_angle', { slug, angleId: 'g1', rev })).isError).toBe(true)
   expect((await call('set_auto_mode', { slug, on: true })).isError).toBe(true)
-  await json('set_auto_mode', { slug, on: true, ownerSaid: 'làm tự động nhé' })
-  await json('choose_angle', { slug, angleId: 'g1', rev })
+  await json('set_auto_mode', { slug, on: true, until: 'script', ownerSaid: 'làm tự động tới hết kịch bản nhé' })
+  const { beats: [{ id: beat }] } = await json('choose_angle', { slug, angleId: 'g1', rev })
+  const said = { situation: 'a', conflict: 'b', punchline: 'c', lines: [{ kind: 'narration', speaker: 'nguoi-dan-chuyen', text: 'Nước rút.', invented: false }] }
+  const { stagings, next } = await json('propose_stagings', { slug, beat, stagings: [said] })
+  expect(next).toMatch(/tự duyệt/)
+  let s = await json('get_episode', { slug, part: 'script' })
+  await json('choose_staging', { slug, beat, stagingId: stagings[0], rev: s.rev })
+  s = await json('get_episode', { slug, part: 'script' })
+  await json('approve', { slug, part: 'script', id: beat, approved: true, researchRev: s.researchRev, rev: s.rev })
+  // Chỉ giao tới kịch bản thì cảnh vẫn phải mời chủ kênh.
+  expect((await json('propose_scenes', { slug, beat, scenes: [{ background: 'Sông', props: [], actors: [], lineIds: (await json('get_episode', { slug, part: 'lines', beat })).beats[0].lines.map((l: any) => l.id) }] })).next).toMatch(/Mời chủ kênh/)
   expect(await json('log_auto_step', { slug, kind: 'decided', text: 'Chọn góc g1' })).toMatchObject({ saved: true, todo: expect.any(Array) })
   expect((await call('finish_auto_mode', { slug, summary: 'Xong' })).text).toMatch(/Còn thiếu/)
   await json('finish_auto_mode', { slug, summary: 'Mới chọn góc', unfinished: 'Dừng để thử' })
