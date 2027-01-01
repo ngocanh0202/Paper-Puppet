@@ -5,7 +5,7 @@ import { MusicInputSchema } from '../shared/music.ts'
 import { ClipPatchSchema, ManyPatchSchema } from '../shared/timeline.ts'
 import { touchedBy } from './changes.ts'
 import { isAgent, ownerSaid } from './actor.ts'
-import { OWNER_MAY, OWNER_ONLY } from './episodeRoutes.ts'
+import { AUTO, OWNER_MAY, OWNER_ONLY } from './episodeRoutes.ts'
 import { InvalidError } from './errors.ts'
 import { expandMany } from './many.ts'
 import type { Services } from './services.ts'
@@ -16,7 +16,8 @@ const Bodies = {
   startVoice: z.object({ download: z.boolean().optional() }),
   sample: z.object({ voice: z.string().min(1) }),
   take: z.object({ source: z.enum(['record', 'upload']).default('upload'), text: z.string().optional() }),
-  speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), voice: z.string().optional(), start: z.boolean().optional() }),
+  speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), speakers: z.array(z.string()).min(1).optional(), voice: z.string().optional(), start: z.boolean().optional() }),
+  castVoices: z.object({ voices: z.record(z.string(), z.string().min(1).nullable()), rev: Rev }),
   edit: z.object({ patches: z.array(ClipPatchSchema).default([]), many: z.array(ManyPatchSchema).max(50).default([]), rev: Rev }),
   music: z.object({ music: z.array(MusicInputSchema).max(100), rev: Rev }),
   rev: z.object({ rev: Rev }),
@@ -68,6 +69,10 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
   app.get('/api/tts/sample', async (req, reply) => reply.type('audio/wav').send(await tts.sample(Bodies.sample.parse(req.query).voice)))
   app.post('/api/tts/cancel', () => ({ cancelled: speech.cancel() }))
   app.post<Slug>('/api/episodes/:slug/voice/speak', CUT, (req) => changes.track(req.params.slug, req.permit, ({ queued }) => (queued ? { what: [`Đọc lại giọng ${queued} câu`], always: true } : undefined), () => speech.add(req.params.slug, Bodies.speak.parse(req.body ?? {}))))
+  app.post<Slug>('/api/episodes/:slug/voice/cast', AUTO('voices'), (req) => {
+    const { voices, rev } = Bodies.castVoices.parse(req.body)
+    return speech.assign(req.params.slug, voices, rev)
+  })
   const line = '/api/episodes/:slug/voice/:id'
   app.post<Item>(`${line}/takes`, { ...CUT, bodyLimit: MAX_AUDIO_BYTES }, (req) => {
     const { source, text } = Bodies.take.parse(req.query)

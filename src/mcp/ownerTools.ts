@@ -141,6 +141,9 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendF
     kind: z.enum(ITEM_KINDS), slug: Id, assetId: Id, status: AssetStatusSchema,
   }, ({ kind, slug, assetId, status }) => [`/api/library/${kind}/${id(slug)}/review`, { assetId, status }], 'image')
 
+  owner('set_cast_voices', 'Đặt giọng AI cho từng nhân vật của tập. App nhớ, từ đó speak_lines tự đọc đúng giọng của người nói. Chỉ gửi vai cần đổi; null là bỏ giọng riêng. Vai chưa đặt thì theo người dẫn chuyện (nguoi-dan-chuyen) của tập, rồi tới narratorVoice của kênh. Chưa đọc lại câu nào: đọc lại vai vừa đổi bằng speak_lines với speakers. rev lấy ở get_voice.', {
+    slug: Slug, voices: z.record(z.string(), Id.nullable()).describe('Khóa là slug người nói (speakers trong get_voice), giá trị là tên giọng trong check_voice. Ví dụ {"nguoi-dan-chuyen":"Adam bựa","me-giong":"Ngọc Huyền"}'),
+  }, ({ slug, voices }) => [at(slug, 'voice/cast'), { voices }], 'episode', ({ voices }) => ({ voices }))
   owner('choose_take', 'Chọn bản thu dùng cho một câu. rev lấy ở get_voice.', { slug: Slug, lineId: Id, takeId: Id },
     ({ slug, lineId, takeId }) => [at(slug, `voice/${id(lineId)}/choose`), { takeId }])
 

@@ -24,7 +24,7 @@ import type { TimelineService } from './timeline.ts'
 import type { VoiceService } from './voice.ts'
 
 /** Loại việc, ghi ở `config.auto` của đường dẫn. Đường dẫn không ghi thì chế độ tự động không mở. */
-export type AutoKind = 'angle' | 'beats' | 'stagings' | 'lines' | 'linesOk' | 'scenesNew' | 'scenes' | 'scenesOk' | 'shortNew' | 'short' | 'shortOk' | 'point' | 'base' | 'character' | 'item' | 'post'
+export type AutoKind = 'angle' | 'beats' | 'stagings' | 'lines' | 'linesOk' | 'scenesNew' | 'scenes' | 'scenesOk' | 'shortNew' | 'short' | 'shortOk' | 'point' | 'base' | 'character' | 'item' | 'post' | 'voices'
 interface Params { slug: string; id: string; kind: string }
 /** Nội dung hiện tại của các phần sắp bị đổi; `null` là còn trống. */
 type Parts = Record<string, string | null>
@@ -170,7 +170,7 @@ export class AutoService {
 
   /** Chủ kênh vừa tự làm một việc: phần đó là của chủ kênh. */
   async claim(kind: AutoKind, params: Params, given: unknown): Promise<void> {
-    if (kind === 'beats' || kind === 'angle' || kind === 'stagings' || kind === 'scenesNew' || kind === 'shortNew' || kind === 'post') return // nhận ra bằng giá trị băm
+    if (kind === 'beats' || kind === 'angle' || kind === 'stagings' || kind === 'scenesNew' || kind === 'shortNew' || kind === 'post' || kind === 'voices') return // nhận ra bằng giá trị băm
     const image = kind === 'base' || kind === 'character' || kind === 'item'
     const slugs = image ? (await this.episodes.list()).map((e) => e.slug) : [params.slug]
     const approved = (given as Body | null)?.approved
@@ -203,6 +203,11 @@ export class AutoService {
     const key = this.keyOf(kind, params)
     if (kind === 'lines') return { [key]: linesOf(await this.beat(slug, params.id)) }
     if (kind === 'scenes') return { [key]: scenesOf(await this.entry(slug, params.id)) }
+    if (kind === 'voices') {
+      const { voices } = await this.voice.get(slug)
+      const person = await this.voice.speaker(slug)
+      return Object.fromEntries(Object.keys((body.voices ?? {}) as object).map((who) => [`voice:${person(who)}`, voices[person(who)] ?? null]))
+    }
     if (kind === 'angle') return Object.fromEntries(((await this.script.get(slug))?.beats ?? []).map((b) => [`idea:${b.id}`, ideaOf(b)]))
     if (kind === 'short') return { [key]: (await this.shortParts(slug))[key] ?? null }
     if (kind === 'point') {

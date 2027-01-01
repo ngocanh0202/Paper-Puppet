@@ -139,6 +139,9 @@ export const api = {
   },
   /** `start`: giọng AI đang tắt thì bật lên rồi đọc. */
   speak: (slug: string, lineIds?: string[], start?: boolean) => call<{ queued: number; needsVoice?: boolean }>(episode(slug, '/voice/speak'), { lineIds, start }),
+  /** Đọc lại cho khớp giọng đang đặt của một người. */
+  speakAs: (slug: string, speaker: string) => call<{ queued: number }>(episode(slug, '/voice/speak'), { speakers: [speaker] }),
+  castVoices: (slug: string, voices: Record<string, string | null>, rev: number) => call<VoiceView>(episode(slug, '/voice/cast'), { voices, rev }),
   cancelSpeaking: () => call<{ cancelled: number }>('/api/tts/cancel', {}),
 
   timeline: (slug: string) => call<TimelineView | { timeline: null }>(episode(slug, '/timeline')),

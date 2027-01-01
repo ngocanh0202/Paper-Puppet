@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NARRATOR, type EpisodeDetail } from '../../shared/episode.ts'
+import { CastVoices } from './CastVoices.tsx'
 import { Sample, VoiceGuide, VoicePower, voiceState } from './VoicePower.tsx'
 import { plainText, type Take, type TtsView, type VoiceLineView, type VoiceView } from '../../shared/voice.ts'
 import type { Act } from '../App.tsx'
@@ -92,7 +93,7 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
   }
   return (
     <div className="voice">
-      <p className="dim">Một người dẫn chuyện đọc hết, kể cả lời thoại của nhân vật. Thu lại bao nhiêu lần cũng được, bản cũ vẫn còn. Kéo file thu sẵn vào một câu cũng được.</p>
+      <p className="dim">Một người đọc hết cũng được, hoặc chọn cho mỗi vai một giọng AI. Thu lại bao nhiêu lần cũng được, bản cũ vẫn còn. Kéo file thu sẵn vào một câu cũng được.</p>
       <div className="bar">
         <b>{speakable.filter((l) => l.chosen).length}/{speakable.length} câu đã có giọng</b>
         <span className="online">{minutes(voice.seconds)}</span>
@@ -103,6 +104,7 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
       </div>
       {pickVoice && <p className="notice" role="status">Chưa có giọng nào được chọn. Chờ giọng AI bật xong, chọn một giọng ở ô bên dưới, bấm Nghe thử, rồi bấm lại <b>Đọc hết bằng AI</b>.</p>}
       <Narrator tts={tts} reload={reloadTts} act={act} onVoice={() => setPickVoice(false)} quiet={canRead} lines={lines} slug={slug} />
+      {tts?.online && <CastVoices detail={detail} voice={voice} tts={tts} act={act} put={put} reloadTts={reloadTts} />}
       {recorder.state === 'denied' && <MicHelp />}
       <div className="takes" {...drop.target}>
         {detail.script.beats.map((beat, i) => (
@@ -165,7 +167,7 @@ function Narrator({ tts, reload: reloadTts, act, lines, slug, onVoice, quiet }: 
   return (
     <>
       <div className="bar">
-        <label>Giọng AI <select value={profile.narratorVoice ?? ''} onChange={(e) => act(async () => { await api.saveProfile({ ...profile, narratorVoice: e.target.value }); onVoice(); await reload() })}>
+        <label>Giọng chung của kênh <select value={profile.narratorVoice ?? ''} onChange={(e) => act(async () => { await api.saveProfile({ ...profile, narratorVoice: e.target.value }); onVoice(); await reload() })}>
           <option value="" disabled>Chọn giọng</option>
           {tts.voices.map((v) => <option key={v.name} value={v.name}>{v.name}{v.description && ` (${v.description})`}</option>)}
         </select></label>

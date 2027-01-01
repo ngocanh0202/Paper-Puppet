@@ -1,8 +1,19 @@
-import { SAMPLE_TEXT, plainText, type TtsStatus, type TtsVoice } from '../shared/voice.ts'
+import { SAMPLE_TEXT, plainText, voiceOf, wantsVoice, type TtsStatus, type TtsVoice, type VoiceView } from '../shared/voice.ts'
+import { NARRATOR } from '../shared/episode.ts'
 import { InvalidError } from './errors.ts'
 import type { EpisodeService } from './episodes.ts'
 import type { ProfileService } from './profile.ts'
 import type { VoiceService } from './voice.ts'
+
+export interface SpeakInput {
+  lineIds?: string[]
+  /** Đọc lại cho khớp giọng đang đặt của những người này. */
+  speakers?: string[]
+  /** Dùng một giọng này cho lần đọc này, thay cho giọng của từng người. */
+  voice?: string
+  /** Dịch vụ đang tắt thì bật lên rồi đọc. */
+  start?: boolean
+}
 
 const SPEAK_TIMEOUT = 5 * 60_000
 
@@ -123,27 +134,40 @@ export class TtsQueue {
     private readonly episodes: EpisodeService, private readonly profiles: ProfileService, private readonly power: VoicePower, private readonly retryMs = 2000,
   ) {}
 
-  /** Bỏ `lineIds` là mọi câu chưa có giọng khớp lời hiện tại. `start`: dịch vụ đang tắt thì bật lên rồi đọc. */
-  async add(slug: string, { lineIds, voice, start }: { lineIds?: string[]; voice?: string; start?: boolean }): Promise<{ queued: number; needsVoice?: true }> {
+  /** Bỏ `lineIds` và `speakers` là mọi câu chưa có giọng khớp lời hiện tại. Mỗi câu đọc bằng giọng của người nói. */
+  async add(slug: string, { lineIds, speakers, voice, start }: SpeakInput): Promise<{ queued: number; needsVoice?: true }> {
     const { channel } = await this.episodes.get(slug)
-    const name = voice ?? (await this.profiles.get(channel)).narratorVoice
+    const { narratorVoice } = await this.profiles.get(channel)
+    const { lines, voices } = await this.voices.get(slug)
+    const person = await this.voices.speaker(slug)
+    for (const id of lineIds ?? []) await this.voices.line(slug, id)
+    const voiceFor = (speaker: string) => voice ?? voiceOf(voices, speaker) ?? narratorVoice
+    const only = speakers?.map(person)
+    const wanted = lines.filter((l) => (!lineIds || lineIds.includes(l.lineId)) && (!only || only.includes(l.speaker)) && (lineIds
+      || (only ? wantsVoice(l, voiceFor(l.speaker)) : l.text.trim() && !l.takes.some((t) => plainText(t.text) === plainText(l.text)))))
+    const names = new Set(wanted.length ? wanted.map((l) => voiceFor(l.speaker)) : (only ?? [NARRATOR]).map(voiceFor))
     const opening = Boolean(start) && (await this.client.probe()).voices === null
     if (opening) await this.power.start()
-    if (!name) {
+    if (names.has(undefined)) {
       // Bật rồi mới có danh sách giọng để chọn.
       if (opening) return { queued: 0, needsVoice: true }
-      throw new InvalidError('Chưa chọn giọng đọc. Hãy chọn một giọng ở bước Giọng')
+      throw new InvalidError('Chưa chọn giọng đọc cho người dẫn chuyện và những vai chưa có giọng riêng. Hãy chọn ở bước Giọng')
     }
-    if (!opening) await this.checkVoice(name)
-    for (const id of lineIds ?? []) await this.voices.line(slug, id)
-    const wanted = lineIds ?? (await this.voices.get(slug)).lines
-      .filter((l) => l.text.trim() && !l.takes.some((t) => plainText(t.text) === plainText(l.text))).map((l) => l.lineId)
-    const fresh = [...new Set(wanted)].map((lineId) => ({ slug, lineId, voice: name })).filter((x) => !this.items.some((y) => same(x, y)))
+    if (!opening) await this.checkVoices([...names] as string[])
+    const fresh = wanted.map(({ lineId, speaker }) => ({ slug, lineId, voice: voiceFor(speaker)! })).filter((x) => !this.items.some((y) => same(x, y)))
     this.failed = this.failed.filter((x) => !fresh.some((y) => same(x, y)))
     this.items.push(...fresh)
     if (opening) this.opening = true
     this.wake()
     return { queued: fresh.length }
+  }
+
+  /** Đặt giọng cho từng người nói. VieNeu đang tắt thì chưa kiểm được tên giọng, lúc đọc sẽ báo. */
+  async assign(slug: string, voices: Record<string, string | null>, rev: number): Promise<VoiceView> {
+    const known = (await this.client.probe()).voices
+    const unknown = known && Object.values(voices).find((v) => v !== null && !known.some((k) => k.name === v))
+    if (unknown) throw new InvalidError(`Không có giọng "${unknown}"`)
+    return this.voices.assign(slug, voices, rev)
   }
 
   async status(): Promise<TtsStatus> {
@@ -194,15 +218,17 @@ export class TtsQueue {
     }
   }
 
-  private async checkVoice(name: string): Promise<void> {
-    if (!(await this.client.voices()).some((v) => v.name === name)) throw new InvalidError(`Không có giọng "${name}"`)
+  private async checkVoices(names: string[]): Promise<void> {
+    const known = await this.client.voices()
+    const unknown = names.find((name) => !known.some((v) => v.name === name))
+    if (unknown) throw new InvalidError(`Không có giọng "${unknown}"`)
   }
 
   private async read({ slug, lineId, voice }: Item, signal: AbortSignal): Promise<void> {
     while (!signal.aborted) {
       const { text } = await this.voices.line(slug, lineId)
       try {
-        await this.checkVoice(voice)
+        await this.checkVoices([voice])
         const audio = await this.client.speak(text, voice, signal)
         if (signal.aborted) return
         // Lời vừa đổi trong lúc đọc thì đọc lại.

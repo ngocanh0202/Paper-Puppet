@@ -25,6 +25,14 @@ Issue 2: chủ kênh không biết cài đặt VieNeu thế nào. Xem trên máy
 - *Đọc hết bằng AI*: `voice/speak` với `start: true` bật dịch vụ nếu đang tắt, xếp hàng ngay và chờ dịch vụ lên rồi đọc, nên rời trang vẫn chạy. Bật không lên thì bỏ hàng chờ, lý do nằm ở trạng thái dịch vụ. Chưa chọn giọng thì chỉ bật, trả `needsVoice`. Không bao giờ tự tải model.
 - MCP: `start_voice`, `stop_voice`, `preview_voice`; `check_voice` có thêm trạng thái dịch vụ. Tải model qua MCP thì cần `ownerSaid`.
 
+## Mỗi vai một giọng (thêm ngày 01/01/2027)
+
+- `voices` trong `voice.json` của tập: slug người nói → tên giọng. Bản hình khác (`of`) dùng giọng của người gốc.
+- Câu đọc bằng giọng của người nói; chưa đặt thì theo người dẫn chuyện của tập, rồi tới `narratorVoice` của kênh. `voice` gửi kèm khi đọc thì thắng, cho lần đó thôi.
+- Đổi giọng không tự đọc lại. `voice/speak` với `speakers` đọc lại những câu chưa có bản bằng giọng mới, trừ câu chủ kênh tự đưa tiếng vào.
+- Chọn giọng là việc của chủ kênh (`voice/cast`, công cụ `set_cast_voices`). Tập tự động thì agent chọn được, trừ vai chủ kênh đã chọn.
+- Cách chọn giọng theo vai nằm ở skill `paper-puppet-voice`.
+
 ## Không làm
 
 Tự cài VieNeu, nhân bản giọng, tự bật giọng khi mở app.

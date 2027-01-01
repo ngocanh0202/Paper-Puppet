@@ -3,6 +3,7 @@ import type { Mark } from '../../shared/moment.ts'
 import type { VideoNotes } from '../../shared/notes.ts'
 import type { Publish } from '../../shared/publish.ts'
 import type { Render } from '../../shared/render.ts'
+import type { VoiceDoc } from '../../shared/voice.ts'
 import type { Clip, TimelineScene } from '../../shared/timeline.ts'
 import type { TimelineDoc } from '../timeline.ts'
 
@@ -40,6 +41,11 @@ export const mapScript = (script: Script, n: Names): Script => ({
     ...b, lines: mapLines(b.lines, n), ...given('previousLines', b.previousLines && mapLines(b.previousLines, n)),
     stagings: b.stagings.map((s) => ({ ...s, lines: mapLines(s.lines, n) })),
   })),
+})
+
+/** Giọng của từng vai. Ai có giọng thì đã có tên trong kịch bản, nên lúc gom món không cần đi qua đây. */
+export const mapVoice = (doc: VoiceDoc, n: Names): VoiceDoc => ({
+  ...doc, ...given('voices', doc.voices && Object.fromEntries(Object.entries(doc.voices).map(([who, voice]) => [person(n)(who), voice]))),
 })
 
 function mapScene(scene: Scene, n: Names): Scene {
