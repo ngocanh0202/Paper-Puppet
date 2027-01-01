@@ -288,7 +288,7 @@ export class AutoService {
   private async doubts(slug: string): Promise<string[]> {
     const [script, research, check, board] = await Promise.all([this.script.get(slug), this.research.get(slug), this.renders.check(slug), this.board.get(slug)])
     if (!script) return []
-    const seen = script.host ? hostScenes(board, script.host) : null
+    const seen = script.host ? hostScenes(board, script.host, script.cast) : null
     const used = new Set(script.beats.flatMap((b) => b.factIds))
     return [
       ...(script.tooShort ? ['Tập ngắn hơn 10 phút'] : []),

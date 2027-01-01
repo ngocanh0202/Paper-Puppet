@@ -1,6 +1,7 @@
 import { sameProp, seatOf } from '../shared/seats.ts'
 import { z } from 'zod'
-import { NARRATOR, type BoardView, type Scene, type SceneActor, type SceneCut, type ScriptView } from '../shared/episode.ts'
+import { NARRATOR, type BoardView, type CastMember, type Scene, type SceneActor, type SceneCut, type ScriptView } from '../shared/episode.ts'
+import { personOf, standIn } from '../shared/cast.ts'
 import {
   BED_SECONDS, FRAME, TimelineSceneSchema, TimelineSchema, arrange, clipEnd, findOverlaps, isFree, sceneSeconds, totalSeconds, withFill,
   type Clip, type ClipFields, type ClipPatch, type Effect, type Overlap, type Place, type Timeline, type TimelineScene, type TimelineView, type Track,
@@ -224,7 +225,12 @@ export class TimelineService {
     ])
     const loops = (id: string) => Boolean(gestures[id]?.loop ?? own[id]?.loop)
     const sizes: Sizes = {
-      person: (who) => sizeOfCharacter(characters.find((c) => c.slug === who) ?? { description: script?.cast.find((c) => c.slug === who)?.description ?? '', options: [] }),
+      // Bản chưa đặt cỡ riêng thì cao bằng người gốc.
+      person: (slug) => {
+        const own = characters.find((c) => c.slug === slug)?.size
+        const who = own === undefined ? personOf(script?.cast ?? [])(slug) : slug
+        return sizeOfCharacter(characters.find((c) => c.slug === who) ?? { description: script?.cast.find((c) => c.slug === who)?.description ?? '', options: [] })
+      },
       prop: (name) => sizeOfProp(name, props.find((p) => nameKey(p.name) === nameKey(name))),
     }
     return script ? draftOf(script, board, voice, sounds, loops, sizes) : { scenes: [], basis: hash([]), pause: 0, unplaced: 0, takes: new Map() }
@@ -264,6 +270,8 @@ const isEdited = ({ clips, removed, locked, kept }: TimelineScene) =>
 function draftOf(script: ScriptView, board: BoardView, voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean, sizes: Sizes): Draft {
   const pause = voice.pauseSeconds
   const placed = new Set<string>()
+  const person = personOf(script.cast)
+  /** Người ở cảnh liền trước, bản nào cũng ghi người gốc. */
   let before: string[] = []
   /** Ai nói câu cuối của cảnh liền trước, ở nền nào: cắt khung giữa cuộc nói chuyện thì đầu mọi người đang quay sẵn về phía đó. */
   let heard: { who?: string; where?: string } = {}
@@ -271,10 +279,10 @@ function draftOf(script: ScriptView, board: BoardView, voice: VoiceView, sounds:
     const drawn = board.beats.find((b) => b.beatId === beat.id)?.current?.scenes ?? []
     return drawn.map((s, i) => {
       s.lineIds.forEach((id) => placed.add(id))
-      const scene = draftScene(s, beat.id, voice, sounds, loops, sizes, before, i === drawn.length - 1 ? LAST_TAIL : TAIL, script.host, heard.where === s.background && before.includes(heard.who ?? '') ? heard.who : undefined)
+      const scene = draftScene(s, beat.id, script.cast, voice, sounds, loops, sizes, before, i === drawn.length - 1 ? LAST_TAIL : TAIL, script.host, heard.where === s.background && before.includes(heard.who ?? '') ? heard.who : undefined)
       const spoken = voice.lines.filter((l) => s.lineIds.includes(l.lineId) && l.speaker !== NARRATOR).at(-1)?.speaker
       heard = { who: spoken ?? (heard.where === s.background ? heard.who : undefined), where: s.background }
-      before = s.actors.map((a) => a.character)
+      before = s.actors.map((a) => person(a.character))
       return arrange(scene, pause)
     })
   })
@@ -321,7 +329,10 @@ function goalOf({ go }: SceneActor, x: number, follow: boolean): number | undefi
 const SELF_CUT = 'tu-cat'
 /** Em bé nằm nôi: ngả bấy nhiêu độ, ở chỗ này của nôi. */
 const CRADLE = { rotate: -35, on: { x: 0.08, y: 0.62 } }
-function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean, sizes: Sizes, before: string[], tail: number, channelHost?: string, last?: string): TimelineScene {
+function draftScene(scene: Scene, beatId: string, cast: CastMember[], voice: VoiceView, sounds: Sound[], loops: (gesture: string) => boolean, sizes: Sizes, before: string[], tail: number, channelHost?: string, heard?: string): TimelineScene {
+  const stand = standIn(cast, scene.actors)
+  const person = personOf(cast)
+  const last = heard && (stand(heard) ?? heard)
   const clips: Clip[] = []
   const used = new Set<string>()
   const add = (track: Track, ref: string, extra: Partial<Clip> = {}, key = ref) => {
@@ -334,14 +345,14 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
   // Câu đã bị bỏ khỏi kịch bản thì bỏ qua.
   const lines = scene.lineIds.flatMap((id) => voice.lines.find((l) => l.lineId === id) ?? []).filter((l) => l.seconds > 0)
   // Nhân vật của kênh đứng trong cảnh thì chính người đó nói lời kể.
-  const teller = channelHost && scene.actors.some((a) => a.character === channelHost) && lines.some((l) => l.speaker === NARRATOR) ? channelHost : NARRATOR
+  const teller = (channelHost && lines.some((l) => l.speaker === NARRATOR) && stand(channelHost)) || NARRATOR
+  const voiceOf = (speaker: string) => (speaker === NARRATOR ? teller : stand(speaker) ?? speaker)
   const { size, move = 'yen', who } = scene.shot ?? { size: scene.actors.length === 1 || scene.actors.length === 2 ? 'trung' as const : 'toan' as const }
   add('camera', 'may-quay', { shot: { size, move }, ...(who && { who }) })
   const cutTo = ({ lineId, at = 'start', part, size: near, who: target }: SceneCut, id: string) => {
     const line = lines.find((l) => l.lineId === lineId)
     if (!line) return
-    const speaker = line.speaker === NARRATOR ? teller : line.speaker
-    const seen = target ?? scene.actors.find((a) => a.character === speaker)?.character
+    const seen = target ?? stand(voiceOf(line.speaker))
     add('camera', 'cat', { shot: { size: near, move: 'yen' }, ...(seen && { who: seen }), anchor: { lineId, at, ...(part !== undefined && { part }), seconds: 0 } }, id)
   }
   for (const c of scene.cuts ?? []) cutTo(c, `cat.${c.lineId}.${c.part ?? c.at ?? 'start'}`)
@@ -371,10 +382,10 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const entering = actor.enter && { x: 0.5 + (actor.enter === 'right' ? 1 : -1) * (0.5 + OUT.past), ...(actor.run && { fast: true }) }
     const going = goal === undefined ? undefined : { x: goal, ...(actor.goAt && { lineId: actor.goAt }), run: move === 'theo' && goal !== X[actor.go as 'left'], ...(actor.run && { fast: true }), ...(staged && { turns: true }) }
     // Vào cảnh là đi ngay thì không trượt vào nữa.
-    const effects: Effect[] = before.includes(character) || entering || actor.on || (going && !going.lineId) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
+    const effects: Effect[] = before.includes(person(character)) || entering || actor.on || (going && !going.lineId) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
     add('actor', character, { expression, ...(cradled ? { turn: actor.turn ?? DEFAULT_TURN, face: 'phai' as const } : look === 'lung' ? { turn: BEHIND } : look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(entering && { entering }), ...(actor.on && { on: { prop: actor.on.trim(), ...(cradled && CRADLE.on) } }), ...((actor.pose ?? actor.on) && { posing: cradled ? 'ngoi' as const : actor.pose ?? seat!.pose }), attends: { ...(last && last !== character && { last }), ...((actor.heads || cradled) && { heads: actor.heads ?? [] }) }, ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture) } }), ...(going && { going }), place: place(x, depth.y, Math.min(TALLEST, tallness(sizes.person(character)) * depth.k), position === 'right' && !cradled, cradled ? CRADLE.rotate : 0), layer: depth.layer + i + (look === 'lung' ? 10 : 0), effects })
   }
-  for (const { lineId, seconds, speaker, chosen } of lines) add('voice', lineId, { duration: seconds, speaker: speaker === NARRATOR ? teller : speaker, volume: 1, take: chosen ?? '' })
+  for (const { lineId, seconds, speaker, chosen } of lines) add('voice', lineId, { duration: seconds, speaker: voiceOf(speaker), volume: 1, take: chosen ?? '' })
   for (const { lineId, text, speaker } of lines) add('caption', lineId, { text, ...(speaker !== NARRATOR && { speaker }) })
   for (const { sound, lineId, at = 'start', volume } of scene.sounds ?? []) {
     const found = sounds.find((s) => s.id === sound)
@@ -386,7 +397,7 @@ function draftScene(scene: Scene, beatId: string, voice: VoiceView, sounds: Soun
     const line = lines.find((l) => l.lineId === lineId)
     if (lineId && !line) continue
     // Không nói rõ nhấn ai thì nhấn người đang nói, nếu họ có trong cảnh.
-    const target = who ?? (isAct(name) ? undefined : scene.actors.find((a) => a.character === line?.speaker)?.character)
+    const target = who ?? (isAct(name) ? undefined : stand(line?.speaker ?? ''))
     const { seconds } = FX[name]
     add('fx', name, { duration: Math.max(1, seconds), ...(target && { who: target }), ...(foe && { foe }), ...(fall !== undefined && { fall }), ...(text && { text }), anchor: { ...(lineId && { lineId }), at, seconds } }, `${name}.${lineId ?? ''}.${at}`)
   }

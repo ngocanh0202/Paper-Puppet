@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { checkDialogue } from '../shared/dialogue.ts'
-import { hostScenes, AngleSchema, CastMemberSchema, CitationSchema, FactSchema, POINT_KINDS, PointInputSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail } from '../shared/episode.ts'
+import { hostScenes, AngleSchema, CastInputSchema, CitationSchema, FactSchema, POINT_KINDS, PointInputSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail } from '../shared/episode.ts'
 
 export const EPISODE_INSTRUCTIONS = `
 Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn, sửa và duyệt ở tab Kịch bản, hoặc bảo bạn làm thay.
@@ -38,7 +38,7 @@ function part({ episode, research, script, board, shorts, review }: EpisodeDetai
   const role = research.angles.find((a) => a.id === script.angleId)?.role
   if (name === 'script') return { episode, researchRev: research.rev, ...(role && { role }), ...script, beats: script.beats.map(({ approvedBasis, previousLines, lineSeconds, ...beat }) => beat) }
   if (name === 'shorts') return { episode, rev: shorts.rev, shorts: shorts.shorts.map(({ approvedBasis, ...short }) => short) }
-  return { episode, rev: board.rev, cast: script.cast, ...(script.host && { host: script.host, hostScenes: hostScenes(board, script.host) }), beats: board.beats.map(({ basis, approvedBasis, ...beat }) => beat) }
+  return { episode, rev: board.rev, cast: script.cast, ...(script.host && { host: script.host, hostScenes: hostScenes(board, script.host, script.cast) }), beats: board.beats.map(({ basis, approvedBasis, ...beat }) => beat) }
 }
 
 export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post'>): void {
@@ -99,12 +99,12 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     const { facts } = await post(at(slug, `/facts/${encodeURIComponent(id)}`), change)
     return facts.find((f: { id: string }) => f.id === id)
   })
-  tool('add_cast', 'Thêm nhân vật vào tập mà không đổi lời: dùng khi muốn cho ai đó đứng trong cảnh dù họ không nói (linh hồn, người qua đường, con vật). Thêm xong thì create_character, rồi cho vào cảnh.', {
-    slug: Slug, cast: z.array(CastMemberSchema.partial({ slug: true })).min(1).describe('name là tên tiếng Việt; description tả ngoại hình bằng tiếng Anh; manner là cách nói {address: xưng hô với từng người, habit: tật nói, hides: điều đang giấu}, gửi lại là thay; bỏ trống slug để app tự đặt'),
+  tool('add_cast', 'Thêm nhân vật vào tập mà không đổi lời: dùng khi muốn cho ai đó đứng trong cảnh dù họ không nói (linh hồn, người qua đường, con vật). Cũng dùng khi một người cần hình khác ở vài cảnh (Thạch Sanh tay không, mặc giáp): đặt of là người gốc, tên riêng cho bản đó; lời vẫn ghi người gốc, cảnh để bản đó trong actors thì bản đó tự nói, đúng giọng cũ. Thêm xong thì create_character, rồi cho vào cảnh.', {
+    slug: Slug, cast: z.array(CastInputSchema).min(1).describe('name là tên tiếng Việt; description tả ngoại hình bằng tiếng Anh; manner là cách nói {address: xưng hô với từng người, habit: tật nói, hides: điều đang giấu}, gửi lại là thay; bỏ trống slug để app tự đặt; of là slug của người gốc khi đây chỉ là một bản hình khác của họ, null để gỡ'),
   }, false, async ({ slug, cast }) => ({ cast: (await post(at(slug, '/cast'), { cast })).cast }))
   tool('propose_stagings', 'Đề xuất 1-3 cách diễn cho một ý. Không đổi lời đang dùng. Khi được chọn, câu chép y hệt câu đang dùng thì giữ nguyên id, giọng đã thu. Trả về các id cách diễn của ý.', {
     slug: Slug, beat: Beat, stagings: z.array(StagingInputSchema),
-    cast: z.array(CastMemberSchema).optional().describe('Nhân vật mới trong lời thoại; description tả ngoại hình bằng tiếng Anh. manner là cách nói {address: xưng hô với từng người, habit: tật nói, hides: điều đang giấu}: đặt trước khi viết lời, cả cho người đã có'), answeredNote: AnsweredNote,
+    cast: z.array(CastInputSchema).optional().describe('Nhân vật mới trong lời thoại; description tả ngoại hình bằng tiếng Anh. manner là cách nói {address: xưng hô với từng người, habit: tật nói, hides: điều đang giấu}: đặt trước khi viết lời, cả cho người đã có'), answeredNote: AnsweredNote,
   }, false, async ({ slug, beat, ...batch }) => {
     const { beats } = await post(beatAt(slug, beat, 'stagings'), batch)
     return { ...saved, stagings: beats.find((b: { id: string }) => b.id === beat).stagings.map((s: { id: string }) => s.id) }

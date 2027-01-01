@@ -9,6 +9,7 @@ import { imageKeys } from '../shared/draw.ts'
 import { musicSpans, soundParts } from '../shared/mix.ts'
 import { clock, marksOf } from '../shared/moment.ts'
 import type { Crowd } from '../shared/crowd.ts'
+import { personOf } from '../shared/cast.ts'
 import { brokenLinks, longTakes, lostPeople, sameLooking, stillParts, type LongTake, type LostPerson } from '../shared/watch.ts'
 import { RenderSchema, type Render, type RenderCheck, type RenderIssue, type RenderView } from '../shared/render.ts'
 import { creditOf } from '../shared/music.ts'
@@ -107,7 +108,7 @@ export class RenderService {
     if (shortId) for (const name of lostSounds(view.timeline, scenes, await this.sounds.all())) {
       warnings.push({ message: `Âm thanh "${name}" bắt đầu ở cảnh không có trong bản short này nên short sẽ không có nó`, go: 'timeline' })
     }
-    warnings.push(...await this.watch(cut, assets, Boolean(shortId)))
+    warnings.push(...await this.watch(cut, assets, Boolean(shortId), personOf(script?.cast ?? [])))
     for (const { sceneId, message } of view.overlaps) if (scenes.has(sceneId)) warnings.push({ message, sceneId, go: 'timeline' })
     return { blockers, warnings, folder: this.folder(slug) }
   }
@@ -125,9 +126,9 @@ export class RenderService {
   }
 
   /** Những lỗi chỉ thấy khi xem phim: hình đứng yên, người tự nhiên biến mất, người đè lên đồ vật, con vật trong nền quá to. */
-  private async watch(cut: Timeline, { names, gestures, images }: VideoAssets, tall: boolean): Promise<RenderIssue[]> {
+  private async watch(cut: Timeline, { names, gestures, images }: VideoAssets, tall: boolean, person: (slug: string) => string): Promise<RenderIssue[]> {
     const lost = new Map<string, LostPerson[]>()
-    for (const l of lostPeople(cut)) lost.set(l.sceneId, [...(lost.get(l.sceneId) ?? []), l])
+    for (const l of lostPeople(cut, person)) lost.set(l.sceneId, [...(lost.get(l.sceneId) ?? []), l])
     const crowds = new Map<string, Crowd[]>()
     if (!tall) for (const c of await this.frames.crowded(cut, images)) crowds.set(`${c.sceneId}|${c.who}`, [...(crowds.get(`${c.sceneId}|${c.who}`) ?? []), c])
     return [
@@ -136,7 +137,7 @@ export class RenderService {
       ...sameLooking(cut).map(({ sceneId, start, count }): RenderIssue => ({ message: `${clock(start)}: ${count} cảnh liền nhau cùng cỡ khung, cùng chỗ đứng, xem dễ chán. Đổi vài cảnh sang cận cảnh, qua vai, hoặc cho người đứng gần, đứng xa`, sceneId, go: 'timeline' })),
       ...slowTalk(longTakes(cut)),
       ...(tall || !cut.scenes.length || cut.scenes.at(-1)!.clips.some((c) => c.track === 'fx' && c.ref === 'khep-man') ? [] : [{ message: 'Video dừng đột ngột ở cảnh cuối. Thêm hiệu ứng "Khép màn, hết phim" vào sau câu cuối, và để cảnh cuối nghỉ khoảng 2 giây', sceneId: cut.scenes.at(-1)!.id, go: 'timeline' } as RenderIssue]),
-      ...brokenLinks(cut).map((j): RenderIssue => ({ message: `${clock(j.start)}: ${j.who.map((w) => names[w] ?? w).join(', ')} ${j.kind === 'place' ? `đang ở "${j.from}" bỗng sang "${j.to}" mà không có chuyển cảnh. Dùng cùng một nền, thêm chuyển cảnh, hoặc cho họ đi ra rồi đi vào` : 'đang nằm ở cảnh trước bỗng đứng ở cảnh này. Cho nằm tiếp, bò dậy, hoặc đi vào từ ngoài khung'}`, sceneId: j.sceneId, go: 'timeline' })),
+      ...brokenLinks(cut, person).map((j): RenderIssue => ({ message: `${clock(j.start)}: ${j.who.map((w) => names[w] ?? w).join(', ')} ${j.kind === 'place' ? `đang ở "${j.from}" bỗng sang "${j.to}" mà không có chuyển cảnh. Dùng cùng một nền, thêm chuyển cảnh, hoặc cho họ đi ra rồi đi vào` : 'đang nằm ở cảnh trước bỗng đứng ở cảnh này. Cho nằm tiếp, bò dậy, hoặc đi vào từ ngoài khung'}`, sceneId: j.sceneId, go: 'timeline' })),
       ...[...crowds].map(([, all]): RenderIssue => {
         const { sceneId, start, who, to } = all[0]!
         const on = all.filter((c) => c.kind !== 'face').map((c) => `"${c.what}"${c.kind === 'backdrop' ? ' có sẵn trong nền' : ''}`)

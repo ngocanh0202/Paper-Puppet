@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
 import {
   NARRATOR, ScriptSchema, lineSeconds,
-  type Beat, type CastMember, type Line, type Research, type Script, type ScriptView, type StagingInput,
+  type Beat, type CastInput, type CastMember, type Line, type Research, type Script, type ScriptView, type StagingInput,
 } from '../shared/episode.ts'
+import { personOf } from '../shared/cast.ts'
 import { mutate } from './assets.ts'
 import type { EpisodeService } from './episodes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
@@ -45,7 +46,9 @@ export function clearAnswered(target: { note?: string }, answered?: string): voi
 function checkLines(lines: Omit<Line, 'id'>[], cast: CastMember[]): void {
   for (const { kind, speaker, text } of lines) {
     if (kind === 'narration' && speaker !== NARRATOR) throw new InvalidError(`Lời dẫn "${text}" phải do ${NARRATOR} nói`)
-    if (!cast.some((c) => c.slug === speaker)) throw new InvalidError(`"${speaker}" chưa có trong danh sách nhân vật (cast) của tập`)
+    const who = cast.find((c) => c.slug === speaker)
+    if (!who) throw new InvalidError(`"${speaker}" chưa có trong danh sách nhân vật (cast) của tập`)
+    if (who.of) throw new InvalidError(`"${speaker}" chỉ là một bản hình của "${who.of}". Lời ghi speaker là "${who.of}", còn bản nào đứng trong hình thì chọn ở cảnh`)
   }
 }
 
@@ -56,11 +59,17 @@ function checkClaims(lines: Omit<Line, 'id'>[], beat: Beat): void {
   }
 }
 
-function addCast(cast: CastMember[], added: CastMember[]): void {
-  for (const { slug, name, description, manner } of added) {
+/** Slug đã gửi → slug dùng trong tập. Slug phải trùng với kho nhân vật, nên lệch tên thì đặt lại theo tên. */
+function addCast({ cast, beats }: Pick<Script, 'cast' | 'beats'>, added: CastInput[]): (slug: string) => string {
+  const names = new Map<string, string>()
+  const versions: [string, string | null][] = []
+  for (const { slug: sent, name: given, description, manner, of } of added) {
+    const name = given.trim()
+    if (!name) throw new InvalidError('Nhân vật cần có tên')
     const expected = slugify(name)
-    // Slug phải trùng với slug trong kho nhân vật, nếu không danh sách cần vẽ sẽ không nhận ra nhân vật đã có.
-    if (slug.replace(/-\d+$/, '') !== expected && slug !== expected) throw new InvalidError(`Nhân vật "${name}" cần có slug "${expected}"`)
+    const slug = sent && (cast.some((c) => c.slug === sent) || sent.replace(/-\d+$/, '') === expected || sent === expected) ? sent : expected
+    if (sent) names.set(sent, slug)
+    if (of !== undefined) versions.push([slug, of])
     const known = cast.find((c) => c.slug === slug)
     if (!known) cast.push({ slug, name, ...(description && { description }), ...(manner && { manner }) })
     else {
@@ -68,7 +77,27 @@ function addCast(cast: CastMember[], added: CastMember[]): void {
       if (manner) known.manner = manner
     }
   }
+  const settled = (slug: string) => names.get(slug) ?? slug
+  for (const [slug, of] of versions) setVersion(cast, beats, slug, of && settled(of))
+  return settled
 }
+
+/** Khai `slug` chỉ là một bản hình khác của `of`. */
+function setVersion(cast: CastMember[], beats: Beat[], slug: string, of: string | null): void {
+  const version = cast.find((c) => c.slug === slug)!
+  if (!of) return void delete version.of
+  const base = cast.find((c) => c.slug === of)
+  if (!base) throw new InvalidError(`Không có "${of}" trong danh sách nhân vật (cast) của tập để "${slug}" làm bản khác`)
+  if (of === slug) throw new InvalidError(`"${slug}" không thể là bản khác của chính họ`)
+  if ([of, slug].includes(NARRATOR)) throw new InvalidError('Giọng người dẫn chuyện không có bản khác')
+  if (base.of) throw new InvalidError(`"${of}" cũng chỉ là một bản của "${base.of}". Hãy đặt of là "${base.of}"`)
+  if (cast.some((c) => c.of === slug)) throw new InvalidError(`"${slug}" đang có bản khác của riêng mình nên phải giữ là người gốc`)
+  if (beats.some((b) => b.lines.some((l) => l.speaker === slug))) throw new InvalidError(`"${slug}" đang có lời ghi tên mình. Đổi người nói của các câu đó sang "${of}" trước`)
+  version.of = of
+}
+
+/** Lời ghi tên một bản hình thì đổi về người gốc. */
+const spokenBy = <T extends { speaker: string }>(lines: T[], cast: CastMember[], settled = (slug: string) => slug): T[] => lines.map((l) => ({ ...l, speaker: personOf(cast)(settled(l.speaker)) }))
 
 /** Nhân vật của kênh luôn có trong tập, kể cả tập viết từ trước khi có nhân vật đó. */
 const withHost = (cast: CastMember[], host?: CastMember): CastMember[] => (!host || cast.some((c) => c.slug === host.slug) ? cast : [...cast, host])
@@ -110,7 +139,7 @@ export class ScriptService {
   }
 
   /** Chỉ thêm cách diễn, không đụng tới lời đang dùng. */
-  async propose(slug: string, beatId: string, batch: { stagings: StagingInput[]; cast?: CastMember[]; answeredNote?: string }): Promise<ScriptView> {
+  async propose(slug: string, beatId: string, batch: { stagings: StagingInput[]; cast?: CastInput[]; answeredNote?: string }): Promise<ScriptView> {
     const { stagings, cast = [], answeredNote } = batch
     if (!stagings.length || stagings.length > MAX_STAGINGS) throw new InvalidError(`Mỗi lần gửi từ 1 đến ${MAX_STAGINGS} cách diễn`)
     await this.existing(slug)
@@ -118,8 +147,9 @@ export class ScriptService {
     await mutate(this.store, this.path(slug), ScriptSchema, (s) => {
       const beat = this.beat(s, beatId)
       s.cast = withHost(s.cast, host)
-      addCast(s.cast, cast)
-      for (const { lines, reply, ...staging } of stagings) {
+      const settled = addCast(s, cast)
+      for (const { lines: sent, reply, ...staging } of stagings) {
+        const lines = spokenBy(sent, s.cast, settled)
         if (!lines.length || lines.length > MAX_LINES) throw new InvalidError(`Mỗi cách diễn cần từ 1 đến ${MAX_LINES} câu`)
         if (lines.some((l) => !l.text.trim())) throw new InvalidError('Có câu chưa có chữ')
         if (beat.note && !reply?.trim()) throw new InvalidError(`Chủ kênh có nhận xét: "${beat.note}". Hãy sửa theo và ghi reply cho từng cách diễn`)
@@ -133,15 +163,14 @@ export class ScriptService {
   }
 
   /** Thêm người vào danh sách nhân vật của tập, để cho họ vào cảnh dù không có câu nào. Không đụng tới lời. */
-  async addCast(slug: string, cast: (Omit<CastMember, 'slug'> & { slug?: string })[]): Promise<ScriptView> {
-    if (cast.some((c) => !c.name.trim())) throw new InvalidError('Nhân vật cần có tên')
+  async addCast(slug: string, cast: CastInput[]): Promise<ScriptView> {
     await this.existing(slug)
-    await mutate(this.store, this.path(slug), ScriptSchema, (s) => addCast(s.cast, cast.map((c) => ({ ...c, name: c.name.trim(), slug: c.slug ?? slugify(c.name) }))))
+    await mutate(this.store, this.path(slug), ScriptSchema, (s) => void addCast(s, cast))
     return this.view(slug)
   }
 
   choose(slug: string, beatId: string, stagingId: string, { discardEdits }: { discardEdits?: boolean }, rev: number): Promise<ScriptView> {
-    return this.changeBeat(slug, beatId, rev, (beat) => {
+    return this.changeBeat(slug, beatId, rev, (beat, { cast }) => {
       const staging = beat.stagings.find((x) => x.id === stagingId)
       if (!staging) throw new NotFoundError('Không có cách diễn này')
       if (beat.chosen === stagingId && !beat.edited) return
@@ -149,7 +178,7 @@ export class ScriptService {
         if (!discardEdits) throw new InvalidError('Bạn đã sửa lời của ý này. Đổi cách diễn sẽ thay bản đã sửa.')
         beat.previousLines = beat.lines
       }
-      beat.lines = keepIds(staging.lines, beat.lines)
+      beat.lines = keepIds(spokenBy(staging.lines, cast), beat.lines)
       beat.chosen = stagingId
       beat.edited = false
     })
@@ -165,10 +194,10 @@ export class ScriptService {
   }
 
   undoLines(slug: string, beatId: string, rev: number): Promise<ScriptView> {
-    return this.changeBeat(slug, beatId, rev, (beat) => {
+    return this.changeBeat(slug, beatId, rev, (beat, { cast }) => {
       const { lines, edited, previousLines } = beat
       if (!previousLines) throw new InvalidError('Ý này không có bản cũ để lấy lại')
-      beat.lines = previousLines
+      beat.lines = spokenBy(previousLines, cast)
       beat.edited = true
       delete beat.chosen
       if (edited) beat.previousLines = lines

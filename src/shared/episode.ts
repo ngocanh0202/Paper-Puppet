@@ -2,6 +2,7 @@ import { STANCE_NAMES } from './paper/stance.ts'
 import { z } from 'zod'
 import { HeadTurnSchema } from './paper/turn.ts'
 import type { AutoView } from './auto.ts'
+import { standIn } from './cast.ts'
 import { SceneFxSchema } from './fx.ts'
 import { DepthSchema, GoSchema, SceneShotSchema, ShotSchema } from './shot.ts'
 
@@ -93,8 +94,13 @@ export const MannerSchema = z.object({
   hides: z.string().trim().max(300).optional(),
 })
 export type Manner = z.infer<typeof MannerSchema>
-export const CastMemberSchema = z.object({ slug: z.string(), name: z.string(), description: z.string().optional(), manner: MannerSchema.optional() })
+export const CastMemberSchema = z.object({ slug: z.string(), name: z.string(), description: z.string().optional(), manner: MannerSchema.optional(),
+  /** Chỉ là một bản hình khác của người này (tay không, mặc giáp): chung tên, lời và giọng. Lời ghi người gốc, cảnh chọn bản. */
+  of: z.string().optional() })
 export type CastMember = z.infer<typeof CastMemberSchema>
+/** Bỏ trống `slug` thì app tự đặt theo tên; `of: null` là thôi làm bản khác. */
+export const CastInputSchema = CastMemberSchema.partial({ slug: true }).extend({ of: z.string().nullable().optional() })
+export type CastInput = z.infer<typeof CastInputSchema>
 export const BeatSchema = z.object({
   id: z.string(),
   idea: z.string(),
@@ -191,9 +197,9 @@ export type BoardBeat = z.infer<typeof BoardBeatSchema>
 export const StoryboardSchema = z.object({ rev: z.number(), beats: z.record(z.string(), BoardBeatSchema) })
 export type Storyboard = z.infer<typeof StoryboardSchema>
 export interface BoardView { rev: number; beats: (BoardBeat & { beatId: string; stale: boolean; approved: boolean })[] }
-export function hostScenes({ beats }: BoardView, host: string): { with: number; all: number } {
+export function hostScenes({ beats }: BoardView, host: string, cast: CastMember[] = []): { with: number; all: number } {
   const scenes = beats.flatMap((b) => b.current?.scenes ?? [])
-  return { with: scenes.filter((s) => s.actors.some((a) => a.character === host)).length, all: scenes.length }
+  return { with: scenes.filter((s) => standIn(cast, s.actors)(host)).length, all: scenes.length }
 }
 export interface Needs {
   /** Nhân vật chưa có trong kho. */

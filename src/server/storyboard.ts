@@ -5,6 +5,7 @@ import { FX_TEXT, actProblem, isAct, isStrike, isTransition } from '../shared/fx
 import type { Sound } from '../shared/sound.ts'
 import { mutate } from './assets.ts'
 import type { CharacterService } from './characters.ts'
+import { personOf, standIn } from '../shared/cast.ts'
 import { sameName } from '../shared/names.ts'
 import { sameProp } from '../shared/seats.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
@@ -63,7 +64,7 @@ function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: Script
       if (part !== undefined && at !== undefined) throw new InvalidError('Chỗ cắt khung chỉ dùng một trong hai: at là đầu hoặc cuối câu, part là giữa câu')
       if (!lineIds.includes(lineId)) throw new InvalidError(`Chỗ cắt khung gắn vào câu "${lineId}" không thuộc cảnh đó`)
       if (at === 'end' && lineId === lineIds.at(-1)) throw new InvalidError('Cắt khung sau câu cuối thì hình chỉ kịp chớp một cái. Muốn thêm một hình sau câu cuối thì làm cảnh mới')
-      const target = who ?? lines.find((l) => l.id === lineId)?.speaker
+      const target = who ?? standIn(cast, actors)(lines.find((l) => l.id === lineId)?.speaker ?? '')
       if (size === 'qua-vai' && (actors.length < 2 || !actors.some((a) => a.character === target))) throw new InvalidError('Qua vai cần ít nhất hai người trong cảnh, và who là người được nhìn')
       const near = size === 'can' || size === 'dac-ta' ? props : []
       if (who !== undefined && !actors.some((a) => a.character === who) && !near.some((p) => sameProp(p, who))) throw new InvalidError(`Chỗ cắt khung nhìn vào "${who}" nhưng người này không có trong cảnh`)
