@@ -36,6 +36,8 @@ Trả lời chủ kênh bằng **tiếng Việt**, dễ hiểu, ít thuật ng�
 | Hiệu ứng cắt giấy | `docs/superpowers/specs/2026-12-26-hieu-ung-design.md` |
 | Khung dọc, tự tránh nhau, tự đổi khung, sửa nhiều cảnh | `docs/superpowers/specs/2026-12-31-dung-hinh-tu-dong-design.md` |
 | Nhiều bản hình một người, kiểm câu trích, thử cảnh, phác thảo, tự động theo mốc | `docs/superpowers/specs/2027-01-01-go-vuong-khi-lam-tap-design.md` |
+| Ảnh bìa nổi bật: làm nổi chủ thể, bố cục sẵn (chờ duyệt) | `docs/superpowers/specs/2027-01-02-anh-bia-noi-bat-design.md` |
+| Chớp mắt, phản ứng trễ, luật của kênh, kéo ra để lộ, ánh sáng (chờ duyệt) | `docs/superpowers/specs/2027-01-02-hinh-song-dong-design.md` |
 | Việc chủ kênh bảo để lại sau (đừng tự làm) | `docs/de-lai-sau.md` |
 | Vỏ app Windows, bộ cài | `docs/superpowers/specs/2026-12-25-desktop-app-design.md` |
 
