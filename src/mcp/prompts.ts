@@ -8,6 +8,7 @@ const COMMANDS: Record<string, { topic: string; title: string; description: stri
   'kich-ban': { topic: 'script', title: 'Kịch bản', description: 'Tìm tư liệu, viết lời, chia cảnh, cắt short cho một tập', first: 'xem get_channel_profile và list_episodes' },
   'loi-thoai': { topic: 'dialogue', title: 'Lời thoại', description: 'Viết hoặc sửa lời cho tự nhiên, hài hơn, hết giọng AI', first: 'xem list_episodes, rồi read_episode và check_dialogue của tập' },
   'dao-dien': { topic: 'director', title: 'Đạo diễn', description: 'Xem lại cốt truyện cả tập, nhịp cắt, tiếng động, hiệu ứng', first: 'xem list_episodes rồi đọc cả tập bằng read_episode' },
+  'long-tieng': { topic: 'voice', title: 'Lồng tiếng', description: 'Chọn giọng VieNeu cho từng nhân vật, đọc cả tập, đọc lại câu hỏng', first: 'xem list_episodes, check_voice và get_voice của tập' },
   'dung-video': { topic: 'video', title: 'Dựng video', description: 'Đọc giọng, dựng, chỉnh timeline và xuất MP4', first: 'xem list_episodes và get_timeline của tập' },
   'lien-mach': { topic: 'continuity', title: 'Rà liền mạch', description: 'Rà cả tập: cảnh trước nối cảnh sau, nền hợp chuyện, đạo cụ, nhân vật, lời khớp với hình', first: 'xem list_episodes, rồi read_episode và get_timeline của tập' },
   'dang-video': { topic: 'publish', title: 'Đăng video', description: 'Làm ảnh bìa, đặt tiêu đề, viết mô tả và hashtag', first: 'xem list_episodes và get_publish của tập' },

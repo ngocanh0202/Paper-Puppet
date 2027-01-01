@@ -21,7 +21,7 @@ const stanceGuide = STANCE_NAMES.map((id) => `${id} (${STANCES[id].name}; ${STAN
 const list = (names: Record<string, string>) => Object.entries(names).map(([k, v]) => `${k} (${v.toLowerCase()})`).join(', ')
 export const VIDEO_INSTRUCTIONS = `
 Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu, kể cả lời thoại.
-- Trước khi đọc bằng giọng AI, gọi check_voice; đang tắt thì start_voice, hoặc speak_lines với start: true để bật rồi đọc luôn. Chủ kênh chưa chọn giọng thì cho nghe vài giọng bằng preview_voice rồi hỏi.
+- Trước khi đọc bằng giọng AI, gọi check_voice; đang tắt thì start_voice, hoặc speak_lines với start: true để bật rồi đọc luôn. Chọn giọng cho từng vai: read_guide voice, rồi set_cast_voices. Chủ kênh chưa chọn giọng thì cho nghe vài giọng bằng preview_voice rồi hỏi.
 - Chỉ dùng giọng của chính chủ kênh hoặc giọng được phép dùng. Không nhân bản giọng người khác.
 - Giọng AI chạy trên máy này: gọi check_voice trước speak_lines. Đọc chạy nền, xem tiến độ bằng check_voice. Tắt thì báo chủ kênh cách bật, không tự cài hay tải model.
 - Video đã dựng là của chủ kênh. Dựng lần đầu thì tự do. Sau đó, trước khi build_timeline, edit_timeline, set_music, speak_lines, add_voice_file hay set_size, nói rõ định đổi gì và hỏi; được đồng ý thì chép nguyên văn câu của họ vào asked. Họ vừa nhờ sửa, hoặc ghi chú trên video, thì dùng luôn câu đó cho đúng những việc trong câu, đừng lấy một câu để sửa thêm chỗ khác. Tập đang bật chế độ tự động thì khỏi hỏi. Sửa xong thì kể lại đã đổi gì.
@@ -91,6 +91,7 @@ function timelineView({ timeline, ...rest }: TimelineView, sceneId?: string) {
   }
 }
 
+const count = (lines: VoiceLineView[]) => lines.reduce<Record<string, number>>((n, { speaker }) => ({ ...n, [speaker]: (n[speaker] ?? 0) + 1 }), {})
 const lineView = ({ lineId, beatId, speaker, text, takes, chosen, stale, seconds }: VoiceLineView) => ({
   lineId, beatId, speaker, text, seconds: Math.round(seconds * 10) / 10, stale, chosen,
   takes: takes.map(({ id, file, source, voice, nonCommercial }) => ({ id, file, source, voice, nonCommercial })),
@@ -99,11 +100,11 @@ const lineView = ({ lineId, beatId, speaker, text, takes, chosen, stale, seconds
 export function addVideoTools(tool: Tool, { get, post, upload, download }: Api & { download: (path: string) => Promise<Buffer> }): void {
   const at = (slug: string, rest: string) => `/api/episodes/${encodeURIComponent(slug)}/${rest}`
 
-  tool('get_voice', 'Giọng của từng câu: bản thu, bản đang dùng, câu nào chưa có giọng hoặc giọng đã cũ. missingOnly để chỉ xem câu cần đọc.', {
+  tool('get_voice', 'Giọng của từng câu: bản thu, bản đang dùng, câu nào chưa có giọng hoặc giọng đã cũ. voices là giọng AI đã đặt cho từng vai (đổi bằng set_cast_voices), speakers là ai có bao nhiêu câu. missingOnly để chỉ xem câu cần đọc.', {
     slug: Slug, missingOnly: z.boolean().optional(),
   }, true, async ({ slug, missingOnly }) => {
-    const { rev, seconds, recorded, lines }: VoiceView = await get(at(slug, 'voice'))
-    return { rev, seconds: Math.round(seconds), recorded, total: lines.length, lines: lines.filter((l) => !missingOnly || !l.chosen || l.stale).map(lineView) }
+    const { rev, seconds, recorded, voices, lines }: VoiceView = await get(at(slug, 'voice'))
+    return { rev, seconds: Math.round(seconds), recorded, total: lines.length, voices, speakers: count(lines), lines: lines.filter((l) => !missingOnly || !l.chosen || l.stale).map(lineView) }
   })
   tool('check_voice', 'Dịch vụ giọng AI có đang chạy không, các giọng có sẵn, còn bao nhiêu câu đang chờ đọc, câu nào bị lỗi. service.state: off (gọi start_voice), starting (chờ chừng 15 giây), on, wrong (địa chỉ trỏ nhầm chương trình khác, đổi voiceUrl), failed (xem error).', {}, true, () => get('/api/tts'))
   tool('start_voice', 'Bật VieNeu đã cài trên máy này. Trả lời ngay, xem check_voice tới khi state là on. Chưa có thư mục thì hỏi chủ kênh rồi đặt voiceDir bằng change_settings. needsModel nghĩa là phải tải khoảng 0,5 GB: hỏi chủ kênh trước, đồng ý thì gọi lại với download: true và ownerSaid.', {
@@ -118,8 +119,8 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     await writeFile(file, audio)
     return { voice, text: SAMPLE_TEXT, file }
   })
-  tool('speak_lines', 'Đọc bằng giọng AI. Bỏ lineIds là mọi câu chưa có giọng hoặc giọng đã cũ. Bỏ voice là giọng trong hồ sơ kênh (narratorVoice). start: true thì tự bật giọng AI nếu đang tắt rồi đọc luôn; needsVoice trong kết quả nghĩa là đã bật nhưng chưa có giọng nào được chọn. Xem tiến độ bằng check_voice: waiting về 0 mà service.state là failed thì chưa đọc được câu nào.', {
-    slug: Slug, lineIds: z.array(Id).min(1).optional(), voice: z.string().optional().describe('Tên giọng trong check_voice'), start: z.boolean().optional(), asked: Asked,
+  tool('speak_lines', 'Đọc bằng giọng AI. Bỏ lineIds là mọi câu chưa có giọng hoặc giọng đã cũ. Bỏ voice là mỗi câu đọc bằng giọng đã đặt của người nói (set_cast_voices), vai chưa đặt thì theo người dẫn chuyện rồi tới narratorVoice của kênh. speakers là đọc lại những vai vừa đổi giọng: chỉ câu chưa có bản bằng giọng mới, trừ câu chủ kênh tự thu. start: true thì tự bật giọng AI nếu đang tắt rồi đọc luôn; needsVoice trong kết quả nghĩa là đã bật nhưng chưa có giọng nào được chọn. Xem tiến độ bằng check_voice: waiting về 0 mà service.state là failed thì chưa đọc được câu nào.', {
+    slug: Slug, lineIds: z.array(Id).min(1).optional(), speakers: z.array(Id).min(1).optional().describe('slug những người cần đọc lại cho khớp giọng đang đặt'), voice: z.string().optional().describe('Dùng một giọng này cho cả lần đọc, thay cho giọng của từng vai'), start: z.boolean().optional(), asked: Asked,
   }, false, ({ slug, asked, ...body }) => post(at(slug, 'voice/speak'), body, undefined, undefined, asked))
   tool('cancel_speaking', 'Dừng đọc, bỏ mọi câu đang chờ. Câu đã đọc xong vẫn còn.', {}, false, () => post('/api/tts/cancel'))
   tool('get_timeline', 'Timeline của tập. Mặc định là tóm tắt từng cảnh; có sceneId thì trả đủ mọi khối của cảnh đó.', { slug: Slug, sceneId: Id.optional() }, true, async ({ slug, sceneId }) => {

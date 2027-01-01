@@ -21,7 +21,7 @@ import { approvalBasis, linesBasis } from '../storyboard.ts'
 import { reviewBasis } from '../storyReview.ts'
 import { filesIn, moveFiles } from './format.ts'
 import { match, type Fate, type Match, type ReceiveServices } from './match.ts'
-import { mapBoard, mapEpisode, mapNotes, mapPublish, mapRender, mapScript, mapTimeline } from './names.ts'
+import { mapBoard, mapEpisode, mapNotes, mapPublish, mapRender, mapScript, mapTimeline, mapVoice } from './names.ts'
 import { sha256 } from './pack.ts'
 import { checkSpace, type Opened } from './unpack.ts'
 
@@ -94,7 +94,7 @@ function adapt({ docs, manifest }: Opened, m: Match): Map<string, any> {
     const name = path.slice(from.length)
     const next = name === 'script.json' ? after : /^versions\/script-/.test(name) ? script(doc) : name === 'storyboard.json' ? keepBoard(doc, mapBoard(doc, m.names), before, after)
       : /^(versions\/timeline-\d+|timeline)\.json$/.test(name) ? mapTimeline(doc, m.names) : name === 'shorts.json' ? keepShorts(doc, before, after) : name === 'story-review.json' ? keepReviews(doc, before, after)
-        : name === 'publish.json' ? mapPublish(doc, m.names) : name === 'video-notes.json' ? mapNotes(doc, m.names) : name.startsWith('renders/') ? local(mapRender(doc, m.names)) : name === 'changes.json' ? unsaid(doc) : doc
+        : name === 'voice.json' ? mapVoice(doc, m.names) : name === 'publish.json' ? mapPublish(doc, m.names) : name === 'video-notes.json' ? mapNotes(doc, m.names) : name.startsWith('renders/') ? local(mapRender(doc, m.names)) : name === 'changes.json' ? unsaid(doc) : doc
     out.set(to + name, next)
   }
   out.set(`${to}episode.json`, { ...mapEpisode(get<Episode>('episode.json')!, m.names), slug: m.slug, title: m.title, channel })

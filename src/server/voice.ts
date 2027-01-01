@@ -1,8 +1,9 @@
-import type { Line } from '../shared/episode.ts'
+import { personOf } from '../shared/cast.ts'
+import { NARRATOR, type Line } from '../shared/episode.ts'
 import { VoiceSchema, chosenTake, plainText, type Take, type VoiceDoc, type VoiceView } from '../shared/voice.ts'
 import { mutate } from './assets.ts'
 import { toWav } from './audio.ts'
-import { NotFoundError } from './errors.ts'
+import { InvalidError, NotFoundError } from './errors.ts'
 import { newId, type ScriptService } from './script.ts'
 import { ConflictError, type Store } from './store.ts'
 
@@ -33,7 +34,7 @@ export class VoiceService {
       }
     }))
     return {
-      rev: doc.rev, pauseSeconds, recorded: lines.filter((l) => l.chosen).length,
+      rev: doc.rev, pauseSeconds, voices: doc.voices ?? {}, recorded: lines.filter((l) => l.chosen).length,
       seconds: lines.reduce((sum, l) => sum + (l.seconds && l.seconds + pauseSeconds), 0), lines,
     }
   }
@@ -66,6 +67,28 @@ export class VoiceService {
     Object.assign(entry, { chosen: takeId, chosenByOwner: true })
     await this.store.write(this.path(slug), doc, rev)
     return this.get(slug)
+  }
+
+  /** Đặt giọng AI cho từng người nói; `null` là bỏ giọng riêng. Người không nhắc tới thì giữ nguyên. */
+  async assign(slug: string, voices: Record<string, string | null>, rev: number): Promise<VoiceView> {
+    const [doc, person] = await Promise.all([this.read(slug), this.speaker(slug)])
+    if (doc.rev !== rev) throw new ConflictError()
+    const next = { ...doc.voices }
+    for (const [who, voice] of Object.entries(voices)) {
+      if (voice === null) delete next[person(who)]
+      else next[person(who)] = voice
+    }
+    await this.store.write(this.path(slug), { ...doc, voices: next }, rev)
+    return this.get(slug)
+  }
+
+  /** Từ slug ra người đứng tên lời và giọng; không có trong tập thì báo lỗi. */
+  async speaker(slug: string): Promise<(who: string) => string> {
+    const cast = (await this.script.get(slug))?.cast ?? []
+    return (who) => {
+      if (who !== NARRATOR && !cast.some((c) => c.slug === who)) throw new InvalidError(`Tập này không có nhân vật "${who}"`)
+      return personOf(cast)(who)
+    }
   }
 
   async line(slug: string, lineId: string): Promise<Line> {

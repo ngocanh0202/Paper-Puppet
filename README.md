@@ -139,7 +139,8 @@ Agent chỉ điều khiển được khi app đang mở. Nối xong, thử nhắ
 | `/paper-puppet:kich-ban` | Tìm tư liệu, viết lời, chia cảnh, cắt short |
 | `/paper-puppet:nhan-vat` | Chọn style, vẽ nhân vật, tạo cử chỉ |
 | `/paper-puppet:dao-dien` | Xem lại cốt truyện, nhịp cắt, tiếng động |
-| `/paper-puppet:dung-video` | Đọc giọng, dựng và xuất video |
+| `/paper-puppet:long-tieng` | Chọn giọng cho từng nhân vật, đọc cả tập bằng VieNeu |
+| `/paper-puppet:dung-video` | Dựng và xuất video |
 | `/paper-puppet:dang-video` | Làm ảnh bìa, đặt tiêu đề, viết mô tả và hashtag |
 | `/paper-puppet:loi-thoai` | Viết hoặc sửa lời cho tự nhiên, hết giọng AI |
 | `/paper-puppet:lien-mach` | Rà cả tập: nền, đạo cụ, nhân vật, lời có khớp nhau không |
@@ -266,7 +267,7 @@ Rồi vào **Cài đặt** của Paper Puppet, bấm *Chọn thư mục VieNeu* 
 
 ### Mỗi lần dùng
 
-Ở bước *Giọng*, bấm **Đọc hết bằng AI**: app tự bật VieNeu (chừng 15 giây) rồi đọc mọi câu chưa có tiếng. Câu bạn đã thu hay tải lên thì giữ nguyên. Lần đầu app sẽ nhờ bạn chọn giọng và *Nghe thử* trước. Muốn bật tắt riêng thì có nút ở bước *Giọng* và trong *Cài đặt*. Thoát app thì giọng tắt theo.
+Ở bước *Giọng*, bấm **Đọc hết bằng AI**: app tự bật VieNeu (chừng 15 giây) rồi đọc mọi câu chưa có tiếng. Câu bạn đã thu hay tải lên thì giữ nguyên. Lần đầu app sẽ nhờ bạn chọn giọng và *Nghe thử* trước. Muốn mỗi nhân vật một giọng thì mở *Giọng từng vai* và chọn: app nhớ cho cả tập, đổi giọng vai nào thì bấm *Đọc lại* riêng vai đó. Muốn bật tắt riêng thì có nút ở bước *Giọng* và trong *Cài đặt*. Thoát app thì giọng tắt theo.
 
 - **App VieNeu cài bằng file .exe** và **trang dùng thử ở cổng 7860** là hai thứ khác, Paper Puppet không nối vào được.
 - **Báo "đang là chương trình khác":** bấm *Dùng cổng 8100*. Đừng dùng cổng 8000 vì trùng với ComfyUI Desktop.
