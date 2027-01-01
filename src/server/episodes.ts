@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { EpisodeSchema, type Episode, type Research } from '../shared/episode.ts'
+import { EpisodeMarkSchema, type EpisodeMark, type Mark } from '../shared/studio.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { uniqueSlug } from './slug.ts'
 import type { Store } from './store.ts'
@@ -34,11 +35,21 @@ export class EpisodeService {
     return this.store.write<Episode>(this.path(slug), { ...(await this.get(slug)), title: name }, rev)
   }
 
+  /** Tập chưa đánh dấu là đang làm. */
+  mark = async (slug: string): Promise<EpisodeMark> => (await this.store.read(this.markPath(slug), EpisodeMarkSchema)) ?? { rev: 0, mark: 'doing' }
+
+  /** Tập hỏng file vẫn đánh dấu được. */
+  async setMark(slug: string, mark: Mark, rev: number): Promise<EpisodeMark> {
+    if (!(await this.has(slug))) throw new NotFoundError(`Không có tập "${slug}"`)
+    return this.store.write<EpisodeMark>(this.markPath(slug), { rev, mark }, rev)
+  }
+
   async list(): Promise<Episode[]> {
     const found = await Promise.all((await this.store.list('episodes')).map(async (slug) =>
       existsSync(this.store.mediaPath(this.path(slug))) ? [await this.get(slug)] : []))
     return found.flat()
   }
 
+  private markPath = (slug: string) => `episodes/${slug}/mark.json`
   private path = (slug: string) => `episodes/${slug}/episode.json`
 }

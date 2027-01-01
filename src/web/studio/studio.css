@@ -5,6 +5,20 @@
 .episodes .sheet { left: auto; right: 0; }
 .episodes .shut { margin: 0 16px 16px; }
 .episodes .danger { color: var(--alert); }
+.sift { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 16px; }
+.sift input { width: 240px; max-width: 100%; box-sizing: border-box; }
+.sift .end { margin-left: auto; }
+.sift .buttons { flex-wrap: wrap; }
+.markdot { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: var(--dim); }
+.markdot.doing { background: var(--warn); }
+.markdot.done { background: var(--ok); }
+.markdot.posted { background: var(--red); }
+.kanban { display: grid; grid-template-columns: repeat(4, minmax(250px, 1fr)); gap: 12px; align-items: stretch; }
+.kanban section { min-width: 0; min-height: 320px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--inset); }
+.kanban section.over { border-color: var(--pick); background: var(--button-hover); }
+.kanban section > h3 { margin: 0 0 12px; font-size: 15px; }
+.kanban section > p { margin: 40px 0; text-align: center; }
+.kanban ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .tapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .tape { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .tape .cover { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 9px 9px 0 0; background: var(--inset); overflow: hidden; }
@@ -14,6 +28,9 @@
 .tape .about { flex: 1; padding: 12px 14px 0; }
 .tape h3 { margin: 0; font-size: 16px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tape .about p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.tape .marked { position: relative; margin-bottom: 8px; }
+.tape .tapemark { padding: 3px 10px; border-radius: 99px; font-size: 13px; white-space: nowrap; }
+.tape .marked .tapemenu { top: calc(100% + 4px); right: auto; bottom: auto; left: 0; }
 .tape > .buttons, .tape .ask { padding: 12px 14px 14px; }
 .tape .ask p { margin: 0 0 10px; }
 .tape .ask label { display: block; margin-bottom: 10px; }
@@ -27,3 +44,11 @@
 .bin ul { margin: 0; padding: 0; list-style: none; }
 .bin li { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .bin li > [role] { flex-basis: 100%; }
+/* Thẻ thấp để một cột thấy được nhiều tập. */
+.kanban .tape { display: grid; grid-template-columns: 96px minmax(0, 1fr); cursor: grab; }
+.kanban .tape .cover { align-self: start; width: auto; margin: 12px 0 0 12px; border-radius: 6px; }
+.kanban .tape .nocover { font-size: 26px; }
+.kanban .tape .length { right: 4px; bottom: 4px; padding: 1px 5px; font-size: 11px; }
+.kanban .tape .about { padding: 12px 12px 0; }
+.kanban .tape h3 { font-size: 14px; }
+.kanban .tape > .buttons, .kanban .tape .ask { grid-column: 1 / -1; padding: 10px 12px 12px; }

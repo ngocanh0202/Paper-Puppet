@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import { RenderSchema } from '../shared/render.ts'
-import type { EpisodeCard, StudioView } from '../shared/studio.ts'
+import type { EpisodeCard, EpisodeMark, StudioView } from '../shared/studio.ts'
 import type { Timeline } from '../shared/timeline.ts'
 import type { EpisodeService } from './episodes.ts'
 import type { FrameService } from './frames.ts'
@@ -18,6 +18,7 @@ import type { VoiceService } from './voice.ts'
 const FRESH_MS = 60_000
 /** Khung làm hình thẻ: người trượt vào xong rồi mới chụp. */
 const PEEK = 1.5
+type Counted = Omit<EpisodeCard, 'mark' | 'markRev'>
 interface Kept { key: string; at: number; card: EpisodeCard }
 
 /** Gom số liệu của mọi tập cho tab Tập phim. Tập không đổi file nào thì dùng lại thẻ đã tính. */
@@ -44,20 +45,22 @@ export class StudioService {
     const old = this.kept.get(slug)
     if (old?.key === key && Date.now() - old.at < FRESH_MS) return old.card
     const changedAt = new Date(changed).toISOString()
-    const card = await this.count(slug, changedAt).catch((e: Error): EpisodeCard =>
-      ({ slug, rev: 0, title: slug, seconds: null, estimated: false, stage: 'File bị hỏng', built: false, shorts: 0, changedAt, broken: e.message }))
+    // Nhãn hỏng thì coi như chưa đánh dấu, đừng báo hỏng cả tập.
+    const { mark, rev: markRev } = await this.episodes.mark(slug).catch((): EpisodeMark => ({ rev: 0, mark: 'doing' }))
+    const card: EpisodeCard = { mark, markRev, ...(await this.count(slug, changedAt).catch((e: Error): Counted =>
+      ({ slug, rev: 0, title: slug, seconds: null, estimated: false, stage: 'File bị hỏng', built: false, shorts: 0, changedAt, broken: e.message }))) }
     this.kept.set(slug, { key, at: Date.now(), card })
     return card
   }
 
-  /** Giờ sửa của từng tài liệu. Trạng thái bản xuất nằm trong file riêng nên cũng phải tính vào. */
+  /** Giờ sửa của từng tài liệu. Trạng thái bản xuất nằm trong file riêng nên cũng phải tính vào. Đổi nhãn thì tính lại thẻ, nhưng không phải là sửa tập. */
   private async marks(slug: string): Promise<{ key: string; changed: number }> {
     const files = [...(await this.store.list(`episodes/${slug}`)), ...(await this.store.list(`episodes/${slug}/renders`)).map((f) => `renders/${f}`)].filter((f) => f.endsWith('.json'))
     const times = await Promise.all(files.map(async (f) => [f, await stat(this.store.mediaPath(`episodes/${slug}/${f}`)).then((s) => s.mtimeMs, () => 0)] as const))
-    return { key: times.map((t) => t.join(':')).join('|'), changed: Math.max(0, ...times.map(([, t]) => t)) }
+    return { key: times.map((t) => t.join(':')).join('|'), changed: Math.max(0, ...times.map(([f, t]) => (f === 'mark.json' ? 0 : t))) }
   }
 
-  private async count(slug: string, changedAt: string): Promise<EpisodeCard> {
+  private async count(slug: string, changedAt: string): Promise<Counted> {
     const [episode, script, { shorts }, cut, post] = await Promise.all([this.episodes.get(slug), this.script.get(slug), this.shorts.get(slug), this.timeline.get(slug), this.publish.view(slug)])
     const silent = script ? (await this.voice.get(slug)).lines.filter((l) => !l.chosen).length : 0
     const cover = post.covers.find((c) => c.id === post.coverId)

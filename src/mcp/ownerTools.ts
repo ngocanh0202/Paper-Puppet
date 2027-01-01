@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { LineSchema, ProfileSchema, SceneSchema, StoryPointSchema } from '../shared/episode.ts'
 import { AutoNoteSchema, AutoStopSchema } from '../shared/auto.ts'
 import { SoundAboutSchema } from '../shared/sound.ts'
+import { MARKS } from '../shared/studio.ts'
 import { AssetStatusSchema, ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, SendFile, Tool } from './episodeTools.ts'
 import { addPublishTools } from './publishTools.ts'
@@ -48,6 +49,7 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendF
   owner('update_profile', 'Sửa hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, tốc độ đọc, host (nhân vật cố định của kênh: name, description ngoại hình để vẽ, personality; null là không dùng), hashtags (dùng cho mọi video). Chỉ gửi trường cần đổi; host thì gửi đủ cả ba. Đổi name là thành người mới, phải vẽ lại.', ProfileSchema.omit({ rev: true }).partial().shape,
     ({ rev, ...patch }) => ['/api/profile', patch])
   owner('rename_episode', 'Đổi tên hiển thị của một tập. rev lấy ở episode.rev của get_episode. Tiêu đề video lúc đăng thì sửa bằng choose_publish.', { slug: Slug, title: Id }, ({ slug, title }) => [at(slug, 'rename'), { title }])
+  owner('mark_episode', 'Đánh dấu một tập ở tab Tập phim: doing đang làm, paused tạm dừng, done hoàn thành, posted đã đăng lên YouTube. Chỉ là nhãn, không khóa hay đổi gì trong tập. Chỉ đổi khi chủ kênh bảo, đừng tự đổi vì thấy tập đã xuất xong. rev lấy ở markRev của list_episodes với details: true.', { slug: Slug, mark: z.enum(MARKS) }, ({ slug, mark }) => [at(slug, 'mark'), { mark }])
   tool('trash_episode', 'Xóa một tập: đưa vào Thùng rác, lấy lại được bằng restore_episode. Nhân vật, nền, tiếng dùng chung không bị ảnh hưởng. Tập đang xuất video, đọc giọng hay chia sẻ thì bị từ chối. Chế độ tự động không thay được lời chủ kênh.', { slug: Slug, ownerSaid: OwnerSaid }, false, ({ slug, ownerSaid }) => post(at(slug, 'trash'), {}, ownerSaid))
   tool('restore_episode', 'Lấy một tập từ Thùng rác về, còn nguyên như lúc xóa. Slug ở phần trash của list_episodes với details: true.', { slug: Slug, ownerSaid: OwnerSaid }, false, ({ slug, ownerSaid }) => post(`/api/trash/${id(slug)}/restore`, {}, ownerSaid))
   tool('delete_episode', 'Xóa hẳn một tập đang ở Thùng rác, KHÔNG lấy lại được. Trước khi gọi, nói cho chủ kênh biết sẽ mất gì (phần trash của list_episodes với details: true: recorded là số câu họ tự thu, renders là số video đã xuất) và chờ họ đồng ý xóa hẳn. Câu "xóa tập đó" chỉ là trash_episode.', { slug: Slug, ownerSaid: OwnerSaid }, false, ({ slug, ownerSaid }) => post(`/api/trash/${id(slug)}/delete`, {}, ownerSaid))

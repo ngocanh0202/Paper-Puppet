@@ -1,4 +1,4 @@
-import type { StudioView } from '../shared/studio.ts'
+import type { EpisodeMark, Mark, StudioView } from '../shared/studio.ts'
 import type { MusicInput } from '../shared/music.ts'
 import type { VideoChangesView } from '../shared/changes.ts'
 import type { Take } from '../server/moments.ts'
@@ -200,6 +200,7 @@ export const api = {
   setAuto: (slug: string, on: boolean, until?: AutoStop) => call<AutoStatus>(episode(slug, '/auto'), { on, until }),
   studio: () => call<StudioView>('/api/studio'),
   renameEpisode: (slug: string, title: string, rev: number) => call<Episode>(episode(slug, '/rename'), { title, rev }),
+  markEpisode: (slug: string, mark: Mark, rev: number) => call<EpisodeMark>(episode(slug, '/mark'), { mark, rev }),
   trashEpisode: (slug: string) => call<unknown>(episode(slug, '/trash'), {}),
   restoreEpisode: (slug: string) => call<unknown>(`/api/trash/${encodeURIComponent(slug)}/restore`, {}),
   deleteEpisode: (slug: string) => call<unknown>(`/api/trash/${encodeURIComponent(slug)}/delete`, {}),

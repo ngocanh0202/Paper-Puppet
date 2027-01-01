@@ -65,7 +65,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
   }
 
   tool('get_channel_profile', 'Hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, luật tư liệu. Đọc trước khi viết.', {}, true, () => get('/api/profile'))
-  tool('list_episodes', 'Danh sách các tập. details: true thì có thêm tiêu đề video, độ dài (estimated là ước tính), đang làm tới đâu (stage), số short, và những tập trong Thùng rác (trash).', {
+  tool('list_episodes', 'Danh sách các tập. details: true thì có thêm tiêu đề video, độ dài (estimated là ước tính), đang làm tới đâu (stage), nhãn chủ kênh đánh dấu (mark: doing đang làm, paused tạm dừng, done hoàn thành, posted đã đăng YouTube), số short, và những tập trong Thùng rác (trash).', {
     details: z.boolean().optional(),
   }, true, ({ details }) => get(details ? '/api/studio' : '/api/episodes'))
   tool('get_story_prompt', 'Lời nhờ soạn sẵn để chủ kênh chép sang ChatGPT, Gemini hay AI khác: tìm tư liệu, viết lời thoại, chế cho vui, theo hồ sơ kênh. Trên trang là nút Nhờ AI khác viết. Đưa nguyên văn cho chủ kênh.', {
