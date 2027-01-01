@@ -56,8 +56,10 @@ test('đi trọn đường qua API: tạo tập → tư liệu → góc kể →
   expect(s.beats[0]).toMatchObject({ approved: true, lines: [{ text: 'Của tôi' }, { text: 'Của tôi' }] })
   const scenes = [scene(s.beats[0].lines.map((l: { id: string }) => l.id))]
   const board = `${at}/board/${s.beats[0].id}`
-  await ok(`${beat}/scenes`, { scenes })
   let b = await ok(`${beat}/scenes`, { scenes })
+  // Chủ kênh đã đụng tới thì bản gửi sau mới phải chờ.
+  for (const approved of [true, false]) b = await ok(`${board}/approve`, { approved, rev: b.rev })
+  b = await ok(`${beat}/scenes`, { scenes })
   b = await ok(`${board}/accept`, { proposalId: b.beats[0].proposal.id, rev: b.rev })
   b = await ok(`${beat}/scenes`, { scenes })
   b = await ok(`${board}/decline`, { proposalId: b.beats[0].proposal.id, note: 'Thôi', rev: b.rev })
