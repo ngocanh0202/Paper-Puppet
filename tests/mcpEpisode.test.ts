@@ -47,10 +47,15 @@ test('agent làm hết phần của mình qua MCP bằng đúng ví dụ trong S
   const { rev } = await kit.research.get(slug)
   let s = await kit.script.start(slug, batch.angles[0].id, {}, rev)
   const beat = s.beats[0]!.id
-  await json('propose_stagings', { slug, beat, ...JSON.parse(stage) })
+  expect(await json('propose_stagings', { slug, beat, ...JSON.parse(stage) })).toMatchObject({ cast: { 'linh-canh': 'Lính Canh' } })
   s = (await kit.script.get(slug))!
   s = await kit.script.choose(slug, beat, s.beats[0]!.stagings[0]!.id, {}, s.rev)
   s = await kit.script.approve(slug, beat, true, s.rev)
+  const first = s.beats[0]!.lines[0]!
+  expect((await json('get_episode', { slug, part: 'lines', beat })).beats).toEqual([{ id: beat, idea: s.beats[0]!.idea, approved: true, lines: s.beats[0]!.lines.map(({ id, speaker, text }) => ({ id, speaker, text })) }])
+  expect((await json('get_episode', { slug, part: 'lines' })).beats).toHaveLength(3)
+  expect((await json('get_episode', { slug, part: 'script', beat })).beats).toMatchObject([{ id: beat, lines: [{ id: first.id }, {}, {}, {}] }])
+  expect((await call('get_episode', { slug, part: 'lines', beat: 'khong-co' })).text).toContain('khong-co')
   const filled = board.replace(/<id câu (\d+)>/g, (_, n) => s.beats[0]!.lines[Number(n) - 1]!.id)
   await json('propose_scenes', { slug, beat, ...JSON.parse(filled) })
   expect((await json('get_episode', { slug, part: 'storyboard' })).beats[0].current.scenes.length).toBeGreaterThan(0)

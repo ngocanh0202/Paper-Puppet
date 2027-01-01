@@ -129,7 +129,8 @@ export class ScriptService {
     const { outline } = angles.find((a) => a.id === angleId)!
     await this.store.write<Script>(this.path(slug), {
       rev: 0, angleId, cast: withHost(old?.cast ?? [{ slug: NARRATOR, name: 'Người dẫn chuyện' }], host),
-      beats: outline.map(({ idea, factIds }) => this.newBeat(idea, factIds)),
+      // Cảnh bám theo id của ý, nên kịch bản mới phải có id khác bản cũ.
+      beats: outline.map(({ id, idea, factIds }) => this.newBeat(idea, factIds, old ? `${id}-${old.rev + 1}` : id)),
     }, old?.rev ?? 0)
     return this.view(slug)
   }
@@ -275,7 +276,7 @@ export class ScriptService {
     return host ? { slug: host.slug ?? slugify(host.name), name: host.name, description: host.description } : undefined
   }
 
-  private newBeat = (idea: string, factIds: string[]): Beat => ({ id: newId(), idea, factIds, stagings: [], lines: [], edited: false })
+  private newBeat = (idea: string, factIds: string[], id = newId()): Beat => ({ id, idea, factIds, stagings: [], lines: [], edited: false })
 
   private async read(slug: string): Promise<Script | null> {
     await this.episodes.get(slug)

@@ -27,17 +27,17 @@ const AutoSaid = OwnerSaid.optional().describe('Chép nguyên văn câu chủ k�
 const ForEpisode = Id.optional().describe('slug của tập đang bật chế độ tự động, khi bỏ trống ownerSaid')
 
 /** Công cụ cho đường dẫn OWNER_ONLY: `to` trả về đường dẫn và nội dung gửi đi. */
-export type Owner = <S extends z.ZodRawShape>(name: string, description: string, shape: S, to: (args: any) => [string, object], auto?: 'episode' | 'image') => void
+export type Owner = <S extends z.ZodRawShape>(name: string, description: string, shape: S, to: (args: any) => [string, object], auto?: 'episode' | 'image', more?: (result: any) => object) => void
 
 export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendFile): void {
   const { get, post } = api
   const id = encodeURIComponent
   const at = (slug: string, rest: string) => `/api/episodes/${id(slug)}/${rest}`
-  const owner: Owner = (name, description, shape, to, auto) =>
+  const owner: Owner = (name, description, shape, to, auto, more) =>
     tool(name, description, { ...shape, rev: Rev, ownerSaid: auto ? AutoSaid : OwnerSaid, ...(auto === 'image' && { episode: ForEpisode }) }, false, async ({ ownerSaid, episode, ...args }: any) => {
       const [path, body] = to(args)
       const result = await post(path, { ...body, rev: args.rev }, ownerSaid, episode)
-      return { saved: true, rev: result.rev ?? result.timeline?.rev }
+      return { saved: true, rev: result.rev ?? result.timeline?.rev, ...more?.(result) }
     })
 
   addPublishTools(tool, api, owner)
@@ -51,12 +51,13 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendF
   tool('trash_episode', 'Xóa một tập: đưa vào Thùng rác, lấy lại được bằng restore_episode. Nhân vật, nền, tiếng dùng chung không bị ảnh hưởng. Tập đang xuất video, đọc giọng hay chia sẻ thì bị từ chối. Chế độ tự động không thay được lời chủ kênh.', { slug: Slug, ownerSaid: OwnerSaid }, false, ({ slug, ownerSaid }) => post(at(slug, 'trash'), {}, ownerSaid))
   tool('restore_episode', 'Lấy một tập từ Thùng rác về, còn nguyên như lúc xóa. Slug ở phần trash của list_episodes với details: true.', { slug: Slug, ownerSaid: OwnerSaid }, false, ({ slug, ownerSaid }) => post(`/api/trash/${id(slug)}/restore`, {}, ownerSaid))
   tool('delete_episode', 'Xóa hẳn một tập đang ở Thùng rác, KHÔNG lấy lại được. Trước khi gọi, nói cho chủ kênh biết sẽ mất gì (phần trash của list_episodes với details: true: recorded là số câu họ tự thu, renders là số video đã xuất) và chờ họ đồng ý xóa hẳn. Câu "xóa tập đó" chỉ là trash_episode.', { slug: Slug, ownerSaid: OwnerSaid }, false, ({ slug, ownerSaid }) => post(`/api/trash/${id(slug)}/delete`, {}, ownerSaid))
-  owner('choose_angle', 'Chọn góc kể, mở kịch bản với các ý của góc đó. rev lấy ở phần research. Đã có kịch bản thì cần replace: true; bản cũ được cất lại.', {
+  const beatIds = ({ beats }: { beats: { id: string; idea: string }[] }) => ({ beats: beats.map(({ id, idea }) => ({ id, idea })) })
+  owner('choose_angle', 'Chọn góc kể, mở kịch bản với các ý của góc đó. Trả về id của từng ý: lần đầu đúng như id trong outline, đổi góc kể thì có thêm số ở cuối. rev lấy ở phần research. Đã có kịch bản thì cần replace: true; bản cũ được cất lại.', {
     slug: Slug, angleId: Id, replace: z.boolean().optional(),
-  }, ({ slug, angleId, replace }) => [at(slug, 'angle'), { angleId, replace }], 'episode')
-  owner('set_beats', 'Đặt lại danh sách ý: thêm, bỏ, đổi thứ tự, sửa nội dung, gắn sự kiện. Gửi đủ mọi ý muốn giữ, kèm id; ý mới thì bỏ id.', {
+  }, ({ slug, angleId, replace }) => [at(slug, 'angle'), { angleId, replace }], 'episode', beatIds)
+  owner('set_beats', 'Đặt lại danh sách ý: thêm, bỏ, đổi thứ tự, sửa nội dung, gắn sự kiện. Gửi đủ mọi ý muốn giữ, kèm id; ý mới thì bỏ id. Trả về id của mọi ý.', {
     slug: Slug, beats: z.array(z.object({ id: Id.optional(), idea: z.string(), factIds: z.array(z.string()) })),
-  }, ({ slug, beats }) => [at(slug, 'beats'), { beats }], 'episode')
+  }, ({ slug, beats }) => [at(slug, 'beats'), { beats }], 'episode', beatIds)
   owner('choose_staging', 'Chọn cách diễn cho một ý. Lời của ý đã bị sửa tay thì cần discardEdits: true; bản sửa lấy lại được bằng undo_lines.', {
     slug: Slug, beat: Beat, stagingId: Id, discardEdits: z.boolean().optional(),
   }, ({ slug, beat, stagingId, discardEdits }) => [at(slug, `beats/${id(beat)}/choose`), { stagingId, discardEdits }], 'episode')
