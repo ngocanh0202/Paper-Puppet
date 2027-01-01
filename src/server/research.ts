@@ -3,9 +3,12 @@ import { mutate } from './assets.ts'
 import type { EpisodeService } from './episodes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import type { ProfileService } from './profile.ts'
+import { hasQuote, openPage, type OpenPage } from './quotes.ts'
 import { ConflictError, type Store } from './store.ts'
 
 const MAX_QUOTE = 300
+/** Số trang mở cùng lúc khi kiểm câu trích. */
+const PAGES = 4
 const [MIN_IDEAS, MAX_IDEAS] = [3, 15]
 
 /** Trang hiện nguồn thành link bấm được, nên chỉ nhận địa chỉ web. */
@@ -47,7 +50,7 @@ function checkIds(items: { id: string }[]): void {
 }
 
 export class ResearchService {
-  constructor(private readonly store: Store, private readonly episodes: EpisodeService, private readonly profiles: ProfileService) {}
+  constructor(private readonly store: Store, private readonly episodes: EpisodeService, private readonly profiles: ProfileService, private readonly open: OpenPage = openPage) {}
 
   async get(slug: string): Promise<Research> {
     await this.episodes.get(slug)
@@ -86,6 +89,31 @@ export class ResearchService {
       if (change.disputed !== undefined) fact.disputed = change.disputed
       checkFact(fact, r)
     })
+  }
+
+  /** Mở từng trang nguồn xem có đúng câu trích không, rồi ghi kết quả. `fresh`: chỉ kiểm câu chưa kiểm lần nào. Chỉ nhắc, không chặn. */
+  async checkQuotes(slug: string, { fresh }: { fresh?: boolean } = {}): Promise<Research> {
+    const { facts, sources } = await this.get(slug)
+    const due = facts.flatMap((f) => f.citations).filter((c) => !fresh || !c.found)
+    const wanted = sources.filter((s) => due.some((c) => c.sourceId === s.id))
+    const pages = new Map<string, string | null>()
+    await Promise.all(Array.from({ length: PAGES }, async () => {
+      for (let s = wanted.shift(); s; s = wanted.shift()) pages.set(s.id, await this.open(s.url).catch(() => null))
+    }))
+    const judge = ({ sourceId, quote }: Fact['citations'][number]) => { const page = pages.get(sourceId); return page ? (hasQuote(page, quote) ? 'yes' : 'no') : 'unread' }
+    const found = due.map((c) => ({ ...c, found: judge(c) } as const))
+    const apply = (r: Research) => {
+      let changed = false
+      for (const c of r.facts.flatMap((f) => f.citations)) {
+        const seen = found.find((x) => x.sourceId === c.sourceId && x.quote === c.quote)
+        if (!seen || seen.found === c.found) continue
+        c.found = seen.found
+        changed = true
+      }
+      return changed
+    }
+    const now = await this.get(slug)
+    return apply(structuredClone(now)) ? mutate(this.store, this.path(slug), ResearchSchema, (r) => void apply(r)) : now
   }
 
   async chooseAngle(slug: string, angleId: string, rev: number): Promise<Research> {

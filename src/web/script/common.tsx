@@ -92,7 +92,7 @@ export function FactCard({ id, research }: { id: string; research: Research }) {
       <b>{research.facts.indexOf(fact) + 1}.</b> {fact.text} {fact.disputed && <em className="tag">còn tranh cãi</em>}
       {fact.citations.map((c, i) => {
         const source = research.sources.find((s) => s.id === c.sourceId)
-        return <span key={i} className="quote">“{c.quote}” <a href={source?.url} target="_blank" rel="noopener noreferrer">{source?.title}</a></span>
+        return <span key={i} className="quote">“{c.quote}” <a href={source?.url} target="_blank" rel="noopener noreferrer">{source?.title}</a>{c.found && c.found !== 'yes' && <em className={c.found === 'no' ? 'tag old' : 'tag'}>{c.found === 'no' ? 'không thấy câu này trong trang' : 'app không mở được trang'}</em>}</span>
       })}
     </span>
   )

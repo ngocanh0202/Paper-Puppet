@@ -295,6 +295,7 @@ export class AutoService {
       ...checkDialogue(script).map((i) => i.message),
       ...(seen && !seen.with ? [`${script.cast.find((c) => c.slug === script.host)!.name} chưa xuất hiện trong cảnh nào`] : []),
       ...research.facts.filter((f) => f.disputed && used.has(f.id)).map((f) => `Sự kiện còn tranh cãi: ${f.text}`),
+      ...research.facts.filter((f) => used.has(f.id) && f.citations.some((c) => c.found === 'no')).map((f) => `Không thấy câu trích trong trang nguồn: ${f.text}`),
       ...check.warnings.map((w) => w.message),
     ]
   }

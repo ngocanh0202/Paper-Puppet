@@ -68,6 +68,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('add_research', { slug, ...research() })
   await json('correct_fact', { slug, id: 'f1', disputed: true })
   const part = (name: string) => json('get_episode', { slug, part: name })
+  expect(await json('check_quotes', { slug })).toMatchObject({ yes: 0, no: [], unread: [{ fact: 'f1' }, { fact: 'f2' }] })
   expect((await json('choose_angle', { slug, angleId: 'g1', rev: (await part('research')).rev, ownerSaid })).beats).toMatchObject([{ id: 'o1' }, { id: 'o2' }, { id: 'o3' }])
   let s = await part('script')
   await json('set_beats', { slug, beats: s.beats.slice(0, 2).map(({ id, factIds }: any, i: number) => ({ id, factIds, idea: `Ý ${i}` })), rev: s.rev, ownerSaid })

@@ -1,7 +1,7 @@
 import type { StudioView } from '../shared/studio.ts'
 import type { MusicInput } from '../shared/music.ts'
 import type { VideoChangesView } from '../shared/changes.ts'
-import type { Look, BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView, StoryPoint, StoryReviewsView } from '../shared/episode.ts'
+import type { Look, BoardView, Episode, EpisodeDetail, Line, Profile, Research, Scene, ScriptView, ShortsView, StoryPoint, StoryReviewsView } from '../shared/episode.ts'
 import type { AutoStatus } from '../shared/auto.ts'
 import type { AssetStatus, Character, FaceBox, ImageAsset, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import type { OwnGesture, OwnGesturesView } from '../shared/paper/gesture.ts'
@@ -200,6 +200,7 @@ export const api = {
   restoreEpisode: (slug: string) => call<unknown>(`/api/trash/${encodeURIComponent(slug)}/restore`, {}),
   deleteEpisode: (slug: string) => call<unknown>(`/api/trash/${encodeURIComponent(slug)}/delete`, {}),
   createEpisode: (title: string, topic: string) => call<Episode>('/api/episodes', { title, topic }),
+  checkQuotes: (slug: string) => call<Research>(episode(slug, '/check-quotes'), {}),
   chooseAngle: (d: EpisodeDetail, angleId: string, replace: boolean) => call<ScriptView>(episode(d.episode.slug, '/angle'), { angleId, replace, rev: d.research.rev }),
   setBeats: (d: EpisodeDetail, beats: { id?: string; idea: string; factIds: string[] }[]) =>
     call<ScriptView>(episode(d.episode.slug, '/beats'), { beats: beats.map(({ id, idea, factIds }) => ({ id, idea, factIds })), rev: d.script!.rev }),

@@ -52,9 +52,13 @@ export type Episode = z.infer<typeof EpisodeSchema>
 export const SourceSchema = z.object({ id: z.string(), title: z.string(), url: z.string() })
 export type Source = z.infer<typeof SourceSchema>
 /** `quote` là đoạn nguyên văn trong nguồn chứng minh sự kiện. */
-export const CitationSchema = z.object({ sourceId: z.string(), quote: z.string() })
+export const CitationSchema = z.object({ sourceId: z.string(), quote: z.string(),
+  /** Server đã mở trang nguồn: có câu này, không thấy, hay không đọc được trang. Chưa có là chưa kiểm. */
+  found: z.enum(['yes', 'no', 'unread']).optional() })
+export const CitationInputSchema = CitationSchema.omit({ found: true })
 export const FactSchema = z.object({ id: z.string(), text: z.string(), citations: z.array(CitationSchema), disputed: z.boolean().default(false) })
 export type Fact = z.infer<typeof FactSchema>
+export const FactInputSchema = FactSchema.extend({ citations: z.array(CitationInputSchema) })
 export const OutlineSchema = z.object({ id: z.string(), idea: z.string(), factIds: z.array(z.string()) })
 export const AngleSchema = z.object({ id: z.string(), title: z.string(), hook: z.string(), summary: z.string(), outline: z.array(OutlineSchema),
   /** Nhân vật của kênh đứng phe nào, làm vai gì, muốn gì, bị ai cản. Phe và vai do chủ kênh chọn. */

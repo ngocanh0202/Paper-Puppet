@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { checkDialogue } from '../shared/dialogue.ts'
-import { hostScenes, AngleSchema, CastInputSchema, CitationSchema, FactSchema, POINT_KINDS, PointInputSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail } from '../shared/episode.ts'
+import { hostScenes, AngleSchema, CastInputSchema, CitationInputSchema, FactInputSchema, POINT_KINDS, PointInputSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail, type Research } from '../shared/episode.ts'
 
 export const EPISODE_INSTRUCTIONS = `
 Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn, sửa và duyệt ở tab Kịch bản, hoặc bảo bạn làm thay.
@@ -43,6 +43,13 @@ function part({ episode, research, script, board, shorts, review }: EpisodeDetai
   if (name === 'script') return { episode, researchRev: research.rev, ...(role && { role }), ...script, beats: script.beats.filter((b) => mine(b.id)).map(({ approvedBasis, previousLines, lineSeconds, ...beat }) => beat) }
   if (name === 'shorts') return { episode, rev: shorts.rev, shorts: shorts.shorts.map(({ approvedBasis, ...short }) => short) }
   return { episode, rev: board.rev, cast: script.cast, ...(script.host && { host: script.host, hostScenes: hostScenes(board, script.host, script.cast) }), beats: board.beats.filter((b) => mine(b.beatId)).map(({ basis, approvedBasis, ...beat }) => beat) }
+}
+
+/** Câu trích nào chưa thấy trong trang nguồn. */
+function quotesOf({ facts, sources }: Research, only?: string[]) {
+  const all = facts.filter((f) => !only || only.includes(f.id)).flatMap((f) => f.citations.map((c) => ({ ...c, fact: f.id, url: sources.find((s) => s.id === c.sourceId)?.url })))
+  const pick = (found: string) => all.filter((c) => c.found === found).map(({ fact, quote, url }) => ({ fact, quote, url }))
+  return { yes: pick('yes').length, no: pick('no'), unread: pick('unread') }
 }
 
 export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post'>): void {
@@ -90,15 +97,18 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     await post(at(slug, `/review/${encodeURIComponent(id)}/finish`), { reply })
     return { saved: true }
   })
-  tool('add_research', 'Thêm nguồn, sự kiện và góc kể. Chỉ thêm, không sửa mục cũ. Sai một mục thì cả lô không được ghi.', {
-    slug: Slug, sources: z.array(SourceSchema).optional(), facts: z.array(FactSchema).optional().describe('Mỗi sự kiện cần trích dẫn: sourceId và quote nguyên văn, tối đa 300 ký tự'),
+  tool('add_research', 'Thêm nguồn, sự kiện và góc kể. Chỉ thêm, không sửa mục cũ. Sai một mục thì cả lô không được ghi. Ghi xong app tự mở trang nguồn tìm từng câu trích: quotes.no là câu không thấy trong trang (đọc lại trang rồi sửa bằng correct_fact), quotes.unread là trang app không đọc được.', {
+    slug: Slug, sources: z.array(SourceSchema).optional(), facts: z.array(FactInputSchema).optional().describe('Mỗi sự kiện cần trích dẫn: sourceId và quote nguyên văn, tối đa 300 ký tự'),
     angles: z.array(AngleSchema).optional().describe('Mỗi góc kể 3-15 ý, mỗi ý dẫn ít nhất một sự kiện. role: host đứng phe nào, làm vai gì (chủ kênh đã trả lời, chưa hỏi thì hỏi trước), muốn gì, bị ai cản (bắt buộc khi hồ sơ kênh có host)'),
   }, false, async ({ slug, ...batch }) => {
     const { sources, facts, angles } = await post(at(slug, '/research'), batch)
-    return { ...saved, total: { sources: sources.length, facts: facts.length, angles: angles.length } }
+    // Tư liệu đã ghi xong, nên kiểm câu trích trục trặc cũng không tính là lỗi.
+    const checked: Research | null = batch.facts?.length ? await post(at(slug, '/check-quotes'), { fresh: true }).catch(() => null) : null
+    return { ...saved, total: { sources: sources.length, facts: facts.length, angles: angles.length }, ...(checked && { quotes: quotesOf(checked, batch.facts!.map((f) => f.id)) }) }
   })
+  tool('check_quotes', 'Mở lại mọi trang nguồn và tìm từng câu trích của tập, bỏ qua cách gõ dấu, hoa thường, dấu câu. Chỉ nhắc, không đổi sự kiện nào. no: trang có mở được mà không thấy câu đó, phải đọc lại trang rồi sửa bằng correct_fact. unread: trang không mở được, là PDF hoặc cần trình duyệt.', { slug: Slug }, false, async ({ slug }) => quotesOf(await post(at(slug, '/check-quotes'), {})))
   tool('correct_fact', 'Sửa một sự kiện bị sai. Ý và cảnh dùng nó sẽ được đánh dấu đã cũ.', {
-    slug: Slug, id: Id, text: z.string().optional(), citations: z.array(CitationSchema).optional(), disputed: z.boolean().optional(),
+    slug: Slug, id: Id, text: z.string().optional(), citations: z.array(CitationInputSchema).optional(), disputed: z.boolean().optional(),
   }, false, async ({ slug, id, ...change }) => {
     const { facts } = await post(at(slug, `/facts/${encodeURIComponent(id)}`), change)
     return facts.find((f: { id: string }) => f.id === id)

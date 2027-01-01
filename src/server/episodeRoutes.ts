@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import {
-  AngleSchema, CastInputSchema, CitationSchema, FactSchema, LineSchema, PointInputSchema, ProfileSchema, SceneInputSchema, SceneSchema, SourceSchema, StagingInputSchema, StoryPointSchema,
+  AngleSchema, CastInputSchema, CitationInputSchema, FactInputSchema, LineSchema, PointInputSchema, ProfileSchema, SceneInputSchema, SceneSchema, SourceSchema, StagingInputSchema, StoryPointSchema,
   type EpisodeDetail,
 } from '../shared/episode.ts'
 import { AutoNoteSchema } from '../shared/auto.ts'
@@ -18,8 +18,9 @@ const Bodies = {
   create: z.object({ title: z.string(), topic: z.string() }),
   rename: z.object({ title: z.string(), rev: Rev }),
   profile: ProfileSchema.omit({ rev: true }).partial().extend({ rev: Rev }),
-  research: z.object({ sources: z.array(SourceSchema).optional(), facts: z.array(FactSchema).optional(), angles: z.array(AngleSchema).optional() }),
-  fact: z.object({ text: z.string().optional(), citations: z.array(CitationSchema).optional(), disputed: z.boolean().optional() }),
+  research: z.object({ sources: z.array(SourceSchema).optional(), facts: z.array(FactInputSchema).optional(), angles: z.array(AngleSchema).optional() }),
+  quotes: z.object({ fresh: z.boolean().optional() }),
+  fact: z.object({ text: z.string().optional(), citations: z.array(CitationInputSchema).optional(), disputed: z.boolean().optional() }),
   angle: z.object({ angleId: z.string(), replace: z.boolean().optional(), rev: Rev }),
   beats: z.object({ beats: z.array(z.object({ id: z.string().optional(), idea: z.string(), factIds: z.array(z.string()) })), rev: Rev }),
   cast: z.object({ cast: z.array(CastInputSchema).min(1).max(20) }),
@@ -109,6 +110,7 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     return auto.finish(req.params.slug, summary, unfinished)
   })
   app.post<Slug>('/api/episodes/:slug/research', (req) => research.add(req.params.slug, Bodies.research.parse(req.body)))
+  app.post<Slug>('/api/episodes/:slug/check-quotes', (req) => research.checkQuotes(req.params.slug, Bodies.quotes.parse(req.body ?? {})))
   app.post<Item>('/api/episodes/:slug/facts/:id', (req) => research.correctFact(req.params.slug, req.params.id, Bodies.fact.parse(req.body)))
   app.post<Slug>('/api/episodes/:slug/angle', AUTO('angle'), (req) => {
     const { angleId, replace, rev } = Bodies.angle.parse(req.body)
