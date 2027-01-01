@@ -142,3 +142,5 @@
 .cue.cut > :first-child { flex-basis: 100%; }
 .soat blockquote { margin: 4px 0 4px 8px; }
 .soat li details { display: inline-block; margin-left: 6px; vertical-align: top; }
+.sketch img { display: block; width: 100%; height: auto; margin-top: 8px; border-radius: 6px; }
+.looks .line { flex-wrap: wrap; }

@@ -55,7 +55,7 @@ Không câu nào là câu đùa. Vui vì một người biết, một người �
 
 ## Soát trước khi mời chủ kênh
 1. `read_episode`, đọc cả tập một mạch, đọc to.
-2. `check_dialogue`: app chỉ ra lời kể quá nhiều, câu cụt đều, đối đáp quá ngắn, hỏi một câu đáp một câu chốt, người dẫn chuyện bình luận sau thoại, khuôn câu quen của AI, người nói nhiều mà chưa có `manner`. Nó chấm lời đang dùng. Sửa chỗ không cố ý; hết cảnh báo chưa phải là hay.
+2. `check_dialogue`: app chỉ ra lời kể quá nhiều, câu cụt đều, đối đáp quá ngắn, hỏi một câu đáp một câu chốt, người dẫn chuyện bình luận sau thoại, khuôn câu quen của AI, người nói nhiều mà chưa có `manner`, câu nhắc lại chuyện chưa ai cài trước ("như đã hứa", "cái hôm ấy"). Nó chấm lời đang dùng. Sửa chỗ không cố ý; hết cảnh báo chưa phải là hay.
 3. Nói với chủ kênh ba câu bạn còn ngờ để họ đọc thử.
 
 ## Sửa lời của tập đã có

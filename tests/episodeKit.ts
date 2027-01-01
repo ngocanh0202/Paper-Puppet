@@ -1,4 +1,5 @@
 import { NARRATOR, type Angle, type Fact, type SceneInput, type Source, type StagingInput } from '../src/shared/episode.ts'
+import type { OpenPage } from '../src/server/quotes.ts'
 import { CHANNEL, startKit } from './kit.ts'
 
 export const source = (id = 's1', extra: Partial<Source> = {}): Source => ({ id, title: 'Đại Việt sử ký toàn thư', url: 'https://example.org/dvsktt', ...extra })
@@ -20,7 +21,7 @@ export const research = () => ({
 })
 
 /** Hệ thống thật có sẵn một tập đã có tư liệu. */
-export async function startEpisodeKit(opts: { voiceUrl?: string } = {}) {
+export async function startEpisodeKit(opts: { voiceUrl?: string; openPage?: OpenPage } = {}) {
   const kit = await startKit(opts)
   const { slug } = await kit.episodes.create(CHANNEL, { title: 'Bạch Đằng', topic: 'Ngô Quyền năm 938' })
   await kit.research.add(slug, research())

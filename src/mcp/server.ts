@@ -47,6 +47,14 @@ const Page = z.number().int().min(1).optional().describe('Trang cần xem khi k�
 const Note = z.string().optional().describe('Nhận xét bằng tiếng Anh, ví dụ "bigger hat, goofier face"')
 interface JobView { id: string; state: string; error?: string; target: object }
 
+/** Kể các khung của một tờ hình. */
+function takesText(takes: Take[], first: number, count: number, lead = ''): string {
+  const shown = takes.slice(first - 1, first - 1 + count)
+  const next = first + count <= takes.length ? `Còn nữa: gọi lại với from ${first + count}.` : 'Đây là khung cuối.'
+  return [`${lead}Khung ${first}-${first + shown.length - 1} trên ${takes.length}, xếp từ trái sang phải, trên xuống. ${next}`,
+    ...shown.map((t) => `${t.number}. Cảnh ${t.scene}, ${clock(t.at)}, ${t.shot.toLowerCase()}${t.who ? ` nhìn ${t.who}` : ''}, ${t.seconds.toFixed(1)} giây (${t.sceneId})`)].join('\n')
+}
+
 export function createMcpServer(baseUrl: string): McpServer {
   const server = new McpServer({ name: 'paper-puppet', version: '0.1.0' }, { instructions: INSTRUCTIONS })
   const get = (path: string) => request(baseUrl, path)
@@ -183,6 +191,16 @@ export function createMcpServer(baseUrl: string): McpServer {
     const image = await requestBinary(`${baseUrl}/api/episodes/${encodeURIComponent(slug)}/strip?${query}`)
     return { content: [{ type: 'image' as const, data: image.toString('base64'), mimeType: 'image/png' }] }
   })
+  server.registerTool('view_sketch', {
+    description: 'Xem phác thảo các cảnh của một ý ngay khi vừa chia cảnh, chưa cần hình, giọng hay timeline: mỗi lần cắt khung một tấm, người và đồ chưa có hình là hình trơn có tên, thứ đã có hình thì dùng hình thật. Đang có đề xuất chờ nhận thì vẽ đề xuất. Xem trước khi vẽ để bắt người đứng đè nhau, khung cắt nhầm người, cảnh trống.',
+    inputSchema: { slug: Id, beat: Id.describe('id của ý'), from: z.number().int().min(1).optional().describe('Bắt đầu từ khung số mấy, bỏ trống là 1'), count: z.number().int().min(1).max(16).optional().describe('Bỏ trống là 12') },
+    annotations: { readOnlyHint: true },
+  }, async ({ slug, beat, from = 1, count = 12 }) => {
+    const path = `/api/episodes/${encodeURIComponent(slug)}/board/${encodeURIComponent(beat)}/sketch`
+    const { proposal, takes }: { proposal: boolean; takes: Take[] } = await get(path)
+    const image = await requestBinary(`${baseUrl}${path}/sheet?${new URLSearchParams({ from: String(from), count: String(count) })}`)
+    return { content: [{ type: 'text' as const, text: takesText(takes, from, count, proposal ? 'Đây là đề xuất đang chờ nhận. ' : '') }, { type: 'image' as const, data: image.toString('base64'), mimeType: 'image/png' }] }
+  })
   server.registerTool('view_scenes', {
     description: 'Xem mỗi khung hình của video một tấm: đầu mỗi cảnh và mỗi lần cắt khung, chụp ở giữa khung đó, nhãn là số cảnh và giờ. Dùng để rà cả tập mà không sót cảnh nào: gọi lại với from là số next cho tới hết. Cảnh có người đi hay đánh nhau thì xem thêm bằng view_motion.',
     inputSchema: { slug: Id, from: z.number().int().min(1).optional().describe('Bắt đầu từ khung số mấy, bỏ trống là 1'), sceneId: z.string().optional().describe('Bắt đầu từ cảnh này thay cho from'), count: z.number().int().min(1).max(16).optional().describe('Bỏ trống là 12'), shortId: z.string().optional().describe('Có thì xem bản dọc của short này') },
@@ -193,10 +211,7 @@ export function createMcpServer(baseUrl: string): McpServer {
     const first = sceneId ? takes.find((t) => t.sceneId === sceneId)?.number : from
     if (!first) throw new Error('Cảnh này không có trong video. Xem id ở get_timeline')
     const image = await requestBinary(`${baseUrl}${path}/sheet?${new URLSearchParams({ from: String(first), count: String(count), ...(shortId && { short: shortId }) })}`)
-    const shown = takes.slice(first - 1, first - 1 + count)
-    const next = first + count <= takes.length ? `Còn nữa: gọi lại với from ${first + count}.` : 'Đây là khung cuối.'
-    const list = shown.map((t) => `${t.number}. Cảnh ${t.scene}, ${clock(t.at)}, ${t.shot.toLowerCase()}${t.who ? ` nhìn ${t.who}` : ''}, ${t.seconds.toFixed(1)} giây (${t.sceneId})`)
-    return { content: [{ type: 'text' as const, text: [`Khung ${first}-${first + shown.length - 1} trên ${takes.length}, xếp từ trái sang phải, trên xuống. ${next}`, ...list].join('\n') }, { type: 'image' as const, data: image.toString('base64'), mimeType: 'image/png' }] }
+    return { content: [{ type: 'text' as const, text: takesText(takes, first, count) }, { type: 'image' as const, data: image.toString('base64'), mimeType: 'image/png' }] }
   })
   server.registerTool('view_cover', {
     description: 'Xem một mẫu ảnh bìa đúng như lúc xuất. small: true là xem ở cỡ trên điện thoại, để biết chữ còn đọc được không.',

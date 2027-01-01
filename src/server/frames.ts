@@ -241,15 +241,19 @@ export class FrameService {
   }
 
   /** Nhiều khung ở các giây `times` (tăng dần), nạp hình một lần. */
-  async shots(slug: string, asked: number[], { shortId, width: wanted }: { shortId?: string; width?: number }): Promise<Canvas[]> {
-    const timeline = await this.timeline(slug, shortId)
+  async shots(slug: string, asked: number[], { shortId, width }: { shortId?: string; width?: number }): Promise<Canvas[]> {
+    return this.shotsOf(slug, await this.timeline(slug, shortId), asked, { tall: Boolean(shortId), width })
+  }
+
+  /** Như `shots`, cho một timeline chưa lưu. */
+  async shotsOf(slug: string, timeline: Timeline, asked: number[], { tall, width: wanted }: { tall?: boolean; width?: number } = {}): Promise<Canvas[]> {
     // Quá giờ hết video thì lấy khung cuối.
     const last = Math.max(0, totalSeconds(timeline) - 1 / 30)
     const times = asked.map((t) => Math.min(t, last))
     // Chỉ đợi hình quay mặt của cảnh đang chụp, không đợi cả tập.
     const near = scenesNear(timeline, times[0]!, times.at(-1)!)
-    const width = Math.round((wanted ?? (shortId ? 540 : 960)) / 2) * 2
-    const height = Math.round((shortId ? (width * 16) / 9 : (width * 9) / 16) / 2) * 2
+    const width = Math.round((wanted ?? (tall ? 540 : 960)) / 2) * 2
+    const height = Math.round((tall ? (width * 16) / 9 : (width * 9) / 16) / 2) * 2
     const { input } = await this.inputFor(slug, { ...timeline, scenes: near }, { width, height })
     return times.map((at) => {
       const canvas = newCanvas(width, height)

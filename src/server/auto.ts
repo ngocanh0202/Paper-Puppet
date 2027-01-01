@@ -1,7 +1,8 @@
-import { AutoSchema, type Auto, type AutoNoteKind, type AutoStatus, type AutoView } from '../shared/auto.ts'
+import { AUTO_STOPS, AutoSchema, reaches, type Auto, type AutoNoteKind, type AutoStatus, type AutoStop, type AutoView } from '../shared/auto.ts'
 import { checkDialogue } from '../shared/dialogue.ts'
 import { hostScenes, type Beat, type BoardBeat } from '../shared/episode.ts'
 import { sameName } from '../shared/names.ts'
+import { checkStaging, stagingText } from '../shared/staging.ts'
 import type { ItemKind } from '../shared/schema.ts'
 import { approvedNow } from '../shared/takes.ts'
 import { mutate } from './assets.ts'
@@ -29,6 +30,10 @@ interface Params { slug: string; id: string; kind: string }
 type Parts = Record<string, string | null>
 type Body = Record<string, unknown>
 
+/** Việc nào thuộc chặng nào. Không ghi là chặng video. */
+const STAGE: Partial<Record<AutoKind, AutoStop>> = { angle: 'script', beats: 'script', stagings: 'script', lines: 'script', linesOk: 'script', point: 'script', scenesNew: 'scenes', scenes: 'scenes', scenesOk: 'scenes' }
+/** Gửi đề xuất là việc thường của agent, không cần phép. */
+const isOffer = (kind: AutoKind) => kind === 'stagings' || kind === 'scenesNew' || kind === 'shortNew'
 const MAX_TRIES = 5
 const MAX_NOTES = 300
 const empty = (): Auto => ({ rev: 0, on: false, notes: [], mine: {}, held: {}, tries: {} })
@@ -48,9 +53,9 @@ export class AutoService {
   ) {}
 
   async view(slug: string): Promise<AutoView> {
-    const [{ rev, on, startedAt, notes, report }, style, profile] = await Promise.all([this.read(slug), this.styles.active(this.channel), this.profiles.get(this.channel)])
-    const setup = [...(style ? [] : ['Chốt một style vẽ ở tab Style']), ...(profile.narratorVoice ? [] : ['Chọn giọng đọc của kênh ở tab Kịch bản, bước Giọng'])]
-    return { rev, on, notes, setup, ...(startedAt && { startedAt }), ...(report && { report }) }
+    const [{ rev, on, until = 'video', startedAt, notes, report }, style, profile] = await Promise.all([this.read(slug), this.styles.active(this.channel), this.profiles.get(this.channel)])
+    const setup = until !== 'video' ? [] : [...(style ? [] : ['Chốt một style vẽ ở tab Style']), ...(profile.narratorVoice ? [] : ['Chọn giọng đọc của kênh ở tab Kịch bản, bước Giọng'])]
+    return { rev, on, until, notes, setup, ...(startedAt && { startedAt }), ...(report && { report }) }
   }
 
   async status(slug: string): Promise<AutoStatus> {
@@ -59,17 +64,23 @@ export class AutoService {
     return { ...view, todo }
   }
 
-  async isOn(slug: string): Promise<boolean> {
-    return /^[a-z0-9-]+$/.test(slug) && (await this.read(slug)).on
+  /** `step`: chỉ tính là bật khi chủ kênh giao làm tới chặng đó. */
+  async isOn(slug: string, step: AutoStop = 'script'): Promise<boolean> {
+    if (!/^[a-z0-9-]+$/.test(slug)) return false
+    const { on, until = 'video' } = await this.read(slug)
+    return on && reaches(until, step)
   }
 
-  async set(slug: string, on: boolean): Promise<AutoStatus> {
+  /** Đang bật mà không nói `until` thì giữ mốc cũ. */
+  async set(slug: string, on: boolean, until?: AutoStop): Promise<AutoStatus> {
     await this.episodes.get(slug)
     await this.change(slug, (a) => {
       if (on && !a.on) {
         a.startedAt = new Date().toISOString()
         a.tries = {}
+        delete a.until
       }
+      if (on && until) a.until = until
       a.on = on
     })
     return this.status(slug)
@@ -101,6 +112,8 @@ export class AutoService {
 
   /** Kiểm tra trước khi agent tự làm một việc của chủ kênh. Trả về việc cần ghi lại sau khi làm xong. */
   async guard(slug: string, kind: AutoKind, params: Params, given: unknown): Promise<() => Promise<void>> {
+    const { until = 'video' } = await this.read(slug)
+    if (!isOffer(kind) && !reaches(until, STAGE[kind] ?? 'video')) throw new InvalidError(`Tập này chủ kênh chỉ giao tới ${AUTO_STOPS[until].toLowerCase()}. Việc này phải chờ họ duyệt, hoặc họ bảo làm tiếp tới đâu thì gọi set_auto_mode với until mới`)
     if (kind === 'post') return async () => {} // PublishService tự giữ phần chủ kênh đã viết, đã chọn
     const body = (given && typeof given === 'object' ? given : {}) as Body
     const auto = await this.read(slug)
@@ -123,7 +136,7 @@ export class AutoService {
             delete a.held[key]
             delete a.tries[key]
           }
-          if (now && (answered || (!lines && !before))) a.mine[key] = now
+          if (now && (answered || (!lines && now !== before))) a.mine[key] = now
         })
       }
     }
@@ -263,15 +276,17 @@ export class AutoService {
 
   /** Còn thiếu gì thì tập mới có đủ video dài và short. */
   private async todo(slug: string): Promise<string[]> {
-    const script = await this.script.get(slug)
+    const [script, { until = 'video' }] = await Promise.all([this.script.get(slug), this.read(slug)])
     if (!script) return ['chưa có kịch bản']
-    const [board, shorts, voice, timeline, check, renders] = await Promise.all([
-      this.board.get(slug), this.shorts.get(slug), this.voice.get(slug), this.timeline.get(slug), this.renders.check(slug), this.renders.list(slug),
-    ])
     const todo: string[] = []
     const count = (n: number, text: string) => { if (n) todo.push(`${n} ${text}`) }
     count(script.beats.filter((b) => !b.approved).length, 'ý chưa duyệt lời')
-    count(board.beats.filter((b) => !b.approved).length, 'ý chưa duyệt cảnh')
+    if (until === 'script') return todo
+    count((await this.board.get(slug)).beats.filter((b) => !b.approved).length, 'ý chưa duyệt cảnh')
+    if (until === 'scenes') return todo
+    const [shorts, voice, timeline, check, renders] = await Promise.all([
+      this.shorts.get(slug), this.voice.get(slug), this.timeline.get(slug), this.renders.check(slug), this.renders.list(slug),
+    ])
     count(voice.lines.filter((l) => !l.chosen).length, 'câu chưa có giọng')
     count(voice.lines.filter((l) => l.chosen && l.stale).length, 'câu có giọng đã cũ')
     todo.push(...check.blockers.map((b) => b.message))
@@ -286,16 +301,20 @@ export class AutoService {
 
   /** Những điều app tự thấy mà chủ kênh nên xem lại, dù tập đã đủ. */
   private async doubts(slug: string): Promise<string[]> {
-    const [script, research, check, board] = await Promise.all([this.script.get(slug), this.research.get(slug), this.renders.check(slug), this.board.get(slug)])
+    const [script, { until = 'video' }] = await Promise.all([this.script.get(slug), this.read(slug)])
     if (!script) return []
-    const seen = script.host ? hostScenes(board, script.host) : null
+    const [research, board, check] = await Promise.all([this.research.get(slug), this.board.get(slug), until === 'video' ? this.renders.check(slug) : undefined])
+    const staged = until === 'script' ? [] : checkStaging(script, board.beats.map((b) => ({ beatId: b.beatId, scenes: b.current?.scenes ?? [] })))
+    const seen = script.host && until !== 'script' ? hostScenes(board, script.host, script.cast) : null
     const used = new Set(script.beats.flatMap((b) => b.factIds))
     return [
       ...(script.tooShort ? ['Tập ngắn hơn 10 phút'] : []),
       ...checkDialogue(script).map((i) => i.message),
       ...(seen && !seen.with ? [`${script.cast.find((c) => c.slug === script.host)!.name} chưa xuất hiện trong cảnh nào`] : []),
       ...research.facts.filter((f) => f.disputed && used.has(f.id)).map((f) => `Sự kiện còn tranh cãi: ${f.text}`),
-      ...check.warnings.map((w) => w.message),
+      ...research.facts.filter((f) => used.has(f.id) && f.citations.some((c) => c.found === 'no')).map((f) => `Không thấy câu trích trong trang nguồn: ${f.text}`),
+      ...staged.map(stagingText),
+      ...(check?.warnings ?? []).map((w) => w.message),
     ]
   }
 

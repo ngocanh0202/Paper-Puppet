@@ -135,8 +135,25 @@ test('lời thoại của người ngoài cast → lỗi nêu tên; lời dẫn 
   expect(s.beats[0]!.lines[0]!.invented).toBe(true)
 })
 
-test('cast: slug phải khớp tên, thêm lại thì giữ tên cũ và bù mô tả còn thiếu', async () => {
-  await expect(propose(0, [staging()], { cast: [{ slug: 'linh', name: 'Lính Nam Hán' }] })).rejects.toThrow('linh-nam-han')
+test('slug lệch tên hoặc bỏ trống: app đặt lại và sửa luôn người nói trong lời gửi kèm', async () => {
+  const says = (speaker: string) => [staging('A', { lines: [{ kind: 'dialogue', speaker, text: 'x', invented: true }] })]
+  s = await propose(0, says('linh'), { cast: [{ slug: 'linh', name: 'Lính Nam Hán' }] })
+  expect(s.cast.map((c) => c.slug)).toContain('linh-nam-han')
+  expect(s.cast.map((c) => c.slug)).not.toContain('linh')
+  expect(s.beats[0]!.stagings[0]!.lines[0]!.speaker).toBe('linh-nam-han')
+  s = await propose(0, says('hoang-thao'), { cast: [{ name: 'Hoằng Tháo' }] })
+  expect(s.beats[0]!.stagings[1]!.lines[0]!.speaker).toBe('hoang-thao')
+})
+
+test('mã ý: lần đầu giữ đúng mã AI đặt; đổi góc kể thì mã mới, không trùng ý của kịch bản cũ', async () => {
+  expect(s.beats.map((b) => b.id)).toEqual(['o1', 'o2', 'o3'])
+  const next = await kit.script.start(kit.slug, 'g2', { replace: true }, (await kit.research.get(kit.slug)).rev)
+  expect(next.beats.every((b, i) => b.id.startsWith(`o${i + 1}-`))).toBe(true)
+  const again = await kit.script.start(kit.slug, 'g1', { replace: true }, (await kit.research.get(kit.slug)).rev)
+  expect(new Set([...s.beats, ...next.beats, ...again.beats].map((b) => b.id)).size).toBe(9)
+})
+
+test('cast: thêm lại thì giữ tên cũ và bù mô tả còn thiếu', async () => {
   s = await propose(0, [staging()], { cast: [{ slug: 'linh-nam-han', name: 'Lính Nam Hán' }] })
   s = await propose(0, [staging()], { cast: [soldier] })
   s = await propose(0, [staging()], { cast: [{ ...soldier, description: 'khác' }] })
@@ -244,4 +261,11 @@ test.each([[590, true], [610, false], [3600, false]] as const)('dài %i giây: b
   s = await kit.script.editLines(kit.slug, s.beats[0]!.id, [line(Array(words).fill('chữ').join(' '))], s.rev)
   expect(Math.abs(s.seconds - seconds)).toBeLessThan(1)
   expect(s.tooShort).toBe(tooShort)
+})
+
+test('slug đang là của người khác thì báo lỗi, không lẳng lặng bỏ người mới hay gán lời nhầm người', async () => {
+  await kit.script.addCast(kit.slug, [soldier])
+  const before = (await load()).cast
+  await expect(kit.script.addCast(kit.slug, [{ slug: 'linh-nam-han', name: 'Vua Nam Hán', manner: { address: 'xưng trẫm', habit: 'hỏi lại', hides: 'đang sợ' } }])).rejects.toThrow('Lính Nam Hán')
+  expect((await load()).cast).toEqual(before)
 })

@@ -10,7 +10,7 @@ description: Dùng khi chủ kênh muốn rà cả tập xem mọi thứ có ăn
 Làm ở hai lúc: sau khi chia cảnh (sửa còn rẻ), và sau khi dựng, trước khi xuất. Tập đã có ghi chú của chủ kênh thì sửa hết ghi chú rồi mới rà, vì sửa một cảnh hay làm lệch cảnh kế bên.
 
 ## 1. Lập bảng cả tập
-Video đã dựng thì đọc `read_video`: từng cảnh theo thứ tự phát, có phút giây, nền, người, đạo cụ và lời đang dùng. Chưa dựng thì đọc `read_episode` và `get_episode` phần `storyboard`. Kết quả dài được chia trang: đọc tới trang cuối rồi mới lập bảng.
+Video đã dựng thì đọc `read_video`: từng cảnh theo thứ tự phát, có phút giây, nền, người, đạo cụ và lời đang dùng. Chưa dựng thì đọc `read_episode` và `get_episode` phần `storyboard`. Kết quả dài được chia trang: đọc tới trang cuối rồi mới lập bảng. Chưa dựng mà muốn thấy hình thì `view_sketch` từng ý, mỗi lần cắt khung một hình. Chạy `check_scenes` trước để app tìm hộ những chỗ máy đếm được.
 
  Viết cho mình một bảng, mỗi cảnh một dòng, đừng bỏ cảnh nào:
 
@@ -45,7 +45,7 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 - Đồ trong nền có hợp thời, hợp nhà không? Nhà nghèo không có đồ sang.
 
 **Đồ vật**
-- Vết thương phải theo người: ai vừa ăn đòn thì các cảnh sau vẫn đeo `bang-gac`, tới khi truyện nói là khỏi.
+- Vết thương phải theo người: ai vừa ăn đòn thì các cảnh sau vẫn đeo `bang-gac`, tới khi truyện nói là khỏi (`check_scenes` nhắc chỗ quên).
 - Đếm: lời nói "một ngọn đèn" thì trong hình đúng một. Nền đã vẽ sẵn thứ đó thì đừng thêm đạo cụ trùng.
 - Món đồ từ đâu ra, đi đâu? Bát cơm vừa ăn sạch thì cảnh sau là bát không hoặc không còn. Gậy gãy rồi thì tay không cầm gậy nữa.
 - Áo mới thì phải thấy lúc mặc. Đưa đồ ăn thì phải thấy lúc đi lấy.

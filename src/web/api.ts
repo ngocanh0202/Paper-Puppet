@@ -1,8 +1,9 @@
 import type { StudioView } from '../shared/studio.ts'
 import type { MusicInput } from '../shared/music.ts'
 import type { VideoChangesView } from '../shared/changes.ts'
-import type { Look, BoardView, Episode, EpisodeDetail, Line, Profile, Scene, ScriptView, ShortsView, StoryPoint, StoryReviewsView } from '../shared/episode.ts'
-import type { AutoStatus } from '../shared/auto.ts'
+import type { Take } from '../server/moments.ts'
+import type { CastInput, Look, BoardView, Episode, EpisodeDetail, Line, Profile, Research, Scene, ScriptView, ShortsView, StoryPoint, StoryReviewsView } from '../shared/episode.ts'
+import type { AutoStatus, AutoStop } from '../shared/auto.ts'
 import type { AssetStatus, Character, FaceBox, ImageAsset, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import type { OwnGesture, OwnGesturesView } from '../shared/paper/gesture.ts'
 import type { OwnTurn, OwnTurnsView } from '../shared/paper/turn.ts'
@@ -193,13 +194,18 @@ export const api = {
   saveProfile: (p: Profile) => call<Profile>('/api/profile', p),
   episodes: () => call<Episode[]>('/api/episodes'),
   episode: (slug: string) => call<EpisodeDetail>(episode(slug)),
-  setAuto: (slug: string, on: boolean) => call<AutoStatus>(episode(slug, '/auto'), { on }),
+  setAuto: (slug: string, on: boolean, until?: AutoStop) => call<AutoStatus>(episode(slug, '/auto'), { on, until }),
   studio: () => call<StudioView>('/api/studio'),
   renameEpisode: (slug: string, title: string, rev: number) => call<Episode>(episode(slug, '/rename'), { title, rev }),
   trashEpisode: (slug: string) => call<unknown>(episode(slug, '/trash'), {}),
   restoreEpisode: (slug: string) => call<unknown>(`/api/trash/${encodeURIComponent(slug)}/restore`, {}),
   deleteEpisode: (slug: string) => call<unknown>(`/api/trash/${encodeURIComponent(slug)}/delete`, {}),
   createEpisode: (title: string, topic: string) => call<Episode>('/api/episodes', { title, topic }),
+  addCast: (slug: string, cast: CastInput[]) => call<ScriptView>(episode(slug, '/cast'), { cast }),
+  sketch: (slug: string, beat: string) => call<{ proposal: boolean; takes: Take[] }>(episode(slug, `/board/${encodeURIComponent(beat)}/sketch`)),
+  /** `version` chỉ để trình duyệt tải lại khi cảnh đổi. */
+  sketchSheet: (slug: string, beat: string, from: number, count: number, version: string) => `${episode(slug, `/board/${encodeURIComponent(beat)}/sketch/sheet`)}?${new URLSearchParams({ from: String(from), count: String(count), v: version })}`,
+  checkQuotes: (slug: string) => call<Research>(episode(slug, '/check-quotes'), {}),
   chooseAngle: (d: EpisodeDetail, angleId: string, replace: boolean) => call<ScriptView>(episode(d.episode.slug, '/angle'), { angleId, replace, rev: d.research.rev }),
   setBeats: (d: EpisodeDetail, beats: { id?: string; idea: string; factIds: string[] }[]) =>
     call<ScriptView>(episode(d.episode.slug, '/beats'), { beats: beats.map(({ id, idea, factIds }) => ({ id, idea, factIds })), rev: d.script!.rev }),

@@ -104,6 +104,10 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
     return reply.type('image/png').send(await moments.strip(req.params.slug, { ...span, shortId: short, renderId: render }))
   })
   app.get<Slug>('/api/episodes/:slug/takes', (req) => moments.takes(req.params.slug, Bodies.takes.parse(req.query).short))
+  const sketch = '/api/episodes/:slug/board/:id/sketch'
+  app.get<Item>(sketch, (req) => moments.sketch(req.params.slug, req.params.id))
+  app.get<Item>(`${sketch}/sheet`, async (req, reply) =>
+    reply.type('image/png').send(await moments.sketchSheet(req.params.slug, req.params.id, Bodies.takeSheet.omit({ short: true }).parse(req.query))))
   app.get<Slug>('/api/episodes/:slug/takes/sheet', async (req, reply) => {
     const { short, ...what } = Bodies.takeSheet.parse(req.query)
     return reply.type('image/png').send(await moments.takeSheet(req.params.slug, { ...what, shortId: short }))

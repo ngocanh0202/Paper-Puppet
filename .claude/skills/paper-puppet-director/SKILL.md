@@ -31,7 +31,7 @@ Làm khi mọi ý đã có lời, trước khi chia cảnh.
 Thêm người, tình tiết hay câu đùa vào tập đã xong: đọc mục 2b của skill `paper-puppet-continuity` (`read_guide continuity`) **trước khi viết**. Viết chuỗi "vì... nên..." trước, câu đùa sau.
 
 4. Chọn **3-8 góp ý đáng nhất**, xếp từ quan trọng nhất. Tập ổn thì nói là ổn.
-5. Mỗi góp ý: `problem` nói rõ chỗ nào và người xem sẽ thấy gì; `suggestion` cụ thể tới mức làm được ngay.
+5. Mỗi góp ý: `problem` nói chỗ nào, người xem thấy gì; `suggestion` làm được ngay.
 6. `pup ep review <tập> --file <file>`:
 
 ```json

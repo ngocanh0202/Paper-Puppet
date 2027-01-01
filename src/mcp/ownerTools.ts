@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { LineSchema, ProfileSchema, SceneSchema, StoryPointSchema } from '../shared/episode.ts'
-import { AutoNoteSchema } from '../shared/auto.ts'
+import { AutoNoteSchema, AutoStopSchema } from '../shared/auto.ts'
 import { SoundAboutSchema } from '../shared/sound.ts'
 import { AssetStatusSchema, ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, SendFile, Tool } from './episodeTools.ts'
@@ -15,7 +15,7 @@ Làm thay chủ kênh. Bạn có đủ công cụ để làm mọi việc trên 
 - Chủ kênh nói "duyệt hết" thì được duyệt mọi phần họ đang nói tới. Phần nào họ chưa chọn thì hỏi, đừng chọn hộ.
 - Trước khi gọi, đọc bản mới nhất để lấy rev. Báo dữ liệu vừa thay đổi thì đọc lại, xem khác gì rồi mới làm tiếp.
 - Làm xong thì kể lại đã duyệt hay sửa những gì.
-- Chế độ tự động: chủ kênh giao làm nguyên một tập không cần chờ duyệt thì đọc read_guide auto, rồi set_auto_mode. Khi tập đang bật, các công cụ của tập đó bỏ trống ownerSaid được; bạn tự kiểm thay chủ kênh, ghi lại bằng log_auto_step và kết thúc bằng finish_auto_mode. Phần chủ kênh đã sửa thì giữ nguyên.`
+- Chế độ tự động: chủ kênh giao làm nguyên một tập không cần chờ duyệt thì đọc read_guide auto, rồi set_auto_mode. Khi tập đang bật, các công cụ của tập đó bỏ trống ownerSaid được; bạn tự kiểm thay chủ kênh, ghi lại bằng log_auto_step và kết thúc bằng finish_auto_mode. Giao một phần thì đặt until (script, scenes); quá mốc đó lại phải hỏi. Phần chủ kênh đã sửa thì giữ nguyên.`
 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập')
@@ -27,17 +27,17 @@ const AutoSaid = OwnerSaid.optional().describe('Chép nguyên văn câu chủ k�
 const ForEpisode = Id.optional().describe('slug của tập đang bật chế độ tự động, khi bỏ trống ownerSaid')
 
 /** Công cụ cho đường dẫn OWNER_ONLY: `to` trả về đường dẫn và nội dung gửi đi. */
-export type Owner = <S extends z.ZodRawShape>(name: string, description: string, shape: S, to: (args: any) => [string, object], auto?: 'episode' | 'image') => void
+export type Owner = <S extends z.ZodRawShape>(name: string, description: string, shape: S, to: (args: any) => [string, object], auto?: 'episode' | 'image', more?: (result: any) => object) => void
 
 export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendFile): void {
   const { get, post } = api
   const id = encodeURIComponent
   const at = (slug: string, rest: string) => `/api/episodes/${id(slug)}/${rest}`
-  const owner: Owner = (name, description, shape, to, auto) =>
+  const owner: Owner = (name, description, shape, to, auto, more) =>
     tool(name, description, { ...shape, rev: Rev, ownerSaid: auto ? AutoSaid : OwnerSaid, ...(auto === 'image' && { episode: ForEpisode }) }, false, async ({ ownerSaid, episode, ...args }: any) => {
       const [path, body] = to(args)
       const result = await post(path, { ...body, rev: args.rev }, ownerSaid, episode)
-      return { saved: true, rev: result.rev ?? result.timeline?.rev }
+      return { saved: true, rev: result.rev ?? result.timeline?.rev, ...more?.(result) }
     })
 
   addPublishTools(tool, api, owner)
@@ -51,12 +51,13 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendF
   tool('trash_episode', 'Xóa một tập: đưa vào Thùng rác, lấy lại được bằng restore_episode. Nhân vật, nền, tiếng dùng chung không bị ảnh hưởng. Tập đang xuất video, đọc giọng hay chia sẻ thì bị từ chối. Chế độ tự động không thay được lời chủ kênh.', { slug: Slug, ownerSaid: OwnerSaid }, false, ({ slug, ownerSaid }) => post(at(slug, 'trash'), {}, ownerSaid))
   tool('restore_episode', 'Lấy một tập từ Thùng rác về, còn nguyên như lúc xóa. Slug ở phần trash của list_episodes với details: true.', { slug: Slug, ownerSaid: OwnerSaid }, false, ({ slug, ownerSaid }) => post(`/api/trash/${id(slug)}/restore`, {}, ownerSaid))
   tool('delete_episode', 'Xóa hẳn một tập đang ở Thùng rác, KHÔNG lấy lại được. Trước khi gọi, nói cho chủ kênh biết sẽ mất gì (phần trash của list_episodes với details: true: recorded là số câu họ tự thu, renders là số video đã xuất) và chờ họ đồng ý xóa hẳn. Câu "xóa tập đó" chỉ là trash_episode.', { slug: Slug, ownerSaid: OwnerSaid }, false, ({ slug, ownerSaid }) => post(`/api/trash/${id(slug)}/delete`, {}, ownerSaid))
-  owner('choose_angle', 'Chọn góc kể, mở kịch bản với các ý của góc đó. rev lấy ở phần research. Đã có kịch bản thì cần replace: true; bản cũ được cất lại.', {
+  const beatIds = ({ beats }: { beats: { id: string; idea: string }[] }) => ({ beats: beats.map(({ id, idea }) => ({ id, idea })) })
+  owner('choose_angle', 'Chọn góc kể, mở kịch bản với các ý của góc đó. Trả về id của từng ý: lần đầu đúng như id trong outline, đổi góc kể thì có thêm số ở cuối. rev lấy ở phần research. Đã có kịch bản thì cần replace: true; bản cũ được cất lại.', {
     slug: Slug, angleId: Id, replace: z.boolean().optional(),
-  }, ({ slug, angleId, replace }) => [at(slug, 'angle'), { angleId, replace }], 'episode')
-  owner('set_beats', 'Đặt lại danh sách ý: thêm, bỏ, đổi thứ tự, sửa nội dung, gắn sự kiện. Gửi đủ mọi ý muốn giữ, kèm id; ý mới thì bỏ id.', {
+  }, ({ slug, angleId, replace }) => [at(slug, 'angle'), { angleId, replace }], 'episode', beatIds)
+  owner('set_beats', 'Đặt lại danh sách ý: thêm, bỏ, đổi thứ tự, sửa nội dung, gắn sự kiện. Gửi đủ mọi ý muốn giữ, kèm id; ý mới thì bỏ id. Trả về id của mọi ý.', {
     slug: Slug, beats: z.array(z.object({ id: Id.optional(), idea: z.string(), factIds: z.array(z.string()) })),
-  }, ({ slug, beats }) => [at(slug, 'beats'), { beats }], 'episode')
+  }, ({ slug, beats }) => [at(slug, 'beats'), { beats }], 'episode', beatIds)
   owner('choose_staging', 'Chọn cách diễn cho một ý. Lời của ý đã bị sửa tay thì cần discardEdits: true; bản sửa lấy lại được bằng undo_lines.', {
     slug: Slug, beat: Beat, stagingId: Id, discardEdits: z.boolean().optional(),
   }, ({ slug, beat, stagingId, discardEdits }) => [at(slug, `beats/${id(beat)}/choose`), { stagingId, discardEdits }], 'episode')
@@ -150,9 +151,9 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendF
   owner('redo_timeline', 'Làm lại lần chỉnh timeline vừa hoàn tác.', { slug: Slug }, ({ slug }) => [at(slug, 'timeline/redo'), {}])
 
   tool('set_auto_mode', 'Bật hoặc tắt chế độ tự động cho một tập: đang bật thì bạn tự chọn, tự duyệt các bước của tập đó. Bật cần ownerSaid là câu chủ kênh giao làm tự động; tắt thì không cần. Đọc read_guide auto trước.', {
-    slug: Slug, on: z.boolean(), ownerSaid: OwnerSaid.optional(),
-  }, false, ({ slug, on, ownerSaid }) => post(at(slug, 'auto'), { on }, ownerSaid))
-  tool('get_auto_mode', 'Chế độ tự động của tập: đang bật không, setup (thứ chủ kênh phải chọn trước), todo (còn thiếu gì thì tập mới xong), nhật ký và báo cáo.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'auto')))
+    slug: Slug, on: z.boolean(), until: AutoStopSchema.optional().describe('Chủ kênh giao tới đâu: script (lời đã duyệt), scenes (cảnh đã duyệt), video (xuất xong). Bỏ trống là video, hoặc giữ mốc đang có. Chưa nói rõ mà chỉ nhắc tới kịch bản thì hỏi'), ownerSaid: OwnerSaid.optional(),
+  }, false, ({ slug, on, until, ownerSaid }) => post(at(slug, 'auto'), { on, until }, ownerSaid))
+  tool('get_auto_mode', 'Chế độ tự động của tập: đang bật không, until (giao tới đâu), setup (thứ chủ kênh phải chọn trước), todo (còn thiếu gì thì tới được mốc đó), nhật ký và báo cáo.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'auto')))
   tool('log_auto_step', 'Ghi một dòng nhật ký khi chạy tự động để chủ kênh đọc trên trang. kind: did (xong một bước), decided (tự quyết, kèm lý do), unsure (chưa chắc), ask (cần chủ kênh).', {
     slug: Slug, kind: AutoNoteSchema.shape.kind, text: Id,
   }, false, async ({ slug, kind, text }) => { const { todo } = await post(at(slug, 'auto/log'), { kind, text }); return { saved: true, todo } })

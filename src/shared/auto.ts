@@ -15,10 +15,20 @@ export const AutoReportSchema = z.object({
   check: z.array(z.string()),
 })
 
+/** Giao cho AI làm tới đâu, từ gần tới xa. */
+export const AUTO_STOPS = { script: 'Hết kịch bản', scenes: 'Hết chia cảnh', video: 'Xuất xong video' } as const
+export type AutoStop = keyof typeof AUTO_STOPS
+export const AutoStopSchema = z.enum(Object.keys(AUTO_STOPS) as [AutoStop, ...AutoStop[]])
+const ORDER = Object.keys(AUTO_STOPS)
+/** Giao tới `until` thì có gồm cả phần `step` không. */
+export const reaches = (until: AutoStop, step: AutoStop) => ORDER.indexOf(until) >= ORDER.indexOf(step)
+
 /** Chế độ tự động của một tập. Khóa của `mine`, `held`, `tries` là tên phần, ví dụ `lines:<id ý>`. */
 export const AutoSchema = z.object({
   rev: z.number(),
   on: z.boolean(),
+  /** Không có là làm tới video. */
+  until: AutoStopSchema.optional(),
   startedAt: z.string().optional(),
   notes: z.array(AutoNoteSchema),
   report: AutoReportSchema.optional(),
@@ -31,6 +41,6 @@ export const AutoSchema = z.object({
 })
 export type Auto = z.infer<typeof AutoSchema>
 /** `setup`: thứ chủ kênh cần chọn một lần cho cả kênh trước khi chạy được trọn vẹn. */
-export type AutoView = Pick<Auto, 'rev' | 'on' | 'startedAt' | 'notes' | 'report'> & { setup: string[] }
+export type AutoView = Pick<Auto, 'rev' | 'on' | 'startedAt' | 'notes' | 'report'> & { setup: string[]; until: AutoStop }
 /** `todo`: còn thiếu gì thì tập mới xong. */
 export type AutoStatus = AutoView & { todo: string[] }

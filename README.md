@@ -164,10 +164,10 @@ Không cần ComfyUI, và không cần chốt style trước.
 
 Tab **Tập phim** cho thấy mọi tập: ảnh bìa, tên, độ dài, đang ở bước nào. Bấm *Mở* để làm tiếp; nút *⋯* để đổi tên, chia sẻ hoặc xóa. Tập đã xóa nằm ở *Thùng rác* cuối trang và lấy lại được, cho tới khi bạn bấm *Xóa hẳn*.
 
-1. Nhắn agent: *làm tập về trận Bạch Đằng*. Agent tìm tư liệu, ghi nguồn và đưa 3 góc kể. Bạn chọn ở tab **Kịch bản**, bước *Góc kể*.
+1. Nhắn agent: *làm tập về trận Bạch Đằng*. Agent tìm tư liệu, ghi nguồn và đưa 3 góc kể. Bạn chọn ở tab **Kịch bản**, bước *Góc kể*. Nút *Kiểm câu trích với trang nguồn* ở đó tìm câu trích không có thật.
 2. Nhắn: *viết cách diễn*. Mỗi ý có 2-3 cách; bạn bấm để chọn, sửa chữ ngay tại chỗ (tự lưu), hoặc ghi nhận xét rồi nhắn *sửa theo nhận xét*.
    Bấm *Duyệt ý này* (hoặc `Ctrl+Enter`) khi ưng.
-3. Nhắn: *chia cảnh*. Xem khung hình nháp, tự sửa bằng *Sửa cảnh*, rồi *Duyệt cảnh*. Mục *Cần vẽ* ở cuối danh sách cho biết còn phải vẽ gì.
+3. Nhắn: *chia cảnh*. Bấm *Phác thảo* để xem trước từng lần cắt khung, kể cả khi chưa vẽ hình; mục *App soát cảnh* nhắc chỗ nên xem lại. Tự sửa bằng *Sửa cảnh*, rồi *Duyệt cảnh*. Mục *Cần vẽ* ở cuối danh sách cho biết còn phải vẽ gì, và là nơi thêm **bản hình khác** của một người (tay không, mặc giáp) mà vẫn chung lời và giọng.
 4. Nhắn: *cắt short*. Agent chọn đoạn hay từ video dài làm bản dọc cho Shorts và TikTok. Xem ở bước *Short*, thêm bớt câu nếu muốn, rồi duyệt.
 
 **Xem lại cốt truyện:** khi mọi ý đã có lời, nhắn agent *xem lại cốt truyện tập này*. Agent đọc cả tập rồi góp ý chỗ mở đầu chậm, chỗ chùng, chỗ lặp, chỗ sai sử. Bạn chọn *Sửa* hoặc *Bỏ qua* từng điểm ở bước *Lời*, mục *Góp ý cả tập*; agent chỉ sửa điểm bạn chọn.
@@ -182,7 +182,7 @@ Nhãn **Đã cũ** nghĩa là lời hoặc sự kiện đã đổi sau khi bạn
 ## Để AI tự làm nguyên tập
 
 1. Làm một lần cho cả kênh: chốt style và chọn giọng đọc.
-2. Mở tập ở tab **Kịch bản**, bấm **Tự động** → *Bật cho tập này*, chép câu có sẵn và nhắn cho agent. Hoặc nhắn thẳng: *làm tự động tập về trận Chi Lăng*.
+2. Mở tập ở tab **Kịch bản**, bấm **Tự động**, chọn *Làm tới* đâu (xong lời, xong cảnh, hay xuất xong video) → *Bật cho tập này*, chép câu có sẵn và nhắn cho agent. Hoặc nhắn thẳng: *làm tự động tập về trận Chi Lăng*.
 3. Để app và agent mở. Agent đi từ tư liệu tới video dài và short, tự xem lại từng bước và ghi nhật ký trong khung *Tự động*.
 4. Xong thì có báo cáo: đã tự quyết gì, chưa chắc gì, chỗ nào nên xem lại. Chế độ này tự tắt.
 

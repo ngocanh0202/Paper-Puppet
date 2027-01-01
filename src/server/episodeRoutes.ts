@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import {
-  AngleSchema, CastMemberSchema, CitationSchema, FactSchema, LineSchema, PointInputSchema, ProfileSchema, SceneInputSchema, SceneSchema, SourceSchema, StagingInputSchema, StoryPointSchema,
+  AngleSchema, CastInputSchema, CitationInputSchema, FactInputSchema, LineSchema, PointInputSchema, ProfileSchema, SceneInputSchema, SceneSchema, SourceSchema, StagingInputSchema, StoryPointSchema,
   type EpisodeDetail,
 } from '../shared/episode.ts'
-import { AutoNoteSchema } from '../shared/auto.ts'
+import { AutoNoteSchema, AutoStopSchema } from '../shared/auto.ts'
 import type { AutoKind } from './auto.ts'
 import { InvalidError } from './errors.ts'
 import { isAgent, ownerSaid } from './actor.ts'
@@ -18,13 +18,15 @@ const Bodies = {
   create: z.object({ title: z.string(), topic: z.string() }),
   rename: z.object({ title: z.string(), rev: Rev }),
   profile: ProfileSchema.omit({ rev: true }).partial().extend({ rev: Rev }),
-  research: z.object({ sources: z.array(SourceSchema).optional(), facts: z.array(FactSchema).optional(), angles: z.array(AngleSchema).optional() }),
-  fact: z.object({ text: z.string().optional(), citations: z.array(CitationSchema).optional(), disputed: z.boolean().optional() }),
+  research: z.object({ sources: z.array(SourceSchema).optional(), facts: z.array(FactInputSchema).optional(), angles: z.array(AngleSchema).optional() }),
+  quotes: z.object({ fresh: z.boolean().optional(), facts: z.array(z.string()).optional() }),
+  fact: z.object({ text: z.string().optional(), citations: z.array(CitationInputSchema).optional(), disputed: z.boolean().optional() }),
   angle: z.object({ angleId: z.string(), replace: z.boolean().optional(), rev: Rev }),
   beats: z.object({ beats: z.array(z.object({ id: z.string().optional(), idea: z.string(), factIds: z.array(z.string()) })), rev: Rev }),
-  cast: z.object({ cast: z.array(CastMemberSchema.partial({ slug: true })).min(1).max(20) }),
-  stagings: z.object({ stagings: z.array(StagingInputSchema), cast: z.array(CastMemberSchema).optional(), answeredNote: z.string().optional() }),
+  cast: z.object({ cast: z.array(CastInputSchema).min(1).max(20) }),
+  stagings: z.object({ stagings: z.array(StagingInputSchema), cast: z.array(CastInputSchema).optional(), answeredNote: z.string().optional() }),
   sceneProposal: z.object({ scenes: z.array(SceneInputSchema), answeredNote: z.string().optional() }),
+  checkScenes: z.object({ beats: z.array(z.object({ beat: z.string(), scenes: z.array(SceneInputSchema) })).optional() }),
   choose: z.object({ stagingId: z.string(), discardEdits: z.boolean().optional(), rev: Rev }),
   lines: z.object({ lines: z.array(LineSchema), rev: Rev }),
   rev: z.object({ rev: Rev }),
@@ -39,7 +41,8 @@ const Bodies = {
   drawMissing: z.object({ source: z.enum(['paper', 'comfy']) }),
   short: z.object({ title: z.string(), reason: z.string().optional(), lineIds: z.array(z.string()) }),
   editShort: z.object({ title: z.string().optional(), lineIds: z.array(z.string()).optional(), rev: Rev }),
-  auto: z.object({ on: z.boolean() }),
+  auto: z.object({ on: z.boolean(), until: AutoStopSchema.optional() }),
+  autoView: z.object({ brief: z.literal('1').optional() }),
   autoLog: AutoNoteSchema.pick({ kind: true, text: true }),
   autoFinish: z.object({ summary: z.string(), unfinished: z.string().optional() }),
   approve: z.object({ approved: z.boolean(), rev: Rev }),
@@ -94,11 +97,11 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
   app.post<Slug>('/api/trash/:slug/restore', OWNER_ONLY, async ({ params: { slug } }) => { await trash.restore(slug); return { slug, restored: true } })
   app.post<Slug>('/api/trash/:slug/delete', OWNER_ONLY, async ({ params: { slug } }) => { await trash.remove(slug); return { slug, deleted: true } })
   app.get<Slug>('/api/episodes/:slug/markdown', async (req) => ({ markdown: await episodeMarkdown(services, req.params.slug) }))
-  app.get<Slug>('/api/episodes/:slug/auto', (req) => auto.status(req.params.slug))
+  app.get<Slug>('/api/episodes/:slug/auto', (req) => (Bodies.autoView.parse(req.query).brief ? auto.view(req.params.slug) : auto.status(req.params.slug)))
   app.post<Slug>('/api/episodes/:slug/auto', OWNER_MAY, (req) => {
-    const { on } = Bodies.auto.parse(req.body)
+    const { on, until } = Bodies.auto.parse(req.body)
     if (on && isAgent(req) && !ownerSaid(req.headers)) throw new InvalidError('Bật chế độ tự động cần chủ kênh đồng ý: chủ kênh bật trên trang, hoặc bảo bạn làm rồi gửi kèm ownerSaid')
-    return auto.set(req.params.slug, on)
+    return auto.set(req.params.slug, on, until)
   })
   app.post<Slug>('/api/episodes/:slug/auto/log', (req) => {
     const { kind, text } = Bodies.autoLog.parse(req.body)
@@ -109,6 +112,7 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     return auto.finish(req.params.slug, summary, unfinished)
   })
   app.post<Slug>('/api/episodes/:slug/research', (req) => research.add(req.params.slug, Bodies.research.parse(req.body)))
+  app.post<Slug>('/api/episodes/:slug/check-quotes', (req) => research.checkQuotes(req.params.slug, Bodies.quotes.parse(req.body ?? {})))
   app.post<Item>('/api/episodes/:slug/facts/:id', (req) => research.correctFact(req.params.slug, req.params.id, Bodies.fact.parse(req.body)))
   app.post<Slug>('/api/episodes/:slug/angle', AUTO('angle'), (req) => {
     const { angleId, replace, rev } = Bodies.angle.parse(req.body)
@@ -166,6 +170,7 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     return script.approve(req.params.slug, req.params.id, approved, rev, researchRev)
   })
 
+  app.post<Slug>('/api/episodes/:slug/check-scenes', (req) => board.check(req.params.slug, Bodies.checkScenes.parse(req.body ?? {}).beats))
   const scenesOf = '/api/episodes/:slug/board/:id'
   app.post<Item>(`${scenesOf}/accept`, AUTO('scenes'), (req) => {
     const { proposalId, rev } = Bodies.accept.parse(req.body)

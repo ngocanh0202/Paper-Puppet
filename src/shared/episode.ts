@@ -2,6 +2,7 @@ import { STANCE_NAMES } from './paper/stance.ts'
 import { z } from 'zod'
 import { HeadTurnSchema } from './paper/turn.ts'
 import type { AutoView } from './auto.ts'
+import { standIn } from './cast.ts'
 import { SceneFxSchema } from './fx.ts'
 import { DepthSchema, GoSchema, SceneShotSchema, ShotSchema } from './shot.ts'
 
@@ -51,9 +52,13 @@ export type Episode = z.infer<typeof EpisodeSchema>
 export const SourceSchema = z.object({ id: z.string(), title: z.string(), url: z.string() })
 export type Source = z.infer<typeof SourceSchema>
 /** `quote` là đoạn nguyên văn trong nguồn chứng minh sự kiện. */
-export const CitationSchema = z.object({ sourceId: z.string(), quote: z.string() })
+export const CitationSchema = z.object({ sourceId: z.string(), quote: z.string(),
+  /** Server đã mở trang nguồn: có câu này, không thấy, hay không đọc được trang. Chưa có là chưa kiểm. */
+  found: z.enum(['yes', 'no', 'unread']).optional() })
+export const CitationInputSchema = CitationSchema.omit({ found: true })
 export const FactSchema = z.object({ id: z.string(), text: z.string(), citations: z.array(CitationSchema), disputed: z.boolean().default(false) })
 export type Fact = z.infer<typeof FactSchema>
+export const FactInputSchema = FactSchema.extend({ citations: z.array(CitationInputSchema) })
 export const OutlineSchema = z.object({ id: z.string(), idea: z.string(), factIds: z.array(z.string()) })
 export const AngleSchema = z.object({ id: z.string(), title: z.string(), hook: z.string(), summary: z.string(), outline: z.array(OutlineSchema),
   /** Nhân vật của kênh đứng phe nào, làm vai gì, muốn gì, bị ai cản. Phe và vai do chủ kênh chọn. */
@@ -93,8 +98,13 @@ export const MannerSchema = z.object({
   hides: z.string().trim().max(300).optional(),
 })
 export type Manner = z.infer<typeof MannerSchema>
-export const CastMemberSchema = z.object({ slug: z.string(), name: z.string(), description: z.string().optional(), manner: MannerSchema.optional() })
+export const CastMemberSchema = z.object({ slug: z.string(), name: z.string(), description: z.string().optional(), manner: MannerSchema.optional(),
+  /** Chỉ là một bản hình khác của người này (tay không, mặc giáp): chung tên, lời và giọng. Lời ghi người gốc, cảnh chọn bản. */
+  of: z.string().optional() })
 export type CastMember = z.infer<typeof CastMemberSchema>
+/** Bỏ trống `slug` thì app tự đặt theo tên; `of: null` là thôi làm bản khác. */
+export const CastInputSchema = CastMemberSchema.partial({ slug: true }).extend({ of: z.string().nullable().optional() })
+export type CastInput = z.infer<typeof CastInputSchema>
 export const BeatSchema = z.object({
   id: z.string(),
   idea: z.string(),
@@ -183,6 +193,8 @@ export const BoardBeatSchema = z.object({
   proposal: SceneSetSchema.optional(),
   edited: z.boolean(),
   note: z.string().optional(),
+  /** Chủ kênh đã duyệt, nhận, từ chối hoặc nhận xét: từ đó bản mới của AI phải chờ nhận. */
+  settled: z.boolean().optional(),
   basis: z.string().optional(),
   approvedBasis: z.string().optional(),
 })
@@ -191,9 +203,9 @@ export type BoardBeat = z.infer<typeof BoardBeatSchema>
 export const StoryboardSchema = z.object({ rev: z.number(), beats: z.record(z.string(), BoardBeatSchema) })
 export type Storyboard = z.infer<typeof StoryboardSchema>
 export interface BoardView { rev: number; beats: (BoardBeat & { beatId: string; stale: boolean; approved: boolean })[] }
-export function hostScenes({ beats }: BoardView, host: string): { with: number; all: number } {
+export function hostScenes({ beats }: BoardView, host: string, cast: CastMember[] = []): { with: number; all: number } {
   const scenes = beats.flatMap((b) => b.current?.scenes ?? [])
-  return { with: scenes.filter((s) => s.actors.some((a) => a.character === host)).length, all: scenes.length }
+  return { with: scenes.filter((s) => standIn(cast, s.actors)(host)).length, all: scenes.length }
 }
 export interface Needs {
   /** Nhân vật chưa có trong kho. */

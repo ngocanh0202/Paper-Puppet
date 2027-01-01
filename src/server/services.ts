@@ -16,6 +16,7 @@ import { LibraryService } from './library.ts'
 import { OwnerActions } from './ownerActions.ts'
 import { PartService } from './parts.ts'
 import { ProfileService } from './profile.ts'
+import type { OpenPage } from './quotes.ts'
 import { PublishService } from './publish.ts'
 import { RenderService } from './render.ts'
 import { ResearchService } from './research.ts'
@@ -42,7 +43,7 @@ import { VoiceHost } from './voiceHost.ts'
 export { DEFAULT_CHANNEL }
 
 /** `restart`: bật lại server, sau khi đổi thư mục dữ liệu. */
-export function createServices(opts: { settings: SettingsService; restart?: () => void; agents?: AgentOptions; updates?: UpdateOptions; pollMs?: number; voiceCommand?: string[]; transfer?: TransferOptions }) {
+export function createServices(opts: { settings: SettingsService; restart?: () => void; agents?: AgentOptions; updates?: UpdateOptions; pollMs?: number; voiceCommand?: string[]; transfer?: TransferOptions; openPage?: OpenPage }) {
   const { settings } = opts
   const store = new Store(settings.dataDir)
   const client = new ComfyClient(settings.get().comfyUrl, 'paper-puppet')
@@ -58,7 +59,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const backdrops = new BackdropService(store, drawLine)
   const profiles = new ProfileService(store)
   const episodes = new EpisodeService(store)
-  const research = new ResearchService(store, episodes, profiles)
+  const research = new ResearchService(store, episodes, profiles, opts.openPage)
   const script = new ScriptService(store, episodes, research, profiles)
   const review = new StoryReviewService(store, episodes, script)
   const sounds = new SoundService(store)
@@ -72,7 +73,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const timeline = new TimelineService(store, script, board, voice, sounds, turns, gestures, characters, library)
   const frames = new FrameService(store, script, characters, library, voice, timeline, shorts, sounds, turns, gestures, backdrops)
   const renders = new RenderService(store, script, board, voice, timeline, shorts, frames, sounds)
-  const moments = new MomentService(store, script, frames, renders, sounds, gestures)
+  const moments = new MomentService(store, script, frames, renders, sounds, gestures, timeline)
   const notes = new VideoNoteService(store, script, shorts, frames, moments)
   const publish = new PublishService(store, episodes, profiles, shorts, frames, renders)
   const auto = new AutoService(store, DEFAULT_CHANNEL.slug, episodes, research, script, board, review, shorts, characters, library, voice, timeline, renders, styles, profiles, publish)

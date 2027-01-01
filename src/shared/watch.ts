@@ -102,17 +102,17 @@ const staysToEnd = (clip: Clip, seconds: number) =>
 
 export interface LostPerson { sceneId: string; start: number; who: string }
 /** Người đang ở cảnh trước, cảnh này vẫn chỗ đó mà không thấy đâu, cũng không đi ra, trong khi họ còn nói ở cảnh này hoặc lát sau lại hiện ra. Cận cảnh thì người khác khuất là thường. Người vắng hẳn từ đó thì coi như chuyện đã sang đoạn khác. */
-export function lostPeople(timeline: Timeline): LostPerson[] {
+export function lostPeople(timeline: Timeline, person = (slug: string) => slug): LostPerson[] {
   const times = layoutTimes(timeline)
   return timeline.scenes.flatMap((scene, i) => {
     const before = timeline.scenes[i - 1]
     if (!before || backOf(before) !== backOf(scene) || scene.clips.some((c) => (c.track === 'fx' && isTransition(c.ref)) || (c.track === 'camera' && ['can', 'dac-ta', 'qua-vai'].includes(c.shot?.size ?? '')))) return []
-    const people = (s: TimelineScene) => s.clips.filter((c) => c.track === 'actor').map((c) => c.ref)
+    const people = (s: TimelineScene) => s.clips.filter((c) => c.track === 'actor').map((c) => person(c.ref!))
     const here = new Set(people(scene))
     const rest = timeline.scenes.slice(i + 1)
     const away = rest.findIndex((s) => backOf(s) !== backOf(scene))
-    const due = new Set([...scene.clips.filter((c) => c.track === 'voice').map((c) => c.speaker), ...(away < 0 ? rest : rest.slice(0, away)).flatMap(people)])
-    const there = before.clips.filter((c) => c.track === 'actor' && staysToEnd(c, times[i - 1]!.seconds)).map((c) => c.ref!)
+    const due = new Set([...scene.clips.filter((c) => c.track === 'voice').map((c) => person(c.speaker!)), ...(away < 0 ? rest : rest.slice(0, away)).flatMap(people)])
+    const there = before.clips.filter((c) => c.track === 'actor' && staysToEnd(c, times[i - 1]!.seconds)).map((c) => person(c.ref!))
     return [...new Set(there)].filter((who) => !here.has(who) && due.has(who)).map((who) => ({ sceneId: scene.id, start: times[i]!.start, who }))
   })
 }
@@ -124,7 +124,7 @@ const lying = (clip: Clip, scene: TimelineScene, seconds: number) =>
 
 export type Jump = { sceneId: string; start: number; who: string[] } & ({ kind: 'place'; from: string; to: string } | { kind: 'stood' })
 /** Chỗ hai cảnh liền nhau không nối được với nhau: người đang ở nơi này bỗng ở nơi khác mà không có chuyển cảnh, hoặc đang nằm bỗng đứng. */
-export function brokenLinks(timeline: Timeline): Jump[] {
+export function brokenLinks(timeline: Timeline, person = (slug: string) => slug): Jump[] {
   const times = layoutTimes(timeline)
   return timeline.scenes.flatMap((scene, i): Jump[] => {
     const before = timeline.scenes[i - 1]
@@ -132,7 +132,7 @@ export function brokenLinks(timeline: Timeline): Jump[] {
     const { start } = times[i]!
     const end = times[i - 1]!.seconds
     const here = scene.clips.filter((c) => c.track === 'actor' && c.start < 0.1)
-    const both = before.clips.flatMap((was) => { const now = was.track === 'actor' && staysToEnd(was, end) && here.find((c) => c.ref === was.ref); return now ? [{ was, now }] : [] })
+    const both = before.clips.flatMap((was) => { const now = was.track === 'actor' && staysToEnd(was, end) && here.find((c) => person(c.ref!) === person(was.ref!)); return now ? [{ was, now }] : [] })
     const [from, to] = [backOf(before), backOf(scene)]
     if (from !== to) return from && to && before.beatId === scene.beatId && both.length ? [{ kind: 'place', sceneId: scene.id, start, from, to, who: both.map(({ now }) => now.ref!) }] : []
     const stood = both.filter(({ was, now }) => lying(was, before, end) && !now.from && !['nga', 'nam', 'bo', 'quy'].includes(poseNow(now.poses, 0)))
