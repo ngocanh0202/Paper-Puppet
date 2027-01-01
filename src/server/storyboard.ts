@@ -3,6 +3,7 @@ import type { ItemKind } from '../shared/schema.ts'
 import { StoryboardSchema, type BeatView, type BoardBeat, type BoardView, type Needs, type Scene, type SceneInput, type ScriptView, type Storyboard } from '../shared/episode.ts'
 import { FX_TEXT, actProblem, isAct, isStrike, isTransition } from '../shared/fx.ts'
 import type { Sound } from '../shared/sound.ts'
+import { checkStaging, type StagingIssue } from '../shared/staging.ts'
 import { mutate } from './assets.ts'
 import type { CharacterService } from './characters.ts'
 import { personOf, standIn } from '../shared/cast.ts'
@@ -26,75 +27,101 @@ const MAX_CUTS = 12
 export const linesBasis = (beat: Pick<BeatView, 'lines'>) => hash(beat.lines)
 export const approvalBasis = ({ basis, current }: BoardBeat) => hash([basis, current?.scenes])
 interface Moves { turns: NamedTurns; gestures: NamedGestures }
-const movesOf = (scenes: Scene[]) => new Set(scenes.flatMap((s) => s.actors.flatMap((a) => [a.turn, a.gesture])))
+const movesOf = (scenes: SceneInput[]) => new Set(scenes.flatMap((s) => s.actors.flatMap((a) => [a.turn, a.gesture])))
 const empty = (): Storyboard => ({ rev: 0, beats: {} })
 
-/** `free`: chủ kênh tự sửa thì không giới hạn số tiếng và hiệu ứng, vì dồn câu hay bỏ cảnh có thể làm chúng nhiều lên. */
-function checkScenes(scenes: SceneInput[], { lines }: BeatView, { cast }: ScriptView, sounds: { id: string }[], { turns, gestures }: Moves, inUse: Set<string | undefined> = new Set(), free = false): void {
-  if (!scenes.length || scenes.length > MAX_SCENES) throw new InvalidError(`Mỗi ý cần từ 1 đến ${MAX_SCENES} cảnh`)
-  for (const { background, props, actors, lineIds, sounds: cues = [], fx = [], shot, cuts = [] } of scenes) {
-    if (!background.trim()) throw new InvalidError('Mỗi cảnh cần mô tả nền')
-    if (actors.length > MAX_ACTORS) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_ACTORS} nhân vật`)
-    if (!free && cues.length > MAX_SOUNDS) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_SOUNDS} tiếng động`)
-    for (const { sound, lineId } of cues) {
-      if (!sounds.some((s) => s.id === sound)) throw new InvalidError(`Kho không có âm thanh "${sound}". Lấy id ở list_sounds`)
-      if (lineId !== undefined && !lineIds.includes(lineId)) throw new InvalidError(`Tiếng động gắn vào câu "${lineId}" không thuộc cảnh đó`)
-    }
-    if (!free && fx.length > MAX_FX) throw new InvalidError(`Mỗi cảnh có tối đa ${MAX_FX} hiệu ứng`)
-    if (fx.filter((f) => isTransition(f.name)).length > 1) throw new InvalidError('Mỗi cảnh chỉ có một hiệu ứng chuyển cảnh')
-    for (const { name, lineId, who, foe, fall, text } of fx) {
-      if (isAct(name)) {
-        const wrong = actProblem(name, { who, foe }, (x) => actors.some((a) => a.character === x), (x) => props.some((p) => sameProp(p, x)))
-        if (wrong) throw new InvalidError(wrong)
-        if (fall !== undefined) throw new InvalidError(`"${name}" không phải đòn đánh nên không có fall`)
-      }
-      if (!isStrike(name) && !isAct(name) && (foe !== undefined || fall !== undefined)) throw new InvalidError(`"${name}" không phải đòn đánh nên không có foe, fall`)
-      if (isStrike(name) && who === undefined) throw new InvalidError(`Đòn "${name}" cần who là người ra đòn`)
-      if (isStrike(name) && name !== 'don-quet' && foe === undefined) throw new InvalidError(`Đòn "${name}" cần foe là người bị đánh`)
-      if (!isAct(name) && foe !== undefined && (foe === who || !actors.some((a) => a.character === foe))) throw new InvalidError(`foe "${foe}" phải là một người khác đang có trong cảnh`)
-      if (text !== undefined && !FX_TEXT[name]) throw new InvalidError(`Hiệu ứng "${name}" không có chữ. Chỉ ${Object.keys(FX_TEXT).join(', ')} mới dùng text`)
-      if (lineId !== undefined && isTransition(name)) throw new InvalidError(`"${name}" là chuyển cảnh nên luôn ở đầu cảnh, đừng gắn vào câu`)
-      if (lineId !== undefined && !lineIds.includes(lineId)) throw new InvalidError(`Hiệu ứng gắn vào câu "${lineId}" không thuộc cảnh đó`)
-      if (!isAct(name) && who !== undefined && !actors.some((a) => a.character === who)) throw new InvalidError(`Hiệu ứng nhắm vào "${who}" nhưng người này không có trong cảnh`)
-    }
-    if (!free && cuts.length > MAX_CUTS) throw new InvalidError(`Mỗi cảnh cắt khung tối đa ${MAX_CUTS} lần`)
-    if (cuts.length && shot?.move === 'theo') throw new InvalidError('Camera đang chạy theo người thì không cắt giữa cảnh được. Tách ra hai cảnh')
-    if (new Set(cuts.map((c) => `${c.lineId}.${c.part ?? c.at ?? 'start'}`)).size < cuts.length) throw new InvalidError('Có chỗ bị cắt khung hai lần cùng một lúc')
-    for (const { lineId, at, part, size, who } of cuts) {
-      if (part !== undefined && at !== undefined) throw new InvalidError('Chỗ cắt khung chỉ dùng một trong hai: at là đầu hoặc cuối câu, part là giữa câu')
-      if (!lineIds.includes(lineId)) throw new InvalidError(`Chỗ cắt khung gắn vào câu "${lineId}" không thuộc cảnh đó`)
-      if (at === 'end' && lineId === lineIds.at(-1)) throw new InvalidError('Cắt khung sau câu cuối thì hình chỉ kịp chớp một cái. Muốn thêm một hình sau câu cuối thì làm cảnh mới')
-      const target = who ?? standIn(cast, actors)(lines.find((l) => l.id === lineId)?.speaker ?? '')
-      if (size === 'qua-vai' && (actors.length < 2 || !actors.some((a) => a.character === target))) throw new InvalidError('Qua vai cần ít nhất hai người trong cảnh, và who là người được nhìn')
-      const near = size === 'can' || size === 'dac-ta' ? props : []
-      if (who !== undefined && !actors.some((a) => a.character === who) && !near.some((p) => sameProp(p, who))) throw new InvalidError(`Chỗ cắt khung nhìn vào "${who}" nhưng người này không có trong cảnh`)
-    }
-    if (shot?.size === 'qua-vai' && (actors.length < 2 || !actors.some((a) => a.character === shot.who))) throw new InvalidError('Qua vai cần ít nhất hai người trong cảnh, và who là người được nhìn. Người kia tự quay lưng ở mép khung')
-    const things = shot?.size === 'can' || shot?.size === 'dac-ta' ? props : []
-    if (shot?.who !== undefined && !actors.some((a) => a.character === shot.who) && !things.some((p) => sameProp(p, shot.who))) throw new InvalidError(`Camera nhìn vào "${shot.who}" nhưng người này không có trong cảnh`)
-    if (shot?.move === 'theo' && !actors.length) throw new InvalidError('Camera "theo" cần có người trong cảnh để chạy theo')
-    for (const { character, go, goAt } of actors) {
-      if (goAt === undefined) continue
-      if (!go) throw new InvalidError(`"${character}" có goAt nhưng chưa có go. go là chỗ người đó đi tới`)
-      if (!lineIds.includes(goAt)) throw new InvalidError(`"${character}" bắt đầu đi ở câu "${goAt}" không thuộc cảnh đó`)
-    }
-    for (const { character, heads = [] } of actors) for (const { lineId } of heads) if (!lineIds.includes(lineId)) throw new InvalidError(`"${character}" quay đầu ở câu "${lineId}" không thuộc cảnh đó`)
-    for (const { character, on } of actors) if (on !== undefined && !props.some((p) => sameProp(p, on))) throw new InvalidError(`"${character}" ngồi trên "${on}" nhưng cảnh không có đạo cụ này. Thêm vào props, viết đúng cùng một tên`)
-    for (const { character, expression, turn, gesture } of actors) {
-      checkTurn(turn, turns, inUse)
-      checkGesture(gesture, gestures, inUse, true)
-      if (!cast.some((c) => c.slug === character)) throw new InvalidError(`"${character}" chưa có trong danh sách nhân vật (cast) của tập`)
-      if (!Object.hasOwn(EXPRESSIONS, expression)) throw new InvalidError(`Không có biểu cảm "${expression}". Chọn một trong: ${Object.keys(EXPRESSIONS).join(', ')}`)
-    }
+/** Lỗi mà một phép kiểm ném ra, đổi thành chữ. */
+function* complaint(check: () => void): Generator<string> {
+  try { check() } catch (e) {
+    if (!(e instanceof InvalidError)) throw e
+    yield e.message
   }
+}
+
+interface Rules { beat: BeatView; script: ScriptView; sounds: { id: string }[]; moves: Moves; inUse?: Set<string | undefined>
+  /** Chủ kênh tự sửa thì không giới hạn số tiếng và hiệu ứng, vì dồn câu hay bỏ cảnh có thể làm chúng nhiều lên. */
+  free?: boolean }
+
+/** Mọi lỗi của một cảnh. */
+function* wrongIn(scene: SceneInput, { beat: { lines }, script: { cast }, sounds, moves: { turns, gestures }, inUse = new Set(), free = false }: Rules): Generator<string> {
+  const { background, props, actors, lineIds, sounds: cues = [], fx = [], shot, cuts = [] } = scene
+  if (!background.trim()) yield ('Mỗi cảnh cần mô tả nền')
+  if (actors.length > MAX_ACTORS) yield (`Mỗi cảnh có tối đa ${MAX_ACTORS} nhân vật`)
+  if (!free && cues.length > MAX_SOUNDS) yield (`Mỗi cảnh có tối đa ${MAX_SOUNDS} tiếng động`)
+  for (const { sound, lineId } of cues) {
+    if (!sounds.some((s) => s.id === sound)) yield (`Kho không có âm thanh "${sound}". Lấy id ở list_sounds`)
+    if (lineId !== undefined && !lineIds.includes(lineId)) yield (`Tiếng động gắn vào câu "${lineId}" không thuộc cảnh đó`)
+  }
+  if (!free && fx.length > MAX_FX) yield (`Mỗi cảnh có tối đa ${MAX_FX} hiệu ứng`)
+  if (fx.filter((f) => isTransition(f.name)).length > 1) yield ('Mỗi cảnh chỉ có một hiệu ứng chuyển cảnh')
+  for (const { name, lineId, who, foe, fall, text } of fx) {
+    if (isAct(name)) {
+      const wrong = actProblem(name, { who, foe }, (x) => actors.some((a) => a.character === x), (x) => props.some((p) => sameProp(p, x)))
+      if (wrong) yield (wrong)
+      if (fall !== undefined) yield (`"${name}" không phải đòn đánh nên không có fall`)
+    }
+    if (!isStrike(name) && !isAct(name) && (foe !== undefined || fall !== undefined)) yield (`"${name}" không phải đòn đánh nên không có foe, fall`)
+    if (isStrike(name) && who === undefined) yield (`Đòn "${name}" cần who là người ra đòn`)
+    if (isStrike(name) && name !== 'don-quet' && foe === undefined) yield (`Đòn "${name}" cần foe là người bị đánh`)
+    if (!isAct(name) && foe !== undefined && (foe === who || !actors.some((a) => a.character === foe))) yield (`foe "${foe}" phải là một người khác đang có trong cảnh`)
+    if (text !== undefined && !FX_TEXT[name]) yield (`Hiệu ứng "${name}" không có chữ. Chỉ ${Object.keys(FX_TEXT).join(', ')} mới dùng text`)
+    if (lineId !== undefined && isTransition(name)) yield (`"${name}" là chuyển cảnh nên luôn ở đầu cảnh, đừng gắn vào câu`)
+    if (lineId !== undefined && !lineIds.includes(lineId)) yield (`Hiệu ứng gắn vào câu "${lineId}" không thuộc cảnh đó`)
+    if (!isAct(name) && who !== undefined && !actors.some((a) => a.character === who)) yield (`Hiệu ứng nhắm vào "${who}" nhưng người này không có trong cảnh`)
+  }
+  if (!free && cuts.length > MAX_CUTS) yield (`Mỗi cảnh cắt khung tối đa ${MAX_CUTS} lần`)
+  if (cuts.length && shot?.move === 'theo') yield ('Camera đang chạy theo người thì không cắt giữa cảnh được. Tách ra hai cảnh')
+  if (new Set(cuts.map((c) => `${c.lineId}.${c.part ?? c.at ?? 'start'}`)).size < cuts.length) yield ('Có chỗ bị cắt khung hai lần cùng một lúc')
+  for (const { lineId, at, part, size, who } of cuts) {
+    if (part !== undefined && at !== undefined) yield ('Chỗ cắt khung chỉ dùng một trong hai: at là đầu hoặc cuối câu, part là giữa câu')
+    if (!lineIds.includes(lineId)) yield (`Chỗ cắt khung gắn vào câu "${lineId}" không thuộc cảnh đó`)
+    if (at === 'end' && lineId === lineIds.at(-1)) yield ('Cắt khung sau câu cuối thì hình chỉ kịp chớp một cái. Muốn thêm một hình sau câu cuối thì làm cảnh mới')
+    const target = who ?? standIn(cast, actors)(lines.find((l) => l.id === lineId)?.speaker ?? '')
+    if (size === 'qua-vai' && (actors.length < 2 || !actors.some((a) => a.character === target))) yield ('Qua vai cần ít nhất hai người trong cảnh, và who là người được nhìn')
+    const near = size === 'can' || size === 'dac-ta' ? props : []
+    if (who !== undefined && !actors.some((a) => a.character === who) && !near.some((p) => sameProp(p, who))) yield (`Chỗ cắt khung nhìn vào "${who}" nhưng người này không có trong cảnh`)
+  }
+  if (shot?.size === 'qua-vai' && (actors.length < 2 || !actors.some((a) => a.character === shot.who))) yield ('Qua vai cần ít nhất hai người trong cảnh, và who là người được nhìn. Người kia tự quay lưng ở mép khung')
+  const things = shot?.size === 'can' || shot?.size === 'dac-ta' ? props : []
+  if (shot?.who !== undefined && !actors.some((a) => a.character === shot.who) && !things.some((p) => sameProp(p, shot.who))) yield (`Camera nhìn vào "${shot.who}" nhưng người này không có trong cảnh`)
+  if (shot?.move === 'theo' && !actors.length) yield ('Camera "theo" cần có người trong cảnh để chạy theo')
+  for (const { character, go, goAt } of actors) {
+    if (goAt === undefined) continue
+    if (!go) yield (`"${character}" có goAt nhưng chưa có go. go là chỗ người đó đi tới`)
+    if (!lineIds.includes(goAt)) yield (`"${character}" bắt đầu đi ở câu "${goAt}" không thuộc cảnh đó`)
+  }
+  for (const { character, heads = [] } of actors) for (const { lineId } of heads) if (!lineIds.includes(lineId)) yield (`"${character}" quay đầu ở câu "${lineId}" không thuộc cảnh đó`)
+  for (const { character, on } of actors) if (on !== undefined && !props.some((p) => sameProp(p, on))) yield (`"${character}" ngồi trên "${on}" nhưng cảnh không có đạo cụ này. Thêm vào props, viết đúng cùng một tên`)
+  for (const { character, expression, turn, gesture } of actors) {
+    yield* complaint(() => checkTurn(turn, turns, inUse))
+    yield* complaint(() => checkGesture(gesture, gestures, inUse, true))
+    if (!cast.some((c) => c.slug === character)) yield (`"${character}" chưa có trong danh sách nhân vật (cast) của tập`)
+    if (!Object.hasOwn(EXPRESSIONS, expression)) yield (`Không có biểu cảm "${expression}". Chọn một trong: ${Object.keys(EXPRESSIONS).join(', ')}`)
+  }
+}
+
+/** Mọi lỗi của các cảnh trong một ý, để sửa một lần cho hết. */
+function sceneProblems(scenes: SceneInput[], rules: Rules): string[] {
+  const { lines } = rules.beat
+  if (!scenes.length || scenes.length > MAX_SCENES) return [`Mỗi ý cần từ 1 đến ${MAX_SCENES} cảnh`]
+  const problems = scenes.flatMap((s, i) => [...new Set(wrongIn(s, rules))].map((p) => `Cảnh ${i + 1}: ${p}`))
   const wanted = lines.map((l) => l.id)
   const given = scenes.flatMap((s) => s.lineIds)
-  const extra = given.find((id, i) => !wanted.includes(id) || given.indexOf(id) !== i)
-  if (extra) throw new InvalidError(`Câu "${extra}" bị lặp hoặc không có trong lời của ý này`)
-  const missing = lines.find((l) => !given.includes(l.id))
-  if (missing) throw new InvalidError(`Chưa cảnh nào chứa câu "${missing.id}": ${missing.text}`)
-  if (given.some((id, i) => id !== wanted[i])) throw new InvalidError('Các câu trong cảnh phải theo đúng thứ tự của lời')
+  const extra = given.filter((id, i) => !wanted.includes(id) || given.indexOf(id) !== i)
+  const missing = lines.filter((l) => !given.includes(l.id))
+  problems.push(...new Set(extra.map((id) => `Câu "${id}" bị lặp hoặc không có trong lời của ý này`)), ...missing.map((l) => `Chưa cảnh nào chứa câu "${l.id}": ${l.text}`))
+  if (!extra.length && !missing.length && given.some((id, i) => id !== wanted[i])) problems.push('Các câu trong cảnh phải theo đúng thứ tự của lời')
+  return problems
 }
+
+function checkScenes(scenes: SceneInput[], rules: Rules): void {
+  const problems = sceneProblems(scenes, rules)
+  if (problems.length) throw new InvalidError(problems.length === 1 ? problems[0]! : `Có ${problems.length} lỗi, chưa lưu gì:\n${problems.map((p) => `- ${p}`).join('\n')}`)
+}
+
+const unapproved = ({ idea }: BeatView) => `Lời của ý "${idea}" chưa được duyệt, hoặc đã đổi sau khi duyệt`
+export interface SceneDraft { beat: string; scenes: SceneInput[] }
+export interface SceneCheck { beats: { beatId: string; idea: string; problems: string[] }[]; hints: StagingIssue[] }
 
 export class StoryboardService {
   constructor(private readonly store: Store, private readonly script: ScriptService, private readonly characters: CharacterService, private readonly library: LibraryService, private readonly sounds: SoundService, private readonly turns: TurnService, private readonly gestures: GestureService) {}
@@ -113,20 +140,43 @@ export class StoryboardService {
     }
   }
 
-  /** Ý chưa có cảnh thì dùng luôn; có rồi thì chờ chủ kênh nhận. */
+  /** Ý chưa có cảnh, hoặc cảnh mới chỉ có AI đụng tới, thì dùng luôn; còn lại thì chờ chủ kênh nhận. */
   async propose(slug: string, beatId: string, scenes: SceneInput[], answeredNote?: string): Promise<BoardView> {
     const { script, beat } = await this.find(slug, beatId)
-    if (!beat.approved) throw new InvalidError(`Lời của ý "${beat.idea}" chưa được duyệt, hoặc đã đổi sau khi duyệt`)
-    checkScenes(scenes, beat, script, await this.sounds.list(), await this.moves())
+    if (!beat.approved) throw new InvalidError(unapproved(beat))
+    checkScenes(scenes, { beat, script, sounds: await this.sounds.list(), moves: await this.moves() })
     await mutate(this.store, this.path(slug), StoryboardSchema, (board) => {
       const entry = (board.beats[beatId] ??= { edited: false })
       if (entry.note && !answeredNote?.trim()) throw new InvalidError(`Chủ kênh có nhận xét: "${entry.note}". Hãy sửa theo và gửi kèm answeredNote`)
       clearAnswered(entry, answeredNote)
-      const set = { id: newId(), scenes: scenes.map((s) => ({ ...s, id: newId() })) }
-      if (entry.current) entry.proposal = set
+      const free = !entry.edited && !entry.settled && !entry.approvedBasis && !entry.proposal
+      const left = entry.current && free ? [...entry.current.scenes] : []
+      // Cảnh giữ đúng các câu cũ thì giữ id, vì timeline bám theo id.
+      const idOf = ({ lineIds }: SceneInput) => { const i = left.findIndex((s) => s.lineIds.join() === lineIds.join()); return i < 0 ? newId() : left.splice(i, 1)[0]!.id }
+      const set = { id: newId(), scenes: scenes.map((s) => ({ ...s, id: idOf(s) })) }
+      if (entry.current && !free) entry.proposal = set
       else Object.assign(entry, { current: set, basis: linesBasis(beat) })
     }, empty())
     return this.get(slug)
+  }
+
+  /** Kiểm thử cảnh mà không lưu gì: cảnh gửi kèm, hoặc mọi cảnh đang có. Lời nhắc xét cả tập, cảnh gửi kèm thế chỗ cảnh đang có. */
+  async check(slug: string, drafts?: SceneDraft[]): Promise<SceneCheck> {
+    const script = await this.script.get(slug)
+    if (!script) throw new InvalidError('Tập này chưa có kịch bản')
+    const lost = drafts?.find((d) => !script.beats.some((b) => b.id === d.beat))
+    if (lost) throw new NotFoundError(`Không có ý "${lost.beat}" trong kịch bản`)
+    const [board, sounds, moves] = await Promise.all([this.read(slug), this.sounds.list(), this.moves()])
+    const beats: SceneCheck['beats'] = []
+    const shown = script.beats.flatMap((beat) => {
+      const sent = drafts?.find((d) => d.beat === beat.id)?.scenes
+      const saved = board.beats[beat.id]?.current?.scenes
+      const scenes = sent ?? saved
+      if (!scenes) return []
+      if (sent || !drafts) beats.push({ beatId: beat.id, idea: beat.idea, problems: [...(beat.approved ? [] : [unapproved(beat)]), ...sceneProblems(scenes, { beat, script, sounds: sent ? sounds : [...sounds, ...scenes.flatMap((s) => (s.sounds ?? []).map((c) => ({ id: c.sound })))], moves, inUse: movesOf(saved ?? []), free: !sent })] })
+      return [{ beatId: beat.id, scenes: scenes.map((s, i) => ({ id: `${beat.id}.${i + 1}`, ...s })) }]
+    })
+    return { beats, hints: checkStaging(script, shown) }
   }
 
   /** `seen`: id của đề xuất chủ kênh đang xem, vì agent có thể vừa thay nó. */
@@ -135,8 +185,8 @@ export class StoryboardService {
       const { proposal } = entry
       if (!proposal) throw new InvalidError('Ý này không có đề xuất đang chờ')
       if (seen && proposal.id !== seen) throw new ConflictError()
-      checkScenes(proposal.scenes, beat, script, sounds, moves, movesOf(proposal.scenes))
-      Object.assign(entry, { current: proposal, basis: linesBasis(beat), edited: false })
+      checkScenes(proposal.scenes, { beat, script, sounds, moves, inUse: movesOf(proposal.scenes) })
+      Object.assign(entry, { current: proposal, basis: linesBasis(beat), edited: false, settled: true })
       delete entry.proposal
     })
   }
@@ -145,6 +195,7 @@ export class StoryboardService {
     return this.change(slug, beatId, rev, (entry) => {
       if (seen && entry.proposal?.id !== seen) throw new ConflictError()
       delete entry.proposal
+      entry.settled = true
       if (note?.trim()) putNote(entry, note)
     })
   }
@@ -152,7 +203,7 @@ export class StoryboardService {
   editScenes(slug: string, beatId: string, scenes: Scene[], rev: number): Promise<BoardView> {
     return this.change(slug, beatId, rev, (entry, beat, script, sounds, moves) => {
       if (new Set(scenes.map((s) => s.id)).size !== scenes.length) throw new InvalidError('Có hai cảnh trùng id')
-      checkScenes(scenes, beat, script, sounds, moves, movesOf(entry.current?.scenes ?? []), true)
+      checkScenes(scenes, { beat, script, sounds, moves, inUse: movesOf(entry.current?.scenes ?? []), free: true })
       entry.edited ||= hash(scenes) !== hash(entry.current?.scenes)
       entry.current = { id: entry.current?.id ?? newId(), scenes }
       entry.basis = linesBasis(beat)
@@ -160,7 +211,10 @@ export class StoryboardService {
   }
 
   setNote(slug: string, beatId: string, note: string, rev: number): Promise<BoardView> {
-    return this.change(slug, beatId, rev, (entry) => putNote(entry, note))
+    return this.change(slug, beatId, rev, (entry) => {
+      putNote(entry, note)
+      if (entry.note && entry.current) entry.settled = true
+    })
   }
 
   approve(slug: string, beatId: string, approved: boolean, rev: number): Promise<BoardView> {
@@ -171,6 +225,7 @@ export class StoryboardService {
       if (!beat.approved) throw new InvalidError('Hãy duyệt lời của ý này trước')
       if (entry.basis !== linesBasis(beat)) throw new InvalidError('Lời đã đổi sau khi chia cảnh. Hãy xem lại và lưu cảnh trước')
       entry.approvedBasis = approvalBasis(entry)
+      entry.settled = true
     })
   }
 

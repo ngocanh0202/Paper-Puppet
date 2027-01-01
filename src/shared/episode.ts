@@ -193,6 +193,8 @@ export const BoardBeatSchema = z.object({
   proposal: SceneSetSchema.optional(),
   edited: z.boolean(),
   note: z.string().optional(),
+  /** Chủ kênh đã duyệt, nhận, từ chối hoặc nhận xét: từ đó bản mới của AI phải chờ nhận. */
+  settled: z.boolean().optional(),
   basis: z.string().optional(),
   approvedBasis: z.string().optional(),
 })

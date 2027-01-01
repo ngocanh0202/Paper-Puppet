@@ -104,8 +104,10 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect(r.reviews[0]).toMatchObject({ stale: false, points: [{ decision: 'fix', reply: 'Đã gửi cách diễn mới' }] })
   // Cảnh
   const ids = s.beats[0].lines.map((l: any) => l.id)
-  await json('propose_scenes', { slug, beat, scenes: [scene(ids)] })
-  await json('propose_scenes', { slug, beat, scenes: [scene(ids, { background: 'Trại' })] })
+  expect(await json('check_scenes', { slug, beats: [{ beat, scenes: [scene(ids, { background: '' })] }] })).toMatchObject({ beats: [{ beatId: beat, problems: [expect.stringContaining('nền')] }] })
+  expect((await json('propose_scenes', { slug, beat, scenes: [scene(ids)] })).waiting).toBe(false)
+  await json('approve', { slug, part: 'storyboard', id: beat, approved: true, rev: (await part('storyboard')).rev, ownerSaid })
+  expect((await json('propose_scenes', { slug, beat, scenes: [scene(ids, { background: 'Trại' })] })).waiting).toBe(true)
   let b = await part('storyboard')
   await json('answer_scene_proposal', { slug, beat, accept: true, proposalId: b.beats[0].proposal.id, rev: b.rev, ownerSaid })
   await json('propose_scenes', { slug, beat, scenes: [scene(ids, { background: 'Rừng' })] })
@@ -215,6 +217,9 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
     const still = (await client.callTool({ name: 'view_frame', arguments: { slug, at: 0.5, ...more } })) as { content: { type: string }[] }
     expect(still.content[0]).toMatchObject({ type: 'image' })
   }
+  const sketched = (await client.callTool({ name: 'view_sketch', arguments: { slug, beat } })) as { content: { type: string; text?: string }[] }
+  expect(sketched.content.map((c) => c.type)).toEqual(['text', 'image'])
+  expect(sketched.content[0]!.text).toContain('Cảnh 1')
   const shots = (await client.callTool({ name: 'view_scenes', arguments: { slug, count: 2 } })) as { content: { type: string; text?: string }[] }
   expect(shots.content.map((c) => c.type)).toEqual(['text', 'image'])
   expect(shots.content[0]!.text).toContain('Cảnh 1')

@@ -2,6 +2,7 @@ import { AutoSchema, type Auto, type AutoNoteKind, type AutoStatus, type AutoVie
 import { checkDialogue } from '../shared/dialogue.ts'
 import { hostScenes, type Beat, type BoardBeat } from '../shared/episode.ts'
 import { sameName } from '../shared/names.ts'
+import { checkStaging, stagingText } from '../shared/staging.ts'
 import type { ItemKind } from '../shared/schema.ts'
 import { approvedNow } from '../shared/takes.ts'
 import { mutate } from './assets.ts'
@@ -123,7 +124,7 @@ export class AutoService {
             delete a.held[key]
             delete a.tries[key]
           }
-          if (now && (answered || (!lines && !before))) a.mine[key] = now
+          if (now && (answered || (!lines && now !== before))) a.mine[key] = now
         })
       }
     }
@@ -296,6 +297,7 @@ export class AutoService {
       ...(seen && !seen.with ? [`${script.cast.find((c) => c.slug === script.host)!.name} chưa xuất hiện trong cảnh nào`] : []),
       ...research.facts.filter((f) => f.disputed && used.has(f.id)).map((f) => `Sự kiện còn tranh cãi: ${f.text}`),
       ...research.facts.filter((f) => used.has(f.id) && f.citations.some((c) => c.found === 'no')).map((f) => `Không thấy câu trích trong trang nguồn: ${f.text}`),
+      ...checkStaging(script, board.beats.map((b) => ({ beatId: b.beatId, scenes: b.current?.scenes ?? [] }))).map(stagingText),
       ...check.warnings.map((w) => w.message),
     ]
   }

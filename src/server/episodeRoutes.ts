@@ -26,6 +26,7 @@ const Bodies = {
   cast: z.object({ cast: z.array(CastInputSchema).min(1).max(20) }),
   stagings: z.object({ stagings: z.array(StagingInputSchema), cast: z.array(CastInputSchema).optional(), answeredNote: z.string().optional() }),
   sceneProposal: z.object({ scenes: z.array(SceneInputSchema), answeredNote: z.string().optional() }),
+  checkScenes: z.object({ beats: z.array(z.object({ beat: z.string(), scenes: z.array(SceneInputSchema) })).optional() }),
   choose: z.object({ stagingId: z.string(), discardEdits: z.boolean().optional(), rev: Rev }),
   lines: z.object({ lines: z.array(LineSchema), rev: Rev }),
   rev: z.object({ rev: Rev }),
@@ -168,6 +169,7 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     return script.approve(req.params.slug, req.params.id, approved, rev, researchRev)
   })
 
+  app.post<Slug>('/api/episodes/:slug/check-scenes', (req) => board.check(req.params.slug, Bodies.checkScenes.parse(req.body ?? {}).beats))
   const scenesOf = '/api/episodes/:slug/board/:id'
   app.post<Item>(`${scenesOf}/accept`, AUTO('scenes'), (req) => {
     const { proposalId, rev } = Bodies.accept.parse(req.body)

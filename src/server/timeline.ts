@@ -218,10 +218,21 @@ export class TimelineService {
     return view(await this.store.write(this.path(slug), edit(doc, draft), rev), draft)
   }
 
+  /** Dựng thử các cảnh của một ý, kể cả đề xuất đang chờ, khi tập chưa có hình, giọng hay timeline. Không lưu gì. */
+  async sketch(slug: string, beatId: string): Promise<{ timeline: Timeline; proposal: boolean }> {
+    const board = await this.board.get(slug)
+    const entry = board.beats.find((b) => b.beatId === beatId)
+    if (!entry) throw new NotFoundError(`Không có ý "${beatId}" trong kịch bản`)
+    const scenes = entry.proposal ?? entry.current
+    if (!scenes) throw new InvalidError('Ý này chưa có cảnh để phác thảo')
+    const { scenes: all, pause } = await this.draft(slug, { ...board, beats: board.beats.map((b) => (b === entry ? { ...b, current: scenes } : b)) })
+    return { timeline: { rev: 0, basis: '', pause, scenes: all.filter((s) => s.beatId === beatId) }, proposal: Boolean(entry.proposal) }
+  }
+
   /** Bản nháp dựng hoàn toàn từ kịch bản, cảnh và giọng. Cùng đầu vào thì luôn ra cùng kết quả. */
-  private async draft(slug: string): Promise<Draft> {
+  private async draft(slug: string, drawn?: BoardView): Promise<Draft> {
     const [script, board, voice, sounds, gestures, own, characters, props] = await Promise.all([
-      this.script.get(slug), this.board.get(slug), this.voice.get(slug), this.sounds.all(), this.gestures.usable(), this.gestures.all(), this.characters.list(), this.library.list('prop'),
+      this.script.get(slug), drawn ?? this.board.get(slug), this.voice.get(slug), this.sounds.all(), this.gestures.usable(), this.gestures.all(), this.characters.list(), this.library.list('prop'),
     ])
     const loops = (id: string) => Boolean(gestures[id]?.loop ?? own[id]?.loop)
     const sizes: Sizes = {

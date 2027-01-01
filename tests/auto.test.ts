@@ -78,6 +78,10 @@ test('đi hết lời, cảnh, góp ý và short mà không cần câu nào củ
     expect((await approveLines(id)).status).toBe(200)
     const lines = (await script()).beats.find((b) => b.id === id)!.lines.map((l) => l.id)
     await ok(at(`beats/${id}/scenes`), { scenes: [scene(lines)] })
+    // Chưa ai duyệt thì bản gửi sau thay thẳng, và vẫn là phần của agent.
+    await ok(at(`beats/${id}/scenes`), { scenes: [scene(lines, { background: 'Trại' })] })
+    await ok(at(`board/${id}/scenes`), { scenes: (await board()).beats.find((b) => b.beatId === id)!.current!.scenes.map((s) => ({ ...s, background: 'Trại đêm' })), rev: (await board()).rev })
+    await ok(at(`board/${id}/approve`), { approved: true, rev: (await board()).rev })
     // Xem lại thấy chưa ổn: gửi bản khác rồi tự nhận.
     await ok(at(`beats/${id}/scenes`), { scenes: [scene(lines, { props: [] })] })
     const { proposal } = (await board()).beats.find((b) => b.beatId === id)!

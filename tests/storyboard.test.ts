@@ -50,8 +50,71 @@ test('mỗi ý 1-40 cảnh, mỗi cảnh có nền và tối đa 8 nhân vật',
   }
 })
 
+/** Chủ kênh đã xem cảnh của ý này. */
+const settle = async (beat = 0) => { for (const ok of [true, false]) await kit.board.approve(kit.slug, ids[beat]!, ok, await rev()) }
+
+test('cảnh chưa ai duyệt thì bản gửi sau thay thẳng; cảnh giữ đúng các câu cũ thì giữ id', async () => {
+  const [a, b] = (await lineIds()) as [string, string]
+  await kit.board.propose(kit.slug, ids[0]!, [scene([a]), scene([b])])
+  const old = (await board()).current!.scenes
+  await kit.board.propose(kit.slug, ids[0]!, [scene([a], { background: 'Trại lính' }), scene([b])])
+  let now = await board()
+  expect(now.proposal).toBeUndefined()
+  expect(now.current!.scenes[0]!.background).toBe('Trại lính')
+  expect(now.current!.scenes.map((s) => s.id)).toEqual(old.map((s) => s.id))
+  await propose()
+  now = await board()
+  expect(old.map((s) => s.id)).not.toContain(now.current!.scenes[0]!.id)
+})
+
+test('chủ kênh đã duyệt, sửa, nhận xét, nhận hay từ chối thì bản mới phải chờ', async () => {
+  const waits = async (beat: number) => {
+    await propose(beat, { background: 'Bản mới' })
+    expect((await board(beat)).proposal!.scenes[0]!.background).toBe('Bản mới')
+    expect((await board(beat)).current!.scenes[0]!.background).not.toBe('Bản mới')
+  }
+  await propose(0)
+  await settle(0)
+  await waits(0)
+  await kit.board.acceptProposal(kit.slug, ids[0]!, await rev())
+  await propose(0, { background: 'Bản nữa' })
+  expect((await board(0)).proposal).toBeDefined()
+  await propose(1)
+  await kit.board.editScenes(kit.slug, ids[1]!, (await board(1)).current!.scenes.map((s) => ({ ...s, background: 'Chủ kênh sửa' })), await rev())
+  await waits(1)
+  await propose(2)
+  await kit.board.setNote(kit.slug, ids[2]!, 'Cho trời mưa', await rev())
+  await kit.board.propose(kit.slug, ids[2]!, [scene(await lineIds(2), { background: 'Mưa' })], 'Cho trời mưa')
+  expect((await board(2)).proposal!.scenes[0]!.background).toBe('Mưa')
+})
+
+test('cảnh sai nhiều chỗ thì báo hết một lần, kèm số cảnh, và không lưu gì', async () => {
+  const [a, b] = (await lineIds()) as [string, string]
+  const error = await kit.board.propose(kit.slug, ids[0]!, [scene([a], { background: ' ', sounds: [{ sound: 'khong-co' }] }), scene([a], { actors: [{ character: 'ngo-quyen', expression: 'la-lam', position: 'left', turn: 'xoay-tit' }] })]).catch((e: Error) => e.message)
+  for (const part of ['Cảnh 1: Mỗi cảnh cần mô tả nền', 'khong-co', 'Cảnh 2', 'ngo-quyen', 'la-lam', 'xoay-tit', `"${a}" bị lặp`, `chứa câu "${b}"`]) expect(error).toContain(part)
+  expect((await board()).current).toBeUndefined()
+})
+
+test('kiểm thử cảnh cả tập: nháp hay cảnh đang lưu, có lỗi và lời nhắc, không lưu gì', async () => {
+  const off = { actors: [] as [], props: [] }
+  const before = await rev()
+  const { beats, hints } = await kit.board.check(kit.slug, [
+    { beat: ids[0]!, scenes: [scene(await lineIds(0), { actors: [{ character: 'linh-quen', expression: 'so', position: 'left' }] })] },
+    { beat: ids[1]!, scenes: [scene([], off)] },
+  ])
+  expect(beats.map((b) => [b.beatId, b.problems.length])).toEqual([[ids[0], 0], [ids[1], 2]])
+  expect(hints).toMatchObject([{ kind: 'unseen', places: [{ beatId: ids[0], where: 'Ý 1 cảnh 1', note: 'Lính Nam Hán' }] }])
+  expect(await rev()).toBe(before)
+  await propose(2)
+  await editLine(2, 'Câu đã đổi.')
+  await kit.script.editLines(kit.slug, ids[2]!, (await script()).beats[2]!.lines.slice(1), (await script()).rev)
+  expect((await kit.board.check(kit.slug)).beats).toMatchObject([{ beatId: ids[2], problems: [expect.stringContaining('chưa được duyệt'), expect.stringContaining('bị lặp hoặc không có')] }])
+  await expect(kit.board.check(kit.slug, [{ beat: 'ma', scenes: [] }])).rejects.toThrow(NotFoundError)
+})
+
 test('đề xuất thứ hai không đụng cảnh hiện tại; nhận thì thay, từ chối thì giữ và lưu nhận xét', async () => {
   await propose()
+  await settle()
   await propose(0, { background: 'Trại lính' })
   expect(await board()).toMatchObject({ current: { scenes: [{ background: 'Cửa sông Bạch Đằng' }] }, proposal: { scenes: [{ background: 'Trại lính' }] } })
   await expect(kit.board.approve(kit.slug, ids[0]!, true, await rev())).rejects.toThrow('đề xuất')
@@ -69,6 +132,7 @@ test('đề xuất thứ hai không đụng cảnh hiện tại; nhận thì tha
 
 test('đề xuất bị thay trong lúc chủ kênh đang xem → nhận hay từ chối đều báo xung đột', async () => {
   await propose()
+  await settle()
   await propose(0, { background: 'Bản đã xem' })
   const seen = (await board()).proposal!.id
   await propose(0, { background: 'Bản chưa xem' })
@@ -79,6 +143,7 @@ test('đề xuất bị thay trong lúc chủ kênh đang xem → nhận hay t�
 
 test('đề xuất cũ không khớp lời mới thì không nhận được', async () => {
   await propose()
+  await settle()
   await propose()
   const s = await script()
   await kit.script.editLines(kit.slug, ids[0]!, s.beats[0]!.lines.slice(1), s.rev)

@@ -5,7 +5,7 @@ import { clock, marksOf, momentOf, moveTime, type Moment } from '../shared/momen
 import { TURNS } from '../shared/paper/turn.ts'
 import { SHOT_SIZES } from '../shared/shot.ts'
 import { cameraClip } from '../shared/camera.ts'
-import { clipEnd, layoutTimes, totalSeconds, type Clip } from '../shared/timeline.ts'
+import { clipEnd, layoutTimes, totalSeconds, type Clip, type Timeline } from '../shared/timeline.ts'
 import { ffmpeg } from './audio.ts'
 import { newCanvas } from './canvas.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
@@ -16,6 +16,7 @@ import type { RenderService } from './render.ts'
 import type { ScriptService } from './script.ts'
 import type { SoundService } from './sounds.ts'
 import type { Store } from './store.ts'
+import type { TimelineService } from './timeline.ts'
 
 /** `renderId`: giờ tính theo file đã xuất đó, thay vì timeline đang lưu. */
 interface Where { shortId?: string; renderId?: string }
@@ -47,6 +48,7 @@ export class MomentService {
   constructor(
     private readonly store: Store, private readonly script: ScriptService, private readonly frames: FrameService,
     private readonly renders: RenderService, private readonly sounds: SoundService, private readonly gestures: GestureService,
+    private readonly timelines: TimelineService,
   ) {}
 
   async get(slug: string, { at, shortId, renderId }: Where & { at: number }): Promise<MomentView> {
@@ -139,7 +141,10 @@ export class MomentService {
 
   /** Mọi khung hình của video, theo thứ tự: đầu mỗi cảnh và mỗi lần camera đổi khung. */
   async takes(slug: string, shortId?: string): Promise<Take[]> {
-    const timeline = await this.frames.timeline(slug, shortId)
+    return this.takesOf(slug, await this.frames.timeline(slug, shortId))
+  }
+
+  private async takesOf(slug: string, timeline: Timeline): Promise<Take[]> {
     const { names } = await this.frames.assets(slug, { ...timeline, scenes: [] })
     const times = layoutTimes(timeline)
     const all = timeline.scenes.flatMap((scene, i) => {
@@ -164,11 +169,25 @@ export class MomentService {
 
   /** Ghép `count` khung hình thành một tờ, bắt đầu từ khung số `from`. */
   async takeSheet(slug: string, { from, count, shortId, width }: { from: number; count: number; shortId?: string; width?: number }): Promise<Buffer> {
-    const takes = await this.takes(slug, shortId)
+    return this.takesSheet(await this.takes(slug, shortId), { from, count }, (at) => this.frames.shots(slug, at, { shortId, width: width ?? (shortId ? 220 : 400) }))
+  }
+
+  private async takesSheet(takes: Take[], { from, count }: { from: number; count: number }, draw: (at: number[]) => Promise<Canvas[]>): Promise<Buffer> {
     const chosen = takes.slice(from - 1, from - 1 + count)
     if (!chosen.length) throw new InvalidError(`Video này chỉ có ${takes.length} khung hình`)
-    const pictures = await this.frames.shots(slug, chosen.map((t) => t.at), { shortId, width: width ?? (shortId ? 220 : 400) })
-    return this.sheet(pictures, chosen.map((t) => `${t.scene} · ${clock(t.at)}`))
+    return this.sheet(await draw(chosen.map((t) => t.at)), chosen.map((t) => `${t.scene} · ${clock(t.at)}`))
+  }
+
+  /** Các khung hình của một ý theo cảnh đang có, hoặc theo đề xuất đang chờ. `scene` là số cảnh trong ý. */
+  async sketch(slug: string, beatId: string): Promise<{ proposal: boolean; takes: Take[] }> {
+    const { timeline, proposal } = await this.timelines.sketch(slug, beatId)
+    return { proposal, takes: await this.takesOf(slug, timeline) }
+  }
+
+  /** Vẽ thử các khung đó; thứ chưa có hình thì là hình người trơn có tên. */
+  async sketchSheet(slug: string, beatId: string, { from, count, width = 400 }: { from: number; count: number; width?: number }): Promise<Buffer> {
+    const { timeline } = await this.timelines.sketch(slug, beatId)
+    return this.takesSheet(await this.takesOf(slug, timeline), { from, count }, (at) => this.frames.shotsOf(slug, timeline, at, { width }))
   }
 
   private inside(at: number, seconds: number): void {
