@@ -102,7 +102,7 @@ Xếp theo mức người xem vấp: **không hiểu chuyện** trước, rồi 
 1. Đổi dáng, hướng, chỗ đứng, giờ của khối (`edit_timeline`).
 2. Đổi nền sang nền của cảnh bên cạnh, bỏ đạo cụ thừa, thêm chuyển cảnh.
 3. Thêm một cảnh ngắn không lời 1,5-3 giây: đi tới, nhặt lên, mặc vào, nhìn nhau.
-4. Thêm hay sửa một câu. Câu đã có giọng thì phải đọc lại.
+4. Thêm hay sửa một câu. Câu đã có giọng thì phải đọc lại; người mới có lời thì chọn giọng trước (`read_guide voice`, mục 5).
 5. Vẽ nền hay biến thể nhân vật mới (đang ôm bao, mặc áo mới).
 
 Mục 3 tới 5 là đổi cảnh, lời, hình của chủ kênh: tập đang tự động thì làm luôn; không thì nói rõ rồi chờ họ bảo, chép nguyên văn vào `ownerSaid`. Sửa xong thì so lại **cả hai cặp** quanh cảnh đó.

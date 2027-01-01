@@ -209,7 +209,7 @@ test('nhật ký, câu hỏi và báo cáo: còn thiếu thì không báo xong �
   await pickAngle()
   const { todo, setup } = await ok(at('auto/log'), { kind: 'ask', text: 'Chưa có giọng: bạn chọn giọng nào?' })
   expect(todo.join()).toMatch(/lời/)
-  expect(setup).toHaveLength(2)
+  expect(setup).toEqual([expect.stringContaining('style')]) // giọng thì agent tự chọn cho từng vai
   const refused = await send(at('auto/finish'), { summary: 'Xong' })
   expect(refused.status).toBe(400)
   expect(refused.body.error).toMatch(/Còn thiếu.*lời/)

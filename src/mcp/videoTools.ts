@@ -20,7 +20,7 @@ const fxGuide = (Object.keys(FX_GROUPS) as FxGroup[]).map((g) => `${FX_GROUPS[g]
 const stanceGuide = STANCE_NAMES.map((id) => `${id} (${STANCES[id].name}; ${STANCES[id].when})`).join(', ')
 const list = (names: Record<string, string>) => Object.entries(names).map(([k, v]) => `${k} (${v.toLowerCase()})`).join(', ')
 export const VIDEO_INSTRUCTIONS = `
-Giọng và dựng video. Một người dẫn chuyện đọc hết mọi câu, kể cả lời thoại.
+Giọng và dựng video. Mỗi nhân vật một giọng, người dẫn chuyện đọc lời kể.
 - Trước khi đọc bằng giọng AI, gọi check_voice; đang tắt thì start_voice, hoặc speak_lines với start: true để bật rồi đọc luôn. Chọn giọng cho từng vai: read_guide voice, rồi set_cast_voices. Chủ kênh chưa chọn giọng thì cho nghe vài giọng bằng preview_voice rồi hỏi.
 - Chỉ dùng giọng của chính chủ kênh hoặc giọng được phép dùng. Không nhân bản giọng người khác.
 - Giọng AI chạy trên máy này: gọi check_voice trước speak_lines. Đọc chạy nền, xem tiến độ bằng check_voice. Tắt thì báo chủ kênh cách bật, không tự cài hay tải model.

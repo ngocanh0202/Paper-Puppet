@@ -37,7 +37,7 @@ Dùng cả khi thêm tình tiết, câu đùa. Đọc mục 2b của `paper-pupp
 4. Mỗi ý có điểm được chọn Sửa: gửi **một** cách diễn gồm mọi câu của ý, câu cũ chép y nguyên từng chữ và đúng thứ tự, câu mới xen vào. Câu chép y nguyên thì giữ được giọng đã thu và cảnh; đổi một dấu phẩy là phải thu lại. Muốn bỏ hay đổi câu cũ thì đã phải nói rõ trong `suggestion`.
 5. ✋ Mời chủ kênh chọn cách diễn đó và duyệt lời. Lời của ý đã sửa tay thì app hỏi thêm một câu xác nhận: nói trước với họ là bản mới đã chứa đủ các câu họ sửa.
 6. Ý đã có cảnh: sửa bằng `edit_scenes`, **giữ id cảnh cũ** kẻo mất chỗ đã chỉnh trên timeline, thêm cảnh cho câu mới, gửi đủ cả ý. Cảnh cũ nằm vắt qua chỗ chen thì tách làm đôi.
-7. Báo xong từng góp ý (`pup ep done`, MCP: `finish_story_point`), rồi nói với chủ kênh còn những câu mới nào cần đọc giọng.
+7. Báo xong từng góp ý (`pup ep done`, MCP: `finish_story_point`), rồi nói với chủ kênh câu mới nào cần đọc giọng; người mới thì chọn giọng trước.
 
 ## 1. Tư liệu và góc kể
 1. `pup ep profile`: đọc giọng kể, kiểu hài, điều cần tránh và luật tư liệu. Mọi thứ viết ra phải theo hồ sơ này.

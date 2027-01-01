@@ -104,6 +104,8 @@ test('chạy thật qua stdio từ thư mục khác', async () => {
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../scripts/mcp.mjs', import.meta.url))], cwd: tmpdir() }))
   expect((await c.listTools()).tools).toHaveLength(165)
   expect(c.getInstructions()).toContain('chủ kênh')
+  expect(c.getInstructions()).toContain('Mỗi nhân vật một giọng')
+  expect(c.getInstructions()).not.toContain('Một người dẫn chuyện đọc hết')
   await c.close()
 })
 
