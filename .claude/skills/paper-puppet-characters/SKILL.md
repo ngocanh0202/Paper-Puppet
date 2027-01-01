@@ -34,6 +34,7 @@ Muốn làm nhanh cả tập: `pup ep fill <tập> --source paper` (hoặc `comf
 3. Nhân vật: `pup char create`, rồi `pup char paper <slug> --file recipe.json`. Recipe chỉ ghi món muốn chọn, món khác app tự chọn theo mô tả:
    `{"build":"map","head":"beo","hat":"non-la","beard":"ria-vuot","outfit":"ao-lao-dong","outfitColor":"#7f8a45","holdRight":"cheo"}`
 4. **Nhìn hình trả về trước khi báo xong.** Hỏi: có nhận ra ngay là ai không, tay có che mất món đang cầm không, có giống nhân vật khác không. Chưa ổn thì sửa đúng món đó: `--from <id hình>` và recipe chỉ có món cần đổi. `notes` nói gì thì xử lý điều đó.
+   Một người cần thêm bản hình khác (tay không, mặc giáp): `create_character` cho bản đó rồi vẽ bằng recipe của người gốc, chỉ đổi món khác; ghi `of` là người gốc ở `add_cast` để hai bản chung tên, lời và giọng.
 5. Làm cho mỗi người khác nhau từ xa: đổi **dáng người, mũ, màu áo** trước, rồi mới tới mắt, râu, nét riêng. Đừng cho cả đoàn cùng một kiểu mũ, trừ khi là lính cùng đội. Một chi tiết buồn cười cho mỗi người là đủ.
 6. Chủ kênh chọn hình gốc rồi thì `pup char express <slug> all`. Hình có ngay, không cần khoanh khung mặt. Vẽ lại vẫn ra hình cũ: muốn nét mặt khác thì đổi `eyes`, `brows` ở hình gốc.
 7. Nền và đạo cụ: `pup paper item <background|prop> <slug> --file recipe.json`. Nền thì chừa khoảng giữa cho nhân vật, đặt đồ hai bên, món gần có `y` lớn hơn.

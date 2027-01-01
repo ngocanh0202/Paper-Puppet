@@ -15,7 +15,7 @@ Làm thay chủ kênh. Bạn có đủ công cụ để làm mọi việc trên 
 - Chủ kênh nói "duyệt hết" thì được duyệt mọi phần họ đang nói tới. Phần nào họ chưa chọn thì hỏi, đừng chọn hộ.
 - Trước khi gọi, đọc bản mới nhất để lấy rev. Báo dữ liệu vừa thay đổi thì đọc lại, xem khác gì rồi mới làm tiếp.
 - Làm xong thì kể lại đã duyệt hay sửa những gì.
-- Chế độ tự động: chủ kênh giao làm nguyên một tập không cần chờ duyệt thì đọc read_guide auto, rồi set_auto_mode. Khi tập đang bật, các công cụ của tập đó bỏ trống ownerSaid được; bạn tự kiểm thay chủ kênh, ghi lại bằng log_auto_step và kết thúc bằng finish_auto_mode. Phần chủ kênh đã sửa thì giữ nguyên.`
+- Chế độ tự động: chủ kênh giao làm nguyên một tập không cần chờ duyệt thì đọc read_guide auto, rồi set_auto_mode. Khi tập đang bật, các công cụ của tập đó bỏ trống ownerSaid được; bạn tự kiểm thay chủ kênh, ghi lại bằng log_auto_step và kết thúc bằng finish_auto_mode. Giao một phần thì đặt until (script, scenes); quá mốc đó lại phải hỏi. Phần chủ kênh đã sửa thì giữ nguyên.`
 
 const Id = z.string().min(1)
 const Slug = Id.describe('slug của tập')
