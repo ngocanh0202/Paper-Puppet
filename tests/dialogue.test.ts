@@ -45,3 +45,15 @@ test('nếp của kênh: kể 30%, cà khịa hai câu một ý thì không nh�
   const lines = [say('a', 'Bà ơi sao hôm nay bà đứng mãi ở ngoài ruộng thế, có chuyện gì à?'), tell('Có chuyện thật.'), say('b', 'Không, tôi đứng cho mát.'), tell('Trời đang ba mươi chín độ.')]
   expect(kinds(lines, { narrated: 0.3 })).toEqual([])
 })
+
+test('nhắc chuyện cũ mà khán giả chưa từng nghe thì bị nhắc, gộp một lần cho cả tập', () => {
+  const check = (...beats: Line[][]) => checkDialogue({ beats: beats.map((lines, i) => ({ id: `b${i}`, lines })), cast, narrated: 0 }).filter((i) => i.kind === 'setup')
+  const confess = say('giong', 'Hôm ở cửa hang ấy, lúc ấy tôi cũng có đẩy một hòn.')
+  const silly = say('me', 'Lần trước anh đội cái mũ xanh cơ mà?')
+  expect(check([say('me', 'Cơm chín rồi.')], [confess, silly])).toMatchObject([{ kind: 'setup', lineIds: [confess.id, silly.id] }])
+  // Đã cài ở ý trước thì thôi, dù cài bằng lời kể.
+  expect(check([tell('Quèn đẩy một hòn bé nhất ra cửa hang.')], [confess])).toEqual([])
+  // Ý mở đầu nhắc chuyện trước phim là bình thường; lời kể cũng vậy.
+  expect(check([confess])).toEqual([])
+  expect(check([say('me', 'Cơm chín rồi.')], [tell('Hôm ấy trời mưa gió bão bùng.')])).toEqual([])
+})

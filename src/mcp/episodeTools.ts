@@ -81,7 +81,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     const { shorts } = await post(at(slug, '/shorts'), short)
     return { ...saved, seconds: Math.round(shorts.at(-1).seconds) }
   })
-  tool('check_dialogue', 'Soát lời cả tập bằng những thứ đếm được: kể nhiều quá, câu cụt đều, đối đáp ngắn, hỏi một câu đáp một câu chốt, người kể bình phẩm, khuôn câu quen của AI, người chưa có cách nói riêng. Gọi sau khi viết xong lời, trước khi mời chủ kênh duyệt. Hết lời nhắc chưa có nghĩa là lời đã hay: vẫn phải đọc to.', { slug: Slug }, true, async ({ slug }) => {
+  tool('check_dialogue', 'Soát lời cả tập bằng những thứ đếm được: kể nhiều quá, câu cụt đều, đối đáp ngắn, hỏi một câu đáp một câu chốt, người kể bình phẩm, khuôn câu quen của AI, người chưa có cách nói riêng, câu nhắc chuyện cũ mà trước đó chưa ai nói tới. Gọi sau khi viết xong lời, trước khi mời chủ kênh duyệt. Hết lời nhắc chưa có nghĩa là lời đã hay: vẫn phải đọc to.', { slug: Slug }, true, async ({ slug }) => {
     const { script } = await get(at(slug)) as EpisodeDetail
     if (!script) return { message: 'Chưa có kịch bản.' }
     return { narrated: Math.round(script.narrated * 100) / 100, issues: checkDialogue(script) }

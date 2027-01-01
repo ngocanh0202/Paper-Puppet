@@ -24,7 +24,7 @@ const PATTERNS: [RegExp, string][] = [
   [/[.!?]\s+(Và|Mà|Nhưng|Chỉ là) [^.?!]{1,30}\.$/u, 'câu cụt bỏ lửng ở cuối để làm duyên'],
 ]
 
-export const DIALOGUE_KINDS = { told: 'Kể nhiều', choppy: 'Câu cụt', short: 'Đối đáp ngắn', quip: 'Đáp chốt', comment: 'Bình phẩm', pattern: 'Khuôn câu', manner: 'Chưa có cách nói' } as const
+export const DIALOGUE_KINDS = { told: 'Kể nhiều', choppy: 'Câu cụt', short: 'Đối đáp ngắn', quip: 'Đáp chốt', comment: 'Bình phẩm', pattern: 'Khuôn câu', manner: 'Chưa có cách nói', setup: 'Chưa cài trước' } as const
 export type DialogueKind = keyof typeof DIALOGUE_KINDS
 export interface DialogueIssue { kind: DialogueKind; message: string; beatId?: string; lineIds?: string[] }
 
@@ -57,6 +57,23 @@ function inBeat(id: string, lines: Line[], name: string): DialogueIssue[] {
   return found
 }
 
+/** Người nói đang nhắc lại chuyện đã qua. */
+const RECALL = /(?:hôm|lần|dạo|bữa|đợt|ngày) (?:ấy|đó|nọ|trước|xưa)|(?:lúc|hồi|ban) (?:nãy|ấy|đó|trước)/iu
+/** Chữ đệm, xưng hô: có chung mấy chữ này không có nghĩa là nói cùng một chuyện. */
+const FILLER = new Set('à ạ ai anh ấy bà bác bị bảo bao biết bây bên cả cái các cháu chả chẳng cho chỉ chính chú chứ chưa chị cô con còn có cũng cùng cứ của dạo dạ đã đang đâu đấy đây để đến đi đó được em gì giờ hả hay hắn hết họ hôm hồi khi không là lại làm lần lắm lên lúc mà mày mấy mẹ mình một mới mỗi này nãy nào nên ngày nghe ngài nhau nhà nhé nhỉ như nhưng những nó nói nọ nữa ông ở ơi phải qua quá ra rất rồi sao sau sẽ ta tao thấy thế thì thôi thật thú tôi tớ trước từ tại tới trong trên và vào vẫn vậy về vì với vừa xem xong xuống xưa nàng chàng người hai ba đều luôn nếu hơn cần muốn'.split(' '))
+const contentOf = (text: string) => new Set((text.toLowerCase().normalize('NFC').match(/\p{L}+/gu) ?? []).filter((w) => !FILLER.has(w)))
+
+/** Câu thoại nhắc chuyện cũ mà chưa câu nào trước đó có chung hai chữ với nó. Ý đầu thì chuyện trước phim là bình thường. */
+function unplanted(beats: { lines: Line[] }[]): Line[] {
+  const told: Set<string>[] = []
+  return beats.flatMap(({ lines }, i) => lines.filter((l) => {
+    const parts = i > 0 && l.kind === 'dialogue' && RECALL.test(l.text) ? l.text.split(/[,.?!;:…]/u).map(contentOf).filter((p) => p.size >= 2) : []
+    const fresh = parts.some((p) => !told.some((t) => [...p].filter((w) => t.has(w)).length >= 2))
+    told.push(contentOf(l.text))
+    return fresh
+  }))
+}
+
 /** Soát lời bằng những thứ đếm được. Chỉ là lời nhắc: hay dở vẫn phải đọc to lên mới biết. */
 export function checkDialogue({ beats, cast, narrated }: { beats: { id: string; lines: Line[] }[]; cast: CastMember[]; narrated: number }): DialogueIssue[] {
   const all = beats.flatMap((b) => b.lines)
@@ -67,6 +84,8 @@ export function checkDialogue({ beats, cast, narrated }: { beats: { id: string; 
     const lines = all.filter((l) => pattern.test(l.text.trim()))
     if (lines.length >= 2 && lines.length / all.length > PATTERN_SHARE) issues.push({ kind: 'pattern', message: `${lines.length} câu dùng khuôn ${name}, nghe ra ngay là AI viết`, lineIds: lines.map((l) => l.id) })
   }
+  const fresh = unplanted(beats)
+  if (fresh.length) issues.push({ kind: 'setup', message: `${fresh.length} câu nhắc chuyện cũ mà lời trước đó chưa nói tới. Chuyện quan trọng, như lời thú nhận, thì cài ở một ý trước để khán giả nhớ ra; câu đùa bịa thêm thì bỏ qua`, lineIds: fresh.map((l) => l.id) })
   const silent = cast.filter((c) => c.slug !== NARRATOR && !c.manner && all.filter((l) => l.kind === 'dialogue' && l.speaker === c.slug).length >= MANNER_LINES)
   if (silent.length) issues.push({ kind: 'manner', message: `${silent.map((c) => c.name).join(', ')} nói nhiều mà chưa có cách nói riêng, nên dễ giống giọng nhau` })
   return issues
