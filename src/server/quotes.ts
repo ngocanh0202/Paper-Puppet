@@ -21,15 +21,20 @@ const letters = (text: string) => text.replace(/\[(?:\d+|[a-z]|cần dẫn ngu�
   .replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
 
 /** Trang có câu trích không. Câu có dấu ba chấm thì từng đoạn phải có, đúng thứ tự. */
-export function hasQuote(page: string, quote: string): boolean {
-  const parts = quote.split(/\[?(?:\.{3,}|…)\]?/).map(letters).filter(Boolean)
+export const hasQuote = (page: string, quote: string): boolean => quotesIn(page)(quote)
+
+/** Như `hasQuote`, cho nhiều câu trích của cùng một trang: chữ của trang chỉ lọc một lần. */
+export function quotesIn(page: string): (quote: string) => boolean {
   const text = letters(page)
-  let from = 0
-  return parts.length > 0 && parts.every((part) => {
-    const at = text.indexOf(part, from)
-    from = at + part.length
-    return at >= 0
-  })
+  return (quote) => {
+    const parts = quote.split(/\[?(?:\.{3,}|…)\]?/).map(letters).filter(Boolean)
+    let from = 0
+    return parts.length > 0 && parts.every((part) => {
+      const at = text.indexOf(part, from)
+      from = at + part.length
+      return at >= 0
+    })
+  }
 }
 
 const ACCENTS: Record<string, string> = { grave: '\u0300', acute: '\u0301', circ: '\u0302', tilde: '\u0303', uml: '\u0308' }
@@ -78,7 +83,7 @@ export function pageText(html: string): string {
 // Hai danh sách riêng: dải ::ffff của IPv6 trùm lên mọi địa chỉ IPv4.
 const INSIDE = { ipv4: new BlockList(), ipv6: new BlockList() }
 for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.168.0.0', 16], ['224.0.0.0', 3]] as const) INSIDE.ipv4.addSubnet(net, bits, 'ipv4')
-for (const [net, bits] of [['::', 127], ['::ffff:0:0', 96], ['64:ff9b::', 96], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]] as const) INSIDE.ipv6.addSubnet(net, bits, 'ipv6')
+for (const [net, bits] of [['::', 96], ['::ffff:0:0', 96], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['2002::', 16], ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8]] as const) INSIDE.ipv6.addSubnet(net, bits, 'ipv6')
 /** Địa chỉ trong máy hoặc trong mạng nhà. */
 export function isInside(ip: string): boolean {
   const family = isIP(ip) === 6 ? 'ipv6' : 'ipv4'

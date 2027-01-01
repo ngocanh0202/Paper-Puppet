@@ -112,3 +112,24 @@ test('kiểm câu trích của tập: ghi yes, no, unread; mỗi trang mở mộ
   await kit.research.checkQuotes(kit.slug, { fresh: true })
   expect((await found()).f3).toBe('yes')
 })
+
+test('trang chậm: hết giờ chung thì dừng, câu chưa kiểm để nguyên chứ không kết luận', async () => {
+  const kit = await startEpisodeKit({ openPage: (url) => url.includes('cham') ? new Promise(() => {}) : Promise.resolve(`${LONG} bèn sai người đem cọc lớn vạt nhọn.`) })
+  closers.push(kit.close)
+  await kit.research.add(kit.slug, { sources: [source('s2', { url: 'https://example.org/cham' })], facts: [fact('f3', { citations: [{ sourceId: 's2', quote: 'gì đó' }] })] })
+  const { facts } = await kit.research.checkQuotes(kit.slug, { withinMs: 100 })
+  expect(facts.map((f) => f.citations[0]!.found)).toEqual(['yes', 'yes', undefined])
+})
+
+test('chỉ kiểm câu trích của sự kiện được nêu', async () => {
+  const opened: string[] = []
+  const kit = await startEpisodeKit({ openPage: async (url) => { opened.push(url); return null } })
+  closers.push(kit.close)
+  await kit.research.add(kit.slug, { sources: [source('s2', { url: 'https://example.org/moi' })], facts: [fact('f3', { citations: [{ sourceId: 's2', quote: 'gì đó' }] })] })
+  await kit.research.checkQuotes(kit.slug, { facts: ['f3'] })
+  expect(opened).toEqual(['https://example.org/moi'])
+})
+
+test('địa chỉ trong máy viết kiểu khác cũng nhận ra', () => {
+  for (const ip of ['::7f00:1', '2002:7f00:1::1', 'fec0::1', '64:ff9b:1::1']) expect(isInside(ip), ip).toBe(true)
+})

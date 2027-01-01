@@ -13,7 +13,7 @@ export function Looks({ detail: { episode, script }, run }: { detail: EpisodeDet
   const { cast, beats } = script
   const nameOf = (slug: string) => cast.find((c) => c.slug === slug)?.name ?? slug
   const people = cast.filter((c) => c.slug !== NARRATOR && !c.of)
-  const silent = people.filter((c) => c.slug !== of && !cast.some((x) => x.of === c.slug) && !beats.some((b) => b.lines.some((l) => l.speaker === c.slug)))
+  const silent = people.filter((c) => c.slug !== of && c.slug !== script.host && !cast.some((x) => x.of === c.slug) && !beats.some((b) => b.lines.some((l) => l.speaker === c.slug)))
   const old = silent.find((c) => c.slug === known)
   const add = async () => {
     const version = old ? { slug: old.slug, name: old.name, of } : { name, of, ...(description.trim() && { description: description.trim() }) }

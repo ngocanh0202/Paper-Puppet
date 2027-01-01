@@ -19,7 +19,7 @@ const Bodies = {
   rename: z.object({ title: z.string(), rev: Rev }),
   profile: ProfileSchema.omit({ rev: true }).partial().extend({ rev: Rev }),
   research: z.object({ sources: z.array(SourceSchema).optional(), facts: z.array(FactInputSchema).optional(), angles: z.array(AngleSchema).optional() }),
-  quotes: z.object({ fresh: z.boolean().optional() }),
+  quotes: z.object({ fresh: z.boolean().optional(), facts: z.array(z.string()).optional() }),
   fact: z.object({ text: z.string().optional(), citations: z.array(CitationInputSchema).optional(), disputed: z.boolean().optional() }),
   angle: z.object({ angleId: z.string(), replace: z.boolean().optional(), rev: Rev }),
   beats: z.object({ beats: z.array(z.object({ id: z.string().optional(), idea: z.string(), factIds: z.array(z.string()) })), rev: Rev }),

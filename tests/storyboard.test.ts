@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { InvalidError, NotFoundError } from '../src/server/errors.ts'
 import { ConflictError } from '../src/server/store.ts'
+import { StoryboardSchema } from '../src/shared/episode.ts'
+import { mutate } from '../src/server/assets.ts'
 import { scene, staging, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { CHANNEL } from './kit.ts'
 
@@ -238,4 +240,19 @@ test('chọn cách diễn khác thì cảnh cũ báo cũ', async () => {
   let s = await kit.script.propose(kit.slug, ids[0]!, { stagings: [staging('Khác')] })
   s = await kit.script.choose(kit.slug, ids[0]!, s.beats[0]!.stagings[1]!.id, {}, s.rev)
   expect((await board()).stale).toBe(true)
+})
+
+test('tập làm từ bản app cũ không ghi ai đã đụng vào cảnh: coi như của chủ kênh, bản mới phải chờ', async () => {
+  await propose()
+  await mutate(kit.store, `episodes/${kit.slug}/storyboard.json`, StoryboardSchema, (doc) => void delete doc.beats[ids[0]!]!.settled)
+  await propose(0, { background: 'Bản mới' })
+  expect((await board()).current!.scenes[0]!.background).not.toBe('Bản mới')
+  expect((await board()).proposal!.scenes[0]!.background).toBe('Bản mới')
+})
+
+test('cảnh đang có nhận xét thì bản mới phải chờ, kể cả khi trả lời nhầm nhận xét khác', async () => {
+  await propose()
+  await mutate(kit.store, `episodes/${kit.slug}/storyboard.json`, StoryboardSchema, (doc) => void (doc.beats[ids[0]!]!.note = 'Cho trời mưa'))
+  await kit.board.propose(kit.slug, ids[0]!, [scene(await lineIds(), { background: 'Bản mới' })], 'nhận xét khác')
+  expect(await board()).toMatchObject({ note: 'Cho trời mưa', proposal: { scenes: [{ background: 'Bản mới' }] } })
 })

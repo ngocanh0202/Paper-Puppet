@@ -12,6 +12,7 @@ export function ResearchStep({ detail: { episode, research, script }, run, onCho
   const quotes = research.facts.flatMap((f) => f.citations)
   const missing = quotes.filter((c) => c.found === 'no').length
   const unread = quotes.filter((c) => c.found === 'unread').length
+  const left = quotes.filter((c) => !c.found).length
   const check = async () => {
     setChecking(true)
     await run((d) => api.checkQuotes(d.episode.slug))
@@ -47,7 +48,7 @@ export function ResearchStep({ detail: { episode, research, script }, run, onCho
       <h3>{research.facts.length} sự kiện, {research.sources.length} nguồn</h3>
       <div className="line">
         <button disabled={checking} onClick={check}>{checking ? 'Đang mở các trang nguồn' : 'Kiểm câu trích với trang nguồn'}</button>
-        {!checking && quotes.some((c) => c.found) && <span className="dim">{missing ? `${missing} câu không thấy trong trang nguồn. ` : 'Chưa thấy câu nào sai. '}{unread > 0 && `${unread} câu chưa kiểm được vì app không mở được trang.`}</span>}
+        {!checking && quotes.some((c) => c.found) && <span className="dim">{missing ? `${missing} câu không thấy trong trang nguồn. ` : 'Chưa thấy câu nào sai. '}{unread > 0 && `${unread} câu chưa kiểm được vì app không mở được trang. `}{left > 0 && `Còn ${left} câu chưa kiểm, bấm lần nữa để kiểm tiếp.`}</span>}
       </div>
       <div className="factlist">{research.facts.map((f) => <FactCard key={f.id} id={f.id} research={research} />)}</div>
     </>

@@ -3,12 +3,14 @@ import { mutate } from './assets.ts'
 import type { EpisodeService } from './episodes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import type { ProfileService } from './profile.ts'
-import { hasQuote, openPage, type OpenPage } from './quotes.ts'
+import { openPage, quotesIn, type OpenPage } from './quotes.ts'
 import { ConflictError, type Store } from './store.ts'
 
 const MAX_QUOTE = 300
 /** Số trang mở cùng lúc khi kiểm câu trích. */
 const PAGES = 4
+/** Agent chờ tối đa một phút, nên dừng trước đó. */
+const QUOTES_MS = 25_000
 const [MIN_IDEAS, MAX_IDEAS] = [3, 15]
 
 /** Trang hiện nguồn thành link bấm được, nên chỉ nhận địa chỉ web. */
@@ -91,17 +93,25 @@ export class ResearchService {
     })
   }
 
-  /** Mở từng trang nguồn xem có đúng câu trích không, rồi ghi kết quả. `fresh`: chỉ kiểm câu chưa kiểm lần nào. Chỉ nhắc, không chặn. */
-  async checkQuotes(slug: string, { fresh }: { fresh?: boolean } = {}): Promise<Research> {
+  /** Mở từng trang nguồn xem có đúng câu trích không, rồi ghi kết quả. `fresh`: chỉ kiểm câu chưa kiểm lần nào; `facts`: chỉ của các sự kiện này. Quá `withinMs` thì trang chưa mở xong để lần sau. Chỉ nhắc, không chặn. */
+  async checkQuotes(slug: string, { fresh, facts: only, withinMs = QUOTES_MS }: { fresh?: boolean; facts?: string[]; withinMs?: number } = {}): Promise<Research> {
     const { facts, sources } = await this.get(slug)
-    const due = facts.flatMap((f) => f.citations).filter((c) => !fresh || !c.found)
-    const wanted = sources.filter((s) => due.some((c) => c.sourceId === s.id))
-    const pages = new Map<string, string | null>()
-    await Promise.all(Array.from({ length: PAGES }, async () => {
-      for (let s = wanted.shift(); s; s = wanted.shift()) pages.set(s.id, await this.open(s.url).catch(() => null))
-    }))
-    const judge = ({ sourceId, quote }: Fact['citations'][number]) => { const page = pages.get(sourceId); return page ? (hasQuote(page, quote) ? 'yes' : 'no') : 'unread' }
-    const found = due.map((c) => ({ ...c, found: judge(c) } as const))
+    const due = facts.filter((f) => !only || only.includes(f.id)).flatMap((f) => f.citations).filter((c) => !fresh || !c.found)
+    // Trang có câu chưa kiểm đi trước, để lần nào hết giờ cũng tiến thêm.
+    const waiting = (id: string) => due.some((c) => c.sourceId === id && !c.found)
+    const wanted = sources.filter((s) => due.some((c) => c.sourceId === s.id)).sort((a, b) => Number(waiting(b.id)) - Number(waiting(a.id)))
+    const pages = new Map<string, ((quote: string) => boolean) | null>()
+    let timer: NodeJS.Timeout
+    let late = false
+    const over = new Promise<void>((done) => { timer = setTimeout(() => { late = true; done() }, withinMs) })
+    await Promise.race([over, Promise.all(Array.from({ length: PAGES }, async () => {
+      for (let s = wanted.shift(); s && !late; s = wanted.shift()) {
+        const page = await this.open(s.url).catch(() => null)
+        if (!late) pages.set(s.id, page ? quotesIn(page) : null)
+      }
+    }))]).finally(() => clearTimeout(timer))
+    const judge = ({ sourceId, quote }: Fact['citations'][number]) => { const has = pages.get(sourceId); return has ? (has(quote) ? 'yes' : 'no') : 'unread' }
+    const found = due.filter((c) => pages.has(c.sourceId)).map((c) => ({ ...c, found: judge(c) } as const))
     const apply = (r: Research) => {
       let changed = false
       for (const c of r.facts.flatMap((f) => f.citations)) {

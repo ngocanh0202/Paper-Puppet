@@ -60,14 +60,16 @@ function checkClaims(lines: Omit<Line, 'id'>[], beat: Beat): void {
 }
 
 /** Slug đã gửi → slug dùng trong tập. Slug phải trùng với kho nhân vật, nên lệch tên thì đặt lại theo tên. */
-function addCast({ cast, beats }: Pick<Script, 'cast' | 'beats'>, added: CastInput[]): (slug: string) => string {
+function addCast({ cast, beats }: Pick<Script, 'cast' | 'beats'>, added: CastInput[], host?: string): (slug: string) => string {
   const names = new Map<string, string>()
   const versions: [string, string | null][] = []
   for (const { slug: sent, name: given, description, manner, of } of added) {
     const name = given.trim()
     if (!name) throw new InvalidError('Nhân vật cần có tên')
     const expected = slugify(name)
-    const slug = sent && (cast.some((c) => c.slug === sent) || sent.replace(/-\d+$/, '') === expected || sent === expected) ? sent : expected
+    const owner = cast.find((c) => c.slug === sent)
+    if (owner && sent !== expected && slugify(owner.name) !== expected && sent!.replace(/-\d+$/, '') !== expected) throw new InvalidError(`Slug "${sent}" đang là của ${owner.name}. ${name} là người khác thì bỏ trống slug để app tự đặt; vẫn là ${owner.name} thì ghi đúng tên đó`)
+    const slug = sent && (owner || sent.replace(/-\d+$/, '') === expected || sent === expected) ? sent : expected
     if (sent) names.set(sent, slug)
     if (of !== undefined) versions.push([slug, of])
     const known = cast.find((c) => c.slug === slug)
@@ -78,18 +80,19 @@ function addCast({ cast, beats }: Pick<Script, 'cast' | 'beats'>, added: CastInp
     }
   }
   const settled = (slug: string) => names.get(slug) ?? slug
-  for (const [slug, of] of versions) setVersion(cast, beats, slug, of && settled(of))
+  for (const [slug, of] of versions) setVersion(cast, beats, slug, of && settled(of), host)
   return settled
 }
 
 /** Khai `slug` chỉ là một bản hình khác của `of`. */
-function setVersion(cast: CastMember[], beats: Beat[], slug: string, of: string | null): void {
+function setVersion(cast: CastMember[], beats: Beat[], slug: string, of: string | null, host?: string): void {
   const version = cast.find((c) => c.slug === slug)!
   if (!of) return void delete version.of
   const base = cast.find((c) => c.slug === of)
   if (!base) throw new InvalidError(`Không có "${of}" trong danh sách nhân vật (cast) của tập để "${slug}" làm bản khác`)
   if (of === slug) throw new InvalidError(`"${slug}" không thể là bản khác của chính họ`)
   if ([of, slug].includes(NARRATOR)) throw new InvalidError('Giọng người dẫn chuyện không có bản khác')
+  if (slug === host) throw new InvalidError(`"${slug}" là nhân vật của kênh nên phải là người gốc`)
   if (base.of) throw new InvalidError(`"${of}" cũng chỉ là một bản của "${base.of}". Hãy đặt of là "${base.of}"`)
   if (cast.some((c) => c.of === slug)) throw new InvalidError(`"${slug}" đang có bản khác của riêng mình nên phải giữ là người gốc`)
   if (beats.some((b) => b.lines.some((l) => l.speaker === slug))) throw new InvalidError(`"${slug}" đang có lời ghi tên mình. Đổi người nói của các câu đó sang "${of}" trước`)
@@ -148,7 +151,7 @@ export class ScriptService {
     await mutate(this.store, this.path(slug), ScriptSchema, (s) => {
       const beat = this.beat(s, beatId)
       s.cast = withHost(s.cast, host)
-      const settled = addCast(s, cast)
+      const settled = addCast(s, cast, host?.slug)
       for (const { lines: sent, reply, ...staging } of stagings) {
         const lines = spokenBy(sent, s.cast, settled)
         if (!lines.length || lines.length > MAX_LINES) throw new InvalidError(`Mỗi cách diễn cần từ 1 đến ${MAX_LINES} câu`)
@@ -166,7 +169,8 @@ export class ScriptService {
   /** Thêm người vào danh sách nhân vật của tập, để cho họ vào cảnh dù không có câu nào. Không đụng tới lời. */
   async addCast(slug: string, cast: CastInput[]): Promise<ScriptView> {
     await this.existing(slug)
-    await mutate(this.store, this.path(slug), ScriptSchema, (s) => void addCast(s, cast))
+    const host = await this.host(slug)
+    await mutate(this.store, this.path(slug), ScriptSchema, (s) => void addCast(s, cast, host?.slug))
     return this.view(slug)
   }
 

@@ -148,14 +148,15 @@ export class StoryboardService {
     await mutate(this.store, this.path(slug), StoryboardSchema, (board) => {
       const entry = (board.beats[beatId] ??= { edited: false })
       if (entry.note && !answeredNote?.trim()) throw new InvalidError(`Chủ kênh có nhận xét: "${entry.note}". Hãy sửa theo và gửi kèm answeredNote`)
+      // Tập làm từ bản cũ không ghi settled: không biết ai đã đụng vào thì coi như của chủ kênh.
+      const free = entry.settled === false && !entry.edited && !entry.approvedBasis && !entry.proposal && !entry.note
       clearAnswered(entry, answeredNote)
-      const free = !entry.edited && !entry.settled && !entry.approvedBasis && !entry.proposal
       const left = entry.current && free ? [...entry.current.scenes] : []
       // Cảnh giữ đúng các câu cũ thì giữ id, vì timeline bám theo id.
       const idOf = ({ lineIds }: SceneInput) => { const i = left.findIndex((s) => s.lineIds.join() === lineIds.join()); return i < 0 ? newId() : left.splice(i, 1)[0]!.id }
       const set = { id: newId(), scenes: scenes.map((s) => ({ ...s, id: idOf(s) })) }
       if (entry.current && !free) entry.proposal = set
-      else Object.assign(entry, { current: set, basis: linesBasis(beat) })
+      else Object.assign(entry, { current: set, basis: linesBasis(beat), settled: false })
     }, empty())
     return this.get(slug)
   }

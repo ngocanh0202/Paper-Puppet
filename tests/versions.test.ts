@@ -87,3 +87,17 @@ test('gói chia sẻ đổi tên người gốc thì bản cũng trỏ theo', as
   const mapped = mapScript({ ...(await script()) }, { character: (s) => (s === 'linh-nam-han' ? 'linh-nam-han-2' : s), background: same, prop: same, sound: same, turn: same, gesture: same })
   expect(mapped.cast.find((c) => c.slug === ARMED)!.of).toBe('linh-nam-han-2')
 })
+
+test('nhân vật của kênh phải là người gốc, không làm bản khác của ai', async () => {
+  const host = (await script()).host
+  expect(host).toBeTruthy()
+  const member = (await script()).cast.find((c) => c.slug === host)!
+  await expect(kit.script.addCast(kit.slug, [{ slug: member.slug, name: member.name, of: 'linh-nam-han' }])).rejects.toThrow('nhân vật của kênh')
+})
+
+test('tập chỉ dùng bản khác vẫn tính là tập có người gốc, để hỏi trước khi đổi cỡ', async () => {
+  await addVersion()
+  await kit.board.propose(kit.slug, ids[0]!, [scene(await lineIds(), as(ARMED))])
+  await kit.timeline.build(kit.slug)
+  expect(await kit.timeline.using('actor', 'linh-nam-han')).toEqual([kit.slug])
+})

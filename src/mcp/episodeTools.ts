@@ -52,7 +52,7 @@ function part({ episode, research, script, board, shorts, review }: EpisodeDetai
 function quotesOf({ facts, sources }: Research, only?: string[]) {
   const all = facts.filter((f) => !only || only.includes(f.id)).flatMap((f) => f.citations.map((c) => ({ ...c, fact: f.id, url: sources.find((s) => s.id === c.sourceId)?.url })))
   const pick = (found: string) => all.filter((c) => c.found === found).map(({ fact, quote, url }) => ({ fact, quote, url }))
-  return { yes: pick('yes').length, no: pick('no'), unread: pick('unread') }
+  return { yes: pick('yes').length, no: pick('no'), unread: pick('unread'), ...(all.some((c) => !c.found) && { unchecked: all.filter((c) => !c.found).length }) }
 }
 
 export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post'>): void {
@@ -110,10 +110,10 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
   }, false, async ({ slug, ...batch }) => {
     const { sources, facts, angles } = await post(at(slug, '/research'), batch)
     // Tư liệu đã ghi xong, nên kiểm câu trích trục trặc cũng không tính là lỗi.
-    const checked: Research | null = batch.facts?.length ? await post(at(slug, '/check-quotes'), { fresh: true }).catch(() => null) : null
+    const checked: Research | null = batch.facts?.length ? await post(at(slug, '/check-quotes'), { facts: batch.facts.map((f) => f.id) }).catch(() => null) : null
     return { ...await saved(slug, 'script'), total: { sources: sources.length, facts: facts.length, angles: angles.length }, ...(checked && { quotes: quotesOf(checked, batch.facts!.map((f) => f.id)) }) }
   })
-  tool('check_quotes', 'Mở lại mọi trang nguồn và tìm từng câu trích của tập, bỏ qua cách gõ dấu, hoa thường, dấu câu. Chỉ nhắc, không đổi sự kiện nào. no: trang có mở được mà không thấy câu đó, phải đọc lại trang rồi sửa bằng correct_fact. unread: trang không mở được, là PDF hoặc cần trình duyệt.', { slug: Slug }, false, async ({ slug }) => quotesOf(await post(at(slug, '/check-quotes'), {})))
+  tool('check_quotes', 'Mở lại mọi trang nguồn và tìm từng câu trích của tập, bỏ qua cách gõ dấu, hoa thường, dấu câu. Chỉ nhắc, không đổi sự kiện nào. no: trang có mở được mà không thấy câu đó, phải đọc lại trang rồi sửa bằng correct_fact. unread: trang không mở được, là PDF hoặc cần trình duyệt. unchecked: số câu chưa kịp kiểm vì trang chậm, gọi lại để kiểm tiếp.', { slug: Slug }, false, async ({ slug }) => quotesOf(await post(at(slug, '/check-quotes'), {})))
   tool('correct_fact', 'Sửa một sự kiện bị sai. Ý và cảnh dùng nó sẽ được đánh dấu đã cũ.', {
     slug: Slug, id: Id, text: z.string().optional(), citations: z.array(CitationInputSchema).optional(), disputed: z.boolean().optional(),
   }, false, async ({ slug, id, ...change }) => {

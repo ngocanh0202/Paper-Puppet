@@ -262,3 +262,10 @@ test.each([[590, true], [610, false], [3600, false]] as const)('dài %i giây: b
   expect(Math.abs(s.seconds - seconds)).toBeLessThan(1)
   expect(s.tooShort).toBe(tooShort)
 })
+
+test('slug đang là của người khác thì báo lỗi, không lẳng lặng bỏ người mới hay gán lời nhầm người', async () => {
+  await kit.script.addCast(kit.slug, [soldier])
+  const before = (await load()).cast
+  await expect(kit.script.addCast(kit.slug, [{ slug: 'linh-nam-han', name: 'Vua Nam Hán', manner: { address: 'xưng trẫm', habit: 'hỏi lại', hides: 'đang sợ' } }])).rejects.toThrow('Lính Nam Hán')
+  expect((await load()).cast).toEqual(before)
+})

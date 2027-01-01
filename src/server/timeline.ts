@@ -196,11 +196,12 @@ export class TimelineService {
       return { ...next, undo: [...doc.undo, step].slice(-MAX_UNDO), redo: [] }
     })
   }
-  /** Những tập có khối người hoặc đạo cụ này trong timeline. */
+  /** Những tập có khối người (kể cả bản hình khác của họ) hoặc đạo cụ này trong timeline. */
   async using(track: 'actor' | 'prop', ref: string): Promise<string[]> {
     const slugs = await this.store.list('episodes')
     const docs = await Promise.all(slugs.map((slug) => this.read(slug)))
-    return slugs.filter((_, i) => docs[i]?.scenes.some((s) => s.clips.some((c) => c.track === track && (track === 'prop' ? sameProp(c.ref, ref) : c.ref === ref))))
+    const people = await Promise.all(slugs.map(async (slug, i) => personOf((track === 'actor' && docs[i] && (await this.script.get(slug))?.cast) || [])))
+    return slugs.filter((_, i) => docs[i]?.scenes.some((s) => s.clips.some((c) => c.track === track && (track === 'prop' ? sameProp(c.ref, ref) : c.ref === ref || (c.ref && people[i]!(c.ref) === ref)))))
   }
   /** Mỗi khối thuộc hàng nào. */
   tracks = async (slug: string) => new Map((await this.read(slug))?.scenes.flatMap((s) => s.clips.map((c) => [c.id, c.track] as const)))

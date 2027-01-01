@@ -19,7 +19,7 @@ Trường `host` trong hồ sơ kênh là nhân vật đại diện chủ kênh.
 - **Phe địch thì cười phe địch.** Host gian một chút, hèn một chút, và thua vì phe mình chủ quan. Không biến người xâm lược thành người đúng.
 - **Hai kiểu nói.** `dialogue` với speaker là slug của host là nói với người trong truyện. `narration` (speaker `nguoi-dan-chuyen`) là kể với khán giả: có host trong cảnh thì app cho chính họ mở miệng nói, nên cảnh có host thì viết lời kể theo mắt của vai họ đang đóng; cảnh không có host thì là giọng ngoài hình, kể bình thường.
 - **Diễn được thì đừng kể.** Tin tức, mệnh lệnh, cãi cọ thì để nhân vật nói với nhau. `narrated` khoảng 0,15-0,35.
-- **Biết lùi.** Lúc mất mát hay lúc hoành tráng của nhân vật chính thì host im hoặc vắng mặt.
+- **Biết lùi.** Lúc mất mát hay hoành tráng của nhân vật chính thì host im hoặc vắng.
 - Host dùng chung một hình ở mọi tập. Vẻ gian, vẻ sợ làm bằng biểu cảm (`nghi-ngo`, `venh-vao`, `so`) và cách đứng, cách chạy.
 
 **Ví dụ, truyện Thánh Gióng.** Chủ kênh trả lời: "phe địch, lính đi do thám cho tướng".
@@ -42,7 +42,7 @@ Dùng cả khi thêm tình tiết, câu đùa. Đọc mục 2b của `paper-pupp
 ## 1. Tư liệu và góc kể
 1. `pup ep profile`: đọc giọng kể, kiểu hài, điều cần tránh và luật tư liệu. Mọi thứ viết ra phải theo hồ sơ này.
 2. `pup ep new --name "<tên>" --topic "<chủ đề>"`, hoặc `pup ep list` nếu tập đã có.
-3. Tìm nguồn và **mở ra đọc**. `quote` chép nguyên văn từ trang đã mở, tối đa 300 ký tự. Trang không mở được thì không dùng. Tìm không ra thì nói là không tìm ra; không ghi theo trí nhớ. Gửi xong app tự so từng câu với trang (`quotes`, hoặc MCP `check_quotes`): `no` là trang không có câu đó, đọc lại rồi sửa; `unread` là app không mở được trang. Chỗ các nguồn nói khác nhau thì `disputed: true`.
+3. Tìm nguồn và **mở ra đọc**. `quote` chép nguyên văn từ trang đã mở, tối đa 300 ký tự. Trang không mở được thì không dùng. Tìm không ra thì nói là không tìm ra; không ghi theo trí nhớ. Gửi xong app tự so từng câu với trang (MCP `check_quotes`): `no` là trang không có câu đó, đọc lại rồi sửa. Chỗ các nguồn nói khác nhau thì `disputed: true`.
 4. Đưa 3 góc kể khác nhau thật sự: khác người kể, khác câu hỏi, hoặc khác mâu thuẫn. Mỗi góc có 3-15 ý, mỗi ý dẫn ít nhất một sự kiện. Kênh có `host` thì ✋ hỏi phe và vai trước khi viết góc kể. `role` nói host đứng phe nào, làm vai gì, muốn gì, bị ai cản; phe và vai là điều chủ kênh đã trả lời, ba góc cùng dùng vai đó.
 5. Ghi ra file JSON rồi `pup ep research <tập> --file <file>`. `id` tự đặt, chữ thường không dấu; id của ý giữ nguyên sang kịch bản. Gửi nhiều lần được, mỗi lần chỉ thêm mục mới.
 6. ✋ Dừng. Mời chủ kênh chọn góc kể trên trang.
@@ -66,13 +66,13 @@ Sự kiện sai: `pup ep fact <tập> <id> --file <file>` với `text`, `citatio
 
 ### Chủ kênh đưa kịch bản do AI khác viết
 Nút **Nhờ AI khác viết** (MCP: `get_story_prompt`) soạn sẵn lời nhờ ChatGPT, Gemini. Chủ kênh dán câu trả lời cho bạn thì:
-1. Coi đó là bản nháp, không phải nguồn. Mở từng đường link: có trang, có đúng câu trích thì mới ghi thành sự kiện; không có thì bỏ và nói với chủ kênh là đã bỏ gì.
+1. Coi đó là bản nháp, không phải nguồn. Mở từng link: có đúng câu trích mới ghi thành sự kiện; không có thì bỏ và nói là đã bỏ gì.
 2. Gửi nguồn, sự kiện và cả ba góc kể bằng `add_research`. ✋ Mời chủ kênh chọn góc.
 3. Lời của mỗi ý gửi thành một cách diễn, giữ câu chữ của bản đó; câu có [chế] là `invented: true`, bỏ chữ [chế] khỏi lời. Câu không có [chế] mà không sự kiện nào chứng minh cũng là `invented: true`. Thêm một cách diễn của bạn nếu thấy hay hơn.
 4. Bản đó làm sai kết quả hay nguyên nhân thật, hoặc chép câu đùa của kênh khác thì sửa và nói rõ.
 
 ## 2. Lời
-1. `pup ep show <tập>`: lấy `id` của từng ý, và `note` nếu có. Chỉ cần id câu và lời thì `get_episode` phần `lines`.
+1. `pup ep show <tập>`: lấy `id` của từng ý, và `note` nếu có. Chỉ cần lời thì `get_episode` phần `lines`.
 2. **Đặt cách nói cho từng người trước khi viết câu nào**, ở `manner` trong `cast` (`address`, `habit`, `hides`). Đã có thì viết theo.
 3. Mỗi ý viết 2-3 cách diễn khác nhau về **tình huống**, theo skill `paper-puppet-dialogue` (MCP: `read_guide` `dialogue`). Đọc nó trước khi viết câu nào.
 4. `invented: true` cho mọi câu thêm vào để gây cười. `false` nghĩa là "đây là sự thật, có sự kiện chứng minh". Câu đùa không được làm người xem hiểu sai kết quả hay nguyên nhân thật.
@@ -97,14 +97,12 @@ Nút **Nhờ AI khác viết** (MCP: `get_story_prompt`) soạn sẵn lời nh�
 }
 ```
 
-Ví dụ rút ngắn; ý thật dài hơn nhiều.
-
 Ý có `note`: mỗi cách diễn phải có `reply`, một câu nói bạn đã sửa theo nhận xét ra sao. Gửi kèm `"answeredNote": "<chép nguyên văn note đã đọc>"` để nhận xét được đánh dấu là đã trả lời.
 
 ## 3. Cảnh
 1. Chỉ chia cảnh cho ý có `approved: true`.
-2. Mỗi ý thường 1-12 cảnh, chen thêm vào ý đã có cảnh, hay một trận đánh nhiều nhịp, thì tới 40; mỗi cảnh thường 1-4 nhân vật, cảnh đông người (đám lính, hội làng) tới 8, xếp thêm người ở `depth: "xa"`. Host chỉ có mặt ở cảnh thuộc tuyến của họ, hoặc đứng bên lề đang dở tay làm việc của mình. `lineIds` lấy từ `beats[].lines[].id`: đủ mọi câu, không lặp, đúng thứ tự.
-3. Biểu cảm: `tinh-bo`, `venh-vao`, `so`, `tuc`, `vui`, `buon`, `ngac-nhien`, `nghi-ngo`. `position`: `left`, `center`, `right`. Nhân vật là hình giấy cắt: trượt, nhún, rung, nghiêng người, xoay, phóng to. Tay cử động được: người đang nói tự khua tay, muốn động tác riêng thì đặt `gesture` là id ở `list_gestures`, mỗi người một cử chỉ một cảnh, `khong` là đứng yên tay. Người đi ngang được bằng `go` (`left`, `center`, `right`, `out-left`, `out-right`) và `goAt` là câu bắt đầu đi, chân tự bước. `pose` là dáng cả người (`ngoi`, `cuoi`, `nam`, `quy`, `nga`, `tan`, `da`); ở trên đồ vật thì `on` là tên đạo cụ trong `props`, chép đúng tên: Gióng cưỡi ngựa sắt, em bé nằm nôi. `depth`: `gan` hoặc `xa` ống kính. Đánh nhau thì đặt đòn `don-...` trong `fx`, xem skill `paper-puppet-director`. `enter` (`left`, `right`) là vào từ ngoài khung, `run: true` là chạy. Lính chạy vào báo tin rồi chạy ra: `{"position": "left", "enter": "left", "look": "lung", "go": "out-left", "goAt": "<câu của người nghe, ngay sau lời báo tin>", "run": true}`. Người không gập lưng, nhân vật ComfyUI không cử động tay chân: đừng viết động tác cần những thứ đó. Người trong cảnh tự quay mặt vào nhau, host nhìn khán giả khi cảnh có lời kể của họ, còn chỉ có đối thoại thì quay sang người kia. Muốn khác thì thêm `look`: `trai`, `thang`, `phai` (theo người xem), `lung` (quay lưng về phía khán giả) và `turn` là kiểu quay, xem `list_turns`.
+2. Mỗi ý thường 1-12 cảnh, trận đánh nhiều nhịp thì tới 40; mỗi cảnh thường 1-4 nhân vật, cảnh đông người (đám lính, hội làng) tới 8, xếp thêm người ở `depth: "xa"`. Host chỉ có mặt ở cảnh thuộc tuyến của họ, hoặc đứng bên lề đang dở tay làm việc của mình. `lineIds` lấy từ `beats[].lines[].id`: đủ mọi câu, không lặp, đúng thứ tự.
+3. Biểu cảm: `tinh-bo`, `venh-vao`, `so`, `tuc`, `vui`, `buon`, `ngac-nhien`, `nghi-ngo`. `position`: `left`, `center`, `right`. Nhân vật là hình giấy cắt: trượt, nhún, rung, nghiêng người, xoay, phóng to. Tay cử động được: người đang nói tự khua tay, muốn động tác riêng thì đặt `gesture` là id ở `list_gestures`, mỗi người một cử chỉ một cảnh, `khong` là đứng yên tay. Người đi ngang được bằng `go` (`left`, `center`, `right`, `out-left`, `out-right`) và `goAt` là câu bắt đầu đi, chân tự bước. `pose` là dáng cả người (`ngoi`, `cuoi`, `nam`, `quy`, `nga`, `tan`, `da`); ở trên đồ vật thì `on` là tên đạo cụ trong `props`, chép đúng tên: Gióng cưỡi ngựa sắt, em bé nằm nôi. `depth`: `gan` hoặc `xa` ống kính. Đánh nhau thì đặt đòn `don-...` trong `fx`, xem skill `paper-puppet-director`. `enter` (`left`, `right`) là vào từ ngoài khung, `run: true` là chạy. Lính chạy vào báo tin rồi chạy ra: `{"position": "left", "enter": "left", "look": "lung", "go": "out-left", "goAt": "<câu của người nghe, ngay sau lời báo tin>", "run": true}`. Người không gập lưng, nhân vật ComfyUI không cử động tay chân. Người trong cảnh tự quay mặt vào nhau, host nhìn khán giả khi cảnh có lời kể của họ. Muốn khác thì thêm `look`: `trai`, `thang`, `phai` (theo người xem), `lung` (quay lưng về phía khán giả) và `turn` là kiểu quay, xem `list_turns`.
    **Cảnh nào cũng ghi `shot`:** `size` là `toan` (thấy hết nền), `trung` (đối thoại), `can` (cận mặt), `dac-ta` (sát mặt hoặc sát một đạo cụ), `qua-vai` (nhìn qua vai người kia); `move` là `yen`, `day-vao`, `lui-ra`, `lia-trai`, `lia-phai`, `theo`, `phong-nhanh`, `nghieng`, bỏ trống là đứng yên. Đừng dùng `day-vao`: chủ kênh không muốn hình từ từ phóng to, cần gần hơn thì cắt sang cỡ gần hơn; `who` là người camera nhìn vào. Ai di chuyển trong cảnh thì phải có `go`: chữ trong `action` và `motion` chỉ để người đọc, máy không làm theo. Cách chọn ở skill `paper-puppet-director`.
    **Đối thoại dài thì đổi khung ngay trong cảnh** bằng `cuts`, khỏi tách thành nhiều cảnh: mỗi chỗ là `lineId`, `at` (`start` hay `end` của câu), `size`, `who` (bỏ trống là người nói câu đó). Đầu người nghe tự ngoảnh theo; đổi bằng `heads`. Khoảng 2-4 giây một lần, và hay cắt sang **người nghe**.
 4. Dùng lại nền và đạo cụ, viết y hệt nhau, để ít phải vẽ.
