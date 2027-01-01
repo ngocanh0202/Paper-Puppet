@@ -1,6 +1,6 @@
 # Ảnh bìa nổi bật hơn
 
-Ngày 02/01/2027. **Chờ chủ kênh duyệt.**
+Ngày 02/01/2027. Chủ kênh đã duyệt ngày 02/01/2027.
 
 ## Vì sao
 

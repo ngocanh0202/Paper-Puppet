@@ -1,6 +1,6 @@
 # Hình sống động hơn, và AI nhớ lời chê
 
-Ngày 02/01/2027. **Chờ chủ kênh duyệt.** Làm sau [ảnh bìa](2027-01-02-anh-bia-noi-bat-design.md) và sau khi phần tương tác với cảnh (`2027-01-02-tuong-tac-voi-canh-design.md`, phiên khác đang làm) đã vào bản chính.
+Ngày 02/01/2027. Chủ kênh đã duyệt ngày 02/01/2027. Làm sau [ảnh bìa](2027-01-02-anh-bia-noi-bat-design.md) và sau khi phần tương tác với cảnh (`2027-01-02-tuong-tac-voi-canh-design.md`, phiên khác đang làm) đã vào bản chính.
 
 ## Vì sao
 
