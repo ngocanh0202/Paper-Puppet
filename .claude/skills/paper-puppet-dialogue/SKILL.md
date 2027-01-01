@@ -35,6 +35,8 @@ Người xem cười vì **tình huống**, không vì câu nào cũng khéo. L�
 
 **Đọc lại một lượt chỉ để tìm mùi máy:** đọc to từng ý, hai người hai giọng. Câu nào miệng vấp, hoặc ngoài đời không ai nói thế, thì viết lại theo đúng cách nói của người đó. Xóa thử câu chốt: đoạn đó vẫn vui thì tình huống tốt; hết vui thì sửa tình huống, đừng gọt câu chốt.
 
+**Lời sẽ được máy đọc thành tiếng.** Số, đơn vị, chữ viết tắt thì viết thành chữ như miệng nói ("ba trăm cân", không phải "300kg"); tên nước ngoài viết theo cách đọc. Câu một hai từ dễ bị đọc cụt: đúng nhịp thì cứ giữ, nhưng ghi lại để nhờ chủ kênh nghe. Sửa từ bây giờ thì khỏi phải duyệt và đọc lại về sau.
+
 ## Một màn mẫu
 Rắc rối: đếm cọc trước giờ nước rút thì thiếu một cây. Lính Quèn lấy nó chống mái bếp. Khán giả đã thấy cái bếp ở cảnh trước.
 
@@ -59,7 +61,7 @@ Không câu nào là câu đùa. Vui vì một người biết, một người �
 3. Nói với chủ kênh ba câu bạn còn ngờ để họ đọc thử.
 
 ## Sửa lời của tập đã có
-- Chủ kênh chưa bảo viết lại thì chỉ góp ý (`propose_story_review`), đừng gửi lời mới. Tập đã dựng video thì nói trước: câu nào đổi là phải đọc lại giọng và dựng lại.
+- Chủ kênh chưa bảo viết lại thì chỉ góp ý (`propose_story_review`), đừng gửi lời mới. Tập đã dựng video thì nói trước: câu nào đổi là phải đọc lại giọng và dựng lại. Thêm người mới có lời thì chọn giọng cho họ: mục 5 của skill `paper-puppet-voice` (`read_guide voice`).
 - Thường phải dựng lại **tình huống** của cả ý. Thay vài chữ hay rắc thêm "à", "nhé" không chữa được.
 - **Tập đã có cảnh thì liệt kê trước các câu và cảnh sẽ mất** khi thay lời cả ý, nhất là cảnh chủ kênh từng khen hay từng yêu cầu trong ghi chú, rồi hỏi họ giữ cảnh nào. Cảnh hay mất theo lời là lỗi của người viết lại. Lỡ mất thì gửi lại câu cũ đúng `id` cũ để dùng lại giọng đã thu.
 - Câu đang hay thì chép y nguyên để giữ giọng và cảnh.

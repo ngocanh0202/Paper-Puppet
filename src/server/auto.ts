@@ -10,7 +10,6 @@ import type { CharacterService } from './characters.ts'
 import type { EpisodeService } from './episodes.ts'
 import { InvalidError } from './errors.ts'
 import type { LibraryService } from './library.ts'
-import type { ProfileService } from './profile.ts'
 import type { PublishService } from './publish.ts'
 import type { RenderService } from './render.ts'
 import type { ResearchService } from './research.ts'
@@ -49,12 +48,13 @@ export class AutoService {
     private readonly store: Store, private readonly channel: string, private readonly episodes: EpisodeService, private readonly research: ResearchService,
     private readonly script: ScriptService, private readonly board: StoryboardService, private readonly review: StoryReviewService, private readonly shorts: ShortService,
     private readonly characters: CharacterService, private readonly library: LibraryService, private readonly voice: VoiceService, private readonly timeline: TimelineService,
-    private readonly renders: RenderService, private readonly styles: StyleService, private readonly profiles: ProfileService, private readonly publish: PublishService,
+    private readonly renders: RenderService, private readonly styles: StyleService, private readonly publish: PublishService,
   ) {}
 
   async view(slug: string): Promise<AutoView> {
-    const [{ rev, on, until = 'video', startedAt, notes, report }, style, profile] = await Promise.all([this.read(slug), this.styles.active(this.channel), this.profiles.get(this.channel)])
-    const setup = until !== 'video' ? [] : [...(style ? [] : ['Chốt một style vẽ ở tab Style']), ...(profile.narratorVoice ? [] : ['Chọn giọng đọc của kênh ở tab Kịch bản, bước Giọng'])]
+    const [{ rev, on, until = 'video', startedAt, notes, report }, style] = await Promise.all([this.read(slug), this.styles.active(this.channel)])
+    // Giọng không phải chờ: agent tự chọn cho từng vai.
+    const setup = until === 'video' && !style ? ['Chốt một style vẽ ở tab Style'] : []
     return { rev, on, until, notes, setup, ...(startedAt && { startedAt }), ...(report && { report }) }
   }
 

@@ -1,6 +1,6 @@
 ---
 name: paper-puppet-video
-description: Dùng khi chủ kênh muốn đọc giọng cho một tập, dựng hoặc chỉnh timeline, thêm nhạc và tiếng động, xem thử, hay xuất MP4 video dài và short.
+description: Dùng khi chủ kênh muốn dựng hoặc chỉnh timeline, thêm nhạc và tiếng động, xem thử, hay xuất MP4 video dài và short.
 ---
 
 # Giọng và dựng video của Paper Puppet

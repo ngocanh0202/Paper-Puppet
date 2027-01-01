@@ -9,7 +9,7 @@ Chủ kênh bật cho **từng tập**. Khi đang bật, bạn tự chọn và t
 
 ## Bắt đầu
 1. Chưa có tập thì `create_episode`. Rồi `set_auto_mode` với `on: true` và `ownerSaid` là nguyên văn câu chủ kênh giao làm tự động. Chủ kênh đã bật trên trang thì bỏ qua bước này. Chủ kênh chưa nói muốn tự động thì đừng bật. Họ chỉ giao một phần thì đặt `until`: `script` (tới lời đã duyệt), `scenes` (tới cảnh đã duyệt); bỏ trống là tới video xuất xong. Quá mốc đó thì các bước lại là của chủ kênh: dừng, `finish_auto_mode` và hỏi.
-2. `get_auto_mode`: xem `setup` (thứ chủ kênh phải chọn một lần cho cả kênh: style, giọng), `todo` (còn thiếu gì) và `notes` (đã làm gì ở lần trước). Đang làm dở thì làm tiếp từ `todo`, đừng làm lại.
+2. `get_auto_mode`: xem `setup` (thứ chủ kênh phải chọn một lần cho cả kênh: style), `todo` (còn thiếu gì) và `notes` (đã làm gì ở lần trước). Đang làm dở thì làm tiếp từ `todo`, đừng làm lại.
 3. Kênh có `host` (xem `get_channel_profile`) mà chủ kênh chưa nói tập này host đứng phe nào, làm vai gì, và góc kể đang dùng chưa có `role`, thì hỏi, kèm 2-3 gợi ý hợp truyện. Đừng tự chọn vai. Còn `setup` cũng hỏi luôn. Hỏi **ngay bây giờ, một lần**, rồi làm những phần không cần tới nó trong lúc chờ.
 4. Đọc `read_guide` của tám phần `script`, `dialogue`, `style`, `director`, `voice`, `video`, `continuity`, `publish`. Chỗ nào ghi ✋ hay "mời chủ kênh" thì bạn tự kiểm theo bảng dưới rồi tự chọn, tự duyệt.
 

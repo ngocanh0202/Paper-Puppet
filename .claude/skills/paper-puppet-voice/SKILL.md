@@ -5,7 +5,7 @@ description: Dùng khi chủ kênh muốn lồng tiếng một tập bằng VieN
 
 # Lồng tiếng bằng VieNeu
 
-VieNeu đọc ngay trên máy này, mỗi lúc một câu. Làm bằng công cụ MCP `paper-puppet`; trên trang là bước **5. Giọng** của tab Kịch bản. **Bạn không nghe được**: chỉ nói điều đo được, đừng khen chê giọng, và luôn nhắc chủ kênh nghe lại.
+VieNeu đọc ngay trên máy này, mỗi lúc một câu. Làm bằng công cụ MCP `paper-puppet`; trên trang là bước **5. Giọng** của tab Kịch bản. Tập đang bật chế độ tự động thì theo `read_guide auto`: chỗ ✋ bạn tự chọn, bỏ trống `ownerSaid`. **Bạn không nghe được**: chỉ nói điều đo được, đừng khen chê giọng, và luôn nhắc chủ kênh nghe lại.
 
 ## 1. Bật giọng
 `check_voice`. `service.state`:
@@ -50,11 +50,12 @@ Không ghi vùng là giọng Bắc. Giọng khác thì xem `description` trong `
 - Câu một hai từ mà dưới 0,35 giây (dễ bị cụt) hoặc trên 2 giây.
 - Câu có chữ số, tên nước ngoài, viết tắt.
 
-Tiếng thật dài ngắn khác ước tính, nên tập đã dựng thì `get_timeline` xem `overlaps` có thêm không, và xem lại cảnh đánh nhau, hiệu ứng đặt tay bằng `view_motion`.
+Tiếng mới dài ngắn khác tiếng cũ, nên tập đã dựng thì **`build_timeline` lại** (kèm `asked`; chỗ đã chỉnh vẫn giữ) cho hình khớp tiếng. Rồi xem `overlaps` có thêm không, và xem lại cảnh đánh nhau, hiệu ứng đặt tay bằng `view_motion`.
 
 ## 5. Sửa
-- **Câu đọc hỏng:** `speak_lines` với `lineIds` của câu đó; mỗi lần đọc ra hơi khác nhau. Vẫn hỏng thì viết chữ số thành chữ, thêm dấu phẩy, hoặc gộp với câu kề bên. Đó là sửa lời, nên phải hỏi.
-- **Đổi giọng một vai:** `set_cast_voices` vai đó, rồi `speak_lines` với `speakers`. Bản cũ vẫn còn, chọn lại được.
+- **Câu đọc hỏng:** `speak_lines` với `lineIds` của câu đó; mỗi lần đọc ra hơi khác nhau. Vẫn hỏng thì viết chữ số thành chữ, thêm dấu phẩy, hoặc gộp với câu kề bên. Đó là sửa lời, nên phải hỏi, và làm theo mục "Sửa lời của tập đã có" ở skill `paper-puppet-dialogue` để không mất cảnh.
+- **Đổi giọng một vai:** `set_cast_voices` vai đó, rồi `speak_lines` với `speakers`, soát và dựng lại như mục 4. Bản cũ vẫn còn, chọn lại được.
+- **Thêm người vào tập đã có giọng:** so `speakers` với `voices` trong `get_voice`. Ai có lời mà chưa có giọng thì app lặng lẽ đọc bằng giọng người dẫn chuyện, nên chọn giọng cho họ như mục 2 **trước khi** `speak_lines`.
 - Video đã xuất không tự đổi: sửa xong thì hỏi có xuất lại không.
 
 Chỉ dùng giọng của chủ kênh hoặc giọng được phép. Xong phần giọng thì dựng tiếp theo skill `paper-puppet-video`.
