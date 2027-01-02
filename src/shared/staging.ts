@@ -14,6 +14,8 @@ const TAIL = 0.3
 const SAME = 4
 /** Từ bấy nhiêu cảnh liền không ai làm gì thì giống đọc truyện trước phông nền. */
 const IDLE = 4
+/** Từ bấy nhiêu cảnh đối thoại liền mà người nghe trơ ra thì như nói với tượng. */
+const DEAF = 4
 /** Chữ chỉ việc tay chân hoặc đồ vật mà người xem chờ được thấy. Chữ nhiều nghĩa như "đào", "kéo" thì không ghi. */
 const DEED = new RegExp(`(?<!\\p{L})(?:${['rơi (?:xuống|trúng|vào|ra)', 'nhảy (?:ra|lên|xuống)', 'mọc lên', 'nổi lên', 'vẫy tay', 'vung tay', 'đưa đây', 'đưa cho', 'trao cho', 'cầm lấy', 'giật lấy', 'nhặt', 'bê', 'khiêng', 'vác', 'ôm', 'xách', 'quét', 'bóc', 'rót', 'gõ cửa', 'giẫm', 'ném', 'quăng', 'vớt', 'hái'].join('|')})(?!\\p{L})`, 'iu')
 /** Dáng chỉ để ở yên trong cảnh, chưa phải là làm gì. */
@@ -28,6 +30,7 @@ export const STAGING_KINDS = {
   bandage: 'Người đã dán băng gạc, ở cảnh này lại không thấy băng. Dán lại bằng fx bang-gac ở mọi cảnh sau đó, trừ khi vết thương đã lành hoặc chuyện đang lùi về trước',
   idle: 'Nhiều cảnh liền nhau mọi người chỉ đứng, ngồi nói chuyện. Cho ai đó cầm, đưa, nhặt, né một thứ, hoặc đi lại, ở ít nhất một cảnh',
   unused: 'Đạo cụ có trong hình mà cả tập không ai đụng tới. Cho ai đó cầm, dùng nó, hoặc bỏ đi, hoặc vẽ luôn vào nền',
+  deaf: 'Nhiều cảnh đối thoại liền nhau mà người nghe không phản ứng gì. Cho ai đó gật, lắc, giật mình, liếc hoặc sững (reacts) ở câu đáng chú ý nhất',
   deed: 'Lời nói tới một động tác mà cảnh đó không ai làm gì. Cho hình làm đúng việc đó lúc đọc tới chữ, trừ khi câu đang kể chuyện ở nơi khác',
 } as const
 export type StagingKind = keyof typeof STAGING_KINDS
@@ -96,6 +99,15 @@ export function checkStaging(script: Script, board: { beatId: string; scenes: Sc
     let end = i
     while (end < all.length && still(all[end]!)) end++
     if (end - i >= IDLE) add('idle', all[i]!, undefined, stretch(all[i]!, all[end - 1]!))
+    i = Math.max(end, i + 1)
+  }
+  const spoken = ({ scene, beat }: Shown) => beat.lines.filter((l) => l.kind === 'dialogue' && scene.lineIds.includes(l.id))
+  const talk = (s: Shown) => s.scene.actors.length > 1 && spoken(s).length > 0
+  const listens = (s: Shown) => s.scene.actors.some((a) => a.reacts?.length || (a.gesture && a.gesture !== STILL && !spoken(s).some((l) => person(l.speaker) === person(a.character))))
+  for (let i = 0; i < all.length;) {
+    let end = i
+    while (end < all.length && talk(all[end]!) && !listens(all[end]!)) end++
+    if (end - i >= DEAF) add('deaf', all[i]!, undefined, stretch(all[i]!, all[end - 1]!))
     i = Math.max(end, i + 1)
   }
   for (const s of all) if (!isBusy(s.scene)) {

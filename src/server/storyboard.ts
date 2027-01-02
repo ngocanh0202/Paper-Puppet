@@ -95,6 +95,7 @@ function* wrongIn(scene: SceneInput, { beat: { lines }, script: { cast }, sounds
     if (!gesture) yield (`"${character}" có gestureAt nhưng chưa có gesture. Lấy id ở list_gestures`)
     if (!lineIds.includes(gestureAt)) yield (`"${character}" làm cử chỉ ở câu "${gestureAt}" không thuộc cảnh đó`)
   }
+  for (const { character, reacts = [] } of actors) for (const { lineId } of reacts) if (!lineIds.includes(lineId)) yield (`"${character}" phản ứng với câu "${lineId}" không thuộc cảnh đó`)
   for (const { character, heads = [] } of actors) for (const { lineId } of heads) if (!lineIds.includes(lineId)) yield (`"${character}" quay đầu ở câu "${lineId}" không thuộc cảnh đó`)
   for (const { character, on } of actors) if (on !== undefined && !props.some((p) => sameProp(p, on))) yield (`"${character}" ngồi trên "${on}" nhưng cảnh không có đạo cụ này. Thêm vào props, viết đúng cùng một tên`)
   for (const { character, expression, turn, gesture } of actors) {

@@ -14,6 +14,7 @@ export const VideoChangeSchema = z.object({
   what: z.array(z.string()),
   sceneIds: z.array(z.string()),
   music: z.boolean().optional(),
+  lively: z.boolean().optional(),
   /** `rev` của timeline trước và sau đợt này; bản trước nằm ở `versions/`. */
   before: z.number().optional(),
   after: z.number().optional(),
@@ -21,4 +22,4 @@ export const VideoChangeSchema = z.object({
 })
 export type VideoChange = z.infer<typeof VideoChangeSchema>
 export const VideoChangesSchema = z.object({ rev: z.number(), changes: z.array(VideoChangeSchema) })
-export interface VideoChangesView { changes: (Omit<VideoChange, 'before' | 'after' | 'music'> & { canRestore: boolean })[] }
+export interface VideoChangesView { changes: (Omit<VideoChange, 'before' | 'after' | 'music' | 'lively'> & { canRestore: boolean })[] }

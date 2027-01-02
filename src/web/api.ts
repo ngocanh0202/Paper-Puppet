@@ -148,6 +148,7 @@ export const api = {
   timeline: (slug: string) => call<TimelineView | { timeline: null }>(episode(slug, '/timeline')),
   buildTimeline: (slug: string) => call<TimelineView>(episode(slug, '/timeline/build'), {}),
   editTimeline: (slug: string, patches: ClipPatch[], rev: number) => call<TimelineView>(episode(slug, '/timeline/edit'), { patches, rev }),
+  setLively: (slug: string, on: boolean, rev: number) => call<TimelineView>(episode(slug, '/timeline/lively'), { on, rev }),
   setMusic: (slug: string, music: MusicInput[], rev: number) => call<TimelineView>(episode(slug, '/timeline/music'), { music, rev }),
   credits: (slug: string, shortId?: string) => call<{ text: string; sounds: string[] }>(episode(slug, `/credits${shortId ? `?${new URLSearchParams({ short: shortId })}` : ''}`)),
   undoTimeline: (slug: string, rev: number) => call<TimelineView>(episode(slug, '/timeline/undo'), { rev }),

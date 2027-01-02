@@ -85,7 +85,9 @@ const newClip = (id: string, track: Clip['track'], start: number, more: Partial<
 /** Giữ lại những gì đang thấy ở giây `local`; chữ, tiếng, camera và chuyển cảnh thì bỏ. */
 export const freeze = (scene: TimelineScene, local: number): TimelineScene => ({
   ...structuredClone(scene), framed: true, removed: [], locked: [], kept: [],
-  clips: structuredClone(scene.clips.filter((c) => isShown(c, local) && (c.track === 'background' || c.track === 'actor' || c.track === 'prop' || (c.track === 'fx' && !isTransition(c.ref))))),
+  // Hình chụp thì không chớp mắt, không nhúc nhích.
+  lively: undefined,
+  clips: structuredClone(scene.clips.map(({ alive, reactions, ...c }) => c).filter((c) => isShown(c, local) && (c.track === 'background' || c.track === 'actor' || c.track === 'prop' || (c.track === 'fx' && !isTransition(c.ref))))),
 })
 export const lensOf = ({ x, y, zoom }: View) => ({ x, y, scale: zoom })
 

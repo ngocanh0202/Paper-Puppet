@@ -1,5 +1,6 @@
 import { drawBehind, drawCover, drawFire, drawStrike, drawMark, drawTurn, joltAt } from './drawFx.ts'
 import { drawPast, drawSign, yearPages } from './drawPast.ts'
+import { lifeAt } from './alive.ts'
 import { NARRATOR } from './episode.ts'
 import { FX, SIGN_TEXT, isAct, isFx, isPast, isPlaced, isStrike, isTransition, type FxName } from './fx.ts'
 import { blowAt, boutOf, brokenAt, hitSpot, moveOf } from './fight.ts'
@@ -462,10 +463,20 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
   const steps = moved(rider ?? clip, sceneT, input)
   const blow = blowAt(rider ?? whole, scene, input, sceneT)
   const act = actAt(whole, scene, input, sceneT)
+  // Đang đánh nhau thì thôi thở, chớp mắt.
+  const life = blow ? undefined : lifeAt(whole, scene, sceneT)
+  if (life) {
+    const k = standOf(whole, scene, input).scale / 0.5
+    push.dx += life.dx * k
+    push.dy += life.dy * k
+    push.rotate += life.rotate
+  }
   const walk = { dx: steps.dx + (blow?.dx ?? 0) + (act?.dx ?? 0), dy: steps.dy + (blow?.dy ?? 0) + (act?.dy ?? 0), rotate: steps.rotate + (blow?.rotate ?? 0) + (act?.rotate ?? 0) }
   const [dx, dy, rotate] = [push.dx + walk.dx, push.dy + walk.dy, push.rotate + walk.rotate]
   if (alpha <= 0 || act?.hidden) return
-  const open = clip.track === 'actor' && isSpeaking(clip, scene, input.mouths, sceneT)
+  // Đang nói mà chớp mắt thì mắt nhắm trọn cái, không nháy theo miệng.
+  const open = clip.track === 'actor' && !life?.shut && isSpeaking(clip, scene, input.mouths, sceneT)
+  const breath = life?.breath ?? 1
   const still = images.get(imageKey(clip, open ? 'open' : 'closed')!)
   // Lửa cao thấp thì khung bao đổi theo: giữ khung của hình gốc để món đồ không phập phồng.
   const sprite = still && clip.track === 'prop' ? { ...still, source: burning(images, imageKey(clip)!, sceneT)!.source } : still
@@ -520,13 +531,13 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
     const stance = legs && (blow?.poses && !mount ? stanceAt(legs, blow.poses, blow.t, turned, false, blow.stride) : stanceAt(legs, clip.poses, t, turned, Boolean(mount), mount ? undefined : strideAt(clip, t)))
     stand(on)
     if (mount && stance && under) on.translate(0, -(lieAt(seatFor(whole)) - seatFor(whole).y) * Math.min(1, Math.abs(stance.tilt) / 90) * under.scale * height)
-    on.scale((isFlipped(clip, place) ? -k : k) * spin, k)
+    on.scale((isFlipped(clip, place) ? -k : k) * spin, k * breath)
     // Đặt trùng khít với hình liền, nên cỡ và chỗ đứng không đổi.
     on.translate(pad - (box.x + box.w / 2) - puppet.view.x * puppet.scale, pad - (box.y + box.h) - puppet.view.y * puppet.scale)
     on.scale(puppet.scale, puppet.scale)
     const arms = blow?.gesture ? armsAt(puppet, [blow.gesture], input.gestures, blow.t, 60) : armsAt(puppet, handsOf(clip, t), input.gestures, handsTime(clip, t), clip.duration)
     if (shards !== undefined) drawShards(on, sheet, puppet, arms, shards, mount && under ? (seatFor(whole).y * under.scale * height) / (k * puppet.scale) : 0)
-    else drawRig(on, sheet, puppet, arms, open, stance, isBlinking(whole.effects, t, whole.duration), head, snapped !== undefined && sceneT >= snapped)
+    else drawRig(on, sheet, puppet, arms, open, stance, Boolean(life?.shut) || isBlinking(whole.effects, t, whole.duration), head, snapped !== undefined && sceneT >= snapped, life?.head)
     on.restore()
     if (page) {
       on.restore()
@@ -543,10 +554,12 @@ function drawPuppet(ctx: Context2D, whole: Clip, scene: TimelineScene, input: Fr
   // Hình liền một khối thì cả người đổ xuống.
   if (blow?.fallen && !rider) ctx.rotate((blow.dir * 82 * blow.fallen * Math.PI) / 180)
   ctx.globalAlpha = alpha
+  // Đầu dính liền thân thì gật, lắc bằng cả người, rất nhẹ.
+  if (life?.head) ctx.rotate((life.head.turn * 0.3 * Math.PI) / 180)
   if (sprite) {
     const { box } = sprite
     const k = h / box.h
-    ctx.scale(((rider ? mountFlip(whole, place, rider, sceneT) : isFlipped(clip, place)) ? -k : k) * spin, k)
+    ctx.scale(((rider ? mountFlip(whole, place, rider, sceneT) : isFlipped(clip, place)) ? -k : k) * spin, k * breath)
     if (from !== undefined) {
       ctx.beginPath()
       for (const [x, y] of [[-1, -from], [1, -from], [1, 1], [-1, 1]] as const) ctx.lineTo(x * sprite.width, y * box.h)
@@ -617,7 +630,13 @@ function drawFx(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameIn
   if (target && !(isTall(input) ? clip.tall : clip.place) && (name !== 'khoi' || clip.who)) {
     const [push, walk, from] = [effectAt(target.effects, local - target.start, target.duration), moved(target, local, input), moved(target, clip.start, input)]
     const blow = blowAt(target, scene, input, local)
-    Object.assign(follow, { dx: push.dx + walk.dx - from.dx + (blow?.dx ?? 0), dy: push.dy + walk.dy + (blow?.dy ?? 0) })
+    const life = blow ? undefined : lifeAt(target, scene, local)
+    const k = standOf(target, scene, input).scale
+    const feet = standOf(target, scene, input).y
+    Object.assign(follow, {
+      dx: push.dx + walk.dx - from.dx + (blow?.dx ?? 0) + (life ? (life.dx * k) / 0.5 : 0),
+      dy: push.dy + walk.dy + (blow?.dy ?? 0) + (life ? (life.dy * k) / 0.5 + ((life.head?.dy ?? 0) * k) / GROUND - Math.max(0, feet - place.y) * (life.breath - 1) : 0),
+    })
   }
   ctx.save()
   ctx.translate((place.x + follow.dx) * width, (place.y + follow.dy) * height)

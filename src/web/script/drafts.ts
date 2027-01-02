@@ -169,14 +169,14 @@ export function tidy({ cuts: _, ...scene }: Scene): Scene {
         // Hết lần nào thì về tự quay: danh sách trống lại có nghĩa là đầu đứng yên.
         const heads = a.heads?.filter((h) => lineIds.includes(h.lineId))
         return heads?.length === a.heads?.length ? a : { ...a, heads: heads?.length ? heads : undefined }
-      }),
+      }).map((a) => { const reacts = a.reacts?.filter((r) => lineIds.includes(r.lineId)); return reacts?.length === a.reacts?.length ? a : { ...a, reacts: reacts?.length ? reacts : undefined } }),
   }
 }
 
 /** Thêm một cảnh trống lời ở cuối, giống cảnh trước nhưng không chép tiếng động, hiệu ứng, camera và đường đi. */
 export function newScene(scenes: Scene[], id: string): Scene[] {
   const { sounds, fx, shot, cuts, ...last } = scenes.at(-1)!
-  return [...scenes, { ...last, id, lineIds: [], actors: last.actors.map(({ go, goAt, gestureAt, enter, run, heads, ...a }) => a) }]
+  return [...scenes, { ...last, id, lineIds: [], actors: last.actors.map(({ go, goAt, gestureAt, enter, run, heads, reacts, ...a }) => a) }]
 }
 
 /** Bỏ một cảnh; câu của nó, kèm tiếng và hiệu ứng gắn vào câu, sang cảnh ngay trước, hoặc ngay sau nếu nó đứng đầu. */

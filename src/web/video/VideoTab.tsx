@@ -309,6 +309,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
             <button aria-pressed={noting} disabled={!player} title="N để ghi chú ngay ở chỗ đang xem" onClick={() => { setAuditing(false); setScoring(null); setDraft(null); setNoting(!noting) }}>Ghi chú{notes.some((n) => n.state !== 'done') && ` (${notes.filter((n) => n.state !== 'done').length})`}</button>
             <button aria-pressed={scoring !== null} onClick={() => openMusic(scoring ? null : true)}>Nhạc nền</button>
             <button aria-pressed={auditing} title="Những lần AI đã sửa video này" onClick={() => { setNoting(false); setDraft(null); setScoring(null); setAuditing(!auditing) }}>AI đã sửa{fresh.length > 0 && ` (${fresh.length} mới)`}</button>
+            <button aria-pressed={Boolean(timeline.lively)} title="Người tự chớp mắt, thở, có bóng dưới chân và ánh sáng theo giờ của cảnh. Đổi cho cả video, hoàn tác được" onClick={() => void step(() => cut.lively(!timeline.lively))}>Hình sống động</button>
             {player && <CopyMark player={player} make={(t) => {
               const i = Math.max(0, layoutTimes(timeline).findLastIndex((x) => x.start <= t + 1e-6))
               const local = t - layoutTimes(timeline)[i]!.start

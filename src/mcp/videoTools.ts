@@ -83,7 +83,7 @@ function timelineView({ timeline, ...rest }: TimelineView, sceneId?: string) {
   const round = (n: number) => Math.round(n * 100) / 100
   const scenes = timeline.scenes.map((s, i) => ({ s, start: round(times[i]!.start), seconds: round(times[i]!.seconds) })).filter(({ s }) => !sceneId || s.id === sceneId)
   return {
-    rev: timeline.rev, ...rest, seconds: round(rest.seconds), ...(!sceneId && { music: timeline.music ?? [] }),
+    rev: timeline.rev, ...rest, seconds: round(rest.seconds), ...(!sceneId && { music: timeline.music ?? [], lively: Boolean(timeline.lively) }),
     scenes: scenes.map(({ s, ...time }) => (sceneId ? { ...s, ...time } : {
       id: s.id, beatId: s.beatId, ...time, background: s.clips.find((c) => c.track === 'background')?.ref,
       actors: s.clips.filter((c) => c.track === 'actor').map((c) => `${c.ref} (${c.expression})`), lines: s.clips.filter((c) => c.track === 'voice').length,
@@ -165,6 +165,12 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
   }, false, async ({ slug, ownerSaid, asked, ...body }) => {
     const { timeline }: TimelineView = await post(at(slug, 'timeline/music'), body, ownerSaid, undefined, asked)
     return { saved: true, rev: timeline.rev, music: timeline.music }
+  })
+  tool('set_lively', 'Bật hoặc tắt hình sống động cho cả tập: người tự chớp mắt, thở, chúi nhẹ khi dừng bước, có bóng dưới chân và ánh sáng theo giờ của nền. Tập dựng lần đầu thì có sẵn; tập dựng từ bản app cũ thì chưa, chỉ bật khi chủ kênh đồng ý vì cả video sẽ đổi hình. Đang bật hay không xem ở lively của get_timeline. Muốn riêng một người đứng im thì đặt frozen cho người đó trong cảnh.', {
+    slug: Slug, on: z.boolean(), rev: z.number().int().describe('rev trong get_timeline'), asked: Asked, ownerSaid: OwnerSaid.optional(),
+  }, false, async ({ slug, ownerSaid, asked, ...body }) => {
+    const { timeline }: TimelineView = await post(at(slug, 'timeline/lively'), body, ownerSaid, undefined, asked)
+    return { saved: true, rev: timeline.rev, lively: Boolean(timeline.lively) }
   })
   tool('list_video_changes', 'Những đợt AI đã sửa video của tập, mới nhất trước: lúc nào, câu chủ kênh cho phép, đổi những gì, ở cảnh nào. outside là file bị sửa thẳng không qua app: báo chủ kênh ngay. canRestore thì lấy lại được bằng restore_video.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'changes')))
   tool('get_credits', 'Phần ghi nguồn nhạc và tiếng động mà chủ kênh phải dán vào mô tả khi đăng video. Trống là không phải ghi gì.', { slug: Slug, shortId: ShortId }, true, ({ slug, shortId }) =>

@@ -19,6 +19,7 @@ const Bodies = {
   speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), speakers: z.array(z.string()).min(1).optional(), voice: z.string().optional(), start: z.boolean().optional() }),
   castVoices: z.object({ voices: z.record(z.string(), z.string().min(1).nullable()), rev: Rev }),
   edit: z.object({ patches: z.array(ClipPatchSchema).default([]), many: z.array(ManyPatchSchema).max(50).default([]), rev: Rev }),
+  lively: z.object({ on: z.boolean(), rev: Rev }),
   music: z.object({ music: z.array(MusicInputSchema).max(100), rev: Rev }),
   rev: z.object({ rev: Rev }),
   notes: z.object({ brief: z.enum(['1']).optional(), all: z.enum(['1']).optional() }),
@@ -178,6 +179,10 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
   app.post<Slug>(`${cut}/music`, CUT_OWNER_MAY, (req) => {
     const { music, rev } = Bodies.music.parse(req.body)
     return changes.track(req.params.slug, req.permit, { what: ['Nhạc nền'], music: true }, () => timeline.setMusic(req.params.slug, music, rev, isAgent(req) && !ownerSaid(req.headers) ? 'agent' : 'owner'))
+  })
+  app.post<Slug>(`${cut}/lively`, CUT_OWNER_MAY, (req) => {
+    const { on, rev } = Bodies.lively.parse(req.body)
+    return changes.track(req.params.slug, req.permit, { what: [on ? 'Bật hình sống động' : 'Tắt hình sống động'], lively: true }, () => timeline.setLively(req.params.slug, on, rev))
   })
   app.get<Slug>('/api/episodes/:slug/changes', (req) => changes.view(req.params.slug))
   app.post<Item>('/api/episodes/:slug/changes/:id/restore', OWNER_ONLY, (req) => changes.restore(req.params.slug, req.params.id, Bodies.rev.parse(req.body).rev))

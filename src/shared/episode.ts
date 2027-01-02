@@ -5,6 +5,7 @@ import { HeadTurnSchema } from './paper/turn.ts'
 import type { AutoView } from './auto.ts'
 import { standIn } from './cast.ts'
 import { SceneFxSchema } from './fx.ts'
+import { ReactSchema } from './alive.ts'
 import { DepthSchema, GoSchema, SceneShotSchema, ShotSchema } from './shot.ts'
 
 export const NARRATOR = 'nguoi-dan-chuyen'
@@ -162,6 +163,10 @@ export const SceneActorSchema = z.object({
   enter: z.enum(['left', 'right']).optional(),
   /** Vào và ra bằng cách chạy thay vì đi. */
   run: z.boolean().optional(),
+  /** Nghe xong một câu thì gật, lắc, giật mình, liếc, sững người; chậm một nhịp sau khi câu dứt. */
+  reacts: z.array(ReactSchema).max(4).optional(),
+  /** Đứng im phăng phắc: không tự chớp mắt, không thở. */
+  frozen: z.boolean().optional(),
 })
 export type SceneActor = z.infer<typeof SceneActorSchema>
 /** Tiếng động của cảnh. Không có `lineId` là đầu cảnh; `at: 'end'` là ngay khi đọc xong câu. */

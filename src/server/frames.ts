@@ -9,10 +9,9 @@ import { THINGS } from '../shared/paper/things.ts'
 import { nameKey } from '../shared/names.ts'
 import { flameKey } from '../shared/flame.ts'
 import { gaitKey, type GaitPiece } from '../shared/gait.ts'
-import { gallops, mountOf } from '../shared/layout.ts'
+import { gallops, mountOf, shuts } from '../shared/layout.ts'
 import { crowded, spotsOf, type Crowd } from '../shared/crowd.ts'
 import type { Sprite } from '../shared/sprite.ts'
-import { blinks } from '../shared/motion.ts'
 import type { Puppet } from '../shared/puppet.ts'
 import { forShort, isFree, totalSeconds, type Clip, type Moved, type Timeline, type TimelineScene } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
@@ -100,7 +99,7 @@ export class FrameService {
     const acting = new Map(cut.scenes.flatMap((s) => s.clips.flatMap(posesOf)).filter((c) => puppetKey(c) && images[imageKey(c)!]).map((c) => [puppetKey(c)!, c]))
     const puppets: Record<string, Puppet> = {}
     await Promise.all([...acting].map(async ([key, c]) => {
-      const made = await this.gestures.puppet(c.ref!, c.expression!, isTurned(c) ? c.turn : undefined, wait, needsLegs(c), blinks(c.effects))
+      const made = await this.gestures.puppet(c.ref!, c.expression!, isTurned(c) ? c.turn : undefined, wait, needsLegs(c), shuts(c))
       if (!made) return
       images[key] = made.file
       puppets[key] = made.puppet

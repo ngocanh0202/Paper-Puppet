@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AFTER, LATE, REACTS, ReactSchema, ReactionSchema, type Reaction } from './alive.ts'
 import { shouldersIn } from './camera.ts'
 import { boutsOf, fightFaces } from './fight.ts'
 import { voices as voicesOf } from './names.ts'
@@ -118,6 +119,13 @@ export const ClipSchema = z.object({
   going: z.object({ x: z.number(), lineId: z.string().optional(), run: z.boolean(), fast: z.boolean().optional(), turns: z.boolean().optional() }).optional(),
   /** Có lúc làm cái vai ở mép khung (camera qua vai), nên cần hình quay lưng. Tự tính khi xếp lại cảnh. */
   shoulder: z.boolean().optional(),
+  /** Người này tự chớp mắt, thở. Tự tính khi xếp lại cảnh, theo `lively` của cảnh và `frozen`. */
+  alive: z.boolean().optional(),
+  /** Cảnh bảo người này đứng im phăng phắc. */
+  frozen: z.boolean().optional(),
+  /** Phản ứng mà cảnh chọn, và giờ của chúng tính ra theo giọng. */
+  reacting: z.array(ReactSchema).optional(),
+  reactions: z.array(ReactionSchema).optional(),
   /** Có đòn đánh trong lúc này, nên cần bộ rối có chân. Tự tính khi xếp lại cảnh. */
   fighting: z.boolean().optional(),
   /** App đã dời khối này từ `from` sang `to` cho khỏi đè lên thứ khác. Cảnh đổi chỗ đứng thì thôi hiệu lực. */
@@ -139,6 +147,8 @@ export const TimelineSceneSchema = z.object({
   tail: z.number().min(0),
   /** Tọa độ là của toàn cảnh và có camera. Không có là cảnh dựng từ bản cũ, vẽ như trước. */
   framed: z.boolean().optional(),
+  /** Chép từ dấu cùng tên của cả timeline. */
+  lively: z.boolean().optional(),
   clips: z.array(ClipSchema),
   /** Khối do máy dựng mà đã bị xóa; không dựng lại nữa. */
   removed: z.array(z.string()),
@@ -146,7 +156,9 @@ export const TimelineSceneSchema = z.object({
   kept: z.array(z.string()),
 })
 export type TimelineScene = z.infer<typeof TimelineSceneSchema>
-export const TimelineSchema = z.object({ rev: z.number(), basis: z.string(), pause: z.number(), scenes: z.array(TimelineSceneSchema), music: z.array(MusicCueSchema).optional() })
+export const TimelineSchema = z.object({ rev: z.number(), basis: z.string(), pause: z.number(), scenes: z.array(TimelineSceneSchema), music: z.array(MusicCueSchema).optional(),
+  /** Người tự chớp mắt, thở; có ánh sáng và bóng. Chỉ tự đặt khi dựng lần đầu, để video cũ giữ nguyên hình. */
+  lively: z.boolean().optional() })
 export type Timeline = z.infer<typeof TimelineSchema>
 
 /** Không có `id` là thêm khối mới, khi đó cần `track` và đủ `set`. `unlock` trả trường về tự động. `tail` sửa khoảng nghỉ của cảnh. */
@@ -250,6 +262,23 @@ function facesFor({ from, path, going, turn, face, place, posing }: Clip): Facin
 }
 /** Nghe tiếng rồi mới quay đầu, mỗi người chậm hơn người trước một chút cho khỏi đều tăm tắp. */
 const NOTICE = { wait: 0.12, each: 0.07 }
+/** Câu `lineId` đọc từ giây nào tới giây nào của cảnh. */
+function spokenAt(voices: Clip[], lineId: string): Span | undefined {
+  const spoken = voices.filter((v) => v.ref === lineId)
+  return spoken.length ? [Math.min(...spoken.map((v) => v.start)), Math.max(...spoken.map(clipEnd))] : undefined
+}
+function reactionsFor(clip: Clip, clips: Clip[], voices: Clip[]): Reaction[] {
+  return (clip.reacting ?? []).flatMap(({ lineId, kind, part }) => {
+    const span = spokenAt(voices, lineId)
+    if (!span) return []
+    const speaker = voices.find((v) => v.ref === lineId)!.speaker
+    const other = clips.find((c) => c.track === 'actor' && c.ref === speaker && c !== clip)
+    const dir = other ? Math.sign((clip.place?.x ?? 0.5) - (other.place?.x ?? 0.5)) || 1 : clip.face === 'phai' ? -1 : 1
+    return [{ lineId, kind, start: Math.max(0, (part === undefined ? span[1] + LATE : span[0] + (span[1] - span[0]) * part) - clip.start), dir }]
+  }).sort((a, b) => a.start - b.start)
+}
+/** Giây mà phản ứng cuối cùng của cảnh đã xong. */
+const reactedBy = (clips: Clip[]) => Math.max(0, ...clips.flatMap((c) => (c.reactions ?? []).map((r) => c.start + r.start + REACTS[r.kind].seconds + AFTER)))
 const LYING = new Set<string | undefined>(['nam', 'nga', 'bo', 'cui'])
 /** Những lần riêng cái đầu quay sang người đang nói, tính theo giờ của khối. */
 function headsFor(clip: Clip, order: number, clips: Clip[], voices: Clip[]): Facing[] {
@@ -273,9 +302,20 @@ function headsFor(clip: Clip, order: number, clips: Clip[], voices: Clip[]): Fac
   }
   if (!heads) turn(0, toward(last))
   let heard = last
+  /** Đang liếc thì liếc xong mới quay theo người khác. */
+  let free = 0
   for (const v of voices.toSorted((a, b) => a.start - b.start)) {
-    const start = Math.max(0, v.start - clip.start) + NOTICE.wait + (heads ? 0 : NOTICE.each * order)
-    if (heads) turn(start, heads.find((h) => h.lineId === v.ref)?.look)
+    const start = Math.max(free, Math.max(0, v.start - clip.start) + NOTICE.wait + (heads ? 0 : NOTICE.each * order))
+    const glance = clip.reactions?.find((r) => r.kind === 'liec' && r.lineId === v.ref)
+    const target = glance && toward(v.speaker)
+    if (glance && target) {
+      // Liếc chỉ thấy được khi trước đó đang không nhìn người ấy.
+      if (side === target) turn(Math.min(start, glance.start), body === target ? 'thang' : body)
+      const away = side
+      turn(glance.start, target)
+      free = glance.start + REACTS.liec.seconds
+      turn(free, away)
+    } else if (heads) turn(start, heads.find((h) => h.lineId === v.ref)?.look)
     else if (told(v)) { if (front) turn(start, 'thang') }
     // Đang nói thì nhìn người vừa nói với mình.
     else if (v.speaker === clip.ref) turn(start, toward(heard) ?? (front ? toward(clips.find((c) => c.track === 'actor' && c !== clip)?.ref) : undefined))
@@ -318,8 +358,16 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
     cursor = Math.max(cursor, clipEnd(voice) + pause)
   }
   const next = { ...scene, clips }
-  const seconds = sceneSeconds(next)
   const voices = clips.filter((c) => c.track === 'voice')
+  for (const clip of clips) if (clip.track === 'actor') {
+    const reactions = reactionsFor(clip, clips, voices)
+    if (reactions.length) clip.reactions = reactions
+    else delete clip.reactions
+    if (scene.lively && !clip.frozen) clip.alive = true
+    else delete clip.alive
+  }
+  if (voices.length && ![...scene.locked, ...scene.kept].includes('tail')) next.tail = Math.max(scene.tail, reactedBy(clips) - Math.max(...voices.map(clipEnd)))
+  const seconds = sceneSeconds(next)
   // Con gà, khung cửi biết nói: người nói không có mặt, chỉ có đạo cụ mang tên họ.
   const speaksAs = (prop: Clip, who: string | undefined) => Boolean(who && prop.ref && !clips.some((c) => c.track === 'actor' && c.ref === who) && voicesOf(prop.ref, who))
   for (const clip of clips) {
@@ -452,7 +500,10 @@ function shortScene(scene: TimelineScene, wanted: Set<string>): TimelineScene | 
   }, [])
   const at = (t: number) => t - merged.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(t, b) - a), 0)
   const spokenUntil = Math.max(...chosen.map(clipEnd))
-  const end = at(spokenUntil) + scene.tail
+  const reactionsOf = (clip: Clip) => clip.reactions?.filter((r) => wanted.has(r.lineId)).map((r) => ({ ...r, start: at(clip.start + r.start) - at(clip.start) }))
+  const tail = [...scene.locked, ...scene.kept].includes('tail') ? scene.tail
+    : Math.max(scene.tail, reactedBy(scene.clips.map((c) => ({ ...c, start: at(c.start), reactions: reactionsOf(c) }))) - at(spokenUntil))
+  const end = at(spokenUntil) + tail
   const clips = scene.clips.flatMap((clip): Clip[] => {
     if ((clip.track === 'voice' || clip.track === 'caption') && clip.ref && !isWanted(clip)) return []
     // Tiếng của câu bị bỏ thì bỏ theo, trừ khi đã có người tự đặt lại chỗ của nó.
@@ -491,9 +542,10 @@ function shortScene(scene: TimelineScene, wanted: Set<string>): TimelineScene | 
     const from = clip.from && cutPath(clip.from, shift)
     const faces = clip.faces?.map((f) => ({ ...f, start: shift(f.start) }))
     const poses = clip.poses?.map((p) => ({ ...p, start: shift(p.start) }))
-    return [{ ...clip, start, duration: stop - start, effects, ...(gestures && { gestures }), ...(path && { path }), ...(from && { from }), ...(faces && { faces }), ...(poses && { poses }) }]
+    const reactions = reactionsOf(clip)
+    return [{ ...clip, start, duration: stop - start, effects, ...(reactions && { reactions }), ...(gestures && { gestures }), ...(path && { path }), ...(from && { from }), ...(faces && { faces }), ...(poses && { poses }) }]
   })
-  return { ...scene, clips }
+  return { ...scene, tail, clips }
 }
 
 /** Timeline chỉ còn các câu được chọn; thời gian của câu khác bị cắt bỏ. */

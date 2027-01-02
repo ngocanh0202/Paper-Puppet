@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
+import { REACTS, type React, type ReactKind } from '../../shared/alive.ts'
 import type { BeatView, BoardView, EpisodeDetail, Look, Scene, SceneActor, SceneCut, SceneSound, ScriptView } from '../../shared/episode.ts'
 import { FX, FX_TEXT, comesFrom, isAct, isStrike, isTaking, isTransition, type FxName, type SceneFx } from '../../shared/fx.ts'
 import { FxOptions, StanceOptions } from '../video/Inspector.tsx'
@@ -283,6 +284,20 @@ function FxRow({ item, scene, beat, script, change, remove }: { item: SceneFx; s
 const freeCut = ({ lineIds, cuts = [] }: Scene) => lineIds.slice(1).find((id) => !cuts.some((c) => c.lineId === id && c.at !== 'end' && c.part === undefined))
 const cleanList = (text: string) => text.split(',').map((p) => p.trim()).filter(Boolean)
 
+/** Nghe xong câu nào thì phản ứng thế nào. Hàng cuối để trống là chỗ thêm mới. */
+function Reacts({ reacts = [], cues, change }: { reacts?: React[]; cues: [id: string, text: string][]; change: (reacts: React[]) => void }) {
+  if (!cues.length) return null
+  return <>{[...reacts, ...(reacts.length < 4 ? [undefined] : [])].map((r, i) => (
+    <Fragment key={i}>
+      <select aria-label="Phản ứng" title="Bắt đầu một nhịp sau khi câu dứt" value={r?.kind ?? ''} onChange={(e) => {
+        const kind = e.target.value as ReactKind
+        change(r ? (kind ? reacts.map((x, k) => (k === i ? { ...x, kind } : x)) : reacts.filter((_, k) => k !== i)) : [...reacts, { kind, lineId: cues[0]![0] }])
+      }}><option value="">{r ? 'Bỏ phản ứng này' : reacts.length ? '+ Phản ứng nữa' : 'Nghe xong: không phản ứng'}</option>{Object.entries(REACTS).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}</select>
+      {r && <select aria-label="Phản ứng với câu nào" value={r.lineId} onChange={(e) => change(reacts.map((x, k) => (k === i ? { ...x, lineId: e.target.value } : x)))}>{cues.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>}
+    </Fragment>
+  ))}</>
+}
+
 function SceneEditor({ group, scene, index, count, beat, sounds, script, data, save }: {
   beat: BeatView; sounds: Sound[]
   group: string; scene: Scene; index: number; count: number; script: ScriptView; data: Data; save: (edit: (scenes: Scene[]) => Scene[]) => Promise<boolean>
@@ -318,6 +333,8 @@ function SceneEditor({ group, scene, index, count, beat, sounds, script, data, s
           <select aria-label="Đi tới" value={a.go ?? ''} onChange={(e) => actor(i, { go: (e.target.value || undefined) as SceneActor['go'] })}><option value="">Đứng một chỗ</option>{Object.entries(GO).map(([id, name]) => <option key={id} value={id}>Đi: {name.toLowerCase()}</option>)}</select>
           {a.go && <select aria-label="Đi từ lúc nào" value={a.goAt ?? ''} onChange={(e) => actor(i, { goAt: e.target.value || undefined })}><option value="">Từ đầu cảnh</option>{scene.lineIds.map((id) => <option key={id} value={id}>{cueText({ lineId: id }, beat)}</option>)}</select>}
           {(a.enter || a.go) && <label className="check"><input type="checkbox" checked={Boolean(a.run)} onChange={(e) => actor(i, { run: e.target.checked || undefined })} /> Chạy</label>}
+          <Reacts reacts={a.reacts} cues={scene.lineIds.map((id) => [id, cueText({ lineId: id }, beat)])} change={(reacts) => actor(i, { reacts: reacts.length ? reacts : undefined })} />
+          <label className="check" title="Không tự chớp mắt, không thở: tượng, người nín thở, người đóng băng"><input type="checkbox" checked={Boolean(a.frozen)} onChange={(e) => actor(i, { frozen: e.target.checked || undefined })} /> Đứng im</label>
           <button aria-label="Bỏ nhân vật này" onClick={() => patch((s) => ({ actors: s.actors.filter((x, k) => k !== i || x.character !== a.character) }))}>✕</button>
         </div>
       ))}
