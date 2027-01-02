@@ -116,6 +116,7 @@
 .point blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--edge); }
 .cue { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .cue > :not(button) { flex: 1 1 0; }
+.editor .cue > select { min-width: 110px; }
 .cue select { min-width: 0; width: 100%; }
 .restyle { margin: 14px 0 18px; }
 .cue { flex-wrap: wrap; }
