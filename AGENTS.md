@@ -36,6 +36,7 @@ Trả lời chủ kênh bằng **tiếng Việt**, dễ hiểu, ít thuật ng�
 | Lời tự nhiên, soát lời, cắt khung giữa cảnh, hỏi trước khi sửa video | `docs/superpowers/specs/2026-12-30-loi-thoai-va-bao-ve-video-design.md` |
 | Hiệu ứng cắt giấy | `docs/superpowers/specs/2026-12-26-hieu-ung-design.md` |
 | Khung dọc, tự tránh nhau, tự đổi khung, sửa nhiều cảnh | `docs/superpowers/specs/2026-12-31-dung-hinh-tu-dong-design.md` |
+| Short: khung dọc, chỗ đặt lời, cỡ người, camera | `docs/superpowers/specs/2027-01-02-khung-doc-short-design.md`, mục "Short" ở `.claude/skills/paper-puppet-video/SKILL.md` |
 | Nhiều bản hình một người, kiểm câu trích, thử cảnh, phác thảo, tự động theo mốc | `docs/superpowers/specs/2027-01-01-go-vuong-khi-lam-tap-design.md` |
 | Ảnh bìa nổi bật: làm nổi chủ thể, bố cục sẵn | `docs/superpowers/specs/2027-01-02-anh-bia-noi-bat-design.md` |
 | Chớp mắt, phản ứng trễ, luật của kênh, kéo ra để lộ, ánh sáng | `docs/superpowers/specs/2027-01-02-hinh-song-dong-design.md` |

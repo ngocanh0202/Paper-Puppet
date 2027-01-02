@@ -1,7 +1,7 @@
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { layers, loadSprite, newCanvas } from '../src/server/canvas.ts'
-import { boundsOf, captionPages, drawFrame, effectAt, wrapCaption, type FrameInput } from '../src/shared/draw.ts'
+import { TALL_CAPTION, boundsOf, captionPages, drawFrame, effectAt, wrapCaption, type FrameInput } from '../src/shared/draw.ts'
 import type { Sprite } from '../src/shared/sprite.ts'
 import type { Clip, Timeline, TimelineScene } from '../src/shared/timeline.ts'
 import { startApprovedKit, scene as boardScene, type EpisodeKit } from './episodeKit.ts'
@@ -136,6 +136,26 @@ test('chữ đã dời ở khung ngang không kéo chữ khung dọc xuống ch�
   const bottom = (extra: Partial<Clip>) => render(scene(clip('c', 'caption', { text: 'Nước rút', ...extra })), 0.5, { w: 360, h: 640 }).box((r, g, b) => r > 250 && g > 250 && b > 250).y1
   expect(bottom({ place: { x: 0.5, y: 0.98, scale: 1, rotate: 0, flip: false } })).toBe(bottom({}))
   expect(bottom({ tall: { y: 0.5 } })).toBeLessThan(340)
+})
+
+test('khung dọc: lời nằm ở dải trên đầu người, và ngắt lượt ở dấu câu', () => {
+  const s = { ...scene(clip('c', 'caption', { text: 'Nước rút' })), framed: true }
+  const { y0, y1 } = render(s, 0.5, { w: 360, h: 640 }).box((r, g, b) => r > 250 && g > 250 && b > 250)
+  expect(y0).toBeGreaterThan(0.12 * 640)
+  expect(y1).toBeLessThanOrEqual(TALL_CAPTION * 640)
+  const ctx = newCanvas(8, 8).getContext('2d') as any
+  const pages = (text: string) => captionPages(ctx, clip('c', 'caption', { text }), 1080, 1920).map((p) => p.lines.join(' '))
+  expect(pages('May quá. Chú nhịn từ sáng tới giờ rồi. Chú không phải người mua gạo đâu.')).toEqual(['May quá. Chú nhịn từ sáng tới giờ rồi.', 'Chú không phải người mua gạo đâu.'])
+  expect(pages('Cháu đừng kể với ai nhé. À, mà cháu có kể được đâu.')).toEqual(['Cháu đừng kể với ai nhé.', 'À, mà cháu có kể được đâu.'])
+})
+
+test('khung dọc: bảng thời gian treo dưới dải lời, không đè lên chữ', () => {
+  const shot = (...more: Clip[]) => render({ ...scene(...more), framed: true }, 1, { w: 360, h: 640 })
+  const [bare, hung] = [shot(), shot(clip('bang-gio', 'fx', { text: '3 năm trước', duration: 4 }))]
+  const changed = (y: number) => Array.from({ length: 360 }, (_, x) => x).filter((x) => [0, 1, 2].some((i) => hung.at(x, y)[i] !== bare.at(x, y)[i])).length
+  const rows = Array.from({ length: 640 }, (_, y) => y).filter((y) => changed(y) > 60)
+  expect(rows[0]).toBeGreaterThanOrEqual(TALL_CAPTION * 640 - 4)
+  expect(rows.length).toBeGreaterThan(20)
 })
 
 test('thiếu hình: bản nháp có khung thế chỗ và chữ NHÁP, bản thật ném lỗi nêu tên', () => {

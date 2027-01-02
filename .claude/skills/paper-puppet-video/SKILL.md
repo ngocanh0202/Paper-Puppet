@@ -82,7 +82,7 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 
 **Chủ kênh nói một phút giây** ("khúc 1:48 nhanh quá"): `get_moment` với `at: 108` trước khi sửa. Họ xem file đã xuất thì đưa `renderId` của file đó (`list_renders`; không rõ file nào thì lấy bản xong mới nhất), vì timeline có thể đã đổi từ lúc xuất. `found` là `line` hay `same` thì đúng đoạn; `scene`, `guess`, `gone` thì đọc `note`, mở hình trong file bằng `view_frame` có `renderId` và nói lại câu đang đọc ở đó để chủ kênh xác nhận. Trong kết quả có `clipId` để đưa vào `edit_timeline`, và `wordsPerSecond`: giọng thường khoảng 4-5, trên 5,5 là nghe vội.
 
-Rà hết hình: `view_scenes`, mỗi lần cắt khung một tấm, gọi tiếp tới khung cuối. Mỗi cảnh vừa chỉnh: `view_frame` ở đầu, giữa và cuối. Có người đi, cử chỉ hay camera chạy thì `view_motion` cả đoạn: một khung không cho thấy hình đang đứng yên hay đang động. Soi: người có che nhau không, chữ có đè mặt không, đạo cụ có bị che không, biểu cảm có hợp câu không, tay có chạm đúng món đồ không. Có short thì xem lại cả ở `shortId`; app tự đặt đạo cụ xuống đất cạnh người, chưa đẹp thì chỉnh bằng `tall`, không đổi `place`.
+Rà hết hình: `view_scenes`, mỗi lần cắt khung một tấm, gọi tiếp tới khung cuối. Mỗi cảnh vừa chỉnh: `view_frame` ở đầu, giữa và cuối. Có người đi, cử chỉ hay camera chạy thì `view_motion` cả đoạn: một khung không cho thấy hình đang đứng yên hay đang động. Soi: người có che nhau không, chữ có đè mặt không, đạo cụ có bị che không, biểu cảm có hợp câu không, tay có chạm đúng món đồ không. Có short thì làm theo mục "Short" bên dưới.
 
 Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc và tiếng khác: `list_sounds`, `add_sound` kèm mô tả. Nhịp cắt, cỡ cảnh, khoảng lặng: skill `paper-puppet-director`. Chỉ dùng file được phép dùng cho video kiếm tiền, ghi đúng nguồn và giấy phép. Nhạc nền chạy qua nhiều cảnh thì `set_music` (tự lặp, tự nhỏ lại khi có người nói), đừng thêm khối `sound` dài. Chủ kênh sắp đăng thì đưa họ `get_credits`.
 
@@ -92,6 +92,15 @@ Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc v
 3. `replies` có sẵn nghĩa là lần trước họ chưa ưng: làm khác đi. Ghi chú mơ hồ thì hỏi, đừng đoán.
 4. Một kiểu chê lặp lại, hoặc đúng cho mọi tập ("cận mặt quá"), thì đề nghị một câu luật ngắn rồi hỏi; họ đồng ý mới `add_channel_rule`. Từ đó công cụ tự nhắc ở `rules`, và luật thắng skill.
 5. Xem lại bằng `view_motion`, rồi `answer_video_note` nói đã đổi gì. Không làm được cũng trả lời và nói vì sao. Chủ kênh bấm *Được rồi* hay *Chưa được*; đừng tự đóng ghi chú.
+
+## Short: khung dọc là một màn hình khác
+Người xem cầm điện thoại, lướt đi trong một, hai giây. App tự xếp lại khung dọc: lời ở dải **trên đầu người** (nút của Shorts che mép phải và đáy), chân ở 0,8; `trung` chỉ lấy người được nhìn và người đứng cạnh; `can` thì ai cũng to như nhau. Việc của bạn:
+1. **Chọn đoạn theo hình, không chỉ theo lời:** 1-2 người, mặt đổi sắc rõ, có một việc nhìn thấy được. Đoạn bốn, năm người đứng xa thì nhường đoạn khác.
+2. **Khung đầu:** có mặt người và có chữ ngay giây đầu, câu đầu đã là chuyện lạ. Mở bằng cảnh rộng, người bé xíu là hỏng: cho câu đầu của đoạn một chỗ `cuts` cỡ `can`.
+3. **Camera:** cảnh nào có trong short thì dùng `trung`, `can`, đổi khung 2-4 giây một lần; `toan` nhiều nhất một lần để biết đang ở đâu. Sửa `cuts` là đổi cả video dài, nên hỏi trước khi tập đã dựng.
+4. **Xem:** `view_scenes` rồi `view_motion` có `shortId`, hết mọi khung. Soi: mặt có to bằng một phần ba bề ngang không, lời có đè đầu ai không, người lùn cạnh người cao có còn đúng tỉ lệ không, đạo cụ cao có che chữ không. Chưa đẹp thì chỉnh `tall` của khối (`x`, `y`, `scale`), không đổi `place`.
+5. **Khung cuối** là mặt người vừa thua hay vừa hố, dừng khoảng nửa giây rồi hết, đừng kéo thêm.
+6. Short đăng rồi thì hỏi chủ kênh số "đã xem so với đã lướt qua" trong YouTube Studio: lướt nhiều là hỏng khung đầu, rớt giữa chừng là hỏng nhịp.
 
 ## 5. Xuất
 0. Rà từng cảnh bằng skill `paper-puppet-continuity`, mục "Rà bắt buộc", tới khi `get_scene_review` với `stage: video` báo `left` bằng 0. Chưa xong thì `start_render` từ chối, kể cả bản nháp. Lách bằng cách khai cho có là đẩy việc tìm lỗi sang chủ kênh.
