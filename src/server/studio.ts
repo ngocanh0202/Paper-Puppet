@@ -88,7 +88,7 @@ export class StudioService {
     return (await this.exported(slug)) ? 'Đã xuất' : 'Chưa xuất'
   }
 
-  /** Đã có bản thật của video dài. */
+  /** Đã xuất video dài (bản nháp từ app cũ không tính). */
   private async exported(slug: string): Promise<boolean> {
     const files = (await this.store.list(`episodes/${slug}/renders`)).filter((f) => f.endsWith('.json'))
     const renders = await Promise.all(files.map((f) => this.store.read(`episodes/${slug}/renders/${f}`, RenderSchema)))

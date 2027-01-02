@@ -7,7 +7,7 @@ description: Dùng khi chủ kênh muốn dựng hoặc chỉnh timeline, thêm 
 
 Dùng công cụ MCP `paper-puppet` nếu có. Không có thì lệnh `npx tsx src/cli/main.ts` (viết tắt `pup`) làm được phần đọc giọng và xuất; phần chỉnh timeline chỉ có ở MCP và trên trang. Server phải đang chạy (`npm start`). Trang: http://127.0.0.1:4310, bước **5. Giọng** của tab Kịch bản và tab **Dựng video**.
 
-Bạn dựng nháp và chỉnh. Chọn bản thu, đè lên chỗ chủ kênh đã tự chỉnh, hoàn tác và quyết định xuất bản thật là việc của chủ kênh; chỉ làm thay khi họ đã bảo, kèm `ownerSaid` nguyên văn. Tập đang bật chế độ tự động thì theo `read_guide auto` (skill `paper-puppet-auto`): bạn tự chọn, tự duyệt.
+Bạn dựng nháp và chỉnh. Chọn bản thu, đè lên chỗ chủ kênh đã tự chỉnh, hoàn tác và quyết định xuất video là việc của chủ kênh; chỉ làm thay khi họ đã bảo, kèm `ownerSaid` nguyên văn. Tập đang bật chế độ tự động thì theo `read_guide auto` (skill `paper-puppet-auto`): bạn tự chọn, tự duyệt.
 
 ## Hỏi trước khi sửa
 Tập **đã dựng video** là việc chủ kênh đang giữ. Trước khi đổi bất cứ thứ gì trong đó (dựng lại, sửa khối, nhạc, giọng, cỡ nhân vật hay đạo cụ có mặt trong đó):
@@ -104,10 +104,10 @@ Người xem cầm điện thoại, lướt đi trong một, hai giây. App tự
 6. Short đăng rồi thì hỏi chủ kênh số "đã xem so với đã lướt qua" trong YouTube Studio: lướt nhiều là hỏng khung đầu, rớt giữa chừng là hỏng nhịp.
 
 ## 5. Xuất
-0. Rà từng cảnh bằng skill `paper-puppet-continuity`, mục "Rà bắt buộc", tới khi `get_scene_review` với `stage: video` báo `left` bằng 0. Chưa xong thì `start_render` từ chối, kể cả bản nháp. Lách bằng cách khai cho có là đẩy việc tìm lỗi sang chủ kênh.
-1. `check_render`. `blockers` là hình chưa duyệt, chặn bản thật; bản nháp vẫn xuất được, có khung thế chỗ và chữ NHÁP. `warnings` có ghi phút giây những chỗ hình đứng yên lâu, đối thoại giữ một khung quá 5 giây, người ở cảnh trước bỗng biến mất, đổi nền không có chuyển cảnh, đang nằm bỗng đứng, đạo cụ trùng với nền, người đè lên đồ vật hay che mặt nhau (có gợi ý `x` để dời), con vật trong nền quá to: xem từng chỗ bằng `view_motion`, sửa chỗ nào không cố ý.
-2. `start_render` với `draft: true` cho video dài và từng short, xem `list_renders`. Video 12 phút mất khoảng 10-15 phút, chủ kênh vẫn dùng trang bình thường.
-3. ✋ Dừng. Mời chủ kênh xem bản nháp, nói rõ còn thiếu gì trong `warnings`.
-4. Chủ kênh đồng ý rồi mới xuất `draft: false`. `outdated: true` nghĩa là có gì đó đã đổi sau khi xuất: xuất lại trước khi họ đăng.
+0. Rà từng cảnh bằng skill `paper-puppet-continuity`, mục "Rà bắt buộc", tới khi `get_scene_review` với `stage: video` báo `left` bằng 0. Chưa xong thì `start_render` từ chối. Lách bằng cách khai cho có là đẩy việc tìm lỗi sang chủ kênh.
+1. `check_render`. `blockers` là hình chưa duyệt, chặn xuất. `warnings` có ghi phút giây những chỗ hình đứng yên lâu, đối thoại giữ một khung quá 5 giây, người ở cảnh trước bỗng biến mất, đổi nền không có chuyển cảnh, đang nằm bỗng đứng, đạo cụ trùng với nền, người đè lên đồ vật hay che mặt nhau (có gợi ý `x` để dời), con vật trong nền quá to: xem từng chỗ bằng `view_motion`, sửa chỗ nào không cố ý.
+2. ✋ Dừng. **Không có xuất nháp**: mời chủ kênh xem ngay trong tab **Dựng video**, nói rõ còn gì trong `warnings`. Sửa xong ghi chú cũng dừng ở đây, đừng tự xuất.
+3. Họ bảo xuất thì `start_render` cho video dài (và từng short nếu họ muốn), xem `list_renders`. Video 12 phút mất khoảng 10-15 phút, chủ kênh vẫn dùng trang bình thường.
+4. Họ bảo xóa các bản nháp cũ thì `remove_draft_renders`. `outdated: true` nghĩa là có gì đó đã đổi sau khi xuất: xuất lại trước khi họ đăng.
 5. Họ muốn file nằm ở chỗ khác thì đưa thư mục đó vào `folder` của `start_render` (phải là thư mục có sẵn): app chép thêm một bản sang đó, xem `savedTo`. Không nói thì bỏ trống.
 6. Ảnh bìa, tiêu đề, mô tả, hashtag: skill `paper-puppet-publish`.

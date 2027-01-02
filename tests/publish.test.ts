@@ -150,14 +150,14 @@ test('xuất ảnh bìa: thiếu hình thì chặn; đủ thì ra JPG dưới 2 
 
 test('xuất video sang thư mục khác: có bản chép ở đó, bản trong kho còn nguyên, không đè file có sẵn', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'pup phim-'))
-  await writeFile(join(folder, 'bach-dang-video-dai-nhap.mp4'), 'của tôi')
+  await writeFile(join(folder, 'bach-dang-video-dai.mp4'), 'của tôi')
   await expect(kit.renders.start(kit.slug, { draft: true, width: 160, folder: join(folder, 'khong-co') })).rejects.toThrow('Không có thư mục')
   await kit.renders.start(kit.slug, { draft: true, width: 160, folder })
   await kit.renders.idle()
   const [r] = await kit.renders.list(kit.slug)
-  expect(r).toMatchObject({ state: 'done', savedTo: join(folder, 'bach-dang-video-dai-nhap (2).mp4') })
+  expect(r).toMatchObject({ state: 'done', savedTo: join(folder, 'bach-dang-video-dai (2).mp4') })
   expect((await readFile(r!.savedTo!)).equals(await readFile(kit.store.mediaPath(r!.file!)))).toBe(true)
-  expect(await readFile(join(folder, 'bach-dang-video-dai-nhap.mp4'), 'utf8')).toBe('của tôi')
+  expect(await readFile(join(folder, 'bach-dang-video-dai.mp4'), 'utf8')).toBe('của tôi')
   // Chọn đúng thư mục mặc định thì không chép thêm bản nào.
   const { folder: usual } = await kit.renders.check(kit.slug)
   await kit.renders.start(kit.slug, { draft: true, width: 160, folder: usual })

@@ -1,5 +1,5 @@
 import { once } from 'node:events'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
@@ -153,7 +153,8 @@ export class RenderService {
     ]
   }
 
-  async start(slug: string, { shortId, draft, width: wanted, folder: asked }: { shortId?: string; draft: boolean; width?: number; /** Chép thêm một bản sang đây. */ folder?: string }, speed: { chunkSeconds?: number; threads?: number } = {}): Promise<Render> {
+  /** `draft` (thiếu hình vẫn vẽ, có chữ NHÁP) chỉ còn cho bài test khỏi phải vẽ đủ hình; đường dẫn API không nhận nữa. */
+  async start(slug: string, { shortId, draft = false, width: wanted, folder: asked }: { shortId?: string; draft?: boolean; width?: number; /** Chép thêm một bản sang đây. */ folder?: string }, speed: { chunkSeconds?: number; threads?: number } = {}): Promise<Render> {
     const { blockers } = await this.check(slug, shortId)
     const stop = draft ? blockers.filter((b) => b.go === 'timeline') : blockers
     if (stop.length) throw new InvalidError(`Chưa xuất được. ${stop.map((b) => b.message).join('. ')}`)
@@ -228,11 +229,38 @@ export class RenderService {
     return open.length
   }
 
+  /**
+   * Xóa các bản nháp xuất từ trước 0.31, khi app còn cho xuất nháp. Bỏ trống `slug` là mọi tập. Bản thật không bao giờ bị đụng tới.
+   * `kept` là số bản chưa xóa được vì đang có người mở xem.
+   */
+  async removeDrafts(slug?: string): Promise<{ removed: number; bytes: number; kept: number }> {
+    const result = { removed: 0, bytes: 0, kept: 0 }
+    for (const one of slug ? [slug] : await this.store.list('episodes')) {
+      for (const { id, draft } of await this.saved(one)) {
+        if (!draft || this.tasks.some((t) => t.render.id === id)) continue
+        const file = this.store.mediaPath(`episodes/${one}/renders/${id}.mp4`)
+        const bytes = (await stat(file).catch(() => null))?.size ?? 0
+        try {
+          await rm(file, { force: true, maxRetries: 5, retryDelay: 100 })
+          await this.clean(one, id)
+          await rm(this.store.mediaPath(this.path(one, id)), { force: true, maxRetries: 5, retryDelay: 100 })
+        } catch (e) {
+          console.error('Chưa xóa được bản nháp:', e)
+          result.kept++
+          continue
+        }
+        result.removed++
+        result.bytes += bytes
+      }
+    }
+    return result
+  }
+
   /** Bản vừa hủy còn nằm trong `tasks` cho tới khi luồng của nó dừng hẳn. */
   private open = () => this.tasks.filter((t) => !t.abort.signal.aborted)
 
   /** Mọi bản chưa xong của mọi tập, theo thứ tự sẽ xuất. */
-  queue = (): QueuedRender[] => this.open().map(({ slug, episode, render: { id, title, draft, state, progress, seconds } }) => ({ id, slug, episode, title, draft, state, progress, seconds }))
+  queue = (): QueuedRender[] => this.open().map(({ slug, episode, render: { id, title, state, progress, seconds } }) => ({ id, slug, episode, title, state, progress, seconds }))
 
   idle = async (): Promise<void> => { while (this.running) await this.running }
 
@@ -314,11 +342,11 @@ export class RenderService {
   }
 
   /** Chép bản vừa xong sang thư mục chủ kênh chọn. Không chép được thì video vẫn còn trong kho, nên không tính là hỏng. */
-  private async copyOut({ slug, render: { folder, shortId, title, draft } }: Task, file: string): Promise<Pick<Render, 'savedTo' | 'saveError'>> {
+  private async copyOut({ slug, render: { folder, shortId, title } }: Task, file: string): Promise<Pick<Render, 'savedTo' | 'saveError'>> {
     if (!folder) return {}
     const name = `${slug}-${shortId ? `short-${slugify(title)}` : 'video-dai'}`.slice(0, 120)
     try {
-      return { savedTo: await saveInto(folder, `${name}${draft ? '-nhap' : ''}`, '.mp4', this.store.mediaPath(file)) }
+      return { savedTo: await saveInto(folder, name, '.mp4', this.store.mediaPath(file)) }
     } catch (e) {
       return { saveError: (e as Error).message }
     }

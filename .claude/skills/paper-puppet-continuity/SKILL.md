@@ -1,6 +1,6 @@
 ---
 name: paper-puppet-continuity
-description: Dùng khi chủ kênh muốn rà cả tập xem mọi thứ có ăn khớp với nhau không - lời với hình, cảnh trước với cảnh sau, nền có hợp chuyện không, đạo cụ có thừa hay bỗng dưng mất không, nhân vật có nhảy chỗ không - trước khi xuất bản thật, hoặc khi thêm nhân vật, tình tiết, câu đùa vào một tập đã xong.
+description: Dùng khi chủ kênh muốn rà cả tập xem mọi thứ có ăn khớp với nhau không - lời với hình, cảnh trước với cảnh sau, nền có hợp chuyện không, đạo cụ có thừa hay bỗng dưng mất không, nhân vật có nhảy chỗ không - trước khi xuất, hoặc khi thêm nhân vật, tình tiết, câu đùa vào một tập đã xong.
 ---
 
 # Rà liền mạch cho Paper Puppet
@@ -10,7 +10,7 @@ description: Dùng khi chủ kênh muốn rà cả tập xem mọi thứ có ăn
 Làm ở hai lúc, **cả hai đều bắt buộc**: sau khi chia cảnh (sửa còn rẻ), và sau khi dựng, trước khi xuất. Tập đã có ghi chú của chủ kênh thì sửa hết ghi chú rồi mới rà, vì sửa một cảnh hay làm lệch cảnh kế bên.
 
 ## Rà bắt buộc: từng cảnh, hai lần
-Chủ kênh không phải người đi tìm lỗi. App ghi lại bạn đã mở xem khung nào, và **không cho bạn duyệt cảnh hay xuất video (kể cả nháp)** khi còn cảnh chưa rà.
+Chủ kênh không phải người đi tìm lỗi. App ghi lại bạn đã mở xem khung nào, và **không cho bạn duyệt cảnh hay xuất video** khi còn cảnh chưa rà.
 
 | | Trước khi mời duyệt cảnh | Sau khi dựng, trước khi xuất |
 |---|---|---|

@@ -27,6 +27,7 @@ const Bodies = {
   addNote: z.object({ shortId: z.string().optional(), from: z.number().min(0), to: z.number().min(0), text: z.string().max(2000) }),
   editNote: z.object({ from: z.number().min(0).optional(), to: z.number().min(0).optional(), text: z.string().max(2000).optional(), rev: Rev }),
   settleNote: z.object({ ok: z.boolean(), rev: Rev }),
+  drafts: z.object({ slug: z.string().optional() }),
   answerNote: z.object({ reply: z.string().max(2000) }),
   watch: z.object({ short: z.string().optional(), render: z.string().optional() }),
   moment: z.object({ at: z.coerce.number().min(0), short: z.string().optional(), render: z.string().optional() }),
@@ -35,7 +36,7 @@ const Bodies = {
   takeSheet: z.object({ from: z.coerce.number().int().min(1).default(1), count: z.coerce.number().int().min(1).max(16).default(12), short: z.string().optional(), width: z.coerce.number().int().min(100).max(640).optional() }),
   frame: z.object({ at: z.coerce.number().min(0).default(0), short: z.string().optional(), render: z.string().optional(), width: z.coerce.number().int().min(160).max(1920).optional(), v: z.string().optional() }),
   short: z.object({ short: z.string().optional() }),
-  render: z.object({ shortId: z.string().optional(), draft: z.boolean(), width: z.number().int().min(160).max(1920).optional(), folder: z.string().optional() }),
+  render: z.object({ shortId: z.string().optional(), draft: z.boolean().optional(), width: z.number().int().min(160).max(1920).optional(), folder: z.string().optional() }),
   sound: SoundAboutSchema,
   editSound: SoundAboutSchema.partial().extend({ rev: Rev }),
   choose: z.object({ takeId: z.string(), rev: Rev }),
@@ -161,7 +162,8 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
   })
   app.get<Slug>('/api/episodes/:slug/credits', (req) => renders.credits(req.params.slug, Bodies.short.parse(req.query).short))
   app.post<Slug>('/api/episodes/:slug/renders', async (req) => {
-    const body = Bodies.render.parse(req.body)
+    const { draft, ...body } = Bodies.render.parse(req.body)
+    if (draft) throw new InvalidError('App không còn xuất bản nháp. Muốn xem thử thì xem ngay trong tab Dựng video; ưng rồi mới xuất')
     if (isAgent(req) && (await timeline.rev(req.params.slug)) !== undefined) {
       const used = new Set((await frames.timeline(req.params.slug, body.shortId)).scenes.map((s) => s.id))
       await sceneReview.mustBeDone(req.params.slug, 'video', (s) => used.has(s.id))
@@ -171,6 +173,7 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
   })
   app.get('/api/renders', () => renders.queue())
   app.post('/api/renders/cancel', async () => ({ cancelled: await renders.cancelAll() }))
+  app.post('/api/renders/drafts/remove', OWNER_ONLY, (req) => renders.removeDrafts(Bodies.drafts.parse(req.body ?? {}).slug))
   app.post<Item>('/api/episodes/:slug/renders/:id/cancel', async (req) => {
     await renders.cancel(req.params.slug, req.params.id)
     return { cancelled: true }

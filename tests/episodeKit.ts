@@ -1,5 +1,6 @@
 import { NARRATOR, type Angle, type Fact, type SceneInput, type Source, type StagingInput } from '../src/shared/episode.ts'
 import type { OpenPage } from '../src/server/quotes.ts'
+import { PAPER_STYLE } from '../src/server/styles.ts'
 import { CHANNEL, startKit } from './kit.ts'
 
 export const source = (id = 's1', extra: Partial<Source> = {}): Source => ({ id, title: 'Đại Việt sử ký toàn thư', url: 'https://example.org/dvsktt', ...extra })
@@ -38,6 +39,21 @@ export const staging = (text = 'Nước bắt đầu rút.', extra: Partial<Stag
     { kind: 'dialogue', speaker: 'linh-nam-han', text: 'Sếp ơi, nước rút rồi ạ.', invented: true },
   ], ...extra,
 })
+/** Vẽ bằng bộ khung giấy và duyệt mọi hình tập đang thiếu, để xuất được video. */
+export async function drawAll(kit: EpisodeKit) {
+  await kit.styles.seedPaper(CHANNEL)
+  await kit.styles.lock(CHANNEL, PAPER_STYLE, {})
+  await kit.fill.all(kit.slug, 'paper')
+  for (const { slug, rev, options } of await kit.characters.list()) {
+    await kit.characters.chooseBase(slug, options[0]!.id, rev)
+    for (const e of ['so', 'vui']) {
+      await kit.characters.generateExpression(slug, e, {})
+      const c = await kit.characters.get(slug)
+      await kit.characters.review(slug, { expression: e, index: c.expressions[e]!.length - 1 }, 'approved', undefined, c.rev)
+    }
+  }
+  for (const kind of ['background', 'prop'] as const) for (const i of await kit.library.list(kind)) await kit.library.review(kind, i.slug, i.options[0]!.id, 'approved', i.rev)
+}
 /** Một cảnh chứa hết các câu đưa vào. */
 export const scene = (lineIds: string[], extra: Partial<SceneInput> = {}): SceneInput => ({
   background: 'Cửa sông Bạch Đằng', props: ['Cọc gỗ'],

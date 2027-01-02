@@ -27,7 +27,7 @@ Các công cụ của chủ kênh trong những bước này bỏ trống `owner
 | Dựng | `build_timeline` (app tự dời chỗ đè nhau, tự đổi khung giữa lời kể dài), rồi `view_scenes` tới khung cuối: mỗi lần cắt một tấm, không sót cảnh nào. Tìm: người bị cắt mất mặt, đè lên nhau, đứng lơ lửng, sai cỡ, nhìn sai phía, chữ bị che. Cảnh có chuyển động thì xem bằng `view_motion`. Sửa bằng `edit_timeline`, lặp ở nhiều cảnh thì `many`; còn đè nhau thì `tidy_timeline`. Kho có nhạc thì `set_music`; không có thì ghi `ask`, đừng tự tải |
 | Liền mạch | Lập bảng cả tập và so từng cặp cảnh theo `read_guide continuity`. Sửa hết chỗ người xem không hiểu hoặc thấy sai. Xong thì `review_scenes` với `stage: video` tới khi `left` bằng 0, không thì app không cho xuất |
 | Short | 2-4 bản, mỗi bản tự đứng được. Xem hết khung dọc bằng `view_scenes` có `shortId` |
-| Xuất | `check_render` không còn `blockers`, xử lý hết `warnings` sửa được (hình đứng yên, người bỗng biến mất, con vật quá to: xem từng chỗ, cố ý thì để), rồi xuất bản thật (`draft: false`) video dài và mọi short |
+| Xuất | `check_render` không còn `blockers`, xử lý hết `warnings` sửa được (hình đứng yên, người bỗng biến mất, con vật quá to: xem từng chỗ, cố ý thì để), rồi `start_render` video dài và mọi short |
 | Đăng | Theo `read_guide publish`: gợi ý tiêu đề, làm 3 mẫu ảnh bìa, xem từng mẫu ở cỡ nhỏ, rồi `choose_publish` cái tốt nhất và `export_cover`. Short cũng có tiêu đề và hashtag. Ghi `decided` vì sao chọn |
 
 **Mỗi bước sửa nhiều nhất 3 vòng.** Vẫn chưa vừa ý thì giữ bản tốt nhất và ghi `unsure`. App chặn khi một phần đổi quá 5 lần.

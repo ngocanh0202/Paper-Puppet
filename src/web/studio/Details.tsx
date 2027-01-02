@@ -9,22 +9,21 @@ import { inShell, tellShell } from '../shell.ts'
 import { useLive } from '../useLive.ts'
 import { Copy } from '../video/Publish.tsx'
 
-export interface Exported { tone: 'online' | 'busy' | 'warning' | 'dim'; text: string; /** File nên mở: bản thật mới nhất, không có thì bản nháp. */ file?: RenderView; error?: string }
+export interface Exported { tone: 'online' | 'busy' | 'warning' | 'dim'; text: string; /** File mới nhất đã xuất xong. */ file?: RenderView; error?: string }
 
 /** Video này đã xuất chưa. `renders` xếp mới nhất trước, của cả tập; `shortId` trống là video dài. */
 export function exportedOf(renders: RenderView[], shortId?: string): Exported {
-  const mine = renders.filter((r) => r.shortId === shortId)
-  const real = mine.find((r) => r.state === 'done' && !r.draft)
-  const file = real ?? mine.find((r) => r.state === 'done')
+  // Bản nháp còn sót từ bản app cũ thì coi như không có.
+  const mine = renders.filter((r) => r.shortId === shortId && !r.draft)
+  const file = mine.find((r) => r.state === 'done')
   const has = file && { file }
   const running = mine.find((r) => r.state === 'running')
-  if (running) return { tone: 'busy', text: `Đang xuất${running.draft ? ' nháp' : ''} ${Math.floor(running.progress * 100)}%`, ...has }
+  if (running) return { tone: 'busy', text: `Đang xuất ${Math.floor(running.progress * 100)}%`, ...has }
   const waiting = mine.find((r) => r.state === 'waiting')
-  if (waiting) return { tone: 'busy', text: `Đang chờ xuất${waiting.draft ? ' nháp' : ''}`, ...has }
+  if (waiting) return { tone: 'busy', text: 'Đang chờ xuất', ...has }
   const failed = mine[0]?.state === 'failed' ? { error: `Lần xuất gần nhất bị lỗi. ${mine[0].error ?? ''}`.trim() } : {}
   if (!file) return { tone: 'dim', text: 'Chưa xuất', ...failed }
-  if (!real) return { tone: 'warning', text: 'Mới xuất bản nháp', ...has, ...failed }
-  return real.outdated ? { tone: 'warning', text: 'Đã xuất, nhưng tập đã sửa sau đó', ...has, ...failed } : { tone: 'online', text: 'Đã xuất', ...has, ...failed }
+  return file.outdated ? { tone: 'warning', text: 'Đã xuất, nhưng tập đã sửa sau đó', ...has, ...failed } : { tone: 'online', text: 'Đã xuất', ...has, ...failed }
 }
 
 /** Thư mục chứa file. Gốc ổ đĩa phải giữ dấu gạch: "D:" là chỗ khác. */
@@ -59,7 +58,7 @@ export function Video({ post, exported: { tone, text, file, error } }: { post: P
       {error && <p className="warning">{error}</p>}
       {file && <>
         <div className="folder">
-          <span className="dim">{file.draft ? 'Bản nháp' : 'Bản thật'}, dài {minutes(file.seconds)}, {file.width}x{file.height}, xuất lúc {new Date(file.createdAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>
+          <span className="dim">Dài {minutes(file.seconds)}, {file.width}x{file.height}, xuất lúc {new Date(file.createdAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>
           <a href={media(file.file!)} target="_blank" rel="noreferrer">Mở xem</a>
           {inShell && <button onClick={() => tellShell({ type: 'reveal', file: file.file! })}>Mở thư mục</button>}
         </div>

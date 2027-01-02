@@ -7,14 +7,14 @@ import { ExportStrip } from '../src/web/video/Exporting.tsx'
 import { scene, startApprovedKit } from './episodeKit.ts'
 
 const text = (queue: QueuedRender[]) => renderToStaticMarkup(createElement(ExportStrip, { queue, run: async () => true })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
-const item = (id: string, extra: Partial<QueuedRender> = {}): QueuedRender => ({ id, slug: 'bach-dang', episode: 'Bạch Đằng', title: 'Video dài', draft: false, state: 'waiting', progress: 0, seconds: 65, ...extra })
+const item = (id: string, extra: Partial<QueuedRender> = {}): QueuedRender => ({ id, slug: 'bach-dang', episode: 'Bạch Đằng', title: 'Video dài', state: 'waiting', progress: 0, seconds: 65, ...extra })
 
 test('dải báo nói đang xuất video nào của tập nào, và còn mấy video', () => {
-  const all = text([item('a', { state: 'running', progress: 0.428 }), item('b', { title: 'Cọc', draft: true }), item('c', { episode: 'Hồ Gươm' })])
+  const all = text([item('a', { state: 'running', progress: 0.428 }), item('b', { title: 'Cọc' }), item('c', { episode: 'Hồ Gươm' })])
   expect(all).toMatch(/Đang xuất Bạch Đằng : Video dài/)
   expect(all).toContain('42%')
   expect(all).toContain('còn 2 video đang chờ')
-  expect(all).toMatch(/Bạch Đằng : Cọc \(nháp\)/)
+  expect(all).toMatch(/Bạch Đằng : Cọc dài/)
   expect(all).toMatch(/Hồ Gươm : Video dài/)
   expect(all).toContain('Hủy hết')
   const one = text([item('a', { state: 'running' })])
@@ -39,7 +39,7 @@ test('hàng chờ xuất: kể đủ tên tập, đúng thứ tự; hủy một 
   for (let i = 0; i < 4; i++) made.push((await kit.renders.start(kit.slug, { draft: true, width: 320 })).id)
   const queue: QueuedRender[] = await call('GET', '/api/renders')
   expect(queue.map((r) => r.id)).toEqual(made)
-  expect(queue[1]).toEqual({ id: made[1], slug: kit.slug, episode: 'Bạch Đằng', title: 'Video dài', draft: true, state: 'waiting', progress: 0, seconds: expect.any(Number) })
+  expect(queue[1]).toEqual({ id: made[1], slug: kit.slug, episode: 'Bạch Đằng', title: 'Video dài', state: 'waiting', progress: 0, seconds: expect.any(Number) })
   expect((await call('GET', '/api/status')).render).toMatchObject({ episode: 'Bạch Đằng', title: 'Video dài', waiting: 3 })
 
   await kit.renders.cancel(kit.slug, made[1]!)
