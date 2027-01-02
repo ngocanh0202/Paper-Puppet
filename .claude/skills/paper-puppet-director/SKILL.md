@@ -63,7 +63,7 @@ Mỗi ý là một tiểu phẩm: **đặt tình huống, đẩy lên, vỡ ra**
 - **Camera mặc định đứng yên, và phần lớn cảnh nên đứng yên.** **Không dùng `day-vao`** (hình từ từ phóng to), `zoom-in`: chủ kênh không thích. `lia-trai`, `lia-phai` để đi qua một dãy người, một quang cảnh; `theo` chỉ khi có người chạy; `phong-nhanh` là cú lao vào mặt gây cười, cả tập một hai lần, ngay sau câu sốc; `nghieng` khi chuyện hỏng, loạn.
 - **Kéo ra để lộ (`lo-ra`):** mặt Lính Quèn khoe "một mình tôi cân hết", rồi khung vọt ra thấy đám giặc sau lưng. Đặt ở `cuts`: `{"lineId": "<câu>", "part": 0.7, "size": "toan", "move": "lo-ra"}`, khung trước phải hẹp hơn (`can`). Thứ bất ngờ phải có sẵn trong cảnh. Cả tập 2-3 lần.
 - **Lia sang (`lia-sang`):** camera trượt một giây từ khung trước sang người, vật khác **trong cùng cảnh**, khi có người chỉ tay, nhìn theo, hay phép vừa làm vật gì đổi: `{"lineId": "<câu>", "part": 0.5, "size": "can", "who": "Ao sen", "move": "lia-sang"}`. Để khung sau đứng thêm một giây. Đối đáp thì vẫn cắt thẳng; không đi cùng `qua-vai`.
-- **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Cưỡi ngựa thì thêm `on`, `run: true`.
+- **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Cưỡi ngựa thì thêm `on`, `run`.
 - **Lời gọi tên việc gì thì hình làm việc đó, khung đủ rộng để thấy ai làm:** skill `paper-puppet-interaction` (`read_guide interaction`).
 - **Cao trào cần nhịp kết:** cho thấy tên đầu sỏ thua ra sao đã.
 - **Dáng kể chuyện trước lời** (`pose`): quỳ khi lạy hay van xin, ngồi bệt khi nản, `cui` khi chào hay xin lỗi (cả đám cúi cùng câu), `tan` khi sắp đánh, `nga` khi sốc, `bo` khi trốn hoặc lết đi vì sợ (có `go` hay `enter` thì tay chân tự bò). Ai ngồi, nằm, cưỡi trên đồ vật thì đặt `on`, đừng cho đứng phía sau đồ vật.
@@ -99,6 +99,7 @@ Mỗi ý là một tiểu phẩm: **đặt tình huống, đẩy lên, vỡ ra**
 | Hết phim | `khep-man` ở câu cuối, `at: "end"` | **cảnh cuối của mọi video dài**; để `tail` khoảng 2 giây |
 | Phủ lên cảnh | `mua`, `la-roi` (tới hết cảnh) | buồn, chờ đợi; vắng, ngượng ngùng |
 | | `chop`, `khoi` | tin dữ; va chạm, thuyền đâm cọc |
+| | `nuoc-ban` (`who` là thứ bị đập) | giọt nước trúng bát, sóng đập núi |
 | Hồi tưởng: chuyển cảnh vào và ra | `gon-song` | dễ hiểu nhất, dùng khi phân vân |
 | | `lat-nam` | nhảy nhiều năm; `text: "938-934"` là lật từ năm 938 về 934 |
 | | `chay-giay` | nhớ lại chiến tranh, chuyện đau |
@@ -137,7 +138,7 @@ Mỗi ý là một tiểu phẩm: **đặt tình huống, đẩy lên, vỡ ra**
 2. Mỗi cảnh quá khứ tiếp theo: vẫn đặt `giay-o`, cảnh nào thiếu là cảnh đó hiện màu như hiện tại. Giữ một kiểu hình cho cả đoạn.
 3. Cảnh hiện tại đầu tiên sau đó: đặt lại đúng kiểu chuyển cảnh lúc vào, app tự cho nó chạy ngược.
 
-Mốc lịch sử thì phải đúng tư liệu; mốc để đùa thì thoải mái. Mỗi tập một, hai đoạn thôi.
+Mốc lịch sử phải đúng tư liệu; mốc để đùa thì thoải mái. Mỗi tập một, hai đoạn.
 
 - `fx` không tự có tiếng: thêm vào `sounds` nếu cần.
 
@@ -161,10 +162,10 @@ Mốc lịch sử thì phải đúng tư liệu; mốc để đùa thì thoải 
 - **Im lặng trước câu chốt:** cảnh ngay trước đó không đặt tiếng nền, tăng `tail` lên 0,6-1 giây.
 - Một tiếng hài dùng tối đa hai, ba lần cả tập. Lần cuối nên đảo ngược kỳ vọng.
 - Đoạn có người chết thật: không dùng tiếng hài.
-- Cần tiếng mà kho không có: nói rõ cần tiếng gì, ở câu nào, để chủ kênh thêm ở tab **Kho**, phần Âm thanh.
+- Kho thiếu tiếng: nói cần tiếng gì, ở câu nào, để chủ kênh thêm ở tab **Kho**.
 
 ## 4. Xem lại trước khi mời chủ kênh
 - Rà từng cảnh bằng skill `paper-puppet-continuity` (`read_guide continuity`), mục "Rà bắt buộc", trước khi duyệt cảnh và trước khi xuất.
 - Chỉ nhìn hình qua `view_scenes`, không đọc lời: có hiểu đại ý không, có thấy người ta **làm** gì không?
-- Hình có nói lại y hệt lời không? Hình nên thêm điều lời chưa nói.
+- Hình có thêm được điều lời chưa nói không?
 - Bản short: câu đầu và hình đầu đứng một mình có gây tò mò không?

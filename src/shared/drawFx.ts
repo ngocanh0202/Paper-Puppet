@@ -370,6 +370,63 @@ export function drawMark(c: Context2D, name: FxName, t: number, seconds: number,
       c.lineTo(x + Math.sin(s * 6 + i) * 0.6, -108 + (18 + chance(i + 7) * 15) * k)
       c.stroke()
     }
+  } else if (name === 'nuoc-ban') {
+    c.scale(size / 100, size / 100)
+    const p = part(s, 0, seconds)
+    // Vành nước loang ra trên mặt, rồi tan.
+    c.lineWidth = 3
+    for (const late of [0, 0.18]) {
+      const q = part(p, late, 1)
+      if (q <= 0 || q >= 1) continue
+      c.strokeStyle = `rgba(220,235,242,${0.9 * (1 - q)})`
+      c.beginPath()
+      c.ellipse(0, 0, 18 + 62 * easeOut(q), 5 + 15 * easeOut(q), 0, 0, TAU)
+      c.stroke()
+    }
+    // Vương miện nước bật lên rồi sụp xuống; lớp sau sẫm, lớp trước nhạt.
+    const up = p < 0.22 ? spring(p / 0.22) : 1 - easeBoth(part(p, 0.3, 0.72))
+    if (up > 0.04) for (const [wide, high, color, seed] of [[46, 74, '#3f8fb0', 3], [36, 52, '#8fcbe0', 17]] as const) {
+      const tongues = 5
+      const spread = wide * (0.75 + 0.45 * easeOut(p))
+      const at = (i: number, k: number): Point => [((i / tongues) * 2 - 1) * spread * (0.72 + 0.28 * k), -high * up * k]
+      cut(c, (o) => {
+        o.moveTo(...at(0, 0))
+        // Mỗi lưỡi nước vươn lên rồi tròn đầu, giữa hai lưỡi lõm xuống.
+        for (let i = 0; i < tongues; i++) {
+          const tall = (0.62 + chance(i + seed) * 0.38) * (1 - 0.3 * Math.abs((i * 2 + 1) / tongues - 1))
+          const [left, right] = [at(i + 0.18, tall), at(i + 0.82, tall)]
+          const lean = ((i * 2 + 1) / tongues - 1) * 12
+          o.quadraticCurveTo(at(i + 0.4, 0)[0] + lean * 0.4, left[1] * 0.55, left[0] + lean, left[1])
+          o.quadraticCurveTo((left[0] + right[0]) / 2 + lean, left[1] - 9 * up, right[0] + lean, right[1])
+          const dip = at(i + 1, i === tongues - 1 ? 0 : 0.26)
+          o.quadraticCurveTo(at(i + 0.6, 0)[0] + lean * 0.4, right[1] * 0.55, ...dip)
+        }
+        o.quadraticCurveTo(0, 16, ...at(0, 0))
+        o.closePath()
+      }, color, 2, 2)
+    }
+    // Giọt văng ra mọi phía theo đường ném, rơi lại xuống mặt.
+    for (let i = 0; i < 18; i++) {
+      const q = part(p, 0.02 + chance(i) * 0.06, 0.72 + chance(i + 3) * 0.28)
+      if (q <= 0 || q >= 1) continue
+      const side = (i / 17) * 2 - 1
+      const reach = side * (78 + chance(i + 5) * 62)
+      const high = 62 + chance(i + 9) * 78
+      const r = 2.4 + chance(i + 2) * 3.4
+      const fall = high * 4 * (1 - 2 * q)
+      c.save()
+      c.translate(side * 16 + reach * q, -high * 4 * q * (1 - q))
+      // Đầu nhọn của giọt ở phía sau đường bay.
+      c.rotate(Math.atan2(-fall, reach) - Math.PI / 2)
+      cut(c, (o) => {
+        o.moveTo(0, -r * 2)
+        o.quadraticCurveTo(r * 1.2, -r * 0.2, r, r * 0.35)
+        o.arc(0, r * 0.35, r, 0, Math.PI)
+        o.quadraticCurveTo(-r * 1.2, -r * 0.2, 0, -r * 2)
+        o.closePath()
+      }, i % 3 ? '#8fcbe0' : '#dcebf2', 1.4, 1.6)
+      c.restore()
+    }
   } else if (name === 'khoi') {
     c.scale(size / 162, size / 162)
     const pace = seconds / 2.2

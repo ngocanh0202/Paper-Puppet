@@ -12,8 +12,9 @@ import { isBlinking } from './motion.ts'
 import { BEHIND } from './paper/turn.ts'
 import { GROUND } from './paper/legs.ts'
 import { poseNow, stanceAt } from './paper/stance.ts'
-import { WHOLE, backdropWidth, cameraAt, pathAt, shoulderOf, strideAt, toScreen, toWorld, type View } from './camera.ts'
+import { ADULT, WHOLE, backdropWidth, cameraAt, pathAt, shoulderOf, strideAt, toScreen, toWorld, type View } from './camera.ts'
 import { PLACEHOLDER, SAFE, TALL_CAPTION, aspect, facingAt, imageKey, isFlipped, isShown, isTall, isTurned, layerOf, lieAt, mountFlip, mountOf, puppetKey, riderOf, seatFor, sheetKeys, standOf, type Images, type Sizes } from './layout.ts'
+import { sameProp } from './seats.ts'
 import type { Context2D, Layers, Sprite } from './sprite.ts'
 import { TALK, type Gesture } from './paper/gesture.ts'
 import { armsAt, drawPuppet as drawRig, drawShards, type Puppet } from './puppet.ts'
@@ -120,6 +121,11 @@ function targetOf(who: string | undefined, scene: TimelineScene, t: number): Cli
   const actors = scene.clips.filter((c) => c.track === 'actor' && isShown(c, t)).sort((a, b) => layerOf(b) - layerOf(a))
   return actors.find((c) => c.ref === who) ?? actors[0]
 }
+/** Thứ bị nước bắn vào: người hoặc đạo cụ. */
+const splashed = (clip: Clip, scene: TimelineScene, t: number): Clip | undefined =>
+  scene.clips.find((c) => c.track === 'prop' && isShown(c, t) && sameProp(c.ref, clip.who)) ?? (clip.who ? targetOf(clip.who, scene, t) : undefined)
+/** Đồ vật thấp hơn chừng này của một người lớn thì nước bắn lên từ miệng nó, như cái bát. */
+const LOW = 0.45
 /** Dấu dán trên mặt: khuôn mặt chiếm bấy nhiêu bề ngang khung bao của dấu, lông mày cách đáy khung bao bấy nhiêu. */
 const FACE_SHARE = 0.85
 const BROW = 0.96
@@ -154,6 +160,14 @@ function tiltOf(clip: Clip, body: Box, scene: TimelineScene, input: Sizes, t: nu
 /** Chỗ mặc định của hiệu ứng, tính theo người nó nhấn vào. `t` là lúc đang vẽ: dấu dán trên mặt thì đi theo cái đầu. */
 function fxPlace(clip: Clip, scene: TimelineScene, input: Sizes, t: number): Place {
   const { width, height } = input
+  if (clip.ref === 'nuoc-ban') {
+    const hit = splashed(clip, scene, clip.start)
+    const b = hit && boundsOf(hit, scene, input, clip.start)
+    // So bằng cỡ ở khung ngang: khung dọc ép vật to nhỏ lại cho vừa bề ngang, nhưng núi vẫn là núi.
+    const low = hit?.track === 'prop' && (hit.place?.scale ?? 1) < LOW * ADULT
+    const auto = b ? { x: (b.x + b.w / 2) / width, y: (b.y + b.h * (low ? 0.1 : 1)) / height, scale: (low ? Math.max(b.h, b.w * 0.5) : Math.min(b.h, b.w) * 0.6) / height } : { x: 0.5, y: 0.95, scale: 0.25 }
+    return { ...auto, rotate: 0, flip: false, ...(isTall(input) ? clip.tall : clip.place) }
+  }
   const safe = isTall(input) ? SAFE.tall : SAFE.wide
   const target = targetOf(clip.who, scene, clip.start)
   // Tính trên khung hình đã qua camera, để dấu không bị đẩy ra ngoài khung.
@@ -688,7 +702,8 @@ function drawFx(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameIn
   if (pass === 'cover') return
   const place = placeOf(clip, scene, input, local)
   const size = place.scale * height
-  const target = targetOf(clip.who, scene, local)
+  // Nước đã bắn lên thì rơi tại chỗ, không chạy theo ai.
+  const target = name === 'nuoc-ban' ? undefined : targetOf(clip.who, scene, local)
   // Chưa ai đặt chỗ thì đi theo người đó khi họ trượt hoặc nhún.
   const follow = { dx: 0, dy: 0 }
   if (target && !(isTall(input) ? clip.tall : clip.place) && (name !== 'khoi' || clip.who)) {

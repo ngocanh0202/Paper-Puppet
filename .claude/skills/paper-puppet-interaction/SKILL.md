@@ -24,7 +24,7 @@ Viết cho mình mỗi cảnh một dòng, đủ bốn cột. Cột nào trống
 - **Khung đầu giống hệt khung cuối là cảnh chưa có gì xảy ra.** Không quá ba cảnh liền như vậy.
 - **Đạo cụ có mặt thì phải có người dùng**, ít nhất một lần trong tập. Chỉ để cho đẹp thì vẽ luôn vào nền.
 - **Tài phép, việc lạ thì phải có ba nhịp:** người ra tay → vật hiện ra, đổi khác → người đứng xem phản ứng. Đổi sang nền khác không thay được nhịp giữa.
-- **Đồ vật có đời sống qua các cảnh.** Thứ sắp bị bay, bị gãy, bị cầm phải nằm đó từ một, hai cảnh trước. Hết việc thì thấy nó đi đâu. Hiện ra đúng lúc cần rồi mất là giả.
+- **Đồ vật có đời sống qua các cảnh.** Thứ sắp bị bay, bị gãy, bị cầm phải nằm đó từ một, hai cảnh trước. Hết việc thì thấy nó đi đâu. Hiện ra đúng lúc cần rồi mất là giả. Vừa bị ướt, bị ăn, bị vỡ thì cảnh sau dùng bản đã đổi (mâm ướt, bát vơi), không quay lại nguyên vẹn.
 - **Cùng chỗ thì giữ nền, đồ, chỗ đứng.** Trời đổi thì vẽ bản thứ hai của đúng cái nền đó (cùng bố cục), đổi bằng `chop`, không nhảy sang nền khác.
 - Không phải câu nào cũng cần động tác. Mỗi cảnh **một** việc rõ ràng là đủ; đoạn lắng, đoạn mất mát thì để yên.
 
@@ -33,11 +33,11 @@ Viết cho mình mỗi cảnh một dòng, đủ bốn cột. Cột nào trống
 
 | Lời | Đặt trong cảnh |
 |---|---|
-| "một giọt nước rơi trúng bát" | đạo cụ "Giọt nước", fx `roi-xuong` gắn câu đó, `who` là "Giọt nước"; cắt `dac-ta` vào cái bát |
+| "một giọt nước rơi trúng bát" | đạo cụ "Giọt nước", fx `roi-xuong` gắn câu đó, `who` là "Giọt nước"; fx `nuoc-ban` cùng câu, `who` là cái bát; cắt `dac-ta` vào cái bát, giữ khung thêm một giây cho thấy nước tóe và người giật mình |
 | "ông ấy vẫy tay, núi mọc lên" | `gesture: "ho-xung-phong"` với `gestureAt` là câu đó; đạo cụ "Dãy núi", fx `moc-len`; khung `toan` |
 | "cái ao kia kìa" | ao là **đạo cụ trong cảnh**; người nói `chi-tay` đúng câu; `cuts` ngay câu đó với `who` là tên cái ao, cỡ `can`, `move: "lia-sang"` để camera lia theo tay chỉ; rồi cắt về người nghe |
 | "thần gọi gió", "dâng nước đây" | người đó tự làm: `gesture` hô, gồng kèm `pose: "tan"` ở đúng câu, khung `trung` trở ra; câu sau đồ vật mới đáp lại. Kho thiếu cử chỉ thì `add_gesture`, đừng để đứng yên |
-| "nước dâng lên" | đạo cụ "Sóng nước", fx `moc-len`; người đứng gần thì lùi (`go`) hoặc `so` |
+| "nước dâng lên" | đạo cụ "Sóng nước", fx `moc-len`; người đứng gần thì lùi (`go`) hoặc `so`. Sóng đập vào núi, vào đê: fx `nuoc-ban` với `who` là núi, đê |
 | "trong giày em có con cá" | đạo cụ "Con cá", fx `nhay-ra`, `who` là "Con cá", `foe` là người đó |
 | "đưa đây tôi xem" | hai fx `cam-lay` cùng một `foe`: người đưa cầm trước, người nhận cầm ở câu sau |
 | "tôi ôm con gà chạy" | fx `cam-lay` ở đầu cảnh, rồi `go` có `run`: món đồ đi theo người |
@@ -55,6 +55,7 @@ Lời kể việc đã qua, việc ở nơi khác thì không cần diễn lại
 | mọc lên từ dưới đất, dưới nước | `moc-len`: `who` là món đồ. Trước đó chưa thấy nó |
 | nhảy, bật, văng ra từ một người | `nhay-ra`: `who` là món đồ, `foe` là người (bỏ trống là từ dưới đất) |
 | rơi từ trên xuống, tuột khỏi tay | `roi-xuong`: `foe` là người làm rơi, bỏ trống là rơi từ trên trời |
+| nước tóe khi rơi trúng, đập vào, giẫm xuống | `nuoc-ban`: `who` là thứ bị nước đập vào (người hay đồ vật), đặt đúng lúc chạm |
 | nhổ, mặc, gãy, bay, cưỡi, đánh | `nho-len`, `mac-vao`, `gay-doi`, `gay-tren-tay`, `bay-len`, `on`, `don-...`: bảng ở skill `paper-puppet-director` |
 | đưa tay ra, chỉ, xua, gãi đầu đúng chữ | `gesture` với `gestureAt` là câu đó; id ở `list_gestures`. Người không nói câu nào cũng làm được |
 | ngồi, quỳ, cúi, nấp | `pose`; ở trên đồ vật thì `on` |
@@ -112,6 +113,7 @@ Cảnh vật cũng là một vai: gió thì chiếu bay, áo ướt thì ai đó
 | `magic` | núi, sóng tự mọc mà không thấy ai ra tay |
 | `hidden` | việc tay chân xảy ra lúc khung đang cận mặt |
 | `sudden`, `moved`, `hop` | đồ vật bỗng có, bỗng mất; người nhảy chỗ; nền đổi giữa chừng |
+| `splash` | nước rơi trúng, sóng đập vào mà không tóe ra |
 | `quiet`, `idle` | quá 15 giây, hoặc nhiều cảnh liền, không ai làm gì ngoài nói |
 | `unused`, `deaf` | đạo cụ không ai đụng tới; người nghe trơ ra |
 

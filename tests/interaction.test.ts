@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { actAt, topLayer } from '../src/shared/acts.ts'
 import { pathAt } from '../src/shared/camera.ts'
+import { headShift } from '../src/shared/paper/stance.ts'
 import type { Scene, SceneActor } from '../src/shared/episode.ts'
 import { checkStaging, type StagingKind } from '../src/shared/staging.ts'
 import { arrange, type Clip, type TimelineScene } from '../src/shared/timeline.ts'
@@ -28,6 +29,17 @@ test('cầm lấy: món đồ nằm yên, tới tay rồi đi theo người, v�
   expect(at(s, 'bánh', 5)!.dx - held.dx).toBeCloseTo(0.5)
   expect(topLayer(find(s, 'bánh'), s, 0.5)).toBe(10)
   expect(topLayer(find(s, 'bánh'), s, 2.5)).toBeGreaterThan(topLayer(find(s, 'quen'), s, 2.5))
+})
+
+test('ngồi, quỳ mà cầm thì món đồ hạ theo thân, không che mặt; đổi dáng thì hạ dần', () => {
+  const held = (poses?: Clip['poses'], t = 3) => at(stage(prop('bánh', 0.6, { place: place(0.6, 0.08) }), actor('quen', 0.3, { ...(poses && { poses }), kept: ['poses'] }), act('cam-lay', { who: 'quen', foe: 'Bánh' })), 'bánh', t)!.dy
+  const standing = held()
+  for (const pose of ['ngoi', 'quy'] as const) expect(held([{ start: 0, pose }]) - standing, pose).toBeCloseTo(headShift(pose).y * 0.5)
+  const sits = [{ start: 0, pose: 'dung' as const }, { start: 3, pose: 'ngoi' as const }]
+  expect(held(sits, 2.99)).toBeCloseTo(standing)
+  const [half, end] = [held(sits, 3.15), held(sits, 3.4)]
+  expect(half).toBeGreaterThan(standing)
+  expect(half).toBeLessThan(end)
 })
 
 test('cầm món dài thì nắm ở dưới và đưa ra cạnh người, không che mặt', () => {
@@ -134,6 +146,32 @@ test('lời có động tác mà cảnh không làm gì', () => {
   expect(said('Ông ấy vẫy tay.', { actors: [who('quen', { gesture: 'vay' })] })).toBeUndefined()
   // Chữ nằm trong chữ khác, hay chữ nhiều nghĩa, thì không tính.
   expect(said('Cả bên nhà ấy đào đâu ra vàng?')).toBeUndefined()
+})
+
+test('nước rơi, sóng đập vào núi mà không bắn ra thì nhắc; có nước bắn thì thôi', () => {
+  const drop = { props: ['Mâm cơm', 'Giọt nước'], fx: [{ name: 'roi-xuong', who: 'Giọt nước' }] } satisfies Partial<Scene>
+  expect(places('splash', plain, drop)).toEqual(['Ý 1 cảnh 1 (Giọt nước)'])
+  expect(places('splash', plain, { ...drop, fx: [...drop.fx, { name: 'nuoc-ban', who: 'Mâm cơm' }] })).toBeUndefined()
+  const clash = { props: ['Sóng nước', 'Dãy núi'], fx: [{ name: 'moc-len', who: 'Sóng nước' }, { name: 'moc-len', who: 'Dãy núi' }] } satisfies Partial<Scene>
+  expect(places('splash', plain, clash)).toEqual(['Ý 1 cảnh 1 (Sóng nước, Dãy núi)'])
+  // Nước chỉ dâng lên, hay thứ rơi không phải nước, thì không cần bắn.
+  expect(places('splash', plain, { props: ['Sóng nước'], fx: [{ name: 'moc-len', who: 'Sóng nước' }] })).toBeUndefined()
+  expect(places('splash', plain, { props: ['Giáp'], fx: [{ name: 'roi-xuong', who: 'Giáp' }] })).toBeUndefined()
+  // Thứ bị nước bắn vào thì không còn là đồ để trưng.
+  expect(places('unused', plain, { props: ['Mâm cơm'], fx: [{ name: 'nuoc-ban', who: 'Mâm cơm' }] })).toBeUndefined()
+})
+
+test('nước bắn: nói rõ bắn ở đâu, nhận cả người lẫn đồ vật', async () => {
+  const beat = (await kit.script.get(kit.slug))!.beats[0]!
+  const ids = beat.lines.map((l) => l.id)
+  const by = scene(ids).actors[0]!.character
+  const send = (fx: object) => kit.board.propose(kit.slug, beat.id, [{ ...scene(ids), props: ['Bát'], fx: [fx] as never }])
+  await expect(send({ name: 'nuoc-ban' })).rejects.toThrow('who')
+  await expect(send({ name: 'nuoc-ban', who: 'lạ' })).rejects.toThrow('lạ')
+  await send({ name: 'nuoc-ban', who: by })
+  await send({ name: 'nuoc-ban', who: 'bát', lineId: ids[1] })
+  const clips = (await kit.timeline.build(kit.slug)).timeline.scenes[0]!.clips
+  expect(clips.find((c) => c.ref === 'nuoc-ban')).toMatchObject({ who: 'bát', start: clips.find((c) => c.track === 'voice' && c.ref === ids[1])!.start })
 })
 
 let kit: EpisodeKit

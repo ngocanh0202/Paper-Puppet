@@ -4,6 +4,7 @@ import { REAR, REAR_HIP, gaitKey, type Rear } from './gait.ts'
 import { aspect, facingAt, imageKey, isShown, isTall, layerOf, mountFlip, mountOf, riderOf, standOf, type Sizes } from './layout.ts'
 import { nameKey } from './names.ts'
 import { BEHIND } from './paper/turn.ts'
+import { CHANGE, headShift, type StanceName } from './paper/stance.ts'
 import { pathAt } from './camera.ts'
 import { clipEnd, type Clip, type TimelineScene } from './timeline.ts'
 
@@ -94,6 +95,17 @@ export function topLayer(clip: Clip, scene: TimelineScene, t: number): number {
   return layerOf(by) + (facingAt(by, t - by.start).turn === BEHIND ? -0.5 : 0.5)
 }
 
+/** Ngồi, quỳ, cúi thì tay hạ theo thân bấy nhiêu phần chiều cao người; đổi dáng thì hạ dần. Trên đồ vật thì chỗ ngồi đã tính rồi. */
+function handDrop(by: Clip, scene: TimelineScene, t: number): number {
+  if (!by.poses || mountOf(by, scene)) return 0
+  const down = (pose: StanceName | undefined) => (!pose || pose === 'nam' || pose === 'nga' ? 0 : headShift(pose).y)
+  const i = by.poses.findLastIndex((p) => p.start <= t - by.start + 1e-6)
+  const now = by.poses[i]
+  if (!now) return 0
+  const was = i > 0 ? down(by.poses[i - 1]!.pose) : now.start > 0.001 ? 0 : down(now.pose)
+  return was + (down(now.pose) - was) * easeOut(part(t - by.start, now.start, now.start + CHANGE))
+}
+
 /** Món đồ đang được cầm ở đâu ngay trước khi khối này bắt đầu; không ai cầm thì không có. */
 function heldAt(clip: Clip, fx: Clip, scene: TimelineScene, input: Sizes): Shift | undefined {
   if (actsOn(clip, scene).findLast((c) => c !== fx && c.start <= fx.start)?.ref !== 'cam-lay') return undefined
@@ -136,7 +148,7 @@ export function actAt(clip: Clip, scene: TimelineScene, input: Sizes, t: number)
     const stand = standOf(by, scene, input)
     const dir = at.x >= stand.x ? 1 : -1
     const walk = walkOf(by, input, t)
-    const goal = { x: stand.x + walk.dx + (dir * HAND.x * stand.scale * input.height) / input.width, y: stand.y - HAND.y * stand.scale + 0.3 * at.scale }
+    const goal = { x: stand.x + walk.dx + (dir * HAND.x * stand.scale * input.height) / input.width, y: stand.y - (HAND.y - handDrop(by, scene, t)) * stand.scale + 0.3 * at.scale }
     return { dx: (goal.x - at.x) * p, dy: -0.02 + (goal.y - at.y + 0.02) * p - 0.5 * p * (1 - p), rotate: dir * LEAN * p }
   }
   if (fx.ref === 'cam-lay') {
@@ -149,7 +161,7 @@ export function actAt(clip: Clip, scene: TimelineScene, input: Sizes, t: number)
     const stand = standOf(by, scene, input)
     const dir = at.x + from.dx >= stand.x ? 1 : -1
     const reach = at.scale > LONG * stand.scale ? HAND.x : HUG
-    const goal = { x: stand.x + walkOf(by, input, t).dx + (dir * reach * stand.scale * input.height) / input.width, y: Math.min(stand.y, stand.y - HAND.y * stand.scale + 0.5 * at.scale) }
+    const goal = { x: stand.x + walkOf(by, input, t).dx + (dir * reach * stand.scale * input.height) / input.width, y: Math.min(stand.y, stand.y - (HAND.y - handDrop(by, scene, t)) * stand.scale + 0.5 * at.scale) }
     return { dx: from.dx + (goal.x - at.x - from.dx) * p, dy: from.dy + (goal.y - at.y - from.dy) * p - 0.2 * p * (1 - p), rotate: from.rotate * (1 - p) }
   }
   if (fx.ref === 'moc-len') {

@@ -96,7 +96,8 @@ function blend(a: Stance, b: Stance, u: number): Stance {
 }
 
 export interface PoseUse { start: number; pose: StanceName }
-const CHANGE = 0.3
+/** Đổi dáng mất bấy nhiêu giây. */
+export const CHANGE = 0.3
 /** Đổi dáng hơi quá tay rồi mới dừng, như tờ giấy bật. */
 const settle = (u: number) => 1 + 1.9 * (u - 1) ** 3 + 0.9 * (u - 1) ** 2
 export const poseNow = (poses: PoseUse[] | undefined, t: number): StanceName => poses?.findLast((p) => p.start <= t + 1e-6)?.pose ?? 'dung'

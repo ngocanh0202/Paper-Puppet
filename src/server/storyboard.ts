@@ -68,7 +68,8 @@ function* wrongIn(scene: SceneInput, { beat: { lines }, script: { cast }, sounds
     if (text !== undefined && !FX_TEXT[name]) yield (`Hiệu ứng "${name}" không có chữ. Chỉ ${Object.keys(FX_TEXT).join(', ')} mới dùng text`)
     if (lineId !== undefined && isTransition(name)) yield (`"${name}" là chuyển cảnh nên luôn ở đầu cảnh, đừng gắn vào câu`)
     if (lineId !== undefined && !lineIds.includes(lineId)) yield (`Hiệu ứng gắn vào câu "${lineId}" không thuộc cảnh đó`)
-    if (!isAct(name) && who !== undefined && !actors.some((a) => a.character === who)) yield (`Hiệu ứng nhắm vào "${who}" nhưng người này không có trong cảnh`)
+    if (name === 'nuoc-ban' && who === undefined) yield ('Hiệu ứng "nuoc-ban" cần who là người hoặc đạo cụ bị nước đập vào')
+    if (!isAct(name) && who !== undefined && !actors.some((a) => a.character === who) && !(name === 'nuoc-ban' && props.some((p) => sameProp(p, who)))) yield (`Hiệu ứng nhắm vào "${who}" nhưng ${name === 'nuoc-ban' ? 'người hay đồ vật' : 'người'} này không có trong cảnh`)
   }
   if (!free && cuts.length > MAX_CUTS) yield (`Mỗi cảnh cắt khung tối đa ${MAX_CUTS} lần`)
   if (cuts.length && shot?.move === 'theo') yield ('Camera đang chạy theo người thì không cắt giữa cảnh được. Tách ra hai cảnh')
