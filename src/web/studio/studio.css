@@ -71,3 +71,15 @@
 .details dd button { padding: 2px 9px; font-size: 13px; }
 .details .about { display: block; max-height: 180px; overflow-y: auto; white-space: pre-wrap; }
 .details .tags { display: block; margin: 4px 0; }
+/* Bản sao lưu của một tập. */
+.copies .folder input { flex: 1 1 220px; min-width: 0; }
+.copies ul { margin: 0; padding: 0; list-style: none; }
+.copies .inside > ul > li { padding: 12px 0; border-top: 1px solid var(--line); }
+.copies .compared { margin-top: 10px; padding: 12px 14px; border-radius: 8px; background: var(--inset); }
+.copies .compared > details { margin-bottom: 8px; }
+.copies summary { cursor: pointer; }
+.copies summary input { display: inline-block; width: auto; margin: 0 6px 0 0; vertical-align: middle; }
+.copies .compared li { padding: 8px 0 8px 18px; border-top: 1px solid var(--line); }
+.copies .compared li p { margin: 3px 0 0; overflow-wrap: anywhere; user-select: text; }
+.copies .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.copies .danger { color: var(--alert); }

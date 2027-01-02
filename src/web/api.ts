@@ -1,4 +1,5 @@
 import type { EpisodeMark, Mark, StudioView } from '../shared/studio.ts'
+import type { CopiesView, CopyCard, CopyDiff, CopyPart, CopyRestored } from '../shared/copies.ts'
 import type { MusicInput } from '../shared/music.ts'
 import type { VideoChangesView } from '../shared/changes.ts'
 import type { Take } from '../server/moments.ts'
@@ -215,6 +216,11 @@ export const api = {
   trashEpisode: (slug: string) => call<unknown>(episode(slug, '/trash'), {}),
   restoreEpisode: (slug: string) => call<unknown>(`/api/trash/${encodeURIComponent(slug)}/restore`, {}),
   deleteEpisode: (slug: string) => call<unknown>(`/api/trash/${encodeURIComponent(slug)}/delete`, {}),
+  copies: (slug: string) => call<CopiesView>(episode(slug, '/copies')),
+  makeCopy: (slug: string, name: string) => call<CopyCard>(episode(slug, '/copies'), name.trim() ? { name } : {}),
+  compareCopy: (slug: string, id: string) => call<CopyDiff>(episode(slug, `/copies/${id}/compare`)),
+  restoreCopy: (slug: string, id: string, parts: CopyPart[]) => call<CopyRestored>(episode(slug, `/copies/${id}/restore`), { parts }),
+  removeCopy: (slug: string, id: string) => call<CopiesView>(episode(slug, `/copies/${id}/remove`), {}),
   createEpisode: (title: string, topic: string) => call<Episode>('/api/episodes', { title, topic }),
   addCast: (slug: string, cast: CastInput[]) => call<ScriptView>(episode(slug, '/cast'), { cast }),
   sketch: (slug: string, beat: string) => call<{ proposal: boolean; takes: Take[] }>(episode(slug, `/board/${encodeURIComponent(beat)}/sketch`)),

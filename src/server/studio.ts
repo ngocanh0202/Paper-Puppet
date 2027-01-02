@@ -16,6 +16,8 @@ import type { VoiceService } from './voice.ts'
 
 /** Số liệu còn phụ thuộc vài thứ ngoài tập (nhịp đọc của kênh), nên lâu lâu tính lại. */
 const FRESH_MS = 60_000
+/** Việc của agent và của app, không phải nội dung tập. */
+const ASIDE = new Set(['scene-review.json', 'copies.json'])
 /** Khung làm hình thẻ: người trượt vào xong rồi mới chụp. */
 const PEEK = 1.5
 type Counted = Omit<EpisodeCard, 'mark' | 'markRev'>
@@ -55,7 +57,7 @@ export class StudioService {
 
   /** Giờ sửa của từng tài liệu. Trạng thái bản xuất nằm trong file riêng nên cũng phải tính vào. Đổi nhãn thì tính lại thẻ, nhưng không phải là sửa tập. */
   private async marks(slug: string): Promise<{ key: string; changed: number }> {
-    const files = [...(await this.store.list(`episodes/${slug}`)), ...(await this.store.list(`episodes/${slug}/renders`)).map((f) => `renders/${f}`)].filter((f) => f.endsWith('.json') && f !== 'scene-review.json')
+    const files = [...(await this.store.list(`episodes/${slug}`)), ...(await this.store.list(`episodes/${slug}/renders`)).map((f) => `renders/${f}`)].filter((f) => f.endsWith('.json') && !ASIDE.has(f))
     const times = await Promise.all(files.map(async (f) => [f, await stat(this.store.mediaPath(`episodes/${slug}/${f}`)).then((s) => s.mtimeMs, () => 0)] as const))
     return { key: times.map((t) => t.join(':')).join('|'), changed: Math.max(0, ...times.map(([f, t]) => (f === 'mark.json' ? 0 : t))) }
   }
