@@ -165,7 +165,7 @@ export function tidy({ cuts: _, ...scene }: Scene): Scene {
     ...scene,
     ...(cuts.length && { cuts }),
     ...(shot && { shot: { ...shot, ...look, who: actors.some((a) => a.character === who) ? who : undefined, ...(!actors.length && shot.move === 'theo' && { move: 'yen' as const }) } }),
-    actors: actors.map((a) => (a.goAt !== undefined && (!a.go || !lineIds.includes(a.goAt)) ? { ...a, goAt: undefined } : a)).map((a) => {
+    actors: actors.map((a) => (a.goAt !== undefined && (!a.go || !lineIds.includes(a.goAt)) ? { ...a, goAt: undefined } : a)).map((a) => (a.gestureAt !== undefined && (!a.gesture || !lineIds.includes(a.gestureAt)) ? { ...a, gestureAt: undefined } : a)).map((a) => {
         // Hết lần nào thì về tự quay: danh sách trống lại có nghĩa là đầu đứng yên.
         const heads = a.heads?.filter((h) => lineIds.includes(h.lineId))
         return heads?.length === a.heads?.length ? a : { ...a, heads: heads?.length ? heads : undefined }
@@ -176,7 +176,7 @@ export function tidy({ cuts: _, ...scene }: Scene): Scene {
 /** Thêm một cảnh trống lời ở cuối, giống cảnh trước nhưng không chép tiếng động, hiệu ứng, camera và đường đi. */
 export function newScene(scenes: Scene[], id: string): Scene[] {
   const { sounds, fx, shot, cuts, ...last } = scenes.at(-1)!
-  return [...scenes, { ...last, id, lineIds: [], actors: last.actors.map(({ go, goAt, enter, run, heads, ...a }) => a) }]
+  return [...scenes, { ...last, id, lineIds: [], actors: last.actors.map(({ go, goAt, gestureAt, enter, run, heads, ...a }) => a) }]
 }
 
 /** Bỏ một cảnh; câu của nó, kèm tiếng và hiệu ứng gắn vào câu, sang cảnh ngay trước, hoặc ngay sau nếu nó đứng đầu. */

@@ -9,7 +9,7 @@ import { ShotSchema } from './shot.ts'
 import { STANCE_NAMES, type PoseUse, type StanceName } from './paper/stance.ts'
 import { seatOf } from './seats.ts'
 import { BEHIND, DEFAULT_TURN, HeadTurnSchema } from './paper/turn.ts'
-import { GESTURES, STILL, TALK, type Gesture, type GestureUse } from './paper/gesture.ts'
+import { GESTURES, REACH, STILL, TALK, type Gesture, type GestureUse } from './paper/gesture.ts'
 
 export const FPS = 30
 export const FRAME = 1 / FPS
@@ -113,7 +113,7 @@ export const ClipSchema = z.object({
   /** Bản thu lúc khối giọng được dựng hoặc cắt. Khác bản đang dùng nghĩa là chỗ cắt có thể không còn đúng. */
   take: z.string().optional(),
   /** Cử chỉ mà cảnh chọn cho người này; `khong` là đứng yên tay. */
-  acting: z.object({ id: z.string(), loop: z.boolean() }).optional(),
+  acting: z.object({ id: z.string(), loop: z.boolean(), /** Bắt đầu cùng câu này, của ai cũng được. */ lineId: z.string().optional() }).optional(),
   /** Cảnh bảo người này đi tới `x`: từ câu nào (không có là đầu cảnh); `run` là chạy tới hết cảnh. */
   going: z.object({ x: z.number(), lineId: z.string().optional(), run: z.boolean(), fast: z.boolean().optional(), turns: z.boolean().optional() }).optional(),
   /** Có lúc làm cái vai ở mép khung (camera qua vai), nên cần hình quay lưng. Tự tính khi xếp lại cảnh. */
@@ -221,10 +221,14 @@ export const withFill = (set: Partial<ClipFields>): Partial<ClipFields> => (set.
 
 /** Người vừa trượt vào thì đứng yên một chút rồi mới làm cử chỉ. */
 const SETTLE = 0.4
-/** Người nói thì khua tay; cử chỉ cảnh đã chọn bắt đầu cùng câu đầu của họ. */
-function gesturesFor({ acting, start }: Clip, spoken: Clip[]): GestureUse[] {
+/** Người nói thì khua tay; cử chỉ cảnh đã chọn bắt đầu cùng câu đầu của họ, hoặc đúng câu cảnh đã ghi. */
+function gesturesFor({ acting, start, ref }: Clip, voices: Clip[]): GestureUse[] {
   if (acting?.id === STILL) return []
-  const talk = spoken.map((v): GestureUse => ({ id: TALK, start: Math.max(0, v.start - start), duration: v.duration }))
+  const talk = voices.filter((v) => v.speaker === ref).map((v): GestureUse => ({ id: TALK, start: Math.max(0, v.start - start), duration: v.duration }))
+  if (acting?.lineId) {
+    const cue = voices.find((v) => v.ref === acting.lineId)
+    return cue ? [...talk, { id: acting.id, start: Math.max(0, cue.start - start) || SETTLE, duration: acting.loop ? cue.duration : 0 }] : talk
+  }
   return acting ? [...talk, { id: acting.id, start: talk[0]?.start || SETTLE, duration: acting.loop ? talk[0]?.duration ?? 0 : 0 }] : talk
 }
 
@@ -367,7 +371,7 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
         else if (clip.on) delete clip.poses
       }
       if (clip.track === 'actor' && isFree(clip, 'gestures')) {
-        const gestures = gesturesFor(clip, voices.filter((v) => v.speaker === clip.ref))
+        const gestures = gesturesFor(clip, voices)
         if (gestures.length) clip.gestures = gestures
         else delete clip.gestures
       }
@@ -377,6 +381,11 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
     const full = clip.anchor.seconds
     clip.duration = Math.max(FRAME, Math.min(full, stepsUntil(clips, clip.start, seconds) - clip.start))
     if (isFree(clip, 'effects')) clip.effects = clip.duration < full - EPSILON ? [{ name: 'fade-out', start: Math.max(0, clip.duration - 0.25), duration: Math.min(0.25, clip.duration) }] : []
+  }
+  // Đợi mọi khối có giờ rồi mới biết ai cầm lấy món đồ lúc nào.
+  for (const { who, start } of clips.filter((c) => c.track === 'fx' && c.ref === 'cam-lay')) {
+    const by = clips.find((c) => c.track === 'actor' && c.ref === who && start >= c.start - EPSILON && start < clipEnd(c))
+    if (by && isFree(by, 'gestures') && by.acting?.id !== STILL) by.gestures = [...(by.gestures ?? []), { id: REACH, start: Math.max(0, start - by.start), duration: 0 }]
   }
   // Đợi mọi khối có giờ rồi mới biết ai đang đánh ai.
   const bouts = boutsOf(next)

@@ -12,7 +12,7 @@ Làm ở hai lúc: sau khi chia cảnh (sửa còn rẻ), và sau khi dựng, tr
 ## 1. Lập bảng cả tập
 Video đã dựng thì đọc `read_video`: từng cảnh theo thứ tự phát, có phút giây, nền, người, đạo cụ và lời đang dùng. Chưa dựng thì đọc `read_episode` và `get_episode` phần `storyboard`. Kết quả dài được chia trang: đọc tới trang cuối rồi mới lập bảng. Chưa dựng mà muốn thấy hình thì `view_sketch` từng ý, mỗi lần cắt khung một hình. Chạy `check_scenes` trước để app tìm hộ những chỗ máy đếm được.
 
- Viết cho mình một bảng, mỗi cảnh một dòng, đừng bỏ cảnh nào:
+Viết cho mình một bảng, mỗi cảnh một dòng, đừng bỏ cảnh nào:
 
 | Cột | Ghi gì |
 |---|---|
@@ -32,7 +32,6 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 - Thứ gì được nhắc kỹ ở đầu thì sau có dùng không? Thứ gì cứu cả trận ở cuối thì đầu đã thấy chưa?
 - Câu "có sách chép khác", "nhưng thật ra": người xem có nghe ra **khác ở chỗ nào** ngay trong câu đó không? Nói cả hai bản cạnh nhau, và cho hình khác hẳn.
 - Hai câu liền nhau có cùng một người nói hết ý không? Đại từ "nó", "ổng" có rõ là ai không?
-
 - Ai làm lại một việc lần thứ hai (nhổ thêm bụi nữa, chạy vòng nữa) thì **đã thấy vì sao phải làm lại** chưa? Thấy bằng hình, không chỉ nghe nửa câu.
 
 **Nền**
@@ -48,7 +47,7 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 - Vết thương phải theo người: ai vừa ăn đòn thì các cảnh sau vẫn đeo `bang-gac`, tới khi truyện nói là khỏi (`check_scenes` nhắc chỗ quên).
 - Đếm: lời nói "một ngọn đèn" thì trong hình đúng một. Nền đã vẽ sẵn thứ đó thì đừng thêm đạo cụ trùng.
 - Món đồ từ đâu ra, đi đâu? Bát cơm vừa ăn sạch thì cảnh sau là bát không hoặc không còn. Gậy gãy rồi thì tay không cầm gậy nữa.
-- Áo mới thì phải thấy lúc mặc. Đưa đồ ăn thì phải thấy lúc đi lấy.
+- Áo mới thì phải thấy lúc mặc. Đưa đồ ăn thì phải thấy lúc đi lấy. Trao tay, nhặt lên thì dùng `cam-lay`; cảnh sau còn cầm thì đặt lại ở đầu cảnh.
 - Đồ người ta đang cầm có cản việc họ đang làm không: vác bao thì tay không vẫy.
 
 **Người**
@@ -57,6 +56,7 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 - Cùng một người ở hai cảnh liền nhau thì cùng hướng đầu, cùng áo, cùng cỡ, trừ khi vừa có chuyện làm họ đổi.
 - Đánh nhiều người thì thấy **từng người một** lao tới và ngã. Ai chưa ngã thì phản ứng: lùi, run, bỏ chạy.
 - Chuyện lớn vừa xảy ra trước mắt mà có người đứng yên như không: sửa.
+- Mấy cảnh liền khung đầu giống hệt khung cuối, ai cũng chỉ đứng nói: sửa theo skill `paper-puppet-interaction` (`read_guide interaction`).
 
 **Chỗ đứng**
 - Có ai đứng đè lên giếng, trống, đống rơm, lửa trại, biển gỗ, tảng đá của nền không? Nền cũng có đồ: nhìn hình nền trước rồi mới xếp người.
@@ -68,7 +68,7 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 **Lời với hình**
 - Che lời lại, nhìn hình: hình có nói ngược lời không? Lời "bỏ chạy" mà hình đứng, lời "đông lắm" mà hình hai người.
 - Lời gọi tên thứ gì thì hình có **đúng thứ đó, đủ lượng đó**: nói "bụi tre" mà tay cầm một cây là sai (món cầm tay `bui-tre` là cả bụi có gốc). Người, vật được nói tới phải nằm trong khung lúc đọc tới chữ đó.
-- Hành động ở trong câu thì xảy ra **đúng lúc** đọc tới chữ đó, không sớm hơn hai giây.
+- Hành động ở trong câu thì xảy ra **đúng lúc** đọc tới chữ đó, không sớm hơn hai giây. `check_scenes` nhắc ở mục `deed` những câu có động tác mà cảnh không có.
 
 ## 2b. Thêm chuyện vào tập đã xong
 Tập viết liền từ đầu thường chắc; chỗ thêm sau mới hay lỏng, vì người thêm nghĩ ra câu đùa trước rồi mới tìm chỗ nhét. Làm ngược lại:
