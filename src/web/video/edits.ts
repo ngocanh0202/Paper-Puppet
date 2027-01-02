@@ -3,7 +3,7 @@ import { BEHIND, DEFAULT_TURN } from '../../shared/paper/turn.ts'
 import type { Gesture } from '../../shared/paper/gesture.ts'
 import { isTurned } from '../../shared/draw.ts'
 import { ADULT } from '../../shared/camera.ts'
-import { isAct, isStrike, isTaking, FX, type ActName, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
+import { comesFrom, isAct, isStrike, isTaking, FX, type ActName, isTransition, lastsScene, type FxName } from '../../shared/fx.ts'
 import type { Sound } from '../../shared/sound.ts'
 import { BED_SECONDS, FRAME, FRONT, arrange, clipEnd, fillsScene, isFree, isLoop, layoutTimes, sceneSeconds, type Clip, type ClipFields, type ClipPatch, type Effect, type Place, type Timeline, type TimelineScene, type Track, withFill } from '../../shared/timeline.ts'
 
@@ -195,10 +195,10 @@ export function actParts(name: ActName, { clips }: Pick<TimelineScene, 'clips'>,
   }
   if (!things!.length) throw new Error('Hiệu ứng này cần một đạo cụ trong cảnh. Thêm đạo cụ trước')
   if (isTaking(name)) {
-    if (!people!.length) throw new Error('Cần một người trong cảnh để nhổ hoặc mặc món đồ này')
+    if (!people!.length) throw new Error('Cần một người trong cảnh để cầm, nhổ hoặc mặc món đồ này')
     return { who: pick(people!, who), foe: pick(things!, foe) }
   }
-  return { who: pick(things!, who), foe: name === 'roi-xuong' ? pick(people!, foe) : undefined }
+  return { who: pick(things!, who), foe: comesFrom(name) ? pick(people!, foe) : undefined }
 }
 
 /** Hiệu ứng mới ở giây `at` của cả video, kèm tiếng hợp với nó nếu kho đang có. */

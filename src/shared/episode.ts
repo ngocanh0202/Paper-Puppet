@@ -144,6 +144,8 @@ export const SceneActorSchema = z.object({
   heads: z.array(HeadTurnSchema).max(6).optional(),
   /** Cử chỉ của tay, làm từ câu đầu của người này. Không có thì người đang nói tự khua tay nhẹ; `khong` là đứng yên tay. */
   gesture: z.string().optional(),
+  /** Cử chỉ bắt đầu cùng câu nào của cảnh, của ai nói cũng được. */
+  gestureAt: z.string().optional(),
   /** Đi tới đâu trong cảnh, và bắt đầu từ câu nào; không có câu là từ đầu cảnh. */
   go: GoSchema.optional(),
   goAt: z.string().optional(),

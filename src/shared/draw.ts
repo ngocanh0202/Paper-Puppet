@@ -3,7 +3,7 @@ import { drawPast, drawSign, yearPages } from './drawPast.ts'
 import { NARRATOR } from './episode.ts'
 import { FX, SIGN_TEXT, isAct, isFx, isPast, isPlaced, isStrike, isTransition, type FxName } from './fx.ts'
 import { blowAt, boutOf, brokenAt, hitSpot, moveOf } from './fight.ts'
-import { actAt, fireAt } from './acts.ts'
+import { actAt, fireAt, topLayer } from './acts.ts'
 import { burning } from './flame.ts'
 import { drawGait, gaitKey } from './gait.ts'
 import { isBlinking } from './motion.ts'
@@ -667,7 +667,7 @@ function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, loca
   })
   const shoulder = view === WHOLE ? undefined : shoulderOf(scene, local)
   const people = through((on) => {
-    const seen = clips.filter((x) => x.track === 'actor' || x.track === 'prop').sort((a, b) => layerOf(a) - layerOf(b))
+    const seen = clips.filter((x) => x.track === 'actor' || x.track === 'prop').sort((a, b) => topLayer(a, scene, local) - topLayer(b, scene, local))
     const one = (c: Clip, from?: number) => drawPuppet(on, c, scene, input, local - c.start, local, from)
     for (const c of seen) {
       if (c === shoulder?.clip) continue

@@ -12,7 +12,7 @@ const check = (...scenes: Partial<Scene>[]) => checkStaging(
 )
 const places = (kind: StagingKind, ...scenes: Partial<Scene>[]) => check(...scenes).find((i) => i.kind === kind)?.places.map((p) => p.where)
 
-test('cảnh bình thường thì không nhắc gì', () => expect(check({}, {}, {}, {})).toEqual([]))
+test('cảnh bình thường thì không nhắc gì', () => expect(check({}, {}, { actors: [{ ...who('sanh'), gesture: 'vay' }, who('thong')] }, {})).toEqual([]))
 
 test('khung hình dưới 0,8 giây', () => {
   // Cắt lúc đọc xong câu a rồi cắt tiếp đầu câu b: chỉ cách nhau 0,4 giây.

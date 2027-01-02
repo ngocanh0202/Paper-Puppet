@@ -1,7 +1,7 @@
 import { easeBoth, easeOut, part } from './cut.ts'
-import { isAct, isTaking, type ActName } from './fx.ts'
+import { appears, isAct, isTaking, type ActName } from './fx.ts'
 import { REAR, REAR_HIP, gaitKey, type Rear } from './gait.ts'
-import { aspect, imageKey, isShown, mountFlip, mountOf, riderOf, standOf, type Sizes } from './layout.ts'
+import { aspect, imageKey, isShown, layerOf, mountFlip, mountOf, riderOf, standOf, type Sizes } from './layout.ts'
 import { nameKey } from './names.ts'
 import { pathAt } from './camera.ts'
 import { clipEnd, type Clip, type TimelineScene } from './timeline.ts'
@@ -52,6 +52,12 @@ const PULL = { shake: 0.55, grab: 1.15 }
 /** Tay người ở bấy nhiêu phần chiều cao, và ra trước người bấy nhiêu. */
 const HAND = { y: 0.34, x: 0.2 }
 const LEAN = 24
+/** Cầm lấy: món đồ tới tay sau bấy nhiêu giây. */
+const GRAB = 0.5
+/** Ôm bằng hai tay nên nằm gần giữa thân hơn đồ vừa nhổ. */
+const HUG = 0.1
+/** Nhảy ra: ở trên không bấy nhiêu giây, cao nhất bấy nhiêu phần của khung. */
+const LEAP = { fly: 0.7, high: 0.26 }
 /** Giữa thân người ở bấy nhiêu phần chiều cao. */
 const BODY = 0.32
 
@@ -71,11 +77,19 @@ function moves(fx: Clip, name: ActName, clip: Clip, scene: TimelineScene): boole
   return same(clip, fx.who) || (mount !== undefined && same(mount, fx.who)) || scene.clips.some((c) => c.track === 'actor' && same(c, fx.who) && mountOf(c, scene) === clip)
 }
 
+/** Món đồ đang trong tay ai thì vẽ ngay trước người đó; còn lại theo lớp của khối. */
+export function topLayer(clip: Clip, scene: TimelineScene, t: number): number {
+  if (clip.track !== 'prop') return layerOf(clip)
+  const taken = scene.clips.filter((c) => c.track === 'fx' && c.ref === 'cam-lay' && same(clip, c.foe) && isShown(c, t)).toSorted((a, b) => a.start - b.start).at(-1)
+  const by = taken && personAt(scene, taken.who, t)
+  return by ? layerOf(by) + 0.5 : layerOf(clip)
+}
+
 /** `t` là giây của cảnh. Không bị hiệu ứng nào đụng tới thì trả về `undefined`. */
 export function actAt(clip: Clip, scene: TimelineScene, input: Sizes, t: number): Act | undefined {
   if (clip.track !== 'actor' && clip.track !== 'prop') return undefined
   const mine = scene.clips.filter((c) => c.track === 'fx' && isAct(c.ref) && moves(c, c.ref, clip, scene)).toSorted((a, b) => a.start - b.start)
-  const waiting = mine[0]?.ref === 'roi-xuong' && t < mine[0].start
+  const waiting = appears(mine[0]?.ref) && t < mine[0]!.start
   if (waiting) return { dx: 0, dy: 0, rotate: 0, hidden: true }
   const fx = mine.findLast((c) => isShown(c, t))
   // Đã bay khuất, đã mặc vào người thì không quay lại, dù cảnh còn chạy tiếp.
@@ -105,6 +119,31 @@ export function actAt(clip: Clip, scene: TimelineScene, input: Sizes, t: number)
     const walk = pathAt(by, t - by.start)
     const goal = { x: stand.x + walk.dx + (dir * HAND.x * stand.scale * input.height) / input.width, y: stand.y - HAND.y * stand.scale + 0.3 * at.scale }
     return { dx: (goal.x - at.x) * p, dy: -0.02 + (goal.y - at.y + 0.02) * p - 0.5 * p * (1 - p), rotate: dir * LEAN * p }
+  }
+  if (fx.ref === 'cam-lay') {
+    const by = personAt(scene, fx.who, t)
+    if (!by) return undefined
+    // Đang ở tay người khác, hay vừa rơi xuống, thì đi tiếp từ đúng chỗ đó.
+    const earlier = { ...scene, clips: scene.clips.filter((c) => c.track !== 'fx' || (c !== fx && c.start <= fx.start)) }
+    const was = actAt(clip, earlier, input, fx.start)
+    const from = was && !was.hidden ? was : { dx: 0, dy: 0, rotate: 0 }
+    const p = easeBoth(part(x, 0, GRAB))
+    const stand = standOf(by, scene, input)
+    const dir = at.x + from.dx >= stand.x ? 1 : -1
+    const goal = { x: stand.x + pathAt(by, t - by.start).dx + (dir * HUG * stand.scale * input.height) / input.width, y: stand.y - HAND.y * stand.scale + 0.5 * at.scale }
+    return { dx: from.dx + (goal.x - at.x - from.dx) * p, dy: from.dy + (goal.y - at.y - from.dy) * p - 0.2 * p * (1 - p), rotate: from.rotate * (1 - p) }
+  }
+  if (fx.ref === 'moc-len') {
+    const left = 1 - easeOut(part(x, 0, fx.duration))
+    return { dx: Math.sin(x * 40) * 0.004 * left, dy: (1 - at.y + at.scale) * left, rotate: 0 }
+  }
+  if (fx.ref === 'nhay-ra') {
+    const by = personAt(scene, fx.foe, t)
+    const stand = by && standOf(by, scene, input)
+    const p = part(x, 0, LEAP.fly)
+    if (p >= 1) return { dx: 0, dy: -Math.sin(Math.PI * part(x, LEAP.fly, LEAP.fly + 0.25)) * 0.03, rotate: 0 }
+    const start = stand ? { dx: stand.x + pathAt(by, t - by.start).dx - at.x, dy: stand.y - at.y } : { dx: 0, dy: 0 }
+    return { dx: start.dx * (1 - p), dy: start.dy * (1 - p) - LEAP.high * 4 * p * (1 - p), rotate: -300 * (1 - p) }
   }
   if (fx.ref === 'mac-vao') {
     const by = personAt(scene, fx.who, t)

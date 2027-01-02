@@ -1,7 +1,9 @@
 import { personOf, standIn } from './cast.ts'
 import type { BeatView, Scene, ScriptView } from './episode.ts'
-import { isPast, isTransition } from './fx.ts'
+import { isAct, isPast, isStrike, isTransition } from './fx.ts'
 import { nameKey, voices } from './names.ts'
+import { STILL } from './paper/gesture.ts'
+import { sameProp } from './seats.ts'
 import { SHOT_SIZES } from './shot.ts'
 
 /** Khung ngắn hơn mức này thì mắt chưa kịp nhìn. */
@@ -10,6 +12,12 @@ const SHORTEST = 0.8
 const TAIL = 0.3
 /** Từ bấy nhiêu cảnh liền cùng cỡ thì xem chán. */
 const SAME = 4
+/** Từ bấy nhiêu cảnh liền không ai làm gì thì giống đọc truyện trước phông nền. */
+const IDLE = 4
+/** Chữ chỉ việc tay chân hoặc đồ vật mà người xem chờ được thấy. Chữ nhiều nghĩa như "đào", "kéo" thì không ghi. */
+const DEED = new RegExp(`(?<!\\p{L})(?:${['rơi (?:xuống|trúng|vào|ra)', 'nhảy (?:ra|lên|xuống)', 'mọc lên', 'nổi lên', 'vẫy tay', 'vung tay', 'đưa đây', 'đưa cho', 'trao cho', 'cầm lấy', 'giật lấy', 'nhặt', 'bê', 'khiêng', 'vác', 'ôm', 'xách', 'quét', 'bóc', 'rót', 'gõ cửa', 'giẫm', 'ném', 'quăng', 'vớt', 'hái'].join('|')})(?!\\p{L})`, 'iu')
+/** Dáng chỉ để ở yên trong cảnh, chưa phải là làm gì. */
+const RESTING = new Set<string | undefined>([undefined, 'dung', 'ngoi', 'nam'])
 
 export const STAGING_KINDS = {
   short: 'Khung hình chưa tới 0,8 giây, chỉ kịp chớp. Bỏ bớt một chỗ cắt, hoặc cắt ở câu khác',
@@ -18,6 +26,9 @@ export const STAGING_KINDS = {
   twins: 'Hai bản hình của cùng một người đứng chung một cảnh. Giữ lại một',
   swap: 'Một người bỗng đổi sang bản hình khác ngay tại chỗ. Thêm chuyển cảnh, hoặc dùng lại đúng bản cũ',
   bandage: 'Người đã dán băng gạc, ở cảnh này lại không thấy băng. Dán lại bằng fx bang-gac ở mọi cảnh sau đó, trừ khi vết thương đã lành hoặc chuyện đang lùi về trước',
+  idle: 'Nhiều cảnh liền nhau mọi người chỉ đứng, ngồi nói chuyện. Cho ai đó cầm, đưa, nhặt, né một thứ, hoặc đi lại, ở ít nhất một cảnh',
+  unused: 'Đạo cụ có trong hình mà cả tập không ai đụng tới. Cho ai đó cầm, dùng nó, hoặc bỏ đi, hoặc vẽ luôn vào nền',
+  deed: 'Lời nói tới một động tác mà cảnh đó không ai làm gì. Cho hình làm đúng việc đó lúc đọc tới chữ, trừ khi câu đang kể chuyện ở nơi khác',
 } as const
 export type StagingKind = keyof typeof STAGING_KINDS
 export interface StagingPlace { beatId: string; sceneId: string; where: string; note?: string }
@@ -40,6 +51,10 @@ function framesOf({ scene, beat }: Shown, pause: number): number[] {
   return at ? times.slice(1).map((t, i) => t - times[i]!) : []
 }
 
+/** Trong cảnh có việc gì xảy ra không, ngoài nói và khua tay theo lời. */
+const isBusy = ({ actors, fx = [] }: Scene) =>
+  fx.some((f) => isStrike(f.name) || isAct(f.name)) || actors.some((a) => (a.gesture && a.gesture !== STILL) || a.go || a.enter || a.on || !RESTING.has(a.pose))
+
 /** Soát cách dàn cảnh bằng những thứ máy thấy được, trước khi vẽ hay dựng. Chỉ là lời nhắc. */
 export function checkStaging(script: Script, board: { beatId: string; scenes: Scene[] }[]): StagingIssue[] {
   const { cast, pauseSeconds } = script
@@ -49,13 +64,14 @@ export function checkStaging(script: Script, board: { beatId: string; scenes: Sc
   const add = (kind: StagingKind, { place }: Shown, note?: string, where = place.where) => found.set(kind, [...(found.get(kind) ?? []), { ...place, where, ...(note && { note }) }])
   const all = script.beats.flatMap((beat, b) => (board.find((x) => x.beatId === beat.id)?.scenes ?? []).map((scene, s): Shown => ({ scene, beat, number: s + 1, place: { beatId: beat.id, sceneId: scene.id, where: `Ý ${b + 1} cảnh ${s + 1}` } })))
 
+  const stretch = (first: Shown, last: Shown) => `${first.place.where} đến ${last.beat === first.beat ? last.number : last.place.where.toLowerCase()}`
   const sizeOf = ({ scene }: Shown) => scene.shot?.size ?? (scene.actors.length === 1 || scene.actors.length === 2 ? 'trung' : 'toan')
   const plain = ({ scene }: Shown) => !scene.cuts?.length && (scene.shot?.move ?? 'yen') === 'yen'
   for (let i = 0; i < all.length;) {
     let end = i + 1
     while (plain(all[i]!) && end < all.length && plain(all[end]!) && sizeOf(all[end]!) === sizeOf(all[i]!)) end++
     const [first, last] = [all[i]!, all[end - 1]!]
-    if (end - i >= SAME) add('same', first, SHOT_SIZES[sizeOf(first)].toLowerCase(), `${first.place.where} đến ${last.beat === first.beat ? last.number : last.place.where.toLowerCase()}`)
+    if (end - i >= SAME) add('same', first, SHOT_SIZES[sizeOf(first)].toLowerCase(), stretch(first, last))
     i = end
   }
 
@@ -74,6 +90,27 @@ export function checkStaging(script: Script, board: { beatId: string; scenes: Sc
     const swapped = slugs.filter((a) => !before.actors.some((b) => b.character === a) && before.actors.some((b) => person(b.character) === person(a)))
     if (swapped.length) add('swap', now, swapped.map(nameOf).join(', '))
   })
+
+  const still = ({ scene }: Shown) => scene.actors.length > 0 && !isBusy(scene)
+  for (let i = 0; i < all.length;) {
+    let end = i
+    while (end < all.length && still(all[end]!)) end++
+    if (end - i >= IDLE) add('idle', all[i]!, undefined, stretch(all[i]!, all[end - 1]!))
+    i = Math.max(end, i + 1)
+  }
+  for (const s of all) if (!isBusy(s.scene)) {
+    const said = s.beat.lines.filter((l) => s.scene.lineIds.includes(l.id)).flatMap((l) => DEED.exec(l.text)?.[0] ?? [])
+    if (said.length) add('deed', s, said.map((x) => `"${x}"`).join(', '))
+  }
+  const props = new Map<string, { name: string; first: Shown; scenes: number; used: boolean }>()
+  for (const s of all) for (const name of s.scene.props) {
+    const key = nameKey(name)
+    const seen = props.get(key) ?? { name, first: s, scenes: 0, used: false }
+    const { actors, fx = [] } = s.scene
+    const used = actors.some((a) => sameProp(a.on, name)) || fx.some((f) => isAct(f.name) && (sameProp(f.who, name) || sameProp(f.foe, name))) || s.beat.lines.some((l) => s.scene.lineIds.includes(l.id) && voices(name, l.speaker))
+    props.set(key, { ...seen, scenes: seen.scenes + 1, used: seen.used || used })
+  }
+  for (const { name, first, scenes, used } of props.values()) if (!used) add('unused', first, scenes > 1 ? `${name}, có ở ${scenes} cảnh` : name)
 
   // Băng gạc: từ cảnh đầu có dán, mọi cảnh hiện tại có người đó đều phải còn. Mất một quãng liền thì nhắc ở cảnh đầu quãng.
   const now = all.filter(({ scene }) => !scene.fx?.some((f) => isPast(f.name)))
