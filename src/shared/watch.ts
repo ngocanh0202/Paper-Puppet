@@ -1,9 +1,11 @@
 import { PULL, SWEEP } from './camera.ts'
 import { boutsOf } from './fight.ts'
 import { isPast, isTransition } from './fx.ts'
+import { facingAt } from './layout.ts'
+import { BEHIND } from './paper/turn.ts'
 import { poseNow } from './paper/stance.ts'
 import { GESTURES, gestureSeconds, type Gesture } from './paper/gesture.ts'
-import { clipEnd, isLoop, layoutTimes, type Clip, type Timeline, type TimelineScene } from './timeline.ts'
+import { FRONT, clipEnd, isLoop, layoutTimes, type Clip, type Timeline, type TimelineScene } from './timeline.ts'
 
 /** Đứng yên từ bấy nhiêu giây trở lên thì người xem tưởng video bị treo. */
 export const STILL_SECONDS = 2.5
@@ -118,6 +120,24 @@ export function lostPeople(timeline: Timeline, person = (slug: string) => slug):
     const there = before.clips.filter((c) => c.track === 'actor' && staysToEnd(c, times[i - 1]!.seconds)).map((c) => person(c.ref!))
     return [...new Set(there)].filter((who) => !here.has(who) && due.has(who)).map((who) => ({ sceneId: scene.id, start: times[i]!.start, who }))
   })
+}
+
+export interface Backward { sceneId: string; start: number; who: string }
+/** Người đi về một phía mà thân quay phía kia. Đi ngang, quay lưng thì không tính; bị đánh văng ra là chuyện khác. */
+export function backward(timeline: Timeline): Backward[] {
+  const times = layoutTimes(timeline)
+  return timeline.scenes.flatMap((scene, i) => scene.clips.flatMap((c): Backward[] => {
+    if (c.track !== 'actor' || c.fighting) return []
+    const home = c.place?.x ?? 0.5
+    const ways = [c.from && { way: c.from, side: home - c.from.x }, c.path && { way: c.path, side: c.path.x - home }]
+    const bad = ways.find((w) => {
+      if (!w || Math.abs(w.side) < 0.05) return false
+      // Đầu quãng đi còn đang quay người, nên xem ở giữa quãng.
+      const { turn, face } = facingAt(c, w.way.start + (w.way.duration || c.duration - w.way.start) / 2)
+      return turn !== undefined && turn !== FRONT && turn !== BEHIND && (face === 'trai') !== w.side < 0
+    })
+    return bad ? [{ sceneId: scene.id, start: times[i]!.start + c.start + bad.way.start, who: c.ref! }] : []
+  }))
 }
 
 const changes = (s: TimelineScene) => s.clips.some((c) => c.track === 'fx' && (isTransition(c.ref) || isPast(c.ref) || c.ref === 'bang-gio'))

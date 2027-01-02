@@ -10,7 +10,7 @@ import { musicSpans, soundParts } from '../shared/mix.ts'
 import { clock, marksOf } from '../shared/moment.ts'
 import type { Crowd } from '../shared/crowd.ts'
 import { personOf } from '../shared/cast.ts'
-import { brokenLinks, longTakes, lostPeople, sameLooking, stillParts, type LongTake, type LostPerson } from '../shared/watch.ts'
+import { backward, brokenLinks, longTakes, lostPeople, sameLooking, stillParts, type LongTake, type LostPerson } from '../shared/watch.ts'
 import { EpisodeSchema } from '../shared/episode.ts'
 import { RenderSchema, type QueuedRender, type Render, type RenderCheck, type RenderIssue, type RenderView } from '../shared/render.ts'
 import { creditOf } from '../shared/music.ts'
@@ -139,6 +139,7 @@ export class RenderService {
       ...sameLooking(cut).map(({ sceneId, start, count }): RenderIssue => ({ message: `${clock(start)}: ${count} cảnh liền nhau cùng cỡ khung, cùng chỗ đứng, xem dễ chán. Đổi vài cảnh sang cận cảnh, qua vai, hoặc cho người đứng gần, đứng xa`, sceneId, go: 'timeline' })),
       ...slowTalk(longTakes(cut)),
       ...(tall || !cut.scenes.length || cut.scenes.at(-1)!.clips.some((c) => c.track === 'fx' && c.ref === 'khep-man') ? [] : [{ message: 'Video dừng đột ngột ở cảnh cuối. Thêm hiệu ứng "Khép màn, hết phim" vào sau câu cuối, và để cảnh cuối nghỉ khoảng 2 giây', sceneId: cut.scenes.at(-1)!.id, go: 'timeline' } as RenderIssue]),
+      ...backward(cut).map((b): RenderIssue => ({ message: `${clock(b.start)}: ${names[b.who] ?? b.who} đang đi lùi, mặt quay ngược hướng đi. Thêm vào faces một dòng quay theo hướng đi, đúng giây bắt đầu đi`, sceneId: b.sceneId, go: 'timeline' })),
       ...brokenLinks(cut, person).map((j): RenderIssue => ({ message: `${clock(j.start)}: ${j.who.map((w) => names[w] ?? w).join(', ')} ${j.kind === 'place' ? `đang ở "${j.from}" bỗng sang "${j.to}" mà không có chuyển cảnh. Dùng cùng một nền, thêm chuyển cảnh, hoặc cho họ đi ra rồi đi vào` : 'đang nằm ở cảnh trước bỗng đứng ở cảnh này. Cho nằm tiếp, bò dậy, hoặc đi vào từ ngoài khung'}`, sceneId: j.sceneId, go: 'timeline' })),
       ...[...crowds].map(([, all]): RenderIssue => {
         const { sceneId, start, who, to } = all[0]!
