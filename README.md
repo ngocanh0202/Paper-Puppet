@@ -212,7 +212,7 @@ Làm được cả khi chưa vẽ hình: chỗ thiếu có khung thế chỗ.
 
 **AI không tự ý sửa video của bạn.** Tập đã dựng rồi thì agent phải hỏi, bạn đồng ý mới sửa được, trừ tập đang bật *Tự động*. Bấm *AI đã sửa* ở tab **Dựng video** để xem từng lần sửa: lúc nào, đổi gì, ở cảnh nào, theo câu nào của bạn. *Lấy lại bản trước đó* trả đúng những cảnh ấy về như cũ, và *Hoàn tác* được. Phần mềm nào sửa thẳng file của tập thì app không chặn được, nhưng sẽ báo cho bạn.
 
-**Ghi chú cho AI:** đang xem mà thấy chỗ chưa ưng thì bấm *Ghi chú* (hoặc phím N), hay kéo một khoảng ở hàng *Ghi chú* trên timeline, rồi viết muốn đổi gì. Ghi xong bảo agent *sửa theo ghi chú của tập Bạch Đằng*. Sửa xong agent trả lời ngay dưới ghi chú, bạn bấm *Được rồi* hoặc *Chưa được*. Video có thay đổi thì ghi chú vẫn đi theo đúng câu nó nói tới.
+**Ghi chú cho AI:** đang xem mà thấy chỗ chưa ưng thì bấm *Ghi chú* (hoặc phím N), hay kéo một khoảng ở hàng *Ghi chú* trên timeline, rồi viết muốn đổi gì. Lỗi nào không muốn gặp lại ở tập khác thì bấm *Ghi thành luật của kênh*: AI nhận luật đó ngay lúc làm đúng phần ấy, ở mọi tập sau; xem và sửa luật trong *Hồ sơ kênh*. Ghi xong bảo agent *sửa theo ghi chú của tập Bạch Đằng*. Sửa xong agent trả lời ngay dưới ghi chú, bạn bấm *Được rồi* hoặc *Chưa được*. Video có thay đổi thì ghi chú vẫn đi theo đúng câu nó nói tới.
 
 Muốn nhắn nhanh một chỗ: dừng ở đó, bấm *Chép mốc này* rồi dán vào khung chat kèm điều muốn đổi. Đang xem file đã xuất thì chỉ cần nói phút giây và tên file, agent tự tìm ra đúng cảnh dù timeline đã đổi. Trước khi xuất, mục *điều nên xem lại* chỉ ra chỗ hình đứng yên lâu, người bỗng biến mất và con vật trong nền quá to.
 

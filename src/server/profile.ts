@@ -1,6 +1,8 @@
-import { NARRATOR, ProfileSchema, type Episode, type Host, type Profile } from '../shared/episode.ts'
+import { EpisodeSchema, NARRATOR, ProfileSchema, type Episode, type Host, type Profile } from '../shared/episode.ts'
 import { cleanTags } from '../shared/publish.ts'
-import { InvalidError } from './errors.ts'
+import { MAX_RULE, MAX_RULES, type ChannelRule } from '../shared/rules.ts'
+import { InvalidError, NotFoundError } from './errors.ts'
+import { newId } from './script.ts'
 import { slugify } from './slug.ts'
 import { ConflictError, type Store } from './store.ts'
 
@@ -28,6 +30,15 @@ function checkHost({ name, description, personality }: Host): Host {
   return { slug, name: name.trim(), description: description.trim(), personality: personality.trim() }
 }
 
+type RuleInput = Pick<ChannelRule, 'text' | 'about'>
+function checkRule(given: string, others: ChannelRule[]): string {
+  const text = given.replace(/\s+/g, ' ').trim()
+  if (!text) throw new InvalidError('Hãy viết luật: lần sau phải làm gì, hoặc đừng làm gì')
+  if (text.length > MAX_RULE) throw new InvalidError(`Luật dài quá ${MAX_RULE} ký tự. Viết gọn một câu để AI nhớ được`)
+  if (others.some((r) => r.text.toLocaleLowerCase('vi') === text.toLocaleLowerCase('vi'))) throw new InvalidError('Luật này đã có rồi')
+  return text
+}
+
 /** Hồ sơ kênh là phần duy nhất phụ thuộc thể loại. */
 export class ProfileService {
   constructor(private readonly store: Store) {}
@@ -41,6 +52,30 @@ export class ProfileService {
 
   /** Hồ sơ dùng cho một tập: tập nhận từ máy khác giữ nhân vật và nhịp đọc của nơi làm ra nó. */
   of = async ({ channel, made }: Pick<Episode, 'channel' | 'made'>): Promise<Profile> => ({ ...(await this.get(channel)), ...made })
+
+  async addRule(channel: string, { text, about, from }: RuleInput & { from?: { slug: string; at: number } }, rev: number): Promise<Profile> {
+    const { rules = [] } = await this.get(channel)
+    if (rules.length >= MAX_RULES) throw new InvalidError(`Kênh đã có ${MAX_RULES} luật. Bỏ bớt luật cũ hoặc gộp hai luật giống ý rồi thêm`)
+    const episode = from && await this.store.read(`episodes/${from.slug}/episode.json`, EpisodeSchema)
+    if (from && !episode) throw new NotFoundError('Không có tập này')
+    return this.save(channel, { rules: [...rules, { id: newId(), text: checkRule(text, rules), about, ...(episode && { from: { slug: episode.slug, title: episode.title, at: from.at } }) }] }, rev)
+  }
+
+  async editRule(channel: string, id: string, { text, about }: Partial<RuleInput>, rev: number): Promise<Profile> {
+    const rules = await this.rulesWith(channel, id)
+    const others = rules.filter((r) => r.id !== id)
+    return this.save(channel, { rules: rules.map((r) => (r.id === id ? { ...r, ...(text !== undefined && { text: checkRule(text, others) }), ...(about && { about }) } : r)) }, rev)
+  }
+
+  async removeRule(channel: string, id: string, rev: number): Promise<Profile> {
+    return this.save(channel, { rules: (await this.rulesWith(channel, id)).filter((r) => r.id !== id) }, rev)
+  }
+
+  private async rulesWith(channel: string, id: string): Promise<ChannelRule[]> {
+    const { rules = [] } = await this.get(channel)
+    if (!rules.some((r) => r.id === id)) throw new NotFoundError('Không có luật này. Có thể nó vừa bị xóa')
+    return rules
+  }
 
   async save(channel: string, patch: Partial<Omit<Profile, 'rev'>>, rev: number): Promise<Profile> {
     const profile = { ...(await this.get(channel)), ...patch }

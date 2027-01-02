@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { MAX_NARRATED, type Episode, type Host, type Profile } from '../../shared/episode.ts'
+import { clock } from '../../shared/moment.ts'
 import { parseTags, writeTags } from '../../shared/publish.ts'
+import { RULE_ABOUT } from '../../shared/rules.ts'
 import type { Act, Data } from '../App.tsx'
 import { api } from '../api.ts'
 import { useKept } from '../useKept.ts'
 import { useLive } from '../useLive.ts'
+import { RuleForm } from '../video/RuleForm.tsx'
 import { Receive } from './Receive.tsx'
 import { Share } from './Share.tsx'
 import { AutoPanel } from './AutoPanel.tsx'
@@ -126,6 +129,24 @@ export function NewEpisode({ act, onCreated }: { act: Act; onCreated: (slug: str
   )
 }
 
+/** Luật rút ra từ những lần chê. Mỗi lần bấm là lưu ngay, không đợi nút Lưu hồ sơ. */
+function Rules({ profile, act, put }: { profile: Profile; act: Act; put: (p: Profile) => void }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const { rules = [], rev } = profile
+  const run = (work: () => Promise<Profile>) => act(async () => put(await work()))
+  return (
+    <fieldset className="host rules">
+      <legend>Luật của kênh</legend>
+      <p className="dim">Điều bạn không muốn gặp lại. AI nhận luật ngay lúc làm đúng phần đó, ở mọi tập. Ghi chú trên video cũng ghi thành luật được.</p>
+      {rules.map((r) => (open === r.id ? <RuleForm key={r.id} text={r.text} about={r.about} name="Lưu luật" save={(x) => run(() => api.editRule(r.id, x, rev))} close={() => setOpen(null)} /> : (
+        <div key={r.id} className="line"><span>{r.text}<small className="dim"> {RULE_ABOUT[r.about]}{r.from && `, từ tập ${r.from.title} lúc ${clock(r.from.at)}`}</small></span>
+          <button type="button" onClick={() => setOpen(r.id)}>Sửa</button><button type="button" onClick={() => void run(() => api.removeRule(r.id, rev))}>Xóa</button></div>
+      )))}
+      {open === 'new' ? <RuleForm name="Thêm luật" save={(x) => run(() => api.addRule(x, rev))} close={() => setOpen(null)} /> : <button type="button" onClick={() => setOpen('new')}>Thêm luật</button>}
+    </fieldset>
+  )
+}
+
 const NEW_HOST: Host = { name: '', description: '', personality: '' }
 function ProfileForm({ act, onDone }: { act: Act; onDone: () => void }) {
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -155,6 +176,7 @@ function ProfileForm({ act, onDone }: { act: Act; onDone: () => void }) {
       <label>Kiểu hài<textarea rows={2} value={profile.humor} onChange={(e) => set({ humor: e.target.value })} /></label>
       <label>Điều cần tránh, mỗi dòng một điều<textarea rows={4} value={profile.avoid.join('\n')} onChange={(e) => set({ avoid: e.target.value.split('\n') })} /></label>
       <label>Luật tư liệu, mỗi dòng một điều<textarea rows={3} value={profile.research.join('\n')} onChange={(e) => set({ research: e.target.value.split('\n') })} /></label>
+      <Rules profile={profile} act={act} put={({ rev, rules }) => set({ rev, rules })} />
       <label>Hashtag của kênh, tự nối vào mô tả mọi video<input value={tags ?? writeTags(profile.hashtags ?? [])} placeholder="#LịchSửViệtNam #HoạtHìnhHài" onChange={(e) => setTags(e.target.value)} /></label>
       <div className="line"><button className="main">Lưu hồ sơ</button><button type="button" onClick={onDone}>Thôi</button></div>
     </form>

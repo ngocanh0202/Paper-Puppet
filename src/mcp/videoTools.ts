@@ -1,3 +1,4 @@
+import { rulesFor } from './rules.ts'
 import { SOUND_KINDS, SoundKindSchema, findSounds, type SoundsView } from '../shared/sound.ts'
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -103,8 +104,8 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
   tool('get_voice', 'Giọng của từng câu: bản thu, bản đang dùng, câu nào chưa có giọng hoặc giọng đã cũ. voices là giọng AI đã đặt cho từng vai (đổi bằng set_cast_voices), speakers là ai có bao nhiêu câu. missingOnly để chỉ xem câu cần đọc.', {
     slug: Slug, missingOnly: z.boolean().optional(),
   }, true, async ({ slug, missingOnly }) => {
-    const { rev, seconds, recorded, voices, lines }: VoiceView = await get(at(slug, 'voice'))
-    return { rev, seconds: Math.round(seconds), recorded, total: lines.length, voices, speakers: count(lines), lines: lines.filter((l) => !missingOnly || !l.chosen || l.stale).map(lineView) }
+    const [{ rev, seconds, recorded, voices, lines }, rules]: [VoiceView, string[]] = await Promise.all([get(at(slug, 'voice')), rulesFor(get, 'giong')])
+    return { ...(rules.length && { rules }), rev, seconds: Math.round(seconds), recorded, total: lines.length, voices, speakers: count(lines), lines: lines.filter((l) => !missingOnly || !l.chosen || l.stale).map(lineView) }
   })
   tool('check_voice', 'Dịch vụ giọng AI có đang chạy không, các giọng có sẵn, còn bao nhiêu câu đang chờ đọc, câu nào bị lỗi. service.state: off (gọi start_voice), starting (chờ chừng 15 giây), on, wrong (địa chỉ trỏ nhầm chương trình khác, đổi voiceUrl), failed (xem error).', {}, true, () => get('/api/tts'))
   tool('start_voice', 'Bật VieNeu đã cài trên máy này. Trả lời ngay, xem check_voice tới khi state là on. Chưa có thư mục thì hỏi chủ kênh rồi đặt voiceDir bằng change_settings. needsModel nghĩa là phải tải khoảng 0,5 GB: hỏi chủ kênh trước, đồng ý thì gọi lại với download: true và ownerSaid.', {
@@ -124,8 +125,8 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
   }, false, ({ slug, asked, ...body }) => post(at(slug, 'voice/speak'), body, undefined, undefined, asked))
   tool('cancel_speaking', 'Dừng đọc, bỏ mọi câu đang chờ. Câu đã đọc xong vẫn còn.', {}, false, () => post('/api/tts/cancel'))
   tool('get_timeline', 'Timeline của tập. Mặc định là tóm tắt từng cảnh; có sceneId thì trả đủ mọi khối của cảnh đó.', { slug: Slug, sceneId: Id.optional() }, true, async ({ slug, sceneId }) => {
-    const view = await get(at(slug, 'timeline'))
-    return view.timeline ? timelineView(view, sceneId) : { message: 'Chưa dựng timeline. Gọi build_timeline.' }
+    const [view, rules] = await Promise.all([get(at(slug, 'timeline')), rulesFor(get, 'hinh')])
+    return view.timeline ? { ...(rules.length && { rules }), ...timelineView(view, sceneId) } : { message: 'Chưa dựng timeline. Gọi build_timeline.' }
   })
   tool('read_video', 'Đọc cả video theo đúng thứ tự phát: từng cảnh có phút giây, id, nền, cỡ cảnh, ai có mặt, đạo cụ và lời đang thực sự dùng (không lẫn cách diễn khác hay bản chưa chọn). Dùng khi cần rà cả video, chép lời thoại, lập danh sách lỗi. Bỏ trống là video dài theo timeline bây giờ; shortId là bản short; renderId là file đã xuất, kèm câu nào đã sửa hay đã bỏ từ lúc xuất. Rồi xem hình từng đoạn bằng view_motion.', {
     slug: Slug, shortId: ShortId, renderId: z.string().optional().describe('id hoặc tên file của bản đã xuất'),

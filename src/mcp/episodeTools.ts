@@ -1,3 +1,4 @@
+import { rulesFor } from './rules.ts'
 import { z } from 'zod'
 import { reaches, type AutoStop, type AutoView } from '../shared/auto.ts'
 import { checkDialogue } from '../shared/dialogue.ts'
@@ -5,7 +6,8 @@ import { hostScenes, AngleSchema, CastInputSchema, CitationInputSchema, FactInpu
 
 export const EPISODE_INSTRUCTIONS = `
 Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn, sửa và duyệt ở tab Kịch bản, hoặc bảo bạn làm thay.
-- Đọc get_channel_profile trước: giọng kể, kiểu hài, điều cần tránh, và host.
+- Đọc get_channel_profile trước: giọng kể, kiểu hài, điều cần tránh, rules, và host.
+- rules trong kết quả của công cụ là luật của kênh, rút ra từ những lần chủ kênh chê. Luật chọi với skill thì theo luật. Chủ kênh chê lại một điều đã chê ở tập khác, hay nói "đừng bao giờ", thì đề nghị một câu luật rồi hỏi; họ đồng ý mới gọi add_channel_rule.
 - host là nhân vật cố định của kênh, đại diện chủ kênh: một vai phụ thêm vào truyện cho vui, dù truyện gốc không có. Đứng phe nào, làm vai gì là chủ kênh trả lời: HỎI trước khi viết góc kể hoặc trước khi chen họ vào tập đã có lời, đừng tự chọn. Phần của host được chế thoải mái, nhưng giữ tinh thần truyện gốc: ai thắng, vì sao, công của ai thì không đổi. Không cần có mặt ở mọi ý. Diễn chứ đừng thuật: narrated trong phần script khoảng 0,15-0,35.
 - Chen host vào tập đã viết: làm theo mục "Đưa host vào tập đã viết xong" ở read_guide script. Câu cũ chép y nguyên thì giữ được giọng và id.
 - Mở nguồn ra đọc rồi mới ghi sự kiện; quote chép nguyên văn từ nguồn. Không mở được thì không dùng, không tìm ra thì nói là không tìm ra. App tự so quote với trang: câu no thì đọc lại và sửa (check_quotes).
@@ -65,7 +67,7 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     return { saved: true, next: auto?.on && reaches(auto.until, step) ? 'Tập đang chạy tự động: tự đọc lại, sửa chỗ chưa ổn, rồi tự chọn và tự duyệt. Không cần mời chủ kênh.' : ask }
   }
 
-  tool('get_channel_profile', 'Hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, luật tư liệu. Đọc trước khi viết.', {}, true, () => get('/api/profile'))
+  tool('get_channel_profile', 'Hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, luật tư liệu, và rules: luật của kênh rút ra từ những lần chủ kênh chê. Đọc trước khi viết.', {}, true, () => get('/api/profile'))
   tool('list_episodes', 'Danh sách các tập. details: true thì có thêm tiêu đề video, độ dài (estimated là ước tính), đang làm tới đâu (stage), nhãn chủ kênh đánh dấu (mark: doing đang làm, paused tạm dừng, done hoàn thành, posted đã đăng YouTube), số short, và những tập trong Thùng rác (trash).', {
     details: z.boolean().optional(),
   }, true, ({ details }) => get(details ? '/api/studio' : '/api/episodes'))
@@ -139,5 +141,5 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
   })
   tool('check_scenes', 'Kiểm thử cảnh mà không lưu gì. beats là các cảnh định gửi, nhiều ý một lần; bỏ trống thì kiểm mọi cảnh đang có của tập. problems là lỗi phải sửa mới gửi được. hints là lời nhắc dàn cảnh, xét cả tập: khung hình quá ngắn, người nói không có trong hình, nhiều cảnh liền cùng cỡ, hai bản hình của một người, băng gạc bỗng mất, nhiều cảnh liền chỉ đứng nói, đạo cụ không ai đụng tới, lời có động tác mà hình không làm. Nhắc thì cân nhắc, cố ý thì bỏ qua.', {
     slug: Slug, beats: z.array(z.object({ beat: Beat, scenes: z.array(SceneInputSchema) })).min(1).optional(),
-  }, true, ({ slug, beats }) => post(at(slug, '/check-scenes'), { beats }))
+  }, true, async ({ slug, beats }) => { const [rules, found] = await Promise.all([rulesFor(get, 'canh'), post(at(slug, '/check-scenes'), { beats })]); return { ...(rules.length && { rules }), ...found } })
 }

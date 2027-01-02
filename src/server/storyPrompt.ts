@@ -25,7 +25,7 @@ Hãy tìm hiểu kỹ rồi viết kịch bản cho truyện: "${topic.trim()}".
 Giọng kể: ${profile.voice}
 Kiểu hài: ${profile.humor}
 Điều phải tránh:
-${bullets(profile.avoid)}`,
+${bullets([...profile.avoid, ...(profile.rules ?? []).filter((r) => r.about === 'loi').map((r) => r.text)])}`,
     host && `# Nhân vật của kênh: ${host.name}
 ${host.personality}
 Đây là vai phụ do kênh thêm vào cho vui, không có trong truyện gốc. Có một chuyện nhỏ riêng, có đầu có đuôi. Không giành công của nhân vật chính, và im lặng ở đoạn mất mát hay hào hùng. Nếu tôi chưa nói ${host.name} đứng phe nào, làm vai gì, hãy gợi ý 3 vai (có cả phe địch) rồi viết theo vai bạn thấy vui nhất.`,

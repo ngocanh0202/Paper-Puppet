@@ -1,3 +1,5 @@
+import { MAX_RULE, RULE_ABOUT, RuleAboutSchema } from '../shared/rules.ts'
+import { rulesFor } from './rules.ts'
 import { z } from 'zod'
 import { LineSchema, ProfileSchema, SceneSchema, StoryPointSchema } from '../shared/episode.ts'
 import { AutoNoteSchema, AutoStopSchema } from '../shared/auto.ts'
@@ -46,8 +48,13 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendF
   tool('switch_episode_style', 'Đổi cả tập sang style kênh đang chốt, ví dụ từ bản nháp bằng bộ khung giấy sang ComfyUI: vẽ lại mọi nhân vật, nền, đạo cụ của tập. Video dùng hình cũ tới khi chủ kênh duyệt hình mới; nhân vật thay trọn bộ khi đủ biểu cảm. Phải khóa style mới bằng lock_style trước. Sau đó chủ kênh chọn hình gốc, đặt khung mặt, rồi gọi draw_missing để vẽ biểu cảm. keepDraft: true thì thôi đổi, dùng tiếp hình cũ cho thứ chưa thay xong.', {
     slug: Slug, keepDraft: z.boolean().optional(), ownerSaid: OwnerSaid,
   }, false, ({ slug, keepDraft, ownerSaid }) => post(at(slug, 'restyle'), { keepDraft }, ownerSaid))
-  owner('update_profile', 'Sửa hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, tốc độ đọc, host (nhân vật cố định của kênh: name, description ngoại hình để vẽ, personality; null là không dùng), hashtags (dùng cho mọi video). Chỉ gửi trường cần đổi; host thì gửi đủ cả ba. Đổi name là thành người mới, phải vẽ lại.', ProfileSchema.omit({ rev: true }).partial().shape,
+  owner('update_profile', 'Sửa hồ sơ kênh: giọng kể, kiểu hài, điều cần tránh, tốc độ đọc, host (nhân vật cố định của kênh: name, description ngoại hình để vẽ, personality; null là không dùng), hashtags (dùng cho mọi video). Chỉ gửi trường cần đổi; host thì gửi đủ cả ba. Đổi name là thành người mới, phải vẽ lại.', ProfileSchema.omit({ rev: true, rules: true }).partial().shape,
     ({ rev, ...patch }) => ['/api/profile', patch])
+  owner('add_channel_rule', `Ghi một luật của kênh, rút ra từ lời chủ kênh chê, để mọi tập sau không mắc lại. Chỉ ghi khi họ đồng ý đúng câu luật đó. text là một câu nói rõ phải làm gì, tối đa ${MAX_RULE} ký tự. about: ${Object.entries(RULE_ABOUT).map(([k, v]) => `${k} (${v.toLowerCase()})`).join(', ')}. from là tập và giây bị chê. rev lấy ở get_channel_profile.`, {
+    text: Id, about: RuleAboutSchema, from: z.object({ slug: Slug, at: z.number().min(0) }).optional(),
+  }, ({ rev, ...rule }) => ['/api/profile/rules', rule])
+  owner('edit_channel_rule', 'Sửa câu chữ hoặc chỗ dùng của một luật của kênh. id và rev lấy ở get_channel_profile.', { id: Id, text: z.string().optional(), about: RuleAboutSchema.optional() }, ({ id, rev, ...change }) => [`/api/profile/rules/${encodeURIComponent(id)}/edit`, change])
+  owner('remove_channel_rule', 'Bỏ một luật của kênh. id và rev lấy ở get_channel_profile.', { id: Id }, ({ id }) => [`/api/profile/rules/${encodeURIComponent(id)}/remove`, {}])
   owner('rename_episode', 'Đổi tên hiển thị của một tập. rev lấy ở episode.rev của get_episode. Tiêu đề video lúc đăng thì sửa bằng choose_publish.', { slug: Slug, title: Id }, ({ slug, title }) => [at(slug, 'rename'), { title }])
   owner('mark_episode', 'Đánh dấu một tập ở tab Tập phim: doing đang làm, paused tạm dừng, done hoàn thành, posted đã đăng lên YouTube. Chỉ là nhãn, không khóa hay đổi gì trong tập. Chỉ đổi khi chủ kênh bảo, đừng tự đổi vì thấy tập đã xuất xong. rev lấy ở markRev của list_episodes với details: true.', { slug: Slug, mark: z.enum(MARKS) }, ({ slug, mark }) => [at(slug, 'mark'), { mark }])
   tool('trash_episode', 'Xóa một tập: đưa vào Thùng rác, lấy lại được bằng restore_episode. Nhân vật, nền, tiếng dùng chung không bị ảnh hưởng. Tập đang xuất video, đọc giọng hay chia sẻ thì bị từ chối. Chế độ tự động không thay được lời chủ kênh.', { slug: Slug, ownerSaid: OwnerSaid }, false, ({ slug, ownerSaid }) => post(at(slug, 'trash'), {}, ownerSaid))
@@ -168,6 +175,9 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendF
 
   addSettingsTools(tool, owner, api)
 
-  tool('read_episode', 'Cả tập ở dạng Markdown để đọc một mạch.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'markdown')))
+  tool('read_episode', 'Cả tập ở dạng Markdown để đọc một mạch.', { slug: Slug }, true, async ({ slug }) => {
+    const [episode, rules] = await Promise.all([get(at(slug, 'markdown')), rulesFor(get, 'loi')])
+    return { ...(rules.length && { rules }), ...episode }
+  })
   tool('list_owner_actions', 'Nhật ký các việc của chủ kênh mà agent đã làm thay, kèm câu chủ kênh đã nói.', {}, true, () => get('/api/owner-actions'))
 }

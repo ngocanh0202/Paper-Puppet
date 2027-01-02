@@ -9,6 +9,7 @@ import type { OwnGesture, OwnGesturesView } from '../shared/paper/gesture.ts'
 import type { OwnTurn, OwnTurnsView } from '../shared/paper/turn.ts'
 import type { OwnPart, OwnPartsView } from '../shared/paper/own.ts'
 import type { RenderCheck, RenderView } from '../shared/render.ts'
+import type { RuleAbout } from '../shared/rules.ts'
 import type { CoverLayout, CoverLight, CoverPart, CoverText, CoverView } from '../shared/cover.ts'
 import type { PublishView } from '../shared/publish.ts'
 import type { AgentName, AgentView } from '../shared/agents.ts'
@@ -196,6 +197,9 @@ export const api = {
   assets: (slug: string) => call<VideoAssets>(episode(slug, '/assets')),
 
   profile: () => call<Profile>('/api/profile'),
+  addRule: (rule: { text: string; about: RuleAbout; from?: { slug: string; at: number } }, rev: number) => call<Profile>('/api/profile/rules', { ...rule, rev }),
+  editRule: (id: string, change: { text: string; about: RuleAbout }, rev: number) => call<Profile>(`/api/profile/rules/${id}/edit`, { ...change, rev }),
+  removeRule: (id: string, rev: number) => call<Profile>(`/api/profile/rules/${id}/remove`, { rev }),
   saveProfile: (p: Profile) => call<Profile>('/api/profile', p),
   episodes: () => call<Episode[]>('/api/episodes'),
   episode: (slug: string) => call<EpisodeDetail>(episode(slug)),

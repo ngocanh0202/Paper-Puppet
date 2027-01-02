@@ -53,6 +53,14 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   // Kịch bản
   const profile = await json('get_channel_profile')
   await json('update_profile', { voice: 'Tỉnh bơ', rev: profile.rev, ownerSaid })
+  await json('add_channel_rule', { text: 'Đừng cắt sát mặt', about: 'canh', rev: (await json('get_channel_profile')).rev, ownerSaid })
+  const ruled = await json('get_channel_profile')
+  await json('edit_channel_rule', { id: ruled.rules[0].id, text: 'Cận cảnh phải thấy vai', rev: ruled.rev, ownerSaid })
+  for (const about of ['loi', 'hinh', 'giong', 'bia']) await json('add_channel_rule', { text: `Luật ${about}`, about, rev: (await json('get_channel_profile')).rev, ownerSaid })
+  await json('add_channel_rule', { text: 'Thừa', about: 'bia', rev: (await json('get_channel_profile')).rev, ownerSaid })
+  const extra = await json('get_channel_profile')
+  await json('remove_channel_rule', { id: extra.rules.at(-1).id, rev: extra.rev, ownerSaid })
+  expect((await json('get_channel_profile')).rules.map((r: any) => r.text)).toEqual(['Cận cảnh phải thấy vai', 'Luật loi', 'Luật hinh', 'Luật giong', 'Luật bia'])
   // Nhân vật của kênh: đọc, đổi, tắt rồi bật lại.
   const { host } = await json('get_channel_profile')
   expect(host).toMatchObject({ name: 'Lính Quèn', description: expect.stringContaining('paper puppet') })
@@ -199,6 +207,12 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect((await json('check_render', { slug })).blockers).toHaveLength(1)
   // Đăng video: gợi ý, làm ảnh bìa, xem, chọn thay chủ kênh, bỏ.
   expect((await json('propose_publish', { slug, titles: [{ text: 'Bạch Đằng: Sông có giờ tan ca' }], hashtags: ['bạch đằng'] })).kept).toEqual([])
+  // Luật nào thì hiện ngay trong công cụ của bước đó, không trông vào việc agent nhớ đọc hồ sơ.
+  expect((await json('get_publish', { slug })).rules).toEqual(['Luật bia'])
+  expect((await json('get_voice', { slug })).rules).toEqual(['Luật giong'])
+  expect((await json('get_timeline', { slug })).rules).toEqual(['Luật hinh'])
+  expect((await json('check_scenes', { slug })).rules).toEqual(['Cận cảnh phải thấy vai'])
+  expect((await json('read_episode', { slug })).rules).toEqual(['Luật loi'])
   const face = await json('make_cover', { slug, at: 0.5, texts: [{ text: 'HẾT CA' }] })
   await json('edit_cover', { slug, id: face.id, view: { x: 0.5, y: 0.5, scale: 1.4 }, rev: (await json('get_publish', { slug })).rev })
   expect(await json('get_publish', { slug, coverId: face.id })).toMatchObject({ view: { scale: 1.4 }, texts: [{ text: 'HẾT CA' }] })

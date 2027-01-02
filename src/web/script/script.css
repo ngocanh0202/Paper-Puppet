@@ -144,3 +144,9 @@
 .soat li details { display: inline-block; margin-left: 6px; vertical-align: top; }
 .sketch img { display: block; width: 100%; height: auto; margin-top: 8px; border-radius: 6px; }
 .looks .line { flex-wrap: wrap; }
+.rules .line { align-items: start; margin: 0; }
+.rules .line > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rules > button { justify-self: start; }
+.ruleform { display: grid; gap: 8px; flex-basis: 100%; padding: 10px; background: var(--inset); border-radius: 6px; }
+.ruleform label { display: grid; gap: 3px; font-size: 13px; }
+.ruleform .line { margin: 0; }

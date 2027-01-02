@@ -1,3 +1,4 @@
+import { rulesFor } from './rules.ts'
 import { z } from 'zod'
 import { COVER_COLORS, COVER_LAYOUTS, COVER_LOOKS, COVER_TONES, CoverLayoutSchema, CoverPartSchema, CoverTextSchema, type CoverTone } from '../shared/cover.ts'
 import { LensSchema } from '../shared/timeline.ts'
@@ -31,7 +32,10 @@ export function addPublishTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
   const cover = (id: string, rest = '') => `/covers/${encodeURIComponent(id)}${rest}`
   tool('get_publish', 'Phần để đăng của tập: tiêu đề đang dùng và các gợi ý, mô tả, hashtag, chữ hoàn chỉnh để dán (text), điều nên sửa (issues), các mẫu ảnh bìa, mẫu đang chọn. owner là những phần chủ kênh đã tự viết. Có coverId thì xem kỹ một mẫu: ai ở đâu, chữ gì, thiếu hình nào.', {
     slug: Slug, coverId: z.string().optional(),
-  }, true, ({ slug, coverId }) => get(at(slug, coverId ? cover(coverId) : '')))
+  }, true, async ({ slug, coverId }) => {
+    const [view, rules] = await Promise.all([get(at(slug, coverId ? cover(coverId) : '')), rulesFor(get, 'bia')])
+    return { ...(rules.length && { rules }), ...view }
+  })
   tool('propose_publish', 'Gợi ý tiêu đề, mô tả, hashtag cho video dài hoặc một short. titles thay cả danh sách gợi ý cũ, chủ kênh bấm chọn một cái. Hashtag chỉ gửi cái riêng của tập: hashtag của kênh và phần ghi nguồn nhạc app tự nối. kept là phần chủ kênh đã tự viết nên giữ nguyên.', {
     slug: Slug, shortId: ShortId, titles: z.array(z.object({ text: Id.describe('Tối đa 100 ký tự, nên dưới 60, tên truyện ở đầu'), why: z.string().optional().describe('Vì sao đáng bấm, một câu') })).min(1).max(8).optional(),
     description: z.string().optional(), hashtags: z.array(z.string()).optional(),

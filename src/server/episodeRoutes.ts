@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { RuleAboutSchema } from '../shared/rules.ts'
 import {
   AngleSchema, CastInputSchema, CitationInputSchema, FactInputSchema, LineSchema, PointInputSchema, ProfileSchema, SceneInputSchema, SceneSchema, SourceSchema, StagingInputSchema, StoryPointSchema,
   type EpisodeDetail,
@@ -19,7 +20,9 @@ const Bodies = {
   create: z.object({ title: z.string(), topic: z.string() }),
   rename: z.object({ title: z.string(), rev: Rev }),
   mark: z.object({ mark: z.enum(MARKS), rev: Rev }),
-  profile: ProfileSchema.omit({ rev: true }).partial().extend({ rev: Rev }),
+  profile: ProfileSchema.omit({ rev: true, rules: true }).partial().extend({ rev: Rev }),
+  addRule: z.object({ text: z.string(), about: RuleAboutSchema, from: z.object({ slug: z.string(), at: z.number().min(0) }).optional(), rev: Rev }),
+  editRule: z.object({ text: z.string().optional(), about: RuleAboutSchema.optional(), rev: Rev }),
   research: z.object({ sources: z.array(SourceSchema).optional(), facts: z.array(FactInputSchema).optional(), angles: z.array(AngleSchema).optional() }),
   quotes: z.object({ fresh: z.boolean().optional(), facts: z.array(z.string()).optional() }),
   fact: z.object({ text: z.string().optional(), citations: z.array(CitationInputSchema).optional(), disputed: z.boolean().optional() }),
@@ -74,6 +77,15 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     const { rev, ...patch } = Bodies.profile.parse(req.body)
     return profiles.save(channel, patch, rev)
   })
+  app.post('/api/profile/rules', OWNER_ONLY, (req) => {
+    const { rev, ...rule } = Bodies.addRule.parse(req.body)
+    return profiles.addRule(channel, rule, rev)
+  })
+  app.post<{ Params: { id: string } }>('/api/profile/rules/:id/edit', OWNER_ONLY, (req) => {
+    const { rev, ...change } = Bodies.editRule.parse(req.body)
+    return profiles.editRule(channel, req.params.id, change, rev)
+  })
+  app.post<{ Params: { id: string } }>('/api/profile/rules/:id/remove', OWNER_ONLY, (req) => profiles.removeRule(channel, req.params.id, z.object({ rev: Rev }).parse(req.body).rev))
 
   app.get('/api/story-prompt', async (req) => {
     const { topic, wish, episode: slug, rewrite } = Bodies.storyPrompt.parse(req.query)

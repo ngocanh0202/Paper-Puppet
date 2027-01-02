@@ -1,5 +1,6 @@
 import { STANCE_NAMES } from './paper/stance.ts'
 import { z } from 'zod'
+import { ChannelRuleSchema } from './rules.ts'
 import { HeadTurnSchema } from './paper/turn.ts'
 import type { AutoView } from './auto.ts'
 import { standIn } from './cast.ts'
@@ -35,6 +36,8 @@ export const ProfileSchema = z.object({
   host: HostSchema.nullable().optional(),
   /** Hashtag dùng cho mọi video của kênh, không có dấu #. */
   hashtags: z.array(z.string()).optional(),
+  /** Rút ra từ những lần chủ kênh chê; AI phải theo ở mọi tập sau. */
+  rules: z.array(ChannelRuleSchema).optional(),
 })
 export type Profile = z.infer<typeof ProfileSchema>
 
