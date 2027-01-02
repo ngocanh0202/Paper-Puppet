@@ -420,7 +420,7 @@ function draftScene(scene: Scene, beatId: string, cast: CastMember[], voice: Voi
     const line = lines.find((l) => l.lineId === lineId)
     if (lineId && !line) continue
     // Không nói rõ nhấn ai thì nhấn người đang nói, nếu họ có trong cảnh.
-    const target = who ?? (isAct(name) ? undefined : stand(line?.speaker ?? ''))
+    const target = who ?? (isAct(name) || name === 'nuoc-ban' ? undefined : stand(line?.speaker ?? ''))
     const { seconds } = FX[name]
     add('fx', name, { duration: Math.max(1, seconds), ...(target && { who: target }), ...(foe && { foe }), ...(fall !== undefined && { fall }), ...(text && { text }), anchor: { ...(lineId && { lineId }), at, seconds } }, `${name}.${lineId ?? ''}.${at}`)
   }

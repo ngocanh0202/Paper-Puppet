@@ -24,6 +24,7 @@ export const FX = {
   mua: fx('overlay', 'Mưa giấy', 0, 'mua', 'cảnh buồn, chờ đợi'),
   chop: fx('overlay', 'Tia chớp', 1.2, 'sam-1', 'tin dữ, câu nói quá đà'),
   khoi: fx('overlay', 'Khói bụi', 2.2, 'go-gay', 'va chạm, thuyền đâm vào cọc'),
+  'nuoc-ban': fx('overlay', 'Nước bắn tung', 1.1, 'roi-xuong-nuoc', 'giọt nước rơi trúng bát, sóng đập vào núi, người giẫm hay ngã xuống nước; who là thứ bị nước đập vào'),
   'khep-man': fx('overlay', 'Khép màn, hết phim', 0, 'dong-cua', 'cảnh cuối cùng của video: hai cánh màn khép lại rồi đóng luôn; đặt ở cuối câu cuối, tail khoảng 2 giây'),
   'la-roi': fx('overlay', 'Lá rơi', 0, 'gio', 'cảnh vắng, khoảng lặng ngượng ngùng'),
   'giay-o': fx('past', 'Giấy ố vàng', 0, 'chuong', 'cảnh trong quá khứ, vẫn thấy rõ nét mặt'),
@@ -99,7 +100,7 @@ export const SIGN_TEXT = 'Hồi đó'
 /** Kéo tới hết cảnh khi chưa ai đặt độ dài. */
 export const lastsScene = (name: string | undefined) => isFx(name) && FX[name].seconds === 0
 /** Những hiệu ứng có chỗ đứng riêng nên dời và phóng to được. */
-export const isPlaced = (name: string | undefined) => isFx(name) && (FX[name].group === 'mark' || name === 'khoi')
+export const isPlaced = (name: string | undefined) => isFx(name) && (FX[name].group === 'mark' || name === 'khoi' || name === 'nuoc-ban')
 
 /** Hiệu ứng của cảnh. Không có `lineId` là đầu cảnh; `at: 'end'` là ngay khi đọc xong câu; `who` là người được nhấn, hoặc người ra đòn; `foe` là người bị đánh, `fall` là có ngã hay không; `text` là chữ trên bảng thời gian, hoặc hai năm của "lat-nam" như "938-934". */
 export const SceneFxSchema = z.object({ name: z.enum(FX_NAMES), lineId: z.string().optional(), at: z.enum(['start', 'end']).optional(), who: z.string().optional(), foe: z.string().optional(), fall: z.boolean().optional(), text: z.string().trim().min(1).max(40).optional() })

@@ -254,7 +254,7 @@ function FxRow({ item, scene, beat, script, change, remove }: { item: SceneFx; s
         const { text: _, foe: _f, fall: _l, ...rest } = item
         const by = who && people.includes(who) ? who : people[0]
         change(isTransition(next) ? { name: next } : isStrike(next) ? { ...rest, name: next, who: by, foe: foe && foe !== by ? foe : people.find((p) => p !== by) }
-          : isAct(next) ? { ...rest, name: next, ...actStart(next) } : { ...rest, name: next, ...(isAct(name) && { who: undefined }) })
+          : isAct(next) ? { ...rest, name: next, ...actStart(next) } : next === 'nuoc-ban' ? { ...rest, name: next, who: things[0] ?? people[0] } : { ...rest, name: next, ...((isAct(name) || name === 'nuoc-ban') && { who: undefined }) })
       }}><FxOptions /></select>
       {isTransition(name) ? <span className="dim">Từ cảnh trước sang cảnh này</span>
         : <WhenSelect label="Hiện lúc nào" cue={item} scene={scene} beat={beat} change={(when) => change({ name, ...(who && { who }), ...(foe && { foe }), ...(fall !== undefined && { fall }), ...(text && { text }), ...when })} />}
@@ -267,6 +267,7 @@ function FxRow({ item, scene, beat, script, change, remove }: { item: SceneFx; s
         <select aria-label="Đánh ai" value={foe ?? ''} onChange={(e) => change({ ...item, foe: e.target.value, ...(e.target.value === who && { who: foe }) })}>{people.map((p) => <option key={p} value={p}>{nameOf(p)}</option>)}</select>
         <label className="check"><input type="checkbox" checked={fall ?? FX[name].seconds === 0} onChange={(e) => change({ ...item, fall: e.target.checked })} /> Ngã</label>
       </>}
+      {name === 'nuoc-ban' && <select aria-label="Nước đập vào đâu" value={who ?? ''} onChange={(e) => change({ ...item, who: e.target.value })}>{[...things, ...people].map((p) => <option key={p} value={p}>{nameOf(p)}</option>)}</select>}
       {isAct(name) && <>
         <select aria-label={isTaking(name) ? 'Ai làm' : 'Cái gì'} value={who ?? ''} onChange={(e) => change({ ...item, who: e.target.value })}>{(isTaking(name) ? people : name === 'bay-len' ? [...people, ...things] : things).map((p) => <option key={p} value={p}>{nameOf(p)}</option>)}</select>
         {isTaking(name) && <select aria-label="Lấy cái gì" value={foe ?? ''} onChange={(e) => change({ ...item, foe: e.target.value })}>{things.map((p) => <option key={p}>{p}</option>)}</select>}

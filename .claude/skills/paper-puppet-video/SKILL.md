@@ -57,6 +57,7 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 | đánh, chém trúng, húc, quét ngã | khối `fx` `don-chem`, `don-dam`, `don-do`, `don-huc`, `don-quet` với `who`, `foe`, `fall`. Trúng ở giây 0.8 của khối (`don-huc` 1.1). Tiếng va, rung, văng ra tự có, đừng thêm. Người ngã nằm tới hết cảnh, nên để `tail` khoảng 1 giây |
 | cầm, nhặt, đưa cho nhau | khối `fx` `cam-lay`, `who` là người, `foe` là đạo cụ; tay tự đưa ra, món đồ đi theo người. Người nhận thêm một khối `cam-lay` cùng món. Chọn lúc nào thì xem skill `paper-puppet-interaction` |
 | gãy, nhổ lên, rơi ra, mọc lên, nhảy ra, bay lên trời | khối `fx` `gay-doi`, `nho-len`, `roi-xuong`, `moc-len`, `nhay-ra`, `bay-len`; `who`, `foe` là người hay đạo cụ nào thì xem bảng ở skill `paper-puppet-director`. Đừng giả bằng `slide-up`, `fade-out` |
+| nước tóe ra | khối `fx` `nuoc-ban`, `who` là thứ bị nước đập vào, `start` đúng lúc chạm (giọt nước: cuối khối `roi-xuong`); lệch thì chỉnh `place` |
 | ngựa chồm lên, phun lửa | khối `fx` `chom-len`, `phun-lua`, `who` là con vật. Chồm trước khoảng 0,6 giây rồi phun, hai khối hết cùng lúc |
 | nhảy cẫng lên vì sợ, vì mừng | hiệu ứng `nhay-cang` ở khối nhân vật, 1-1,5 giây; chạy ra nấp sau lưng ai thì thêm `path` tới phía sau người đó và `layer` thấp hơn họ |
 | nấp sau bụi tre, tảng đá | đạo cụ có `layer` cao hơn người (người giữa khoảng 10-20, đặt đạo cụ 30), người dáng `quy` cùng `x` |

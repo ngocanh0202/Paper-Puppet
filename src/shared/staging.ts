@@ -26,6 +26,8 @@ const DEED = word('gọi (?:gió|mưa|sấm|sóng)', 'hô (?:mưa|gió)', 'dâng
   'rơi (?:xuống|trúng|vào|ra)', 'nhảy (?:ra|lên|xuống)', 'mọc lên', 'nổi lên', 'vẫy tay', 'vung tay', 'đưa đây', 'đưa cho', 'trao cho', 'cầm lấy', 'giật lấy', 'nhặt', 'bê', 'khiêng', 'vác', 'ôm', 'xách', 'quét', 'bóc', 'rót', 'gõ cửa', 'giẫm', 'ném', 'quăng', 'vớt', 'hái')
 /** Lời đang chỉ tay vào một thứ. Gọi "anh kia", nói "hôm kia" thì không phải. */
 const POINT = word('(?:cái|con|cây|chiếc|quả|ngọn|đống|tảng|hòn|chỗ|đằng|bên|trên|dưới)(?: \\p{L}+){0,2} kia', 'kìa', 'đây này')
+/** Đồ vật là nước. */
+const WATER = word('nước', 'sóng', 'giọt')
 /** Dáng chỉ để ở yên trong cảnh, chưa phải là làm gì. */
 const RESTING = new Set<string | undefined>([undefined, 'dung', 'ngoi', 'nam'])
 
@@ -49,6 +51,7 @@ export const STAGING_KINDS = {
   moved: 'Người đang đứng một bên, sang cảnh sau cùng chỗ lại ở bên khác mà không ai thấy họ đi. Giữ nguyên position, hoặc thêm go, enter',
   hop: 'Cùng nhóm người, đang dở chuyện mà nền đổi sang nơi khác. Dùng lại đúng nền cũ (trời đổi thì vẽ bản nền cùng bố cục), hoặc cho thấy họ đi tới nơi mới',
   promised: 'Cách diễn đã chọn ghi một việc (acts) mà không cảnh nào của ý làm việc đó, hoặc không thấy thứ gì đổi khác. Thêm vào cảnh, hoặc đổi cách diễn cho khớp',
+  splash: 'Nước rơi trúng, sóng đập vào một thứ mà không bắn ra gì. Thêm fx nuoc-ban ở đúng lúc chạm, who là thứ bị nước đập vào, và cho nó đổi khác sau đó (ướt, lõm, ngả)',
   quiet: 'Hơn 15 giây liền không ai làm gì ngoài nói. Cho ai đó đang dở tay một việc, cầm, đưa, đi lại, hoặc phản ứng',
 } as const
 export type StagingKind = keyof typeof STAGING_KINDS
@@ -190,6 +193,10 @@ export function checkStaging(script: Script, board: { beatId: string; scenes: Sc
     const acting = posed || done.some((d) => d.what === 'hand')
     const risen = scene.actors.length && !acting ? (scene.fx ?? []).filter((f) => f.name === 'moc-len').map((f) => f.who ?? '') : []
     if (risen.length) add('magic', s, risen.join(', '))
+    const targets = (name: string) => (scene.fx ?? []).flatMap((f) => (f.name === name && f.who ? [f.who] : []))
+    const [drops, rising] = [targets('roi-xuong').filter((x) => WATER.test(x)), targets('moc-len')]
+    const clash = rising.some((x) => WATER.test(x)) && rising.some((x) => !WATER.test(x)) ? rising : []
+    if ((drops.length || clash.length) && !targets('nuoc-ban').length) add('splash', s, [...drops, ...clash].join(', '))
     const unseenAt = (lineId: string | undefined, end: boolean) => { const { size, who } = frameAt(s, lineId, end); return CLOSE.includes(size ?? '') && !scene.props.some((p) => sameProp(p, who)) }
     if (scene.fx?.some((f) => (isStrike(f.name) || isAct(f.name)) && unseenAt(f.lineId, f.at === 'end')) || scene.actors.some((a) => a.gestureAt && a.gesture !== STILL && unseenAt(a.gestureAt, false))) add('hidden', s)
   }
@@ -239,7 +246,7 @@ export function checkStaging(script: Script, board: { beatId: string; scenes: Sc
     const seen = props.get(key) ?? { name, first: s, scenes: 0, used: false }
     const { actors, fx = [], cuts = [] } = s.scene
     // Camera cắt hẳn vào món đó cũng là có việc cho nó.
-    const used = actors.some((a) => sameProp(a.on, name)) || cuts.some((c) => sameProp(c.who, name)) || fx.some((f) => isAct(f.name) && (sameProp(f.who, name) || sameProp(f.foe, name))) || s.beat.lines.some((l) => s.scene.lineIds.includes(l.id) && voices(name, l.speaker))
+    const used = actors.some((a) => sameProp(a.on, name)) || cuts.some((c) => sameProp(c.who, name)) || fx.some((f) => (isAct(f.name) || f.name === 'nuoc-ban') && (sameProp(f.who, name) || sameProp(f.foe, name))) || s.beat.lines.some((l) => s.scene.lineIds.includes(l.id) && voices(name, l.speaker))
     props.set(key, { ...seen, scenes: seen.scenes + 1, used: seen.used || used })
   }
   for (const { name, first, scenes, used } of props.values()) if (!used) add('unused', first, scenes > 1 ? `${name}, có ở ${scenes} cảnh` : name)

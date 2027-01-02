@@ -38,7 +38,15 @@ Từ ghi chú của chủ kênh trên tập Thánh Gióng: roi gãy, nhổ tre, 
 | `bay-len` | bay lên khỏi khung, người và vật cưỡi đi cùng nhau | người hoặc đồ vật | |
 
 - Vẫn là khối `fx` đặt trong cảnh, tính ở `src/shared/acts.ts`; hình gốc không bị sửa.
+- Cầm, nhổ một món lúc đang ngồi, quỳ thì món đó hạ theo người, không che mặt (sửa 2027-01-02).
 - Đồ vật phải có trong cảnh, không thì server báo lỗi và nói rõ thiếu gì.
 - Đạo cụ có `path` thì đi thật theo đường đó, giống người.
 - Tiếng bước chân dừng khi người của cảnh dừng, và không lấn sang cảnh sau.
 - Một ý được tới 40 cảnh, một cảnh tới 8 người, để đủ chỗ cho trận đánh và cảnh đông người.
+
+## Nước bắn tung (thêm 2027-01-02)
+
+Từ ghi chú của chủ kênh trên tập Sơn Tinh Thủy Tinh: giọt nước rơi trúng bát mà nước không vỡ ra xung quanh.
+- `nuoc-ban` là hiệu ứng phủ, dài 1,1 giây, diễn một lần: vòng sóng, hai lớp vương miện nước, các giọt văng ra. Vẽ trong `drawMark`.
+- `who` là thứ bị nước đập vào, người hay đạo cụ, bắt buộc có. Đạo cụ thấp thì nước tóe từ miệng, người và vật cao thì từ chân. Không chạy theo khi người đi tiếp; chủ kênh kéo đi và phóng to được.
+- `check_scenes` nhắc `splash` khi nước rơi xuống, hoặc nước và vật rắn cùng dâng lên, mà cảnh không có `nuoc-ban`.

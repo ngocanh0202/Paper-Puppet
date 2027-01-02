@@ -162,6 +162,24 @@ test('mồ hôi và mặt tối sầm dán đúng trán, dù người đội mũ
   expect(draw(0, { turn: 'chech', face: 'phai' }).at('toi-mat').x).toBeGreaterThan(draw(0, { turn: 'chech', face: 'trai' }).at('toi-mat').x)
 })
 
+test.each([[640, 360], [360, 640]])('nước bắn (%i x %i): từ miệng cái bát, từ chân người và chân núi, và theo cỡ của thứ bị bắn', (width, height) => {
+  const input = { images: none, width, height }
+  const thing = (id: string, x: number, scale: number) => clip(id, 'prop', { place: { x, y: 0.95, scale, rotate: 0, flip: false } })
+  const bowl = thing('bat', 0.3, 0.1)
+  const hill = thing('nui', 0.7, 0.8)
+  const at = (who: string) => {
+    const mark = fx('nuoc-ban', { who })
+    const s = scene('A', actor('a', 0.5), bowl, hill, mark)
+    return { splash: placeOf(mark, s, input), body: boundsOf(s.clips.find((c) => c.ref === who)!, s, input) }
+  }
+  const [small, big, person] = [at('bat'), at('nui'), at('a')]
+  expect(small.splash.x * width).toBeCloseTo(small.body.x + small.body.w / 2)
+  expect(small.splash.y * height).toBeCloseTo(small.body.y + small.body.h * 0.1)
+  expect(big.splash.y * height).toBeCloseTo(big.body.y + big.body.h)
+  expect(person.splash.y * height).toBeCloseTo(person.body.y + person.body.h)
+  expect(big.splash.scale).toBeGreaterThan(small.splash.scale * 1.5)
+})
+
 test('cúi chào thì băng gạc nghiêng theo đầu, về phía đang nhìn', () => {
   const sprite = { source: stick as never, width: 112, height: 212, box: { x: 6, y: 6, w: 100, h: 200 } }
   const legs = { hips: [400, 440], y: 850, thigh: 130, shin: 130, foot: 46, half: 40, lie: 60 }

@@ -136,6 +136,10 @@ function ClipPanel({ clip, scene, save, act, data, assets, player, size, sounds,
           {isTaking(clip.ref) && field('foe', 'Lấy cái gì', <select value={clip.foe} onChange={(e) => set({ foe: e.target.value })}>{things.map((p) => <option key={p}>{p}</option>)}</select>)}
           {comesFrom(clip.ref) && people.length > 0 && field('foe', 'Ra từ ai', <select value={clip.foe} onChange={(e) => set({ foe: e.target.value })}>{people.map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}</select>)}
         </>}
+        {clip.ref === 'nuoc-ban' && field('who', 'Nước đập vào đâu', <select value={clip.who ?? ''} onChange={(e) => set({ who: e.target.value })}>
+          {![...things, ...people].includes(clip.who ?? '') && <option value={clip.who ?? ''}>Giữa khung</option>}
+          {[...things, ...people].map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}
+        </select>)}
         {FX[clip.ref].group === 'mark' && people.length > 0 && field('who', 'Nhấn vào ai', <select value={clip.who ?? ''} onChange={(e) => set({ who: e.target.value })}>
           {!people.includes(clip.who ?? '') && <option value={clip.who ?? ''}>Người đứng trước nhất</option>}
           {people.map((p) => <option key={p} value={p}>{assets.names[p] ?? p}</option>)}
