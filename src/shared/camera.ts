@@ -1,6 +1,6 @@
 import { NARRATOR } from './episode.ts'
 import { nameKey } from './names.ts'
-import { SAFE, aspect, facingAt, imageKey, isShown, isTall, lieAt, mountOf, puppetKey, seatFor, standOf, type Sizes } from './layout.ts'
+import { HIP, SAFE, TALL_CAPTION, TALL_STAGE, aspect, facingAt, imageKey, isShown, isTall, lieAt, mountOf, puppetKey, seatFor, standOf, type Sizes } from './layout.ts'
 import { FACE_HEIGHT, headShift, poseNow, type Stride } from './paper/stance.ts'
 import type { Shot } from './shot.ts'
 import { clipEnd, type Clip, type Place, type TimelineScene } from './timeline.ts'
@@ -16,7 +16,9 @@ export const MEDIUM = 1.44
 /** Cận cảnh: thấy bấy nhiêu phần trên của người. */
 const BUST = 0.55
 /** Người lớn phóng tối đa 3 lần; trẻ con nhỏ hơn nên phóng thêm, miễn hình trên màn hình không to hơn người lớn lúc cận cảnh. */
-const CLOSE = { min: 1.2, tallest: 1.5, max: 4.5, tall: 2.2 }
+const CLOSE = { min: 1.2, tallest: 1.5, max: 4.5 }
+/** Khung dọc: người lớn hay trẻ con thì lên hình cũng cao chừng này, và không rộng quá khung. */
+const TALL = { can: 0.85, 'dac-ta': 1.25, 'qua-vai': 0.65, wide: 0.96, max: 4.5 }
 /** Đặc tả: thấy bấy nhiêu phần chiều cao của người. */
 const FACE = { part: 0.3, middle: FACE_HEIGHT, max: 5 }
 /** Qua vai: thấy bấy nhiêu phần trên của người, và dời họ khỏi giữa khung. */
@@ -208,9 +210,13 @@ export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number
   const who = subjectOf(clip.who, scene, clip.start)
   const stand = (at: number) => {
     const actor = clipOf(who!, scene, at)
-    const { x, y, scale } = headOf(actor, scene, at, standOf(actor, scene, input), input)
+    const place = standOf(actor, scene, input)
+    const { x, y, scale } = headOf(actor, scene, at, place, input)
+    // Người đặt nghiêng (em bé dựa trong nôi) thì mặt lệch khỏi chân. Khung dọc hẹp nên phải nhìn đúng mặt.
+    const lean = tall && place.rotate && !['nam', 'nga'].includes(poseNow(actor.poses, at - actor.start)) ? (place.rotate * Math.PI) / 180 : 0
+    const aside = (Math.sin(lean) * (FACE.middle - (mountOf(actor, scene) ? HIP : 0)) * scale * input.height) / input.width
     // Camera không chạy theo thì đợi sẵn ở chỗ người đó sẽ đứng.
-    return { x: x + pathAt(move === 'theo' ? actor : { ...actor, from: undefined }, at - actor.start, tall).dx, y, scale }
+    return { x: x + aside + pathAt(move === 'theo' ? actor : { ...actor, from: undefined }, at - actor.start, tall).dx, y, scale }
   }
   const start = who === undefined ? undefined : stand(clip.start)
   const close = (size === 'can' || size === 'dac-ta' || size === 'qua-vai') && start
@@ -221,14 +227,28 @@ export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number
   /** Độ phóng đặt bằng tay là của khung đầu, nên lúc bắt đầu chưa nhân gì. */
   const since = move === 'lui-ra' ? grow / PUSH : grow
 
+  /** Trung cảnh khung dọc: người được nhìn và người đứng gần họ nhất, phóng vừa khít. */
+  const pair = () => {
+    const near = scene.clips.filter((c) => c.track === 'actor' && (isShown(c, clip.start) || c.ref === who)).map((c) => ({ c, at: standOf(c, scene, input) }))
+    const main = near.find(({ c }) => c.ref === who) ?? near[0]
+    if (!main) return undefined
+    const other = near.filter(({ c }) => c.ref !== main.c.ref).toSorted((a, b) => Math.abs(a.at.x - main.at.x) - Math.abs(b.at.x - main.at.x))[0]
+    const both = [main, ...(other ? [other] : [])].map(({ c, at }) => ({ ...at, half: (at.scale * input.height * aspect(c, input.images)) / input.width / 2 }))
+    const [left, right] = [Math.min(...both.map((b) => b.x - b.half)), Math.max(...both.map((b) => b.x + b.half))]
+    return { x: (left + right) / 2, zoom: clamp(Math.min(TALL.wide / (right - left), TALL_STAGE / Math.max(...both.map((b) => b.scale))), 1, TALL.max) }
+  }
+  const two = tall && size === 'trung' && !roams ? pair() : undefined
+  const fills = (c: Clip | undefined, scale: number, want: number) => clamp(Math.min(want / scale, c ? (TALL.wide * input.width) / (scale * input.height * aspect(c, input.images)) : Infinity), 1, TALL.max)
   const zoomOf = () => {
+    if (two) return two.zoom
     if (close && thing) {
       const [high, wide] = [start.scale, (start.scale * input.height * aspect(thing, input.images)) / input.width]
       return clamp((size === 'can' ? 0.6 : 0.85) / Math.max(high, wide), 1, tall ? 3 : FACE.max)
     }
-    if (close && size === 'dac-ta') return clamp(1 / (FACE.part * start.scale), CLOSE.min, tall ? 3 : FACE.max)
-    if (close && size === 'qua-vai') return clamp(1 / (OVER.part * start.scale), CLOSE.min, tall ? 1.8 : 3)
-    if (close) return clamp(1 / (BUST * start.scale), CLOSE.min, tall ? CLOSE.tall : Math.min(CLOSE.max, CLOSE.tallest / start.scale))
+    if (close && tall) return fills(size === 'dac-ta' ? undefined : clipOf(who!, scene, clip.start), start.scale, TALL[size as 'can'])
+    if (close && size === 'dac-ta') return clamp(1 / (FACE.part * start.scale), CLOSE.min, FACE.max)
+    if (close && size === 'qua-vai') return clamp(1 / (OVER.part * start.scale), CLOSE.min, 3)
+    if (close) return clamp(1 / (BUST * start.scale), CLOSE.min, Math.min(CLOSE.max, CLOSE.tallest / start.scale))
     if (tall) return roams ? 1.15 : 1
     if (size === 'toan') return roams ? 1.25 : 1
     const tallest = Math.max(0, ...scene.clips.filter((c) => c.track === 'actor').map((c) => standOf(c, scene, input).scale))
@@ -236,14 +256,14 @@ export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number
   }
   const placed = tall ? undefined : clip.place
   const zoom = placed ? placed.scale * since : zoomOf() * grow
-  const top = tall ? 0.16 : 0.08
+  const top = tall ? TALL_CAPTION + 0.01 : 0.08
   let view: View = placed ? { x: placed.x, y: placed.y, zoom }
-    : close && thing ? { x: start.x, y: start.y - start.scale / 2, zoom }
-    : close && size === 'dac-ta' ? { x: start.x, y: start.y - start.scale * FACE.middle, zoom }
+    : close && thing ? { x: start.x, y: start.y - start.scale / 2 - (tall ? 0.06 / zoom : 0), zoom }
+    : close && size === 'dac-ta' ? { x: start.x, y: start.y - start.scale * FACE.middle - (tall ? 0.04 / zoom : 0), zoom }
     : close ? { x: start.x + ((over?.side ?? 0) * OVER.aside) / zoom, y: start.y - start.scale + (0.5 - top) / zoom, zoom }
       // Chân đứng yên một chỗ trong khung dù phóng bao nhiêu.
-      : { x: 0.5, y: foot - (foot - 0.5) / zoom, zoom }
-  if (!placed && !close && start && clip.who) {
+      : { x: two?.x ?? 0.5, y: foot - (foot - 0.5) / zoom, zoom }
+  if (!placed && !close && !two && start && clip.who) {
     const lean = move === 'day-vao' ? lerp(0.35, 0.6, p) : move === 'lui-ra' ? lerp(0.6, 0.35, p) : 0.35
     view.x = lerp(0.5, start.x, lean)
   }

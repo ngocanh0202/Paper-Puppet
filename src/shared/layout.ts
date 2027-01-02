@@ -11,6 +11,10 @@ import { FRONT, clipEnd, type Clip, type Place, type Timeline, type TimelineScen
 
 /** Phần khung luôn nhìn thấy: khung dọc bị giao diện Shorts và TikTok che trên và dưới. */
 export const SAFE = { wide: { side: 0.05, top: 0.05, bottom: 0.95 }, tall: { side: 0.05, top: 0.12, bottom: 0.8 } }
+/** Khung dọc: lời nằm ở dải trên đầu người, trên mức này; người và đồ vật đứng từ đó xuống tới chân. Nút của Shorts che mép phải và đáy, còn dải này thì trống. */
+export const TALL_CAPTION = 0.3
+/** Người cao nhất ở khung dọc: từ chân tới sát dưới lời. */
+export const TALL_STAGE = SAFE.tall.bottom - TALL_CAPTION
 
 export interface Images { get(key: string): Sprite | undefined }
 /** Những gì cần để biết hình nằm ở đâu trong khung. */
@@ -145,7 +149,7 @@ export const mountFlip = (prop: Clip, place: Pick<Place, 'flip'>, rider: Clip | 
 /** Nằm trong đồ vật có thành thì nằm cao gần bằng thành, không thì chỉ thấy cái búi tóc. */
 export const lieAt = ({ y, rim }: Seat) => (rim === undefined ? y : Math.max(y, rim * 0.93))
 /** Lúc ngồi, bàn chân ở dưới mông bấy nhiêu phần chiều cao người. */
-const HIP = 0.27
+export const HIP = 0.27
 
 /** Chỗ đứng của nền, người, đạo cụ trong cảnh, chưa qua camera. Khung dọc tự xếp lại cho vừa bề ngang, trừ những gì đã chỉnh trong `tall`. */
 export function standOf(clip: Clip, scene: TimelineScene, input: Sizes): Place {
@@ -171,16 +175,22 @@ export function standOf(clip: Clip, scene: TimelineScene, input: Sizes): Place {
   const want = (c: Clip) => (c.place?.scale ?? 0.5) * TALL_GROW
   // Mọi người co theo cùng một hệ số, để trẻ con vẫn thấp hơn người lớn; đạo cụ co theo người.
   const people = rowOf('actor', scene)
-  const shrink = Math.min(1, ...people.flat().map((c) => Math.min(has('prop') ? TALL_SPLIT.actor : TALL_TOP, widest(c, people.length)) / want(c)))
+  // Ai to ngang thì được nhiều chỗ hơn, để cả hàng người cùng to lên được.
+  const broad = people.map((spot) => Math.max(...spot.map((c) => (want(c) * aspect(c, input.images) * input.height) / input.width)))
+  const total = broad.reduce((n, w) => n + w, 0)
+  const middle = (i: number) => (scene.framed ? (broad.slice(0, i).reduce((n, w) => n + w, 0) + broad[i]! / 2) / total : (i + 0.5) / people.length)
+  const shrink = scene.framed ? Math.min(1, ...people.flat().map((c) => TALL_STAGE / want(c)), 0.94 / total)
+    : Math.min(1, ...people.flat().map((c) => Math.min(has('prop') ? TALL_SPLIT.actor : TALL_TOP, widest(c, people.length)) / want(c)))
   if (scene.framed && track === 'prop' && mixed) {
-    const stands = people.map((spot, i) => ({ place: spot[0]!.place ?? { ...base, x: 0.5, y: LAND.y, scale: 0.5 }, x: spot[0]!.tall?.x ?? (i + 0.5) / people.length }))
+    const stands = people.map((spot, i) => ({ place: spot[0]!.place ?? { ...base, x: 0.5, y: LAND.y, scale: 0.5 }, x: spot[0]!.tall?.x ?? middle(i) }))
     return { ...tallProp(clip, base, stands, TALL_GROW * shrink, row.length, input), ...clip.tall }
   }
   const fit = () => {
     if (!scene.framed) return Math.min(track === 'actor' ? Math.min(base.scale * 0.92, mixed ? TALL_SPLIT.actor : 1) : Math.min(base.scale * 0.6, TALL_SPLIT.prop), widest(clip, row.length))
     return track === 'actor' ? want(clip) * shrink : Math.min(want(clip) * shrink, TALL_SPLIT.prop, widest(clip, row.length))
   }
-  return { ...base, x: (row.findIndex((spot) => spot.includes(clip)) + 0.5) * slot, y: mixed && track === 'prop' ? TALL_SPLIT.propY : SAFE.tall.bottom, scale: fit(), ...clip.tall }
+  const spot = row.findIndex((s) => s.includes(clip))
+  return { ...base, x: track === 'actor' ? middle(spot) : (spot + 0.5) * slot, y: mixed && track === 'prop' ? TALL_SPLIT.propY : SAFE.tall.bottom, scale: fit(), ...clip.tall }
 }
 
 export const layerOf = (c: Clip) => c.layer ?? (c.track === 'actor' ? 20 : 10)

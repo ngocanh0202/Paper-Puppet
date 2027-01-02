@@ -13,7 +13,7 @@ import { BEHIND } from './paper/turn.ts'
 import { GROUND } from './paper/legs.ts'
 import { poseNow, stanceAt } from './paper/stance.ts'
 import { WHOLE, backdropWidth, cameraAt, pathAt, shoulderOf, strideAt, toScreen, toWorld, type View } from './camera.ts'
-import { PLACEHOLDER, SAFE, aspect, facingAt, imageKey, isFlipped, isShown, isTall, isTurned, layerOf, lieAt, mountFlip, mountOf, puppetKey, riderOf, seatFor, sheetKeys, standOf, type Images, type Sizes } from './layout.ts'
+import { PLACEHOLDER, SAFE, TALL_CAPTION, aspect, facingAt, imageKey, isFlipped, isShown, isTall, isTurned, layerOf, lieAt, mountFlip, mountOf, puppetKey, riderOf, seatFor, sheetKeys, standOf, type Images, type Sizes } from './layout.ts'
 import type { Context2D, Layers, Sprite } from './sprite.ts'
 import { TALK, type Gesture } from './paper/gesture.ts'
 import { armsAt, drawPuppet as drawRig, drawShards, type Puppet } from './puppet.ts'
@@ -254,11 +254,33 @@ export function wrapCaption(measure: (s: string) => number, text: string, maxWid
 const captionSize = (clip: Clip, width: number, height: number) => Math.round((height > width ? width * 0.066 : height * 0.052) * (clip.size ?? 1))
 const captionFont = (px: number) => `700 ${px}px "${FONT}", sans-serif`
 
+/** Khung dọc hẹp nên một câu hay phải chia lượt: ngắt ở dấu câu, đừng để chữ đầu của câu sau dính vào lượt trước. */
+function byClause(text: string, wrap: (text: string) => string[], inTwos: (lines: string[]) => string[][]): string[][] {
+  const pages: string[][] = []
+  let held = ''
+  const fits = (more: string) => wrap(held + more).length <= 2
+  const turn = () => { if (held.trim()) pages.push(wrap(held)); held = '' }
+  for (const sentence of text.match(/[^.!?…]+[.!?…"”’)]*\s*|[.!?…]+\s*/g) ?? []) {
+    if (fits(sentence)) { held += sentence; continue }
+    turn()
+    for (const clause of sentence.match(/[^,;:]+[,;:]*\s*|[,;:]+\s*/g)!) {
+      if (fits(clause)) { held += clause; continue }
+      turn()
+      const own = inTwos(wrap(clause))
+      pages.push(...own.slice(0, -1))
+      held = `${own.at(-1)!.join(' ')} `
+    }
+  }
+  turn()
+  return pages
+}
+
 /** Chia chữ thành các lượt tối đa 2 dòng; mỗi lượt hiện lâu theo số chữ của nó. Giờ tính từ đầu khối. */
 export function captionPages(ctx: Context2D, clip: Clip, width: number, height: number): { lines: string[]; start: number; end: number }[] {
   ctx.font = captionFont(captionSize(clip, width, height))
-  const lines = wrapCaption((s) => ctx.measureText(s).width, clip.text ?? '', width * (height > width ? 0.84 : 0.78))
-  const pages = Array.from({ length: Math.ceil(lines.length / 2) }, (_, i) => lines.slice(i * 2, i * 2 + 2))
+  const wrap = (text: string) => wrapCaption((s) => ctx.measureText(s).width, text, width * (height > width ? 0.84 : 0.78))
+  const inTwos = (lines: string[]) => Array.from({ length: Math.ceil(lines.length / 2) }, (_, i) => lines.slice(i * 2, i * 2 + 2))
+  const pages = height > width ? byClause(clip.text ?? '', wrap, inTwos) : inTwos(wrap(clip.text ?? ''))
   const words = (page: string[]) => page.join(' ').split(' ').length
   const total = pages.reduce((n, p) => n + words(p), 0)
   let seen = 0
@@ -269,7 +291,7 @@ export function captionPages(ctx: Context2D, clip: Clip, width: number, height: 
   })
 }
 
-function drawCaption(ctx: Context2D, clip: Clip, input: FrameInput, t: number, alpha: number): void {
+function drawCaption(ctx: Context2D, clip: Clip, input: FrameInput, t: number, alpha: number, framed?: boolean): void {
   const { width, height, names } = input
   const page = captionPages(ctx, clip, width, height).find((p) => t < p.end + 1e-6)
   if (!page) return
@@ -280,7 +302,7 @@ function drawCaption(ctx: Context2D, clip: Clip, input: FrameInput, t: number, a
   const lineHeight = px * 1.28
   const x = (place?.x ?? 0.5) * width
   // Chừa chỗ cho đuôi chữ và viền, để không chạm mép vùng an toàn.
-  const bottom = (place?.y ?? safe.bottom) * height - px * 0.42
+  const bottom = (place?.y ?? (isTall(input) && framed ? TALL_CAPTION - 0.01 : safe.bottom)) * height - px * 0.42
   ctx.save()
   ctx.globalAlpha = alpha
   ctx.textAlign = 'center'
@@ -771,7 +793,7 @@ function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, loca
   ctx.restore()
   // Bảng nằm trên cùng nên không bị ố theo hình.
   const sign = fx.find((c) => c.ref === 'bang-gio')
-  if (sign) drawSign(ctx, sign.text?.trim() || SIGN_TEXT, local - sign.start, sign.duration, width, height, isTall(input) ? SAFE.tall.top : 0, FONT)
+  if (sign) drawSign(ctx, sign.text?.trim() || SIGN_TEXT, local - sign.start, sign.duration, width, height, isTall(input) ? (scene.framed ? TALL_CAPTION + 0.01 : SAFE.tall.top) : 0, FONT)
 }
 
 const turnOf = (scene: TimelineScene) => scene.clips.find((c) => c.track === 'fx' && isTransition(c.ref))
@@ -822,7 +844,7 @@ export function drawFrame(ctx: Context2D, input: FrameInput, t: number): void {
         layer: input.layer, t: local - turn.start, font: FONT,
       })
     }
-    for (const c of scene.clips) if (c.track === 'caption' && isShown(c, local)) drawCaption(ctx, c, input, local - c.start, effectAt(c.effects, local - c.start, c.duration).alpha)
+    for (const c of scene.clips) if (c.track === 'caption' && isShown(c, local)) drawCaption(ctx, c, input, local - c.start, effectAt(c.effects, local - c.start, c.duration).alpha, Boolean(scene.framed))
   }
   if (draft) {
     const px = Math.round(Math.min(width, height) * 0.04)
