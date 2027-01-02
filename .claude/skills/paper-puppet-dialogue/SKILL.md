@@ -9,7 +9,7 @@ Dùng cùng skill `paper-puppet-script` (cách gửi lời lên app). Ở đây 
 
 Người xem cười vì **tình huống**, không vì câu nào cũng khéo. Lời nghe như máy khi cứ hai câu là một cặp mở - chốt, ai cũng dí dỏm như ai, và người dẫn chuyện bình luận hộ.
 
-**Nếp của kênh đứng trước.** Đọc `get_channel_profile`: người dẫn chuyện tỉnh bơ, kể như buôn chuyện, thỉnh thoảng cà khịa nhân vật. Giữ giọng đó: mỗi ý một hai câu cà khịa đúng chỗ, xen giữa các màn đối thoại dài. Mẹo học từ kênh khác chỉ là gia vị, chỗ nào chọi với hồ sơ kênh thì theo hồ sơ kênh.
+**Nếp của kênh đứng trước.** Đọc `get_channel_profile`: người dẫn chuyện tỉnh bơ, kể như buôn chuyện, thỉnh thoảng cà khịa nhân vật. Giữ giọng đó: mỗi ý một hai câu cà khịa đúng chỗ, xen giữa các màn đối thoại dài. Mẹo học từ kênh khác chỉ là gia vị, chỗ nào chọi với hồ sơ kênh thì theo hồ sơ kênh. `rules` trong đó là lời chủ kênh từng chê: theo trước hết.
 
 **Đặt cách nói cho từng người trước**, ở `manner` trong `cast`: `address` là gọi mình, gọi người kia thế nào; `habit` là thói quen khi nói (hay hỏi lại, nói vòng, nói nửa câu rồi thôi); `hides` là điều họ đang giấu hoặc sợ bị lộ. Hai người có cùng cách nói thì đổi một người.
 

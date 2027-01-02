@@ -15,6 +15,8 @@ Tập **đã dựng video** là việc chủ kênh đang giữ. Trước khi đ�
 2. Họ đồng ý thì chép nguyên văn câu đó vào `asked` của công cụ. Một câu đồng ý chỉ dùng cho đúng việc đã nói. Không bịa câu, không coi im lặng là đồng ý. Họ vừa bảo thẳng "sửa cảnh 12 đi" thì câu đó là `asked`.
 3. Sửa xong nói lại đã đổi gì. App ghi mọi lần ở mục **AI đã sửa** (`list_video_changes`); chủ kênh lấy lại bản trước đó bằng một nút, hoặc bảo bạn làm thay (`restore_video`).
 
+**Tập dựng từ bản app cũ không tự có hình sống động** (chớp mắt, thở, bóng, ánh sáng), để video cũ giữ nguyên hình. Chủ kênh muốn thì hỏi rồi `set_lively`: cả video đổi hình, hoàn tác được.
+
 Tập đang bật chế độ tự động thì không phải hỏi từng lần, nhưng vẫn được ghi lại. Dựng lần đầu, khi chưa có video, cũng không cần hỏi. **Không bao giờ sửa thẳng file trong `data/`**: app nhận ra và báo cho chủ kênh, mà không giữ được bản trước đó để lấy lại.
 
 ## 1. Giọng
@@ -59,7 +61,7 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 | nấp sau bụi tre, tảng đá | đạo cụ có `layer` cao hơn người (người giữa khoảng 10-20, đặt đạo cụ 30), người dáng `quy` cùng `x` |
 | hết phim | khối `fx` `khep-man` bắt đầu ngay sau câu cuối, `duration` 0, `tail` 2-2,5 giây. `check_render` nhắc nếu thiếu |
 | lửa cháy | lửa trong nền và đạo cụ của bộ khung (`lua-trai`, `noi-lau`, `gia-nen`) tự bập bùng. Lửa tự vẽ bằng `svg` thì thêm hiệu ứng `bap-bung`, `duration` 0 |
-| chớp mắt | `chop-mat` ở khối nhân vật: `duration` 0.3 là một cái, 1 giây là chớp mấy cái liền. Đừng làm mí mắt bằng đạo cụ, nó sẽ lệch khi người nhúc nhích |
+| chớp mắt | tập có `lively` thì người tự chớp, tự thở. Muốn chớp đúng một chữ thì `chop-mat` ở khối nhân vật: `duration` 0.3 là một cái, 1 giây là chớp mấy cái liền. Đừng làm mí mắt bằng đạo cụ, nó sẽ lệch khi người nhúc nhích |
 | mặc áo, đội mũ | khối `fx` `mac-vao` (`who` là người, `foe` là đạo cụ áo); đúng giây khối hết thì cắt khối người, nửa sau đổi sang nhân vật đã mặc |
 | chọc em bé, ú òa | cử chỉ `u-oa` |
 | ngựa chạy | cho người cưỡi `on` con ngựa và có `path` hay `from`: chân ngựa tự bước. Muốn người luôn ở giữa màn hình thì camera `theo` |
@@ -87,7 +89,8 @@ Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc v
 1. `get_video_notes`: mỗi ghi chú có khoảng giờ theo timeline bây giờ và mọi thứ đang có ở từng cảnh trong đó. Đọc hết trước khi sửa, vì hai ghi chú có thể đụng cùng một cảnh. Nhiều ghi chú cùng một kiểu ("không thấy...", "thêm animation") là lỗi của cả tập: nói với chủ kênh những cảnh khác cũng bị, rồi chờ họ bảo.
 2. Sửa đúng điều ghi chú nói, đừng tiện tay đổi chỗ khác. Đổi lời, đổi giọng hay việc nào khác của chủ kênh thì vẫn theo luật `ownerSaid`: ghi chú là lời họ viết, nên chép nguyên văn ghi chú đó.
 3. `replies` có sẵn nghĩa là lần trước họ chưa ưng: làm khác đi. Ghi chú mơ hồ thì hỏi, đừng đoán.
-4. Xem lại bằng `view_motion`, rồi `answer_video_note` nói đã đổi gì. Không làm được cũng trả lời và nói vì sao. Chủ kênh bấm *Được rồi* hay *Chưa được*; đừng tự đóng ghi chú.
+4. Một kiểu chê lặp lại, hoặc đúng cho mọi tập ("cận mặt quá"), thì đề nghị một câu luật ngắn rồi hỏi; họ đồng ý mới `add_channel_rule`. Từ đó công cụ tự nhắc ở `rules`, và luật thắng skill.
+5. Xem lại bằng `view_motion`, rồi `answer_video_note` nói đã đổi gì. Không làm được cũng trả lời và nói vì sao. Chủ kênh bấm *Được rồi* hay *Chưa được*; đừng tự đóng ghi chú.
 
 ## 5. Xuất
 0. Rà liền mạch bằng skill `paper-puppet-continuity`.

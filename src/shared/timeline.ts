@@ -369,7 +369,7 @@ export function arrange(scene: TimelineScene, pause: number): TimelineScene {
     if (scene.lively && !clip.frozen) clip.alive = true
     else delete clip.alive
   }
-  if (voices.length && ![...scene.locked, ...scene.kept].includes('tail')) next.tail = Math.max(scene.tail, reactedBy(clips) - Math.max(...voices.map(clipEnd)))
+  if (voices.length && clips.some((c) => c.reactions?.length) && ![...scene.locked, ...scene.kept].includes('tail')) next.tail = Math.max(scene.tail, reactedBy(clips) - Math.max(...voices.map(clipEnd)))
   const seconds = sceneSeconds(next)
   // Con gà, khung cửi biết nói: người nói không có mặt, chỉ có đạo cụ mang tên họ.
   const speaksAs = (prop: Clip, who: string | undefined) => Boolean(who && prop.ref && !clips.some((c) => c.track === 'actor' && c.ref === who) && voicesOf(prop.ref, who))

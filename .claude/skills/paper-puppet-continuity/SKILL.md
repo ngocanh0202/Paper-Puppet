@@ -55,7 +55,7 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 - Người đi ra bên phải thì cảnh sau vào từ bên trái. Hai phe giữ nguyên bên của mình.
 - Cùng một người ở hai cảnh liền nhau thì cùng hướng đầu, cùng áo, cùng cỡ, trừ khi vừa có chuyện làm họ đổi.
 - Đánh nhiều người thì thấy **từng người một** lao tới và ngã. Ai chưa ngã thì phản ứng: lùi, run, bỏ chạy.
-- Chuyện lớn vừa xảy ra trước mắt mà có người đứng yên như không: sửa.
+- Chuyện lớn vừa xảy ra trước mắt mà có người đứng yên như không: sửa bằng `reacts`, `gestureAt`, `go` (skill `paper-puppet-interaction`, mục 4). Người phản ứng có ở trong khung hình lúc đó không?
 - Mấy cảnh liền khung đầu giống hệt khung cuối, ai cũng chỉ đứng nói: sửa theo skill `paper-puppet-interaction` (`read_guide interaction`).
 
 **Chỗ đứng**

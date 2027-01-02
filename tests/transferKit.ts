@@ -45,12 +45,12 @@ export async function fullEpisode(kit: EpisodeKit, { draw = false } = {}) {
   const sounds = (await kit.sounds.add(sound([2, 0.3]), { ...about, name: 'Lén lút', kind: 'music' })).map((s) => s.id)
   const actors: SceneInput['actors'] = [
     { character: SOLDIER, expression: 'so', position: 'left', look: 'phai', turn: turn.id, gesture: gesture.id },
-    { character: KING, expression: 'tinh-bo', position: 'right', on: 'Ghế gỗ' },
+    { character: KING, expression: 'tinh-bo', position: 'right', on: 'Ghế gỗ', frozen: true, reacts: [{ lineId: a, kind: 'sung' }] },
   ]
   await kit.board.propose(slug, beat.id, [
     scene([a], {
       props: ['Cọc gỗ', 'Ghế gỗ'], actors, shot: { size: 'trung', move: 'yen', who: KING }, cuts: [{ lineId: a, size: 'can', who: SOLDIER }],
-      sounds: [{ sound: sounds[0]!, lineId: a, at: 'end' }], fx: [{ name: 'don-dam', who: KING, foe: SOLDIER }],
+      sounds: [{ sound: sounds[0]!, lineId: a, at: 'end' }], fx: [{ name: 'don-dam', who: KING, foe: SOLDIER }], light: 'chieu',
     }),
     scene([b], { fx: [{ name: 'gay-doi', who: 'Cọc gỗ' }, { name: 'cham-hoi', who: SOLDIER }] }),
   ])

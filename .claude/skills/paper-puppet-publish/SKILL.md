@@ -8,7 +8,7 @@ description: Dùng khi chủ kênh muốn làm ảnh bìa (thumbnail), đặt ti
 Làm bằng công cụ MCP `paper-puppet`; trên trang là nút **Đăng video** ở tab Dựng video. Bạn **gợi ý**, chủ kênh chọn. Làm thay họ thì dùng `choose_publish` có `ownerSaid`, chép nguyên văn câu họ nói. Tập đang bật chế độ tự động thì tự chọn, bỏ trống `ownerSaid`. App không đăng lên YouTube; đừng nói là đã đăng.
 
 ## Trước khi làm
-1. `get_channel_profile`, `get_publish`, `read_video` (hoặc `read_episode`): biết giọng kênh, chuyện có gì, và chủ kênh đã tự viết phần nào (`owner`). Phần đó giữ nguyên.
+1. `get_channel_profile`, `get_publish`, `read_video` (hoặc `read_episode`): biết giọng kênh, chuyện có gì, và chủ kênh đã tự viết phần nào (`owner`). Phần đó giữ nguyên. `rules` là luật của kênh, phải theo.
 2. Viết ra một câu: người lạ thấy video này thì **tò mò điều gì**? Tiêu đề và ảnh bìa cùng gợi đúng một điều đó, và video phải trả lời thật.
 
 ## Tiêu đề
