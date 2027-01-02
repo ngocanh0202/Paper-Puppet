@@ -8,6 +8,7 @@ import { mutate } from './assets.ts'
 import type { CharacterService } from './characters.ts'
 import { personOf, standIn } from '../shared/cast.ts'
 import { sameName } from '../shared/names.ts'
+import { isWider, sizeBefore } from '../shared/shot.ts'
 import { sameProp } from '../shared/seats.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import type { LibraryService } from './library.ts'
@@ -72,6 +73,8 @@ function* wrongIn(scene: SceneInput, { beat: { lines }, script: { cast }, sounds
   if (!free && cuts.length > MAX_CUTS) yield (`Mỗi cảnh cắt khung tối đa ${MAX_CUTS} lần`)
   if (cuts.length && shot?.move === 'theo') yield ('Camera đang chạy theo người thì không cắt giữa cảnh được. Tách ra hai cảnh')
   if (new Set(cuts.map((c) => `${c.lineId}.${c.part ?? c.at ?? 'start'}`)).size < cuts.length) yield ('Có chỗ bị cắt khung hai lần cùng một lúc')
+  for (const cut of cuts) if (cut.move === 'lo-ra' && !isWider(cut.size, sizeBefore(scene, cut))) yield (`Kéo ra để lộ (lo-ra) ở câu "${cut.lineId}" phải tới một cỡ rộng hơn khung ngay trước. Trước đó cho cận (can), rồi kéo ra trung hoặc toan`)
+  if (shot?.move === 'lo-ra' && (!isWider(shot.size, 'can') || !actors.length)) yield ('Kéo ra để lộ ở đầu cảnh bắt đầu từ cận mặt một người, nên size phải rộng hơn: trung hoặc toan, và cảnh phải có người')
   for (const { lineId, at, part, size, who } of cuts) {
     if (part !== undefined && at !== undefined) yield ('Chỗ cắt khung chỉ dùng một trong hai: at là đầu hoặc cuối câu, part là giữa câu')
     if (!lineIds.includes(lineId)) yield (`Chỗ cắt khung gắn vào câu "${lineId}" không thuộc cảnh đó`)

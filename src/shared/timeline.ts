@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { LightSchema } from './light.ts'
 import { AFTER, LATE, REACTS, ReactSchema, ReactionSchema, type Reaction } from './alive.ts'
 import { shouldersIn } from './camera.ts'
 import { boutsOf, fightFaces } from './fight.ts'
@@ -149,6 +150,8 @@ export const TimelineSceneSchema = z.object({
   framed: z.boolean().optional(),
   /** Chép từ dấu cùng tên của cả timeline. */
   lively: z.boolean().optional(),
+  /** Ánh sáng cảnh chọn riêng; bỏ trống là theo trời của nền. Chỉ có tác dụng khi `lively`. */
+  light: LightSchema.optional(),
   clips: z.array(ClipSchema),
   /** Khối do máy dựng mà đã bị xóa; không dựng lại nữa. */
   removed: z.array(z.string()),

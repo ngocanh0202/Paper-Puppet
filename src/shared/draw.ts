@@ -7,6 +7,7 @@ import { blowAt, boutOf, brokenAt, hitSpot, moveOf } from './fight.ts'
 import { actAt, fireAt, topLayer } from './acts.ts'
 import { burning } from './flame.ts'
 import { drawGait, gaitKey } from './gait.ts'
+import { AIR, MOODS, footShadow, paintLight, type Mood } from './light.ts'
 import { isBlinking } from './motion.ts'
 import { BEHIND } from './paper/turn.ts'
 import { GROUND } from './paper/legs.ts'
@@ -35,6 +36,8 @@ export interface FrameInput {
   /** Tên hiển thị của nhân vật, theo slug. */
   names: Record<string, string>
   faces?: Sizes['faces']
+  /** Không khí của từng nền, theo khóa hình. Nền không lắp từ bộ khung thì không có. */
+  moods?: Record<string, Mood>
   width: number
   height: number
   draft: boolean
@@ -356,6 +359,36 @@ function missing(clip: Clip, names: FrameInput['names']): Error {
 
 /** Tờ xa trôi bằng bấy nhiêu phần tờ gần. */
 const FAR = 0.4
+/** Ánh sáng đang có trên cảnh: cảnh đặt riêng thì theo cảnh, không thì theo trời của nền. */
+function lightOf(scene: TimelineScene, { moods }: FrameInput): Mood | undefined {
+  if (!scene.lively || scene.light === 'khong') return undefined
+  const back = scene.clips.find((c) => c.track === 'background')
+  return scene.light ?? (back && moods?.[imageKey(back)!])
+}
+/** Chân nhấc khỏi đất, hay còn chìm dưới đất, bấy nhiêu phần khung thì hết bóng. */
+const LIFT = { up: 0.22, down: 0.05 }
+/** Món treo cao hơn mức này thì không đứng trên đất. */
+const SKYLINE = 0.72
+/** Bóng dưới chân của một người hay đồ vật đứng trên đất. */
+function drawFootShadow(ctx: Context2D, clip: Clip, scene: TimelineScene, input: FrameInput, sceneT: number): void {
+  const { width, height } = input
+  const place = placeOf(clip, scene, input)
+  if (place.y < SKYLINE || mountOf(clip, scene) || topLayer(clip, scene, sceneT) !== layerOf(clip)) return
+  const act = actAt(clip, scene, input, sceneT)
+  const t = sceneT - clip.start
+  const { dx, dy, alpha, scale } = effectAt(clip.effects, t, clip.duration)
+  if (act?.hidden || act?.halves || alpha <= 0) return
+  const rider = riderOf(clip, scene, sceneT)
+  const walk = moved(rider ?? clip, sceneT, input)
+  const blow = blowAt(rider ?? clip, scene, input, sceneT)
+  const life = blow ? undefined : lifeAt(clip, scene, sceneT)
+  const off = dy + walk.dy + (blow?.dy ?? 0) + (act?.rear ? 0 : act?.dy ?? 0) + (life?.dy ?? 0)
+  const tall = place.scale * scale * height
+  const flat = clip.track === 'actor' && (blow?.fallen || LAID.has(poseNow(clip.poses, t)))
+  const half = clip.track === 'prop' ? (tall * aspect(clip, input.images)) / 2 : tall * (flat ? 0.42 : 0.2)
+  footShadow(ctx, (place.x + dx + walk.dx + (blow?.dx ?? 0) + (act?.rear ? 0 : act?.dx ?? 0) + (life?.dx ?? 0)) * width, place.y * height, half, off < 0 ? -off / LIFT.up : off / LIFT.down, alpha)
+}
+const LAID = new Set(['nam', 'nga', 'bo'])
 /** Dán nền, và nối thêm bản lật gương ở hai bên khi camera nhìn quá mép. Gốc tọa độ là tâm nền. */
 function drawSheet(ctx: Context2D, sprite: Sprite, seen: [number, number], beside = sprite): void {
   const { source, width, height } = sprite
@@ -402,6 +435,15 @@ function drawBackground(ctx: Context2D, clip: Clip, scene: TimelineScene, input:
       }
       if (far && near) {
         paste(far, (view.x - 0.5) * (1 - FAR), images.get(keys.side))
+        const mood = lightOf(scene, input)
+        if (mood) {
+          // Xa thì nhạt đi, để người và tờ gần nổi lên.
+          ctx.save()
+          ctx.globalAlpha = alpha * AIR
+          ctx.fillStyle = MOODS[mood].air
+          ctx.fillRect(-4 * width, -4 * height, 8 * width, 8 * height)
+          ctx.restore()
+        }
         paste(near, 0)
       } else paste(burning(images, keys.whole, t) ?? sprite, 0)
     }
@@ -693,6 +735,7 @@ function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, loca
   const shoulder = view === WHOLE ? undefined : shoulderOf(scene, local)
   const people = through((on) => {
     const seen = clips.filter((x) => x.track === 'actor' || x.track === 'prop').sort((a, b) => topLayer(a, scene, local) - topLayer(b, scene, local))
+    if (scene.lively) for (const c of seen) if (c !== shoulder?.clip) drawFootShadow(on, c, scene, input, local)
     const one = (c: Clip, from?: number) => drawPuppet(on, c, scene, input, local - c.start, local, from)
     for (const c of seen) {
       if (c === shoulder?.clip) continue
@@ -717,7 +760,14 @@ function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, loca
   }
   const past = only?.chosen ? undefined : pastOf(scene, local)
   if (past) drawPast(ctx, past.ref as FxName, local, width, height, { back, puppets, front }, input.layer)
-  else for (const draw of [back, puppets, front]) draw(ctx)
+  else {
+    back(ctx)
+    puppets(ctx)
+    // Mưa, dấu nhấn, chữ thì không bị nhuộm.
+    const mood = only ? undefined : lightOf(scene, input)
+    if (mood) paintLight(ctx, mood, width, height, input.layer)
+    front(ctx)
+  }
   ctx.restore()
   // Bảng nằm trên cùng nên không bị ố theo hình.
   const sign = fx.find((c) => c.ref === 'bang-gio')

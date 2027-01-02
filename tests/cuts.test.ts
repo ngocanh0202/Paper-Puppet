@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { cameraAt } from '../src/shared/camera.ts'
+import { checkStaging } from '../src/shared/staging.ts'
 import { longTakes, stillParts } from '../src/shared/watch.ts'
 import { forShort } from '../src/shared/timeline.ts'
 import { NARRATOR } from '../src/shared/episode.ts'
@@ -104,4 +105,54 @@ test('trên trang, chuyển câu đi thì lần quay đầu của câu đó mấ
   const s = { id: 's', ...(pair(ids, [{ lineId: ids[0]!, look: 'trai' }]) as object) } as never
   const [first] = fitLines([s], ids.slice(1))
   expect(first!.actors[0]!.heads).toBeUndefined()
+})
+
+const tall = { ...wide, width: 720, height: 1280 }
+test('kéo ra để lộ: nối liền khung ngay trước, nửa giây là tới cỡ mới rồi đứng yên, cả khung ngang lẫn dọc', async () => {
+  const t = await build([{ lineId: ids[1], size: 'can' }, { lineId: ids[1], part: 0.5, size: 'toan', move: 'lo-ra' }])
+  const [s] = t.scenes
+  const pull = s!.clips.findLast((c) => c.track === 'camera')!
+  expect(pull.shot).toEqual({ size: 'toan', move: 'lo-ra' })
+  for (const screen of [wide, tall]) {
+    const view = (after: number) => cameraAt(s!, screen, pull.start + after)
+    const [before, first] = [view(-0.001), view(0)]
+    expect([first.x, first.y, first.zoom]).toEqual([before.x, before.y, before.zoom].map((n) => expect.closeTo(n, 2)))
+    expect(view(0.25).zoom).toBeLessThan(first.zoom)
+    expect(view(0.5)).toEqual(cameraAt({ ...s!, clips: s!.clips.map((c) => (c === pull ? { ...c, shot: { size: 'toan', move: 'yen' } } : c)) }, screen, pull.start + 0.5))
+    expect(view(0.5).zoom).toBe(1)
+    expect(view(1.5)).toEqual(view(0.5))
+    // Nền không hở mép lúc nào.
+    for (let x = 0; x < 0.6; x += 0.05) { const v = view(x); expect(0.5 - Math.abs(v.y - 0.5)).toBeGreaterThanOrEqual(0.5 / v.zoom - 1e-9) }
+  }
+  // Chỉ nửa giây đó là chuyển động.
+  expect(longTakes(t).length + stillParts(t).length).toBe(longTakes(await build([{ lineId: ids[1], size: 'can' }, { lineId: ids[1], part: 0.5, size: 'toan' }])).length)
+})
+
+test('kéo ra ở khung đầu cảnh: giữ cận mặt một giây rồi mới kéo', async () => {
+  await kit.board.propose(kit.slug, beat, [{ ...(two() as object), shot: { size: 'toan', move: 'lo-ra', who: 'hoang-thao' } } as never])
+  const [s] = (await kit.timeline.build(kit.slug)).timeline.scenes
+  const view = (t: number) => cameraAt(s!, wide, t)
+  expect(view(0).zoom).toBeGreaterThan(2)
+  expect(view(0).x).toBeGreaterThan(0.5)
+  expect(view(0.9)).toEqual(view(0))
+  expect(view(1.6).zoom).toBe(1)
+})
+
+test('chỉ kéo ra chứ không kéo vào; không lộ thêm gì hay dùng quá nhiều thì nhắc', async () => {
+  const send = (scene: object) => kit.board.propose(kit.slug, beat, [scene as never])
+  await expect(build([{ lineId: ids[1], size: 'can', move: 'lo-ra' }])).rejects.toThrow('rộng hơn')
+  await expect(build([{ lineId: ids[1], size: 'toan' }, { lineId: ids[2], size: 'toan', move: 'lo-ra' }])).rejects.toThrow('rộng hơn')
+  await expect(send({ ...(two() as object), shot: { size: 'can', move: 'lo-ra', who: 'hoang-thao' } })).rejects.toThrow('rộng hơn')
+  await send(two([{ lineId: ids[1], size: 'can' }, { lineId: ids[2], size: 'trung', move: 'lo-ra' }]))
+  // Trên trang đổi cỡ làm nó hết rộng hơn thì thành cắt thường, không báo lỗi.
+  const [saved] = (await kit.board.get(kit.slug)).beats[0]!.current!.scenes
+  expect(tidy({ ...saved!, cuts: [{ lineId: ids[1]!, size: 'toan' }, { lineId: ids[2]!, size: 'trung', move: 'lo-ra' }] }).cuts).toEqual([{ lineId: ids[1], size: 'toan' }, { lineId: ids[2], size: 'trung' }])
+  expect(tidy(saved!).cuts![1]!.move).toBe('lo-ra')
+  const script = (await kit.script.get(kit.slug))!
+  const kinds = (...scenes: object[]) => checkStaging(script, [{ beatId: beat, scenes: scenes as never }]).map((i) => i.kind)
+  const pulled = { ...(two([{ lineId: ids[1], size: 'can' }, { lineId: ids[2], size: 'toan', move: 'lo-ra' }]) as object), id: 'a' }
+  expect(kinds(pulled)).not.toContain('reveal')
+  expect(kinds({ ...pulled, props: [], actors: [scene(ids).actors[0]] })).toContain('reveal')
+  expect(kinds(pulled, pulled, pulled)).not.toContain('pulls')
+  expect(kinds(pulled, pulled, pulled, pulled)).toContain('pulls')
 })

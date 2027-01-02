@@ -372,11 +372,11 @@ function draftScene(scene: Scene, beatId: string, cast: CastMember[], voice: Voi
   const voiceOf = (speaker: string) => (speaker === NARRATOR ? teller : stand(speaker) ?? speaker)
   const { size, move = 'yen', who } = scene.shot ?? { size: scene.actors.length === 1 || scene.actors.length === 2 ? 'trung' as const : 'toan' as const }
   add('camera', 'may-quay', { shot: { size, move }, ...(who && { who }) })
-  const cutTo = ({ lineId, at = 'start', part, size: near, who: target }: SceneCut, id: string) => {
+  const cutTo = ({ lineId, at = 'start', part, size: near, who: target, move }: SceneCut, id: string) => {
     const line = lines.find((l) => l.lineId === lineId)
     if (!line) return
     const seen = target ?? stand(voiceOf(line.speaker))
-    add('camera', 'cat', { shot: { size: near, move: 'yen' }, ...(seen && { who: seen }), anchor: { lineId, at, ...(part !== undefined && { part }), seconds: 0 } }, id)
+    add('camera', 'cat', { shot: { size: near, move: move ?? 'yen' }, ...(seen && { who: seen }), anchor: { lineId, at, ...(part !== undefined && { part }), seconds: 0 } }, id)
   }
   for (const c of scene.cuts ?? []) cutTo(c, `cat.${c.lineId}.${c.part ?? c.at ?? 'start'}`)
   autoCuts(scene, lines).forEach((c, i) => cutTo(c, `${SELF_CUT}.${c.lineId}.${c.at ?? i}`))
@@ -424,7 +424,7 @@ function draftScene(scene: Scene, beatId: string, cast: CastMember[], voice: Voi
     const { seconds } = FX[name]
     add('fx', name, { duration: Math.max(1, seconds), ...(target && { who: target }), ...(foe && { foe }), ...(fall !== undefined && { fall }), ...(text && { text }), anchor: { ...(lineId && { lineId }), at, seconds } }, `${name}.${lineId ?? ''}.${at}`)
   }
-  return { id: scene.id, beatId, tail, framed: true, clips, removed: [], locked: [], kept: [] }
+  return { id: scene.id, beatId, tail, framed: true, ...(scene.light && { light: scene.light }), clips, removed: [], locked: [], kept: [] }
 }
 
 /** Ghép bản nháp mới với những gì đã chỉnh trong bản cũ. */

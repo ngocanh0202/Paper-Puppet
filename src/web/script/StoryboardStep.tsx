@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { MOODS, type Light } from '../../shared/light.ts'
 import { REACTS, type React, type ReactKind } from '../../shared/alive.ts'
 import type { BeatView, BoardView, EpisodeDetail, Look, Scene, SceneActor, SceneCut, SceneSound, ScriptView } from '../../shared/episode.ts'
 import { FX, FX_TEXT, comesFrom, isAct, isStrike, isTaking, isTransition, type FxName, type SceneFx } from '../../shared/fx.ts'
@@ -18,7 +19,7 @@ import { Review } from './Review.tsx'
 import { Sketch, StagingNotes } from './Sketch.tsx'
 import { STANCES, type StanceName } from '../../shared/paper/stance.ts'
 import { sameProp } from '../../shared/seats.ts'
-import { CAMERA_MOVES, DEPTHS, GO, SHOT_SIZES, type CameraMove, type ShotSize } from '../../shared/shot.ts'
+import { CAMERA_MOVES, DEPTHS, GO, SHOT_SIZES, isWider, sizeBefore, type CameraMove, type ShotSize } from '../../shared/shot.ts'
 import { dropScene, fitLines, hasKept, moveLine, newScene, settle, tidy } from './drafts.ts'
 
 const POSITIONS = { left: 'Trái', center: 'Giữa', right: 'Phải' }
@@ -228,6 +229,7 @@ function CutRow({ item, scene, beat, script, change, remove }: { item: SceneCut;
         {scene.actors.map((a) => <option key={a.character} value={a.character}>Nhìn {nameOf(a.character)}</option>)}
         {(item.size === 'can' || item.size === 'dac-ta') && scene.props.map((p) => <option key={p} value={p}>Nhìn {p}</option>)}
       </select>
+      {isWider(item.size, sizeBefore(scene, item)) && <label className="check" title="Camera vọt ra từ khung ngay trước, lộ thêm những gì ở quanh. Mỗi tập vài lần thôi"><input type="checkbox" checked={item.move === 'lo-ra'} onChange={(e) => { const { move, ...cut } = item; change(e.target.checked ? { ...cut, move: 'lo-ra' } : cut) }} /> Kéo ra để lộ</label>}
       <button aria-label="Bỏ chỗ cắt này" onClick={remove}>✕</button>
     </div>
   )
@@ -313,8 +315,9 @@ function SceneEditor({ group, scene, index, count, beat, sounds, script, data, s
       <DraftText group={group} id={`${scene.id}-motion`} label={`Chuyển động cảnh ${index + 1}`} placeholder="Chuyển động" saved={scene.motion ?? ''} save={(motion) => patch({ motion })} />
       <div className="cue">
         <select aria-label="Cỡ cảnh" value={shot?.size ?? ''} onChange={(e) => patch((s) => ({ shot: e.target.value ? { ...s.shot, size: e.target.value as ShotSize, ...(e.target.value === 'qua-vai' && !s.actors.some((a) => a.character === s.shot?.who) && { who: s.actors[0]?.character }) } : undefined }))}><option value="">Cỡ cảnh: tự chọn</option>{Object.entries(SHOT_SIZES).filter(([id]) => id !== 'qua-vai' || scene.actors.length > 1).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
-        {shot && <select aria-label="Camera" value={shot.move ?? 'yen'} onChange={(e) => patch((s) => ({ shot: { ...s.shot!, move: e.target.value as CameraMove } }))}>{Object.entries(CAMERA_MOVES).filter(([id]) => id !== 'theo' || scene.actors.length).map(([id, name]) => <option key={id} value={id}>Camera: {name.toLowerCase()}</option>)}</select>}
+        {shot && <select aria-label="Camera" value={shot.move ?? 'yen'} onChange={(e) => patch((s) => ({ shot: { ...s.shot!, move: e.target.value as CameraMove } }))}>{Object.entries(CAMERA_MOVES).filter(([id]) => (id !== 'theo' || scene.actors.length) && (id !== 'lo-ra' || (scene.actors.length && isWider(shot.size, 'can')))).map(([id, name]) => <option key={id} value={id}>Camera: {name.toLowerCase()}</option>)}</select>}
         {shot && (scene.actors.length > 0 || scene.props.length > 0) && <select aria-label="Nhìn vào ai" value={shot.who ?? ''} onChange={(e) => patch((s) => ({ shot: { ...s.shot!, who: e.target.value || undefined } }))}><option value="">Nhìn người nói trước</option>{scene.actors.map((a) => <option key={a.character} value={a.character}>Nhìn {script.cast.find((c) => c.slug === a.character)?.name ?? a.character}</option>)}{(shot.size === 'can' || shot.size === 'dac-ta') && scene.props.map((p) => <option key={p} value={p}>Nhìn {p}</option>)}</select>}
+        <select aria-label="Ánh sáng" title="Chỉ hiện trong video đang bật Hình sống động" value={scene.light ?? ''} onChange={(e) => patch({ light: (e.target.value || undefined) as Light | undefined })}><option value="">Ánh sáng: theo nền</option>{Object.entries(MOODS).map(([id, { name }]) => <option key={id} value={id}>Ánh sáng: {name.toLowerCase()}</option>)}<option value="khong">Ánh sáng: không nhuộm màu</option></select>
       </div>
       {scene.actors.map((a, i) => (
         <div key={i} className="speech">

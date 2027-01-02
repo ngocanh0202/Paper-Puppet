@@ -16,6 +16,8 @@ const SAME = 4
 const IDLE = 4
 /** Từ bấy nhiêu cảnh đối thoại liền mà người nghe trơ ra thì như nói với tượng. */
 const DEAF = 4
+/** Kéo ra để lộ: mỗi tập nhiều nhất bấy nhiêu lần. */
+const PULLS = 3
 /** Chữ chỉ việc tay chân hoặc đồ vật mà người xem chờ được thấy. Chữ nhiều nghĩa như "đào", "kéo" thì không ghi. */
 const DEED = new RegExp(`(?<!\\p{L})(?:${['rơi (?:xuống|trúng|vào|ra)', 'nhảy (?:ra|lên|xuống)', 'mọc lên', 'nổi lên', 'vẫy tay', 'vung tay', 'đưa đây', 'đưa cho', 'trao cho', 'cầm lấy', 'giật lấy', 'nhặt', 'bê', 'khiêng', 'vác', 'ôm', 'xách', 'quét', 'bóc', 'rót', 'gõ cửa', 'giẫm', 'ném', 'quăng', 'vớt', 'hái'].join('|')})(?!\\p{L})`, 'iu')
 /** Dáng chỉ để ở yên trong cảnh, chưa phải là làm gì. */
@@ -31,6 +33,8 @@ export const STAGING_KINDS = {
   idle: 'Nhiều cảnh liền nhau mọi người chỉ đứng, ngồi nói chuyện. Cho ai đó cầm, đưa, nhặt, né một thứ, hoặc đi lại, ở ít nhất một cảnh',
   unused: 'Đạo cụ có trong hình mà cả tập không ai đụng tới. Cho ai đó cầm, dùng nó, hoặc bỏ đi, hoặc vẽ luôn vào nền',
   deaf: 'Nhiều cảnh đối thoại liền nhau mà người nghe không phản ứng gì. Cho ai đó gật, lắc, giật mình, liếc hoặc sững (reacts) ở câu đáng chú ý nhất',
+  reveal: 'Camera kéo ra mà không lộ thêm ai hay thứ gì. Thêm người hoặc đồ vật bất ngờ ở quanh đó, hoặc đổi thành cắt thường',
+  pulls: 'Kéo ra để lộ quá ba lần trong một tập thì hết bất ngờ. Giữ lại những chỗ đáng nhất',
   deed: 'Lời nói tới một động tác mà cảnh đó không ai làm gì. Cho hình làm đúng việc đó lúc đọc tới chữ, trừ khi câu đang kể chuyện ở nơi khác',
 } as const
 export type StagingKind = keyof typeof STAGING_KINDS
@@ -110,6 +114,9 @@ export function checkStaging(script: Script, board: { beatId: string; scenes: Sc
     if (end - i >= DEAF) add('deaf', all[i]!, undefined, stretch(all[i]!, all[end - 1]!))
     i = Math.max(end, i + 1)
   }
+  const pulls = all.filter(({ scene }) => scene.shot?.move === 'lo-ra' || scene.cuts?.some((c) => c.move === 'lo-ra'))
+  for (const s of pulls) if (s.scene.actors.length < 2 && !s.scene.props.length) add('reveal', s)
+  for (const s of pulls.slice(PULLS)) add('pulls', s)
   for (const s of all) if (!isBusy(s.scene)) {
     const said = s.beat.lines.filter((l) => s.scene.lineIds.includes(l.id)).flatMap((l) => DEED.exec(l.text)?.[0] ?? [])
     if (said.length) add('deed', s, said.map((x) => `"${x}"`).join(', '))

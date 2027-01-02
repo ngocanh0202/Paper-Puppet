@@ -168,7 +168,7 @@ export class RenderService {
     const absolute = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([k, f]) => [k, this.store.mediaPath(f)]))
     this.tasks.push({
       slug, render, voices: absolute(assets.voices), sounds: absolute(assets.sounds), soundSeconds: assets.soundSeconds, soundLevels: assets.soundLevels, abort: new AbortController(), saving: Promise.resolve(), threads: speed.threads ?? THREADS, chunkSeconds: speed.chunkSeconds ?? CHUNK_SECONDS,
-      input: { timeline, files: absolute(assets.images), mouths: assets.mouths, names: assets.names, faces: assets.faces, puppets: assets.puppets, gestures: assets.gestures, width, height, draft },
+      input: { timeline, files: absolute(assets.images), mouths: assets.mouths, names: assets.names, faces: assets.faces, puppets: assets.puppets, gestures: assets.gestures, moods: assets.moods, width, height, draft },
     })
     const saved = structuredClone(render)
     this.wake()
