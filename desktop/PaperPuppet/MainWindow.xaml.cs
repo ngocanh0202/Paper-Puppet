@@ -380,7 +380,7 @@ public sealed partial class MainWindow : Window
         Doing.Text = now switch
         {
             null => "",
-            { Render: { } r } => $"Đang xuất {Math.Floor(r.Progress * 100)}%",
+            { Render: { } r } => r.Brief,
             { BackingUp: true } => "Đang sao lưu",
             { Speaking: > 0 } => $"Đang đọc giọng, còn {now.Speaking} câu",
             { Drawing: > 0, Comfy: null } => $"Chờ ComfyUI để vẽ {now.Drawing} hình",
@@ -544,7 +544,7 @@ public sealed partial class MainWindow : Window
 
     Task<bool> AgreeToStopAsync(StatusView now) => now switch
     {
-        { Render: { } r } => AskAsync($"Đang xuất video, được {Math.Floor(r.Progress * 100)}%", "Đóng app thì bản đang xuất bị bỏ, lần sau phải xuất lại từ đầu.", "Dừng và đóng", "Làm tiếp"),
+        { Render: { } r } => AskAsync($"Đang xuất {r.Title}, được {r.Percent}", r.Waiting > 0 ? $"Đóng app thì bản này và {r.Waiting} video đang chờ bị bỏ, lần sau phải xuất lại từ đầu." : "Đóng app thì bản đang xuất bị bỏ, lần sau phải xuất lại từ đầu.", "Dừng và đóng", "Làm tiếp"),
         { BackingUp: true } => AskAsync("Đang sao lưu", "Đóng app bây giờ thì chưa có bản sao lưu nào được tạo.", "Dừng và đóng", "Làm tiếp"),
         _ => AskAsync($"Đang đọc giọng, còn {now.Speaking} câu", "Đóng app thì các câu còn lại sẽ dừng. Câu đã đọc xong vẫn còn.", "Dừng và đóng", "Làm tiếp"),
     };

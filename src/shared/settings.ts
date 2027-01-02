@@ -56,7 +56,8 @@ export interface StatusView {
   drawing: number
   failed: number
   speaking: number
-  render: { title: string; progress: number } | null
+  /** Video đang xuất. `waiting`: còn mấy video chờ sau nó. */
+  render: { episode: string; title: string; progress: number; waiting: number } | null
   backingUp: boolean
   /** Có bản mới hơn. `install`: bộ cài đã tải và đúng mã, vỏ hãy đóng app rồi chạy; mỗi lần nhờ một `id` mới. */
   update: { version: string; install: UpdateView['install'] } | null

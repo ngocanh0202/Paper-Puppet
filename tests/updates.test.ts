@@ -131,14 +131,14 @@ test('đang xuất, đọc giọng hay sao lưu thì chưa cài; việc bắt đ
   await open()
   github.token = null
   await call('/api/update/check', {})
-  const busy = vi.spyOn(kit.renders, 'current').mockReturnValue({ title: 'Video dài', progress: 0.5 })
+  const busy = vi.spyOn(kit.renders, 'current').mockReturnValue({ episode: 'Bạch Đằng', title: 'Video dài', progress: 0.5, waiting: 0 })
   expect(await call('/api/update/install', {})).toMatchObject({ status: 400, body: { error: expect.stringContaining('đang xuất video') } })
   busy.mockReturnValue(null)
   let go = () => {}
   github.hold = new Promise((r) => { go = r })
   expect((await call('/api/update/install', {})).body.downloading).toEqual(expect.any(Number))
   expect(await call('/api/update/install', {})).toMatchObject({ status: 400, body: { error: expect.stringContaining('Đang tải') } })
-  busy.mockReturnValue({ title: 'Video dài', progress: 0.5 })
+  busy.mockReturnValue({ episode: 'Bạch Đằng', title: 'Video dài', progress: 0.5, waiting: 0 })
   go()
   expect(await settled()).toMatchObject({ install: null, error: expect.stringContaining('đang xuất video') })
   busy.mockRestore()

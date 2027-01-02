@@ -149,6 +149,8 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
     const { basis, rev, marks, ...render } = await renders.start(req.params.slug, Bodies.render.parse(req.body))
     return render
   })
+  app.get('/api/renders', () => renders.queue())
+  app.post('/api/renders/cancel', async () => ({ cancelled: await renders.cancelAll() }))
   app.post<Item>('/api/episodes/:slug/renders/:id/cancel', async (req) => {
     await renders.cancel(req.params.slug, req.params.id)
     return { cancelled: true }

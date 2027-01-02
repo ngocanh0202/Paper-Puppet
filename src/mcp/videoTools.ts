@@ -182,6 +182,8 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     folder: z.string().optional().describe('Đường dẫn đầy đủ của thư mục chủ kênh muốn chép video ra. Bỏ trống là chỉ để trong kho của tập; xong thì xem savedTo ở list_renders'),
   }, false, ({ slug, ...body }) => post(at(slug, 'renders'), body))
   tool('list_renders', 'Các bản đã và đang xuất: trạng thái, tiến độ 0-1, đường dẫn file trong data/, đã cũ hay chưa.', { slug: Slug }, true, ({ slug }) => get(at(slug, 'renders')))
+  tool('get_render_queue', 'Mọi video đang xuất và đang chờ, của mọi tập: tên tập, tên video, tiến độ 0-1, theo thứ tự sẽ xuất. Dùng khi chủ kênh hỏi đang xuất cái gì, còn mấy cái.', {}, true, () => get('/api/renders'))
+  tool('cancel_all_renders', 'Hủy mọi video đang xuất và đang chờ, của mọi tập. Chỉ khi chủ kênh bảo dừng hết; hủy một video thì dùng cancel_render.', {}, false, () => post('/api/renders/cancel'))
   tool('cancel_render', 'Hủy một bản đang xuất hoặc đang chờ. File đã xuất xong không bị xóa.', { slug: Slug, id: Id }, false, ({ slug, id }) => post(at(slug, `renders/${encodeURIComponent(id)}/cancel`)))
   const readAudio = async (path: string) => {
     if (!isAbsolute(path) || !AUDIO.includes(extname(path).toLowerCase())) throw new Error(`Cần đường dẫn tuyệt đối tới file ${AUDIO.join(', ')}`)

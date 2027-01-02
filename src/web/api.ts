@@ -8,7 +8,7 @@ import type { AssetStatus, Character, FaceBox, ImageAsset, ItemKind, LibraryItem
 import type { OwnGesture, OwnGesturesView } from '../shared/paper/gesture.ts'
 import type { OwnTurn, OwnTurnsView } from '../shared/paper/turn.ts'
 import type { OwnPart, OwnPartsView } from '../shared/paper/own.ts'
-import type { RenderCheck, RenderView } from '../shared/render.ts'
+import type { QueuedRender, RenderCheck, RenderView } from '../shared/render.ts'
 import type { RuleAbout } from '../shared/rules.ts'
 import type { CoverLayout, CoverLight, CoverPart, CoverText, CoverView } from '../shared/cover.ts'
 import type { PublishView } from '../shared/publish.ts'
@@ -175,6 +175,9 @@ export const api = {
   editCover: (slug: string, id: string, change: CoverChange, rev: number) => call<CoverView>(episode(slug, `/publish/covers/${id}/edit`), { ...change, rev }),
   removeCover: (slug: string, id: string, rev: number) => call<PublishView>(episode(slug, `/publish/covers/${id}/remove`), { rev }),
   exportCover: (slug: string, id: string, folder?: string) => call<{ path: string; bytes: number }>(episode(slug, `/publish/covers/${id}/export`), { folder }),
+  /** Mọi video đang xuất và đang chờ, của mọi tập. */
+  renderQueue: () => call<QueuedRender[]>('/api/renders'),
+  cancelRenders: () => call<{ cancelled: number }>('/api/renders/cancel', {}),
   cancelRender: (slug: string, id: string) => call<{ cancelled: boolean }>(episode(slug, `/renders/${encodeURIComponent(id)}/cancel`), {}),
   parts: () => call<OwnPartsView>('/api/parts'),
   addPart: (part: Pick<OwnPart, 'kind' | 'name' | 'svg'> & Partial<Pick<OwnPart, 'words' | 'colors' | 'covers' | 'back' | 'sleeve' | 'lower' | 'side'>>) => call<{ part: OwnPart }>('/api/parts', part),
