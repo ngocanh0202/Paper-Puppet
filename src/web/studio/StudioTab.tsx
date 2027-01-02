@@ -8,6 +8,7 @@ import { NewEpisode, REMEMBERED } from '../script/ScriptTab.tsx'
 import { Share, weight } from '../script/Share.tsx'
 import { minutes } from '../script/common.tsx'
 import { useLive } from '../useLive.ts'
+import { Details } from './Details.tsx'
 import '../script/script.css'
 import './studio.css'
 
@@ -25,6 +26,8 @@ type Panel = { kind: 'new' } | { kind: 'receive' } | { kind: 'share'; card: Epis
 export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
   const { value, reload } = useLive(() => api.studio(), 3000, [])
   const [panel, setPanel] = useState<Panel | null>(null)
+  /** Tập đang xem thông tin chi tiết. */
+  const [seen, setSeen] = useState<string | null>(null)
   const [look, setLook] = useStored('paper-puppet-studio-look', LOOKS)
   const [filter, setFilter] = useStored('paper-puppet-studio-filter', FILTERS)
   const [text, setText] = useState('')
@@ -41,12 +44,13 @@ export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
   const toggle = (kind: 'new' | 'receive') => setPanel(panel?.kind === kind ? null : { kind })
   const board = look === 'board'
   const { shown, counts } = findEpisodes(episodes, text, board || filter === 'all' ? undefined : filter)
-  const card = (c: EpisodeCard) => <Card key={c.slug} card={c} run={run} open={open} share={() => setPanel({ kind: 'share', card: c })} {...(board && { drag: (on: boolean) => { setDragged(on ? c : null); setOver(null) } })} />
+  const card = (c: EpisodeCard) => <Card key={c.slug} card={c} run={run} open={open} share={() => setPanel({ kind: 'share', card: c })} detail={() => setSeen(c.slug)} {...(board && { drag: (on: boolean) => { setDragged(on ? c : null); setOver(null) } })} />
   const drop = (mark: Mark) => {
     if (dragged && dragged.mark !== mark) void run(() => api.markEpisode(dragged.slug, mark, dragged.markRev))
     setDragged(null)
     setOver(null)
   }
+  const inside = episodes.find((c) => c.slug === seen)
   const { incoming } = transfer.value ?? {}
   return (
     <main className="episodes">
@@ -89,6 +93,7 @@ export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
               ))}
             </div>
           )}
+      {inside && <Details key={inside.slug} card={inside} close={() => setSeen(null)} open={() => open(inside.slug, inside.built)} />}
       {trash.length > 0 && (
         <details className="bin">
           <summary>Thùng rác ({trash.length})</summary>
@@ -103,7 +108,7 @@ export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
 type Run = (work: () => Promise<unknown>) => Promise<boolean>
 
 /** `drag` chỉ có ở Kanban: báo lúc bắt đầu và lúc thôi kéo. */
-function Card({ card, run, open, share, drag }: { card: EpisodeCard; run: Run; open: (slug: string, built: boolean) => void; share: () => void; drag?: (on: boolean) => void }) {
+function Card({ card, run, open, share, detail, drag }: { card: EpisodeCard; run: Run; open: (slug: string, built: boolean) => void; share: () => void; detail: () => void; drag?: (on: boolean) => void }) {
   const { slug, title, name, seconds, estimated, stage, built, shorts, image, broken, mark, markRev } = card
   const [mode, setMode] = useState<'menu' | 'mark' | 'rename' | 'remove' | null>(null)
   const [lost, setLost] = useState<string>()
@@ -153,7 +158,7 @@ function Card({ card, run, open, share, drag }: { card: EpisodeCard; run: Run; o
             <button className="more" aria-label={`Việc khác với ${title}`} aria-expanded={mode === 'menu'} onClick={() => setMode(mode === 'menu' ? null : 'menu')}>⋯</button>
             {mode === 'menu' && (
               <div className="tapemenu pop">
-                {!broken && <><button onClick={() => open(slug, false)}>Mở kịch bản</button><button onClick={() => setMode('rename')}>Đổi tên</button><button onClick={() => { setMode(null); share() }}>Chia sẻ</button></>}
+                {!broken && <><button onClick={() => { setMode(null); detail() }}>Thông tin chi tiết</button><button onClick={() => open(slug, false)}>Mở kịch bản</button><button onClick={() => setMode('rename')}>Đổi tên</button><button onClick={() => { setMode(null); share() }}>Chia sẻ</button></>}
                 <button className="danger" onClick={() => setMode('remove')}>Xóa</button>
               </div>
             )}

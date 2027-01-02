@@ -98,7 +98,7 @@ function Box({ label, value, rows, save }: { label: string; value: string; rows:
   return <label>{label}<textarea rows={rows} value={draft ?? value} onChange={(e) => setDraft(e.target.value)} onBlur={async () => { if (draft !== null && draft !== value && !(await save(draft))) return; setDraft(null) }} /></label>
 }
 
-function Copy({ text, name }: { text: string; name: string }) {
+export function Copy({ text, name }: { text: string; name: string }) {
   const [copied, setCopied] = useState(false)
   return <button disabled={!text} onClick={async () => { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000) }}>{copied ? 'Đã chép' : name}</button>
 }
