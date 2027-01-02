@@ -9,7 +9,7 @@ import type { OwnGesture, OwnGesturesView } from '../shared/paper/gesture.ts'
 import type { OwnTurn, OwnTurnsView } from '../shared/paper/turn.ts'
 import type { OwnPart, OwnPartsView } from '../shared/paper/own.ts'
 import type { RenderCheck, RenderView } from '../shared/render.ts'
-import type { CoverPart, CoverText, CoverView } from '../shared/cover.ts'
+import type { CoverLayout, CoverLight, CoverPart, CoverText, CoverView } from '../shared/cover.ts'
 import type { PublishView } from '../shared/publish.ts'
 import type { AgentName, AgentView } from '../shared/agents.ts'
 import type { SettingsView, UpdateView } from '../shared/settings.ts'
@@ -56,7 +56,7 @@ const onBeat = (d: EpisodeDetail, id: string, action: string, body: object = {})
 const onScenes = (d: EpisodeDetail, id: string, action: string, body: object = {}) =>
   call<BoardView>(episode(d.episode.slug, `/board/${id}/${action}`), { ...body, rev: d.board.rev })
 
-export interface CoverChange { at?: number; view?: CoverView['view']; parts?: Record<string, CoverPart | null>; texts?: (Partial<CoverText> & { text: string })[] }
+export interface CoverChange { at?: number; view?: CoverView['view']; parts?: Record<string, CoverPart | null>; texts?: (Partial<CoverText> & { text: string })[]; light?: (Partial<CoverLight> & Pick<CoverLight, 'on'>) | null; layout?: CoverLayout }
 export type GestureInput = Pick<OwnGesture, 'name' | 'frames' | 'loop' | 'item' | 'empty'>
 export const api = {
   settings: () => call<SettingsView>('/api/settings'),
@@ -164,6 +164,8 @@ export const api = {
   startRender: (slug: string, what: { shortId?: string; draft: boolean; folder?: string }) => call<RenderView>(episode(slug, '/renders'), what),
   publish: (slug: string) => call<PublishView>(episode(slug, '/publish')),
   editPublish: (slug: string, change: { shortId?: string; title?: string; description?: string; hashtags?: string[]; coverId?: string }, rev: number) => call<PublishView>(episode(slug, '/publish/edit'), { ...change, rev }),
+  /** Mẫu này đặt cạnh ảnh bìa các tập gần nhất. */
+  coverRow: (slug: string, id: string, version: string) => episode(slug, `/publish/covers/${id}/beside?v=${version}`),
   cover: (slug: string, id: string) => call<CoverView>(episode(slug, `/publish/covers/${id}`)),
   /** `version` đổi theo mỗi lần sửa, để trình duyệt không dùng lại hình cũ. */
   coverImage: (slug: string, id: string, version: string) => episode(slug, `/publish/covers/${id}/image?v=${version}`),

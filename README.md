@@ -208,7 +208,7 @@ Làm được cả khi chưa vẽ hình: chỗ thiếu có khung thế chỗ.
    - Muốn chỉnh kỹ hơn thì kéo, đổi độ to hay xóa khối tiếng trong *Dựng video*. Dựng lại không đụng tới chỗ bạn đã chỉnh.
    - **Cắt khung giữa cảnh:** bước *Cảnh* → *Sửa cảnh* → *+ Cắt khung*: tới câu nào thì đổi sang cỡ nào, nhìn ai. Đối thoại dài nên có, nhất là cắt sang mặt người nghe.
 6. **Xuất video:** *Xuất nháp* lúc nào cũng được. *Xuất thật* cần đủ hình đã duyệt. Bấm xuất thì app hỏi lưu vào đâu, điền sẵn thư mục mặc định; đổi sang thư mục khác thì app chép thêm một bản sang đó. Xong thì bấm *Mở thư mục* để lấy file.
-7. **Đăng video:** bấm *Đăng video* để làm ảnh bìa từ một khoảnh khắc trong video (đổi biểu cảm, kéo người, thêm chữ), chọn tiêu đề, viết mô tả và hashtag. *Chép mô tả* đã kèm hashtag và phần ghi nguồn nhạc. Nhờ agent thì nhắn: *làm 3 mẫu ảnh bìa và gợi ý tiêu đề cho tập Bạch Đằng*. App không tự đăng lên YouTube.
+7. **Đăng video:** bấm *Đăng video* để làm ảnh bìa từ một khoảnh khắc trong video (bốn bố cục bấm một lần, làm nổi người trên nền tối, tô riêng một từ, đổi biểu cảm, kéo người; xem thử cỡ điện thoại cạnh bìa các tập gần nhất), chọn tiêu đề, viết mô tả và hashtag. *Chép mô tả* đã kèm hashtag và phần ghi nguồn nhạc. Nhờ agent thì nhắn: *làm 3 mẫu ảnh bìa và gợi ý tiêu đề cho tập Bạch Đằng*. App không tự đăng lên YouTube.
 
 **AI không tự ý sửa video của bạn.** Tập đã dựng rồi thì agent phải hỏi, bạn đồng ý mới sửa được, trừ tập đang bật *Tự động*. Bấm *AI đã sửa* ở tab **Dựng video** để xem từng lần sửa: lúc nào, đổi gì, ở cảnh nào, theo câu nào của bạn. *Lấy lại bản trước đó* trả đúng những cảnh ấy về như cũ, và *Hoàn tác* được. Phần mềm nào sửa thẳng file của tập thì app không chặn được, nhưng sẽ báo cho bạn.
 

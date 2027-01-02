@@ -39,6 +39,8 @@ export interface FrameInput {
   draft: boolean
   /** Cảnh đang chỉnh camera: vẽ nguyên cảnh, không qua camera. */
   whole?: string
+  /** Chỉ vẽ những khối này trên tờ trong suốt (`chosen`), hoặc mọi thứ trừ chúng. Ảnh bìa dùng để đặt ánh sáng riêng cho từng lớp. */
+  only?: { ids: ReadonlySet<string>; chosen: boolean }
   /** Tờ phụ cho những hiệu ứng cần ghép nhiều lớp. */
   layer: Layers
 }
@@ -633,14 +635,18 @@ const pastOf = (scene: TimelineScene, t: number) => scene.clips.find((c) => c.tr
 
 /** Vẽ một cảnh, chưa có chữ và chưa chuyển cảnh. */
 function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, local: number): void {
-  const { width, height } = input
-  const clips = scene.clips.filter((c) => isShown(c, local))
-  const fx = clips.filter((c) => c.track === 'fx' && isFx(c.ref) && !isTransition(c.ref))
+  const { width, height, only } = input
+  const shown = scene.clips.filter((c) => isShown(c, local))
+  const marked = shown.filter((c) => c.track === 'fx' && isFx(c.ref) && !isTransition(c.ref))
+  const mine = (c: Clip) => !only || only.ids.has(c.id) === only.chosen
+  const [clips, fx] = [shown.filter(mine), marked.filter(mine)]
   ctx.save()
   ctx.globalAlpha = 1
-  ctx.fillStyle = PAPER
-  ctx.fillRect(0, 0, width, height)
-  const jolt = fx.reduce((sum, c) => sum + (c.ref === 'khoi' ? joltAt(local - c.start) : isStrike(c.ref) && boutOf(c, scene) ? joltAt(local - c.start - moveOf(c).hit) * 0.8 : 0), 0)
+  if (!only?.chosen) {
+    ctx.fillStyle = PAPER
+    ctx.fillRect(0, 0, width, height)
+  }
+  const jolt = marked.reduce((sum, c) => sum + (c.ref === 'khoi' ? joltAt(local - c.start) : isStrike(c.ref) && boutOf(c, scene) ? joltAt(local - c.start - moveOf(c).hit) * 0.8 : 0), 0)
   if (jolt) {
     // Rung thì phóng thêm một chút để không lộ mép.
     const zoom = 1 + 2.2 * Math.abs(jolt)
@@ -690,7 +696,7 @@ function drawScene(ctx: Context2D, scene: TimelineScene, input: FrameInput, loca
     pass(on, 'cover')
     marks(on)
   }
-  const past = pastOf(scene, local)
+  const past = only?.chosen ? undefined : pastOf(scene, local)
   if (past) drawPast(ctx, past.ref as FxName, local, width, height, { back, puppets, front }, input.layer)
   else for (const draw of [back, puppets, front]) draw(ctx)
   ctx.restore()
@@ -715,8 +721,10 @@ export function scenesNear(timeline: Timeline, from: number, to: number): Timeli
 export function drawFrame(ctx: Context2D, input: FrameInput, t: number): void {
   const { timeline, width, height, draft } = input
   ctx.globalAlpha = 1
-  ctx.fillStyle = PAPER
-  ctx.fillRect(0, 0, width, height)
+  if (!input.only?.chosen) {
+    ctx.fillStyle = PAPER
+    ctx.fillRect(0, 0, width, height)
+  }
   const times = layoutTimes(timeline)
   const index = Math.max(0, times.findLastIndex((x) => x.start <= t + 1e-6))
   const scene = timeline.scenes[index]

@@ -202,6 +202,9 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   const face = await json('make_cover', { slug, at: 0.5, texts: [{ text: 'HẾT CA' }] })
   await json('edit_cover', { slug, id: face.id, view: { x: 0.5, y: 0.5, scale: 1.4 }, rev: (await json('get_publish', { slug })).rev })
   expect(await json('get_publish', { slug, coverId: face.id })).toMatchObject({ view: { scale: 1.4 }, texts: [{ text: 'HẾT CA' }] })
+  const laid = await json('edit_cover', { slug, id: face.id, layout: { kind: 'can-mat', flip: true }, light: { on: ['linh-nam-han'], tone: 'lua' }, texts: [{ text: 'HẾT CA', hot: 'CA' }], rev: (await json('get_publish', { slug })).rev })
+  expect(laid).toMatchObject({ light: { tone: 'lua' }, texts: [{ hot: 'CA', hotColor: 'do' }], beside: [] })
+  expect(((await client.callTool({ name: 'view_cover', arguments: { slug, id: face.id, beside: true } })) as any).content[0].mimeType).toBe('image/jpeg')
   const small = (await client.callTool({ name: 'view_cover', arguments: { slug, id: face.id, small: true } })) as { content: { type: string; mimeType: string }[] }
   expect(small.content[0]).toMatchObject({ type: 'image', mimeType: 'image/jpeg' })
   await json('choose_publish', { slug, title: 'Bạch Đằng: Sông có giờ tan ca', coverId: face.id, rev: (await json('get_publish', { slug })).rev, ownerSaid })

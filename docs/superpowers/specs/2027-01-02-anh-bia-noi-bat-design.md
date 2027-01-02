@@ -77,7 +77,7 @@ Chỉ nhắc, không chặn xuất.
 - **Chìm vào nền:** độ sáng và màu quanh viền chủ thể quá gần với chính chủ thể. Chưa chọn chủ thể thì xét người to nhất.
 - **Giống tập trước:** so với ảnh bìa đã chọn của 3 tập sửa gần nhất khác. Trùng cả ba điều sau thì nhắc và nói tên tập đó: cùng màu chữ, chữ cùng vùng, và cùng không khí nền (hay cùng không có).
 
-Con số 22% và ngưỡng chìm nền là mốc ban đầu: khi làm sẽ đo trên 21 mẫu đã có rồi chốt, ghi lại vào đây.
+Đã đo trên 21 mẫu có sẵn: mặt to nhất cao 20-43% khung nên giữ mốc 22%. Người khác vùng quanh mình 11-72 điểm (thang 0-255); mốc là 30, và 15 khi đã có quầng sáng. Với mốc đó, 7 trên 21 mẫu cũ bị nhắc chìm nền, 1 bị nhắc mặt nhỏ, 14 bị nhắc giống tập khác.
 
 ## 5. Trang và AI
 

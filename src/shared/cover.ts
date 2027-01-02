@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { FONT, isShown, wrapCaption, type Box } from './draw.ts'
 import { isTransition } from './fx.ts'
+import { mountOf, riderOf } from './layout.ts'
+import { nameKey } from './names.ts'
 import { DEFAULT_TURN } from './paper/turn.ts'
 import type { Context2D } from './sprite.ts'
 import { FRONT, LensSchema, TimelineSceneSchema, type Clip, type TimelineScene } from './timeline.ts'
@@ -19,12 +21,42 @@ export const COVER_COLORS = {
 export type CoverColor = keyof typeof COVER_COLORS
 export const COVER_LOOKS = { vien: 'Chữ có viền', giay: 'Chữ trên dải giấy' } as const
 export type CoverLook = keyof typeof COVER_LOOKS
+const keysOf = <K extends string>(list: Record<K, unknown>) => z.enum(Object.keys(list) as [K, ...K[]])
+/** Không khí của nền khi làm nổi người đứng trước. */
+export const COVER_TONES = {
+  dem: { name: 'Đêm', words: 'nền xanh đậm, quầng vàng: bí ẩn, hài tỉnh bơ', tint: '#14284f', glow: '#ffdc8a', dark: 0.62 },
+  lua: { name: 'Lửa', words: 'nền đỏ nâu, quầng cam: đánh nhau, tức giận', tint: '#5a1408', glow: '#ffa040', dark: 0.56 },
+  rung: { name: 'Rừng', words: 'nền xanh lá đậm, quầng vàng chanh: ngoài trời, phiêu lưu', tint: '#123a1c', glow: '#f2f59a', dark: 0.56 },
+  nang: { name: 'Nắng', words: 'nền sáng, nhạt và mờ, quầng trắng: vui, nhẹ nhàng', tint: '#fff2cf', glow: '#ffffff', dark: 0 },
+} as const
+export type CoverTone = keyof typeof COVER_TONES
+export const COVER_LAYOUTS = {
+  'can-mat': { name: 'Cận một mặt', words: 'một khuôn mặt thật to, chữ bên kia' },
+  'doi-dau': { name: 'Đối đầu', words: 'hai người hai bên nhìn vào nhau, chữ phía trên' },
+  'to-nho': { name: 'To và nhỏ', words: 'một người nhỏ cạnh người hay vật khổng lồ' },
+  'mon-la': { name: 'Món đồ lạ', words: 'một món đồ thật lớn, có người thì mặt người đó bên cạnh' },
+} as const
+export type CoverLayoutKind = keyof typeof COVER_LAYOUTS
+/** `who` là nhân vật chính của bố cục, `other` là người kia, thứ to hoặc món đồ. Bỏ trống thì app chọn. */
+export const CoverLayoutSchema = z.strictObject({ kind: keysOf(COVER_LAYOUTS), who: z.string().optional(), other: z.string().optional(), flip: z.boolean().optional() })
+export type CoverLayout = z.infer<typeof CoverLayoutSchema>
+/** `on` là những người, đồ vật được làm nổi; thứ họ cưỡi, ngồi tự sáng theo. */
+export const CoverLightSchema = z.strictObject({ on: z.array(z.string()).min(1).max(4), tone: keysOf(COVER_TONES).default('dem'), strength: z.number().min(0).max(1).default(0.7) })
+export type CoverLight = z.infer<typeof CoverLightSchema>
 
 /** `x`, `y` là tâm khối chữ, tính theo khung (0-1). `size` là cỡ chữ so với chiều cao khung. */
 export const CoverTextSchema = z.object({
   text: z.string().trim().min(1).max(120), x: z.number().min(0).max(1).default(0.5), y: z.number().min(0).max(1).default(0.2), size: z.number().min(0.04).max(0.5).default(0.17),
   color: z.enum(Object.keys(COVER_COLORS) as [CoverColor, ...CoverColor[]]).default('vang'), look: z.enum(Object.keys(COVER_LOOKS) as [CoverLook, ...CoverLook[]]).default('vien'), rotate: z.number().min(-45).max(45).default(0),
+  /** Đoạn chữ được tô màu khác, phải có trong `text`. */
+  hot: z.string().trim().min(1).max(120).optional(), hotColor: z.enum(Object.keys(COVER_COLORS) as [CoverColor, ...CoverColor[]]).optional(),
 })
+const bare = (s: string) => s.replace(/\s+/g, '')
+/** Từ được tô không còn trong lời thì thôi tô. */
+export function readCoverText(given: z.input<typeof CoverTextSchema>): CoverText {
+  const { hot, hotColor, ...t } = CoverTextSchema.parse(given)
+  return hot && bare(t.text).includes(bare(hot)) ? { ...t, hot, hotColor: hotColor ?? (t.color === 'do' ? 'vang' : 'do') } : t
+}
 export type CoverText = z.infer<typeof CoverTextSchema>
 /** Chỗ đứng theo tọa độ của toàn cảnh, như `place` ở timeline: người lớn cao 0,5, chân ở 0,95. */
 export const CoverPartSchema = z.strictObject({
@@ -39,12 +71,14 @@ export const CoverSchema = z.object({
   /** Bản chụp cảnh lúc lấy, và giây trong cảnh đó. */
   scene: TimelineSceneSchema, local: z.number(),
   view: LensSchema, parts: z.record(z.string(), CoverPartSchema), texts: z.array(CoverTextSchema),
+  /** Không có thì vẽ y như trong video. */
+  light: CoverLightSchema.optional(),
   by: z.enum(['owner', 'agent']), /** Chủ kênh đã chỉnh hoặc chọn mẫu này: agent không đổi được. */ touched: z.boolean().optional(),
 })
 export type Cover = z.infer<typeof CoverSchema>
 /** Một người, đồ vật hay hiệu ứng trong ảnh bìa. `box` tính theo khung (0-1). */
 export interface CoverPartView { id: string; track: 'actor' | 'prop' | 'fx'; ref: string; name: string; expression?: string; talking: boolean; hidden: boolean; place?: { x: number; y: number; scale: number; rotate: number }; /** Đang ở trên đồ vật có id này: muốn dời thì dời đồ vật. */ on?: string; box?: Box }
-export interface CoverView extends Pick<Cover, 'id' | 'name' | 'at' | 'view' | 'texts' | 'by'> { rev: number; version: string; owner: boolean; parts: CoverPartView[]; boxes: Box[]; missing: string[]; issues: string[] }
+export interface CoverView extends Pick<Cover, 'id' | 'name' | 'at' | 'view' | 'texts' | 'by' | 'light'> { /** Tên những tập có bìa đặt cạnh ở hàng xem thử. */ beside: string[]; rev: number; version: string; owner: boolean; parts: CoverPartView[]; boxes: Box[]; missing: string[]; issues: string[] }
 
 const newClip = (id: string, track: Clip['track'], start: number, more: Partial<Clip>): Clip => ({ id, track, start, duration: 1, auto: false, locked: [], kept: [], effects: [], ...more })
 
@@ -87,6 +121,18 @@ export function sceneOf({ scene, local, view, parts }: Pick<Cover, 'scene' | 'lo
   }
 }
 
+/** Mọi khối sáng lên khi làm nổi `on`: cả đồ vật họ ở trên, người ở trên nó, và hiệu ứng gắn vào họ. */
+export function litIds(scene: Pick<TimelineScene, 'clips'>, on: string[]): Set<string> {
+  const things = new Set(scene.clips.filter((c) => on.includes(c.id) && c.track !== 'background'))
+  for (const c of [...things]) {
+    const base = mountOf(c, scene) ?? c
+    things.add(base)
+    for (const x of scene.clips) if (mountOf(x, scene) === base) things.add(x)
+  }
+  for (const c of scene.clips) if (c.track === 'fx' && c.who && [...things].some((x) => x.track !== 'fx' && x.ref && nameKey(x.ref) === nameKey(c.who!))) things.add(c)
+  return new Set([...things].map((c) => c.id))
+}
+
 const SPACE = { vien: 1.22, giay: 1.42 }
 const MAX_WIDTH = 0.94
 function layoutOf(ctx: Context2D, { text, size, look }: CoverText, width: number, height: number) {
@@ -108,6 +154,30 @@ export function textBox(ctx: Context2D, t: CoverText, width: number, height: num
 export function drawCoverText(ctx: Context2D, t: CoverText, width: number, height: number): void {
   const { px, lines, wide, pad, step, h } = layoutOf(ctx, t, width, height)
   const { fill, edge } = COVER_COLORS[t.color]
+  const from = t.hot ? bare(t.text).indexOf(bare(t.hot)) : -1
+  const until = from + bare(t.hot ?? '').length
+  let passed = 0
+  /** Viết một dòng, chỗ được tô thì đổi màu. Đếm chữ không tính dấu cách, vì xuống dòng làm mất dấu cách. */
+  const write = (line: string, base: number, total: number) => {
+    ctx.fillStyle = t.look === 'giay' ? edge : fill
+    ctx.fillText(line, 0, base)
+    const [a, b] = [from - passed, until - passed]
+    passed += bare(line).length
+    if (from < 0 || b <= 0 || a >= bare(line).length) return
+    const cut = (n: number) => { let [i, seen] = [0, 0]; while (i < line.length && seen < n) if (/\S/.test(line[i++]!)) seen++; while (i < line.length && /\s/.test(line[i]!)) i++; return i }
+    const [start, end] = [cut(Math.max(0, a)), cut(Math.min(b, bare(line).length))]
+    const word = line.slice(start, end).trimEnd()
+    const x = ctx.measureText(line.slice(0, start)).width - total / 2
+    const color = COVER_COLORS[t.hotColor ?? 'do']
+    ctx.textAlign = 'left'
+    if (t.look === 'vien') {
+      ctx.strokeStyle = color.edge
+      ctx.strokeText(word, x, base)
+    }
+    ctx.fillStyle = color.fill
+    ctx.fillText(word, x, base)
+    ctx.textAlign = 'center'
+  }
   ctx.save()
   ctx.translate(t.x * width, t.y * height)
   ctx.rotate((t.rotate * Math.PI) / 180)
@@ -133,8 +203,7 @@ export function drawCoverText(ctx: Context2D, t: CoverText, width: number, heigh
       ctx.closePath()
       ctx.fill()
       shade(false)
-      ctx.fillStyle = edge
-      ctx.fillText(line, 0, base)
+      write(line, base, wide[i]!)
       return
     }
     ctx.strokeStyle = edge
@@ -142,8 +211,7 @@ export function drawCoverText(ctx: Context2D, t: CoverText, width: number, heigh
     shade(true)
     ctx.strokeText(line, 0, base)
     shade(false)
-    ctx.fillStyle = fill
-    ctx.fillText(line, 0, base)
+    write(line, base, wide[i]!)
   })
   ctx.restore()
 }
@@ -151,7 +219,9 @@ export function drawCoverText(ctx: Context2D, t: CoverText, width: number, heigh
 /** YouTube dán thời lượng video vào góc này. */
 const BADGE = { x: 0.86, y: 0.88 }
 /** Mặt nằm ở khoảng này của người, tính từ đỉnh mũ xuống; che ngần ấy phần là nhắc. */
-const FACE = { top: 0.12, bottom: 0.42, hidden: 0.3 }
+export const FACE = { top: 0.12, bottom: 0.42, hidden: 0.3 }
+/** Mặt to nhất phải cao từ bấy nhiêu phần khung thì thu nhỏ vẫn nhận ra. */
+const FACE_LEAST = 0.22
 
 export function checkCover(texts: CoverText[], boxes: Box[], people: { name: string; box: Box }[] = []): string[] {
   const issues: string[] = []
@@ -169,5 +239,16 @@ export function checkCover(texts: CoverText[], boxes: Box[], people: { name: str
       if (w > 0 && h > 0 && w * h > box.w * (bottom - top) * FACE.hidden) issues.push(`Chữ "${t.text}" che mặt ${name}`)
     }
   }
+  const face = Math.max(0, ...people.map((p) => p.box.h * (FACE.bottom - FACE.top)))
+  if (people.length && face < FACE_LEAST) issues.push('Mặt trong ảnh còn nhỏ, lên điện thoại khó thấy đang vui hay hoảng. Phóng gần hơn, hoặc dùng bố cục có sẵn')
   return issues
+}
+
+/** Chữ nằm ở ô nào trong chín ô của khung. */
+const spot = ({ x, y }: CoverText) => `${Math.min(2, Math.floor(x * 3))}-${Math.min(2, Math.floor(y * 3))}`
+const main = (texts: CoverText[]) => texts.toSorted((a, b) => b.size - a.size)[0]
+/** Hai ảnh bìa nhìn như một khuôn: cùng màu chữ, cùng chỗ đặt chữ, cùng không khí. */
+export function sameAs(a: Pick<Cover, 'texts' | 'light'>, b: Pick<Cover, 'texts' | 'light'>): boolean {
+  const [x, y] = [main(a.texts), main(b.texts)]
+  return Boolean(x && y && x.color === y.color && spot(x) === spot(y) && a.light?.tone === b.light?.tone)
 }

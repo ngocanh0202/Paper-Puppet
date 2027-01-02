@@ -188,8 +188,8 @@ test('nhắc khi chữ che mặt người, không nhắc khi chữ nằm trên �
   const words = { x: 0.3, y: 0.1, w: 0.4, h: 0.2 }
   const at = (y: number) => checkCover([text], [words], [{ name: 'Sứ giả', box: { x: 0.4, y, w: 0.2, h: 0.6 } }]).join('\n')
   expect(at(0.05)).toContain('che mặt Sứ giả')
-  expect(at(0.3)).toBe('')
-  expect(at(-0.4)).toBe('')
+  expect(at(0.3)).not.toContain('che')
+  expect(at(-0.4)).not.toContain('che')
 })
 
 test('xóa tập đúng lúc đang lưu ảnh bìa: không dựng lại thư mục của tập, và vẫn lấy lại được', async () => {
