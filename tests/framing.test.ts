@@ -62,6 +62,13 @@ describe('dựng từ storyboard', () => {
     expect(actor.face).toBe('phai')
     expect(actor.path!.start + actor.path!.duration).toBeLessThanOrEqual(actor.duration + 1e-6)
   })
+  test('còn người đứng cùng thì nhìn họ tới lúc đi mới quay theo hướng đi', async () => {
+    const [, second] = beats[0]!.lines
+    await propose({ actors: [man({ position: 'right', go: 'out-right', goAt: second }), man()] })
+    const actor = of((await build()).scenes[0]!, 'actor')
+    expect(actor.face).toBe('trai')
+    expect(actor.faces!.at(-1)).toMatchObject({ start: actor.path!.start, face: 'phai' })
+  })
   test('chạy ra ngoài cùng camera: chạy xa tới hết cảnh, không trượt vào', async () => {
     await propose({ shot: { size: 'toan', move: 'theo', who }, actors: [man({ go: 'out-right' })] })
     const actor = of((await build()).scenes[0]!, 'actor')

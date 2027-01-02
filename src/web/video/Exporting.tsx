@@ -5,8 +5,6 @@ import { api } from '../api.ts'
 import { minutes } from '../script/common.tsx'
 import { useLive } from '../useLive.ts'
 
-const nameOf = (r: QueuedRender) => `${r.title}${r.draft ? ' (nháp)' : ''}`
-
 /** Dải báo đang xuất video, hiện ở mọi tab: đang xuất video nào của tập nào, còn mấy video, và chỗ hủy. */
 export function Exporting({ act }: { act: Act }) {
   const { value, reload } = useLive(() => api.renderQueue(), 1500, [])
@@ -31,8 +29,8 @@ export function ExportStrip({ queue, run }: { queue: QueuedRender[]; run: (work:
   return (
     <section className="strip exporting" aria-label="Đang xuất video">
       <div className="line">
-        <span>{now.state === 'running' ? 'Đang xuất' : 'Sắp xuất'} <b>{now.episode}</b>: {nameOf(now)}</span>
-        <progress value={now.progress} aria-label={`Tiến độ xuất ${nameOf(now)}`} />
+        <span>{now.state === 'running' ? 'Đang xuất' : 'Sắp xuất'} <b>{now.episode}</b>: {now.title}</span>
+        <progress value={now.progress} aria-label={`Tiến độ xuất ${now.title}`} />
         <span className="percent">{Math.floor(now.progress * 100)}%</span>
         <span className="dim">{waiting.length ? `còn ${waiting.length} video đang chờ` : 'không còn video nào chờ'}</span>
         {!sure && <span className="buttons">
@@ -42,7 +40,7 @@ export function ExportStrip({ queue, run }: { queue: QueuedRender[]; run: (work:
       </div>
       {sure && (
         <div className="line" role="alertdialog" aria-label="Hủy xuất video">
-          <span>{asking === 'all' ? `Hủy cả ${queue.length} video? Phần đang xuất bị bỏ, lần sau phải xuất lại từ đầu.` : `Hủy ${nameOf(now)} của ${now.episode}? Đã xuất ${Math.floor(now.progress * 100)}%, lần sau phải xuất lại từ đầu.`}</span>
+          <span>{asking === 'all' ? `Hủy cả ${queue.length} video? Phần đang xuất bị bỏ, lần sau phải xuất lại từ đầu.` : `Hủy ${now.title} của ${now.episode}? Đã xuất ${Math.floor(now.progress * 100)}%, lần sau phải xuất lại từ đầu.`}</span>
           <span className="buttons">
             <button className="main" disabled={busy} onClick={() => cancel(asking === 'all' ? api.cancelRenders : () => api.cancelRender(now.slug, now.id))}>{busy ? 'Đang hủy' : asking === 'all' ? 'Hủy hết' : 'Hủy video này'}</button>
             <button autoFocus disabled={busy} onClick={() => setAsking(null)}>Cứ xuất tiếp</button>
@@ -53,7 +51,7 @@ export function ExportStrip({ queue, run }: { queue: QueuedRender[]; run: (work:
         <details>
           <summary>Xem {waiting.length} video đang chờ</summary>
           <ol>{waiting.map((r) => (
-            <li key={r.id}><span><b>{r.episode}</b>: {nameOf(r)} <span className="dim">dài {minutes(r.seconds)}</span></span> <button disabled={busy} aria-label={`Hủy ${nameOf(r)} của ${r.episode}`} onClick={() => cancel(() => api.cancelRender(r.slug, r.id))}>Hủy</button></li>
+            <li key={r.id}><span><b>{r.episode}</b>: {r.title} <span className="dim">dài {minutes(r.seconds)}</span></span> <button disabled={busy} aria-label={`Hủy ${r.title} của ${r.episode}`} onClick={() => cancel(() => api.cancelRender(r.slug, r.id))}>Hủy</button></li>
           ))}</ol>
         </details>
       )}

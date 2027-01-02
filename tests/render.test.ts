@@ -8,6 +8,8 @@ import { ffmpeg, mixAudio, probe, wavFile } from '../src/server/audio.ts'
 import { createApp } from '../src/server/app.ts'
 import { serve } from '../src/server/serve.ts'
 import { createServices } from '../src/server/services.ts'
+import { mutate } from '../src/server/assets.ts'
+import { RenderSchema } from '../src/shared/render.ts'
 import { FPS } from '../src/shared/timeline.ts'
 import { scene, startApprovedKit, type EpisodeKit } from './episodeKit.ts'
 import { sound } from './sounds.ts'
@@ -212,4 +214,24 @@ test('short cắt từ cảnh sau: nhạc bắt đầu ở cảnh trước khôn
   const messages = async (id: string) => (await kit.renders.check(kit.slug, id)).warnings.map((w) => w.message).join()
   expect(await messages(await add(line(1)))).toContain('Trống trận')
   expect(await messages(await add(line(0)))).not.toContain('Trống trận')
+})
+
+test('xóa các bản nháp đã xuất từ trước: mất cả file lẫn dòng trong danh sách, bản thật và bản đang xuất còn nguyên', async () => {
+  for (let i = 0; i < 3; i++) await start()
+  await kit.renders.idle()
+  const [real, done, stopped] = await kit.renders.list(kit.slug)
+  const path = (id: string) => `episodes/${kit.slug}/renders/${id}.json`
+  const change = (id: string, to: object) => mutate(kit.store, path(id), RenderSchema, (r) => void Object.assign(r, to))
+  await change(real!.id, { draft: false })
+  await change(stopped!.id, { state: 'cancelled' })
+  const running = await start()
+  expect(await kit.renders.removeDrafts()).toEqual({ removed: 2, bytes: expect.any(Number), kept: 0 })
+  expect((await kit.renders.list(kit.slug)).map((r) => r.id).sort()).toEqual([real!.id, running.id].sort())
+  expect(await files()).toContain(`${real!.id}.mp4`)
+  expect(await files()).not.toContain(`${done!.id}.mp4`)
+  await kit.renders.idle()
+  expect((await kit.renders.list(kit.slug)).find((r) => r.id === running.id)!.state).toBe('done')
+  expect(await kit.renders.removeDrafts('tap-khac')).toMatchObject({ removed: 0 })
+  expect(await kit.renders.removeDrafts(kit.slug)).toMatchObject({ removed: 1 })
+  expect((await kit.renders.list(kit.slug)).map((r) => r.id)).toEqual([real!.id])
 })

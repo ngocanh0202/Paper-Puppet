@@ -7,7 +7,7 @@ import { isBlinking } from '../src/shared/motion.ts'
 import { MANNEQUIN } from '../src/shared/paper/look.ts'
 import { stanceAt } from '../src/shared/paper/stance.ts'
 import { arrange, type Clip, type Timeline, type TimelineScene } from '../src/shared/timeline.ts'
-import { brokenLinks } from '../src/shared/watch.ts'
+import { backward, brokenLinks } from '../src/shared/watch.ts'
 import { contextOf, loadSprite, newCanvas } from '../src/server/canvas.ts'
 import { drawGaitPieces, drawProp, drawPuppetSheet } from '../src/server/paper.ts'
 
@@ -83,4 +83,15 @@ test('liền mạch: đang ở chỗ này bỗng sang chỗ khác, đang nằm b
 test('bò vào cảnh thì bò ngay từ ngoài, không đứng đi rồi mới bò', () => {
   const s = stage('s', 'x', actor('a', 0.5, { posing: 'bo', entering: { x: -0.25 } }))
   expect(s.clips.find((c) => c.ref === 'a')).toMatchObject({ poses: [{ start: 0, pose: 'bo' }], from: { x: -0.25 } })
+})
+
+test('người đi về một phía mà mặt và thân quay phía kia là đi lùi; đi ngang, quay lưng, bị đánh văng thì không tính', () => {
+  const walk = (extra: object) => {
+    const s = stage('a', 'sân', actor('vua', 0.46, { turn: 'chech', face: 'phai', path: { x: -0.25, start: 1, duration: 2 } }))
+    return backward(film({ ...s, clips: s.clips.map((c) => (c.track === 'actor' ? { ...c, ...extra } : c)) }))
+  }
+  expect(walk({})).toEqual([{ sceneId: 'a', start: 1, who: 'vua' }])
+  expect(walk({ faces: [{ start: 1, turn: 'chech', face: 'trai' }] })).toEqual([])
+  expect(walk({ faces: [{ start: 1, turn: 'chech', face: 'trai', head: true }] })).toHaveLength(1)
+  for (const extra of [{ turn: 'thang', face: undefined }, { turn: 'quay-lung', face: undefined }, { fighting: true }]) expect(walk(extra)).toEqual([])
 })

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { SceneInput } from '../src/shared/episode.ts'
 import type { SceneReviewView } from '../src/shared/sceneReview.ts'
 import { createApp } from '../src/server/app.ts'
-import { scene, startApprovedKit } from './episodeKit.ts'
+import { drawAll, scene, startApprovedKit } from './episodeKit.ts'
 
 type Kit = Awaited<ReturnType<typeof startApprovedKit>>
 let kit: Kit
@@ -80,11 +80,17 @@ test('khai cho có thì bị trả lại: quá ngắn, chép một câu cho mọ
   expect((await submit('board', [note(b!, 2, { keep: 'Cọc này cố ý hiện ra bất ngờ' })])).status).toBe(200)
 })
 
-test('dựng xong agent phải xem chuyển động rồi rà lại mới xuất được video, kể cả bản nháp', async () => {
+test('dựng xong agent phải xem chuyển động rồi rà lại mới xuất được video; không còn xuất bản nháp', async () => {
   const scenes = await propose(calm({ actors: [{ character: 'linh-nam-han', expression: 'so', position: 'left', go: 'right' }] }))
   await approve({})
+  await drawAll(kit)
   await ok('timeline/build', {}, {})
-  const refused = await send('renders', { draft: true, width: 160 })
+  // Bản nháp chỉ để xem trong tab Dựng video, kể cả khi chính chủ kênh bấm.
+  const draft = await send('renders', { draft: true, width: 160 }, {})
+  expect(draft.status).toBe(400)
+  expect(draft.body.error).toContain('tab Dựng video')
+  expect(await kit.renders.list(kit.slug)).toEqual([])
+  const refused = await send('renders', { width: 160 })
   expect(refused.status).toBe(400)
   expect(refused.body.error).toContain('view_scenes')
   expect((await ok('render-check')).warnings.map((w: { message: string }) => w.message).join()).toContain('AI chưa rà lại 2 cảnh')
@@ -97,10 +103,11 @@ test('dựng xong agent phải xem chuyển động rồi rà lại mới xuất
   expect((await view('video')).scenes.map((s) => s.state)).toEqual(['seen', 'seen'])
   const sent = await submit('video', scenes.map((id, i) => note(id, i, { keep: 'Cố ý' })))
   expect(sent.status, JSON.stringify(sent.body)).toBe(200)
-  expect((await send('renders', { draft: true, width: 160 })).status).toBe(200)
+  expect((await send('renders', { width: 160 })).status).toBe(200)
   await kit.renders.idle()
+  expect((await kit.renders.list(kit.slug))[0]).toMatchObject({ state: 'done', draft: false })
   const cut = (await kit.timeline.get(kit.slug))!.timeline
   const actor = cut.scenes[1]!.clips.find((c) => c.track === 'actor')!
   await ok('timeline/edit', { patches: [{ sceneId: scenes[1], id: actor.id, set: { place: { ...actor.place, x: 0.3 } } }], rev: cut.rev })
-  expect((await send('renders', { draft: true, width: 160 })).body.error).toContain('cảnh 2')
-})
+  expect((await send('renders', { width: 160 })).body.error).toContain('cảnh 2')
+}, 60_000)

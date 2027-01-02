@@ -399,8 +399,8 @@ function draftScene(scene: Scene, beatId: string, cast: CastMember[], voice: Voi
     const x = stands[i]!
     const depth = DEPTH[actor.on ? 'thuong' : actor.depth ?? 'thuong']
     const goal = goalOf(actor, x, move === 'theo')
-    // Có vào từ ngoài, hoặc nói rõ hướng nhìn lúc đứng chờ, thì tới lúc đi mới quay theo hướng đi.
-    const staged = Boolean(actor.enter || (actor.look && actor.goAt))
+    // Có vào từ ngoài, hoặc còn đứng chờ với người khác, thì tới lúc đi mới quay theo hướng đi.
+    const staged = Boolean(actor.enter || (actor.goAt && (actor.look || scene.actors.length > 1)))
     const look = facing(actor, x, stands.filter((_, k) => k !== i), teller, staged ? undefined : goal)
     const entering = actor.enter && { x: 0.5 + (actor.enter === 'right' ? 1 : -1) * (0.5 + OUT.past), ...(actor.run && { fast: true }) }
     const going = goal === undefined ? undefined : { x: goal, ...(actor.goAt && { lineId: actor.goAt }), run: move === 'theo' && goal !== X[actor.go as 'left'], ...(actor.run && { fast: true }), ...(staged && { turns: true }) }

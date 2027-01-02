@@ -29,7 +29,7 @@ export async function runCli(argv: string[], baseUrl: string, stdin: AsyncIterab
       name: { type: 'string' }, prompt: { type: 'string' }, ref: { type: 'string', multiple: true },
       palette: { type: 'string' }, line: { type: 'string' }, ratio: { type: 'string' },
       desc: { type: 'string' }, note: { type: 'string' }, count: { type: 'string' }, sample: { type: 'string' },
-      topic: { type: 'string' }, file: { type: 'string' }, voice: { type: 'string' }, short: { type: 'string' }, source: { type: 'string' }, from: { type: 'string' }, draft: { type: 'boolean' }, folder: { type: 'string' }, asked: { type: 'string' },
+      topic: { type: 'string' }, file: { type: 'string' }, voice: { type: 'string' }, short: { type: 'string' }, source: { type: 'string' }, from: { type: 'string' }, folder: { type: 'string' }, asked: { type: 'string' },
     },
   })
   const [group = '', action = '', target, ...rest] = positionals

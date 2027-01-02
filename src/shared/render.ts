@@ -6,6 +6,7 @@ export const RenderSchema = z.object({
   id: z.string(),
   shortId: z.string().optional(),
   title: z.string(),
+  /** Bản nháp còn sót từ trước 0.31: không hiện trong danh sách, chờ chủ kênh xóa. */
   draft: z.boolean(),
   state: z.enum(['waiting', 'running', 'done', 'failed', 'cancelled']),
   progress: z.number(),
@@ -28,7 +29,7 @@ export const RenderSchema = z.object({
 export type Render = z.infer<typeof RenderSchema>
 export type RenderView = Omit<Render, 'basis' | 'rev' | 'marks'> & { outdated: boolean }
 /** Một video đang xuất hoặc đang chờ tới lượt, của bất kỳ tập nào. */
-export type QueuedRender = Pick<Render, 'id' | 'title' | 'draft' | 'state' | 'progress' | 'seconds'> & { slug: string; /** Tên tập. */ episode: string }
+export type QueuedRender = Pick<Render, 'id' | 'title' | 'state' | 'progress' | 'seconds'> & { slug: string; /** Tên tập. */ episode: string }
 /** `go`: nơi trên trang để sửa. */
 export interface RenderIssue { message: string; go?: 'script' | 'voice' | 'library' | 'timeline'; sceneId?: string; /** App dời giúp được. */ tidy?: true }
 /** `folder`: nơi lưu khi không chọn chỗ khác. */

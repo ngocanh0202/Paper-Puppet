@@ -10,12 +10,12 @@ const made = (id: string, extra: Partial<RenderView> = {}): RenderView => ({ id,
 test('mỗi video nói đúng đã xuất hay chưa, và mở đúng file', () => {
   expect(exportedOf([])).toEqual({ tone: 'dim', text: 'Chưa xuất' })
   expect(exportedOf([made('a')])).toMatchObject({ text: 'Đã xuất', file: { id: 'a' } })
-  // Bản nháp làm sau không che mất bản thật.
+  // Bản nháp còn sót từ bản app cũ không tính là đã xuất.
   expect(exportedOf([made('nhap', { draft: true }), made('that')])).toMatchObject({ text: 'Đã xuất', file: { id: 'that' } })
-  expect(exportedOf([made('nhap', { draft: true })])).toMatchObject({ tone: 'warning', text: 'Mới xuất bản nháp', file: { id: 'nhap' } })
+  expect(exportedOf([made('nhap', { draft: true })])).toEqual({ tone: 'dim', text: 'Chưa xuất' })
   expect(exportedOf([made('a', { outdated: true })])).toMatchObject({ tone: 'warning', text: 'Đã xuất, nhưng tập đã sửa sau đó' })
   expect(exportedOf([made('b', { state: 'running', progress: 0.429, file: undefined }), made('a')])).toMatchObject({ text: 'Đang xuất 42%', file: { id: 'a' } })
-  expect(exportedOf([made('b', { state: 'waiting', draft: true, file: undefined })])).toEqual({ tone: 'busy', text: 'Đang chờ xuất nháp' })
+  expect(exportedOf([made('b', { state: 'waiting', file: undefined })])).toEqual({ tone: 'busy', text: 'Đang chờ xuất' })
   expect(exportedOf([made('b', { state: 'failed', error: 'Ổ đĩa đầy', file: undefined }), made('a')])).toMatchObject({ text: 'Đã xuất', error: 'Lần xuất gần nhất bị lỗi. Ổ đĩa đầy' })
   expect(exportedOf([made('b', { state: 'cancelled', file: undefined })])).toEqual({ tone: 'dim', text: 'Chưa xuất' })
 })

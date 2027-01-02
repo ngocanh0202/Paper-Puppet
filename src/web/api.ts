@@ -163,7 +163,7 @@ export const api = {
   renders: (slug: string) => call<RenderView[]>(episode(slug, '/renders')),
   tidyTimeline: (slug: string) => call<{ moved: Moved[]; rev: number }>(episode(slug, '/timeline/tidy'), {}),
   renderCheck: (slug: string, shortId?: string) => call<RenderCheck>(episode(slug, `/render-check${shortId ? `?${new URLSearchParams({ short: shortId })}` : ''}`)),
-  startRender: (slug: string, what: { shortId?: string; draft: boolean; folder?: string }) => call<RenderView>(episode(slug, '/renders'), what),
+  startRender: (slug: string, what: { shortId?: string; folder?: string }) => call<RenderView>(episode(slug, '/renders'), what),
   publish: (slug: string) => call<PublishView>(episode(slug, '/publish')),
   editPublish: (slug: string, change: { shortId?: string; title?: string; description?: string; hashtags?: string[]; coverId?: string }, rev: number) => call<PublishView>(episode(slug, '/publish/edit'), { ...change, rev }),
   /** Mẫu này đặt cạnh ảnh bìa các tập gần nhất. */
@@ -177,6 +177,7 @@ export const api = {
   exportCover: (slug: string, id: string, folder?: string) => call<{ path: string; bytes: number }>(episode(slug, `/publish/covers/${id}/export`), { folder }),
   /** Mọi video đang xuất và đang chờ, của mọi tập. */
   renderQueue: () => call<QueuedRender[]>('/api/renders'),
+  removeDrafts: (slug: string) => call<{ removed: number; bytes: number; kept: number }>('/api/renders/drafts/remove', { slug }),
   cancelRenders: () => call<{ cancelled: number }>('/api/renders/cancel', {}),
   cancelRender: (slug: string, id: string) => call<{ cancelled: boolean }>(episode(slug, `/renders/${encodeURIComponent(id)}/cancel`), {}),
   parts: () => call<OwnPartsView>('/api/parts'),

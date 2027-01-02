@@ -105,6 +105,22 @@ try {
   const filled = await json('draw_missing', { slug, source: 'paper' })
   if (!filled.drawn) throw new Error(`Bộ khung giấy không vẽ được: ${JSON.stringify(filled)}`)
   ok(`bộ khung giấy vẽ ${filled.drawn} hình, còn ${filled.skipped.length} thứ chưa vẽ`)
+  // App chỉ xuất bản để đăng, nên phải duyệt đủ hình như chủ kênh làm.
+  const rows = (r) => (Array.isArray(r) ? r : r.items)
+  const people = rows(await json('list_characters'))
+  for (const p of people) {
+    const c = await json('get_character', { slug: p.slug })
+    await call('choose_base', { slug: c.slug, assetId: c.options[0].id, rev: c.rev, ownerSaid })
+  }
+  await json('draw_missing', { slug, source: 'paper' })
+  for (const p of people) {
+    const c = await json('get_character', { slug: p.slug })
+    let { rev } = c
+    for (const [expression, takes] of Object.entries(c.expressions)) ({ rev } = await json('review_image', { slug: c.slug, target: { expression, index: takes.length - 1 }, status: 'approved', rev, ownerSaid }))
+  }
+  for (const kind of ['background', 'prop']) for (const i of rows(await json('list_library', { kind }))) {
+    await call('review_library_item', { kind, slug: i.slug, assetId: i.options[0].id, status: 'approved', rev: i.rev, ownerSaid })
+  }
   await call('build_timeline', { slug })
   // Agent phải xem hết khung và rà từng cảnh thì app mới cho xuất.
   const { total } = await json('get_timeline', { slug }).then(({ seconds }) => ({ total: seconds }))
@@ -114,7 +130,9 @@ try {
   const seen = (s, n) => ({ sceneId: s.id, doing: `Bài thử: lính ở cảnh ${n + 1} đứng cạnh bãi cọc`, said: `Lời cảnh ${n + 1} nhắc bãi cọc, thấy ở giữa khung`, joins: `Cảnh ${n + 1} dựng từ ví dụ trong hướng dẫn`, keep: `Cảnh ${n + 1} là ví dụ, để nguyên cho bài thử` })
   await call('review_scenes', { slug, stage: 'video', scenes: scenes.map(seen) })
   ok(`rà ${scenes.length} cảnh rồi mới xuất`)
-  await call('start_render', { slug, draft: true })
+  const { blockers } = await json('check_render', { slug })
+  if (blockers.length) throw new Error(`Chưa xuất được: ${JSON.stringify(blockers)}`)
+  await call('start_render', { slug })
   const video = await until('chưa xuất xong', async () => {
     const [r] = await (await fetch(`${url}/api/episodes/${slug}/renders`)).json()
     if (r?.state === 'failed') throw new Error(`Xuất lỗi: ${r.error}`)

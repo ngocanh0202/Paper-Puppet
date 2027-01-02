@@ -208,7 +208,7 @@ Làm được cả khi chưa vẽ hình: chỗ thiếu có khung thế chỗ.
    - Muốn chỉnh kỹ hơn thì kéo, đổi độ to hay xóa khối tiếng trong *Dựng video*. Dựng lại không đụng tới chỗ bạn đã chỉnh.
    - **Cắt khung giữa cảnh:** bước *Cảnh* → *Sửa cảnh* → *+ Cắt khung*: tới câu nào thì đổi sang cỡ nào, nhìn ai. Đối thoại dài nên có, nhất là cắt sang mặt người nghe. Đổi sang cỡ rộng hơn thì bật được *Kéo ra để lộ*: đang cận mặt, khung vọt ra cho thấy thứ bất ngờ phía sau.
    - **Hình sống động:** người tự chớp mắt, thở nhẹ, có bóng dưới chân, và cảnh có ánh sáng theo giờ (chiều, đêm, bão, lửa). Video dựng mới thì có sẵn; video đã dựng từ trước giữ nguyên hình, muốn có thì bấm *Hình sống động* ở **Dựng video**, không ưng thì *Hoàn tác*. Ở *Sửa cảnh* chọn được ánh sáng khác, cho người nghe phản ứng sau một câu (gật, lắc, giật mình, liếc, sững), hoặc *Đứng im* cho tượng, người giả chết.
-6. **Xuất video:** *Xuất nháp* lúc nào cũng được. *Xuất thật* cần đủ hình đã duyệt. Bấm xuất thì app hỏi lưu vào đâu, điền sẵn thư mục mặc định; đổi sang thư mục khác thì app chép thêm một bản sang đó. Xong thì bấm *Mở thư mục* để lấy file.
+6. **Xuất video:** xem thử thì xem ngay trong tab này, không cần xuất. Ưng rồi thì *Xuất video*, cần đủ hình đã duyệt. Bấm xuất thì app hỏi lưu vào đâu, điền sẵn thư mục mặc định; đổi sang thư mục khác thì app chép thêm một bản sang đó. Xong thì bấm *Mở thư mục* để lấy file.
 7. **Đăng video:** bấm *Đăng video* để làm ảnh bìa từ một khoảnh khắc trong video (bốn bố cục bấm một lần, làm nổi người trên nền tối, tô riêng một từ, đổi biểu cảm, kéo người; xem thử cỡ điện thoại cạnh bìa các tập gần nhất), chọn tiêu đề, viết mô tả và hashtag. *Chép mô tả* đã kèm hashtag và phần ghi nguồn nhạc. Nhờ agent thì nhắn: *làm 3 mẫu ảnh bìa và gợi ý tiêu đề cho tập Bạch Đằng*. App không tự đăng lên YouTube.
 
 **AI không tự ý sửa video của bạn.** Tập đã dựng rồi thì agent phải hỏi, bạn đồng ý mới sửa được, trừ tập đang bật *Tự động*. Bấm *AI đã sửa* ở tab **Dựng video** để xem từng lần sửa: lúc nào, đổi gì, ở cảnh nào, theo câu nào của bạn. *Lấy lại bản trước đó* trả đúng những cảnh ấy về như cũ, và *Hoàn tác* được. Phần mềm nào sửa thẳng file của tập thì app không chặn được, nhưng sẽ báo cho bạn.
@@ -217,7 +217,7 @@ Làm được cả khi chưa vẽ hình: chỗ thiếu có khung thế chỗ.
 
 Muốn nhắn nhanh một chỗ: dừng ở đó, bấm *Chép mốc này* rồi dán vào khung chat kèm điều muốn đổi. Đang xem file đã xuất thì chỉ cần nói phút giây và tên file, agent tự tìm ra đúng cảnh dù timeline đã đổi. Trước khi xuất, mục *điều nên xem lại* chỉ ra chỗ hình đứng yên lâu, người bỗng biến mất và con vật trong nền quá to.
 
-Nhờ agent thì nhắn: *dựng video tập Bạch Đằng*, *cảnh 3 cho rung lúc hô xung phong*, *xuất nháp cả tập và các short*.
+Nhờ agent thì nhắn: *dựng video tập Bạch Đằng*, *cảnh 3 cho rung lúc hô xung phong*, *xuất cả tập và các short*.
 
 ## Gửi trọn một tập sang máy khác
 
