@@ -383,7 +383,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await expect.poll(async () => (await json('get_update')).install).toMatchObject({ file: expect.stringContaining('9.9.9') })
   expect(await json('set_update_token', { remove: true, ownerSaid })).toMatchObject({ token: false })
   // Văn bản tới agent nguyên dạng, không bọc thành chuỗi JSON đầy dấu gạch chéo.
-  for (const topic of ['style', 'script', 'dialogue', 'director', 'voice', 'video', 'continuity', 'publish', 'auto']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
+  for (const topic of ['style', 'script', 'dialogue', 'interaction', 'director', 'voice', 'video', 'continuity', 'publish', 'auto']) expect((await call('read_guide', { topic })).text).toMatch(/^Bạn đang dùng MCP[\s\S]*\n[\s\S]*ownerSaid/)
   // Chia sẻ tập: đo, mở link, tải lại chính link đó, bỏ; lưu ra file, mở file, nhận.
   const until = async (part: 'share' | 'incoming', state: string) => { await expect.poll(async () => { const now = (await json('get_transfer'))[part]; return now?.error ?? now?.state }, { timeout: 60_000 }).toBe(state); return (await json('get_transfer'))[part] }
   expect((await json('measure_episode', { slug })).bytes).toBeGreaterThan(1000)

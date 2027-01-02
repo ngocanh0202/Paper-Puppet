@@ -48,7 +48,7 @@ Không ghi vùng là giọng Bắc. Giọng khác thì xem `description` trong `
 `get_voice` rồi tìm những câu đáng ngờ và **chép nguyên văn** cho chủ kênh nghe lại:
 - Nhanh hơn 6 từ một giây, hay chậm hơn 2,2 từ một giây với câu trên 3 từ.
 - Câu một hai từ mà dưới 0,35 giây (dễ bị cụt) hoặc trên 2 giây.
-- Câu có chữ số, tên nước ngoài, viết tắt.
+- Câu có chữ số, tên nước ngoài, viết tắt, hay cụm từ bịa không ai nói ngoài đời ("chim chín ngà").
 
 Tiếng mới dài ngắn khác tiếng cũ, nên tập đã dựng thì **`build_timeline` lại** (kèm `asked`; chỗ đã chỉnh vẫn giữ) cho hình khớp tiếng. Rồi xem `overlaps` có thêm không, và xem lại cảnh đánh nhau, hiệu ứng đặt tay bằng `view_motion`.
 

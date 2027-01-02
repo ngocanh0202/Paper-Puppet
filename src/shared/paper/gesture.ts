@@ -51,6 +51,8 @@ const one = (at: number, right?: ArmKey): GestureFrame => ({ at, ...(right && { 
 
 /** Khua tay khi nói: tự gắn vào người đang nói, cộng thêm vào dáng tay của họ. */
 export const TALK = 'noi'
+/** Tay đưa ra: tự gắn vào người đang cầm lấy món đồ. */
+export const REACH = 'dua-ra'
 /** `gesture` của người không khua tay kể cả lúc nói. */
 export const STILL = 'khong'
 export const GESTURES: Record<string, NamedGesture> = {
@@ -64,6 +66,7 @@ export const GESTURES: Record<string, NamedGesture> = {
   ] } },
   vay: { name: 'Vẫy chào', when: 'chào, tạm biệt', gesture: { frames: [one(0), one(0.35, pose(115, 20, 'xoe')), one(0.6, pose(115, 80, 'xoe')), one(0.85, pose(115, 20, 'xoe')), one(1.1, pose(115, 80, 'xoe')), one(1.35, pose(115, 20, 'xoe')), one(1.8)] } },
   'chi-tay': { name: 'Chỉ tay ra lệnh', when: 'ra lệnh, buộc tội, chỉ đường', gesture: { frames: [one(0), one(0.3, pose(70, 105, 'chi')), one(0.48, pose(88, 4, 'chi')), one(1.5, pose(88, 0, 'chi')), one(1.9)] } },
+  'dua-ra': { name: 'Đưa hai tay đón', when: 'nhận, đưa, với lấy một món đồ; người có hiệu ứng cam-lay tự có sẵn', gesture: { frames: [{ at: 0 }, both(0.28, pose(36, 34, 'xoe')), both(0.55, to(44, 150, 'xoe', 'down')), both(1.8, to(44, 150, 'xoe', 'down')), { at: 2.3 }] } },
   chem: { name: 'Chém', when: 'đánh nhau, dọa dẫm; tay đang cầm vũ khí', gesture: { item: true, frames: [one(0), one(0.45, pose(140, 40, 'nam', -55)), one(0.65, pose(148, 46, 'nam', -56)), one(0.8, pose(80, -6, 'nam', -76)), one(0.95, pose(58, -10, 'nam', -76)), one(1.2, pose(54, -10, 'nam', -62)), one(1.7)] } },
   dam: { name: 'Đấm', when: 'đấm thẳng một cú', gesture: { frames: [{ at: 0 }, { at: 0.4, left: to(60, 60), right: pose(-50, 120) }, { at: 0.65, left: to(60, 60), right: pose(-58, 128) }, { at: 0.8, left: to(60, 90), right: pose(92, 0) }, { at: 1.1, left: to(60, 90), right: pose(88, 4) }, { at: 1.5 }] } },
   'do-don': { name: 'Giơ lên đỡ', when: 'đỡ đòn, che đầu', gesture: { item: true, frames: [{ at: 0 }, { at: 0.55, left: pose(110, 60), right: pose(120, 62, 'nam', 60) }, { at: 0.8, left: pose(104, 72), right: pose(112, 74, 'nam', 60) }, { at: 1.2, left: pose(110, 60), right: pose(120, 62, 'nam', 60) }, { at: 1.6 }] } },

@@ -148,6 +148,10 @@ describe('chỉnh trên trang', () => {
     expect(tidy(s)).toEqual(s)
     expect(tidy({ ...s, actors: [] }).shot).toEqual({ size: 'can', move: 'yen', who: undefined })
     expect(tidy({ ...s, lineIds: [] }).actors[0]).toMatchObject({ go: 'right', goAt: undefined })
+    const waves = { ...s, actors: [man({ gesture: 'vay', gestureAt: '1' })] }
+    expect(tidy(waves).actors[0]).toMatchObject({ gestureAt: '1' })
+    expect(tidy({ ...waves, lineIds: [] }).actors[0]).toMatchObject({ gesture: 'vay', gestureAt: undefined })
+    expect(tidy({ ...waves, actors: [man({ gestureAt: '1' })] }).actors[0]).toMatchObject({ gestureAt: undefined })
     expect(newScene([s], 'n').at(-1)).toEqual({ id: 'n', background: 'x', props: [], lineIds: [], actors: [man()] })
   })
 })

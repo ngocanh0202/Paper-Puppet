@@ -20,6 +20,7 @@ Người xem cười vì **tình huống**, không vì câu nào cũng khéo. L�
 
 **Rồi để họ nói với nhau**
 - Người ta ít khi trả lời thẳng: hỏi lại, lảng sang chuyện khác, hiểu nhầm, nói dối, im, cãi một chi tiết không quan trọng, ngắt lời.
+- **Người xem phải biết ngay câu này nói với ai, về chuyện gì.** Vừa nói với con gái xong mà quay sang hỏi quan thì gọi tên quan ở **đầu** câu ("Lạc hầu, khanh có biết bơi không?"). Câu lửng, câu nhắc thứ chưa ai thấy trong hình thì viết lại cho rõ rồi mới tính chuyện hài.
 - Câu sau phải bám vào một chữ của câu trước. Đổi chỗ hai câu mà vẫn xuôi là chưa ai nghe ai.
 - Dài ngắn lộn xộn: có câu một chữ, có câu kể lể hơn 15 chữ. Khoảng một phần ba là câu hỏi thì cuộc nói chuyện tự chạy.
 - Chỉ một người trong cảnh được hài. Người kia nghiêm túc, bực, hoặc lo thật.
@@ -35,7 +36,7 @@ Người xem cười vì **tình huống**, không vì câu nào cũng khéo. L�
 
 **Đọc lại một lượt chỉ để tìm mùi máy:** đọc to từng ý, hai người hai giọng. Câu nào miệng vấp, hoặc ngoài đời không ai nói thế, thì viết lại theo đúng cách nói của người đó. Xóa thử câu chốt: đoạn đó vẫn vui thì tình huống tốt; hết vui thì sửa tình huống, đừng gọt câu chốt.
 
-**Lời sẽ được máy đọc thành tiếng.** Số, đơn vị, chữ viết tắt thì viết thành chữ như miệng nói ("ba trăm cân", không phải "300kg"); tên nước ngoài viết theo cách đọc. Câu một hai từ dễ bị đọc cụt: đúng nhịp thì cứ giữ, nhưng ghi lại để nhờ chủ kênh nghe. Sửa từ bây giờ thì khỏi phải duyệt và đọc lại về sau.
+**Lời sẽ được máy đọc thành tiếng.** Số, đơn vị, chữ viết tắt thì viết thành chữ như miệng nói ("ba trăm cân", không phải "300kg"); tên nước ngoài viết theo cách đọc. Câu một hai từ, cụm từ bịa ("chim chín ngà") dễ bị đọc cụt, đọc lạ: đúng nhịp thì cứ giữ, nhưng ghi lại để nhờ chủ kênh nghe. Sửa từ bây giờ thì khỏi phải duyệt và đọc lại về sau.
 
 ## Một màn mẫu
 Rắc rối: đếm cọc trước giờ nước rút thì thiếu một cây. Lính Quèn lấy nó chống mái bếp. Khán giả đã thấy cái bếp ở cảnh trước.

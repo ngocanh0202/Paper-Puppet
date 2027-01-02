@@ -105,7 +105,7 @@ test('kiểm thử cảnh cả tập: nháp hay cảnh đang lưu, có lỗi và
     { beat: ids[1]!, scenes: [scene([], off)] },
   ])
   expect(beats.map((b) => [b.beatId, b.problems.length])).toEqual([[ids[0], 0], [ids[1], 2]])
-  expect(hints).toMatchObject([{ kind: 'unseen', places: [{ beatId: ids[0], where: 'Ý 1 cảnh 1', note: 'Lính Nam Hán' }] }])
+  expect(hints).toMatchObject([{ kind: 'unseen', places: [{ beatId: ids[0], where: 'Ý 1 cảnh 1', note: 'Lính Nam Hán' }] }, { kind: 'unused', places: [{ note: 'Cọc gỗ' }] }])
   expect(await rev()).toBe(before)
   await propose(2)
   await editLine(2, 'Câu đã đổi.')

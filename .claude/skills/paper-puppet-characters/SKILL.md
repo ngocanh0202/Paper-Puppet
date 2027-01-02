@@ -13,7 +13,6 @@ Mọi thao tác đi qua `npx tsx src/cli/main.ts <lệnh>`, dưới đây viết
 - Chỉ `style lock` khi chủ kênh đã nói rõ chọn style nào. Khóa rồi không sửa được, chỉ tạo phiên bản mới.
 - Chưa có sự đồng ý thì không tải model hay cài node.
 - Lệnh lỗi thì báo nguyên văn. ComfyUI tắt thì việc tự chờ, không gửi lại lần nữa.
-
 - Nhân vật của kênh (`host` trong hồ sơ kênh) dùng chung cho mọi tập, dù đứng phe nào: chỉ tạo một lần, dùng lại mãi, và phải nhận ra ngay giữa đám lính khác. Đừng vẽ người khác giống họ. Lính Quèn mặc định mang khuôn mặt icon của app (trong bộ khung giấy là `head: cat-ngang`): giữ khuôn mặt này, muốn đổi thì đổi phụ kiện, và đừng dùng nó cho ai khác.
 
 ## Chọn cách vẽ
@@ -37,12 +36,10 @@ Muốn làm nhanh cả tập: `pup ep fill <tập> --source paper` (hoặc `comf
    Một người cần thêm bản hình khác (tay không, mặc giáp): `create_character` cho bản đó rồi vẽ bằng recipe của người gốc, chỉ đổi món khác; ghi `of` là người gốc ở `add_cast` để hai bản chung tên, lời và giọng.
 5. Làm cho mỗi người khác nhau từ xa: đổi **dáng người, mũ, màu áo** trước, rồi mới tới mắt, râu, nét riêng. Đừng cho cả đoàn cùng một kiểu mũ, trừ khi là lính cùng đội. Một chi tiết buồn cười cho mỗi người là đủ.
 6. Chủ kênh chọn hình gốc rồi thì `pup char express <slug> all`. Hình có ngay, không cần khoanh khung mặt. Vẽ lại vẫn ra hình cũ: muốn nét mặt khác thì đổi `eyes`, `brows` ở hình gốc.
-7. Nền và đạo cụ: `pup paper item <background|prop> <slug> --file recipe.json`. Nền thì chừa khoảng giữa cho nhân vật, đặt đồ hai bên, món gần có `y` lớn hơn.
+7. Nền và đạo cụ: `pup paper item <background|prop> <slug> --file recipe.json`. Nền thì chừa khoảng giữa cho nhân vật, đặt đồ hai bên, món gần có `y` lớn hơn. Món mà cảnh có người cầm, hoặc nó rơi, mọc lên, nhảy ra (giọt nước, con cá, dãy núi) thì là **đạo cụ riêng**, đừng vẽ dính vào nền; đồ cầm tay đặt `size` khoảng 0,1-0,3.
 8. Món sẽ dùng lại (mũ của một đạo quân, trống đồng, cờ hiệu) thì cất vào **Món của tôi** thay vì vẽ lại bằng `extras`: xem hệ tọa độ từng loại ở `own.kinds` của `pup paper parts`, viết `{"kind":"hat","name":"Mũ da sói","words":["wolf hat"],"svg":"..."}`, rồi `pup paper add --file mon.json` (MCP: `preview_my_part` xem trước, `add_my_part`). Ghi `fill="main"`, `fill="trim"` ở chỗ muốn đổi màu được. Chủ kênh duyệt ở tab Kho xong thì ghi id (`my-...`) vào recipe như món có sẵn. `pup paper mine` xem những món đang có.
-
 9. Quay mặt sang bên: không phải vẽ thêm, app uốn từ hình gốc. Kiểu có sẵn là `hoi-quay`, `chech`, `quay-han`, và `quay-lung` là quay hẳn lưng lại (MCP `list_turns`, xem bằng `preview_turn`). Quay lưng thì tóc phủ gáy, đồ đeo lưng nằm ngoài áo, đồ trước ngực không thấy nữa: nhân vật hay quay lưng nên có mũ, tóc hoặc món đeo lưng dễ nhận. Chủ kênh muốn kiểu khác thì thử `preview_turn` trên vài nhân vật có mũ, râu, dáng khác nhau, chỉnh `angle` trước rồi mới tới `move`, ưng rồi `add_turn` và mời chủ kênh duyệt ở tab Kho, phần Kiểu quay. Món trong Món của tôi trông gãy khi quay thì vẽ thêm `side`: cùng hệ tọa độ, người quay chếch sang phải.
 10. Cử động tay: không phải vẽ thêm. Cử chỉ có sẵn ở MCP `list_gestures`. Muốn cử chỉ khác thì `preview_gesture` với `frames` trên vài nhân vật dáng khác nhau, có người cầm đồ, xem sáu lúc liên tiếp; ưng rồi `add_gesture` và mời chủ kênh duyệt ở tab Kho, phần Cử chỉ. Tay chạm vào mặt, bụng, hay chạm nhau thì ghi `to` để người to nhỏ đều chạm đúng; vươn ra ngoài thì ghi góc. Nhân vật ComfyUI tay dính liền nên không dùng được. Chân cũng vậy: đi, chạy, ngồi, cưỡi, quỳ, ngã chỉ có ở bộ khung giấy và không phải vẽ thêm. Áo dài tới đất thì chỉ thấy mũi chân, nên người hay đánh nhau, cưỡi ngựa thì mặc áo ngắn hoặc giáp.
-
 11. **Cỡ thật.** App đoán: người lớn 1, người được tả là lùn 0,7 (Lính Quèn thuộc loại này, luôn thấp hơn người khác), trẻ em 0,55, đạo cụ theo tên. Trước khi dựng, xem `size` của cả đoàn ở `list_characters` và của đạo cụ ở `list_library`, thấy sai thì `set_size`: 1 là cao bằng người lớn, thiếu niên 0,8, trẻ 3 tuổi 0,55, người khổng lồ 1,8, gà 0,25, ngựa 1,1. Hay sai nhất là đạo cụ tên lạ (app cho 0,44) và nhân vật lớn lên giữa truyện. Chủ kênh đã đặt thì không đổi.
 
 ### Tự vẽ món còn thiếu
