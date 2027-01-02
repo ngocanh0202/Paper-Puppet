@@ -15,6 +15,7 @@ import { addPrompts } from './prompts.ts'
 import { paged } from './pages.ts'
 import { addPaperTools } from './paperTools.ts'
 import { PUBLISH_INSTRUCTIONS } from './publishTools.ts'
+import { COPY_INSTRUCTIONS } from './copyTools.ts'
 import { TRANSFER_INSTRUCTIONS } from './transferTools.ts'
 import { OWNER_INSTRUCTIONS, OwnerSaid, addOwnerTools } from './ownerTools.ts'
 
@@ -40,6 +41,7 @@ ${EPISODE_INSTRUCTIONS}
 ${VIDEO_INSTRUCTIONS}
 ${PUBLISH_INSTRUCTIONS}
 ${TRANSFER_INSTRUCTIONS}
+${COPY_INSTRUCTIONS}
 ${OWNER_INSTRUCTIONS}`
 
 const Id = z.string().min(1)

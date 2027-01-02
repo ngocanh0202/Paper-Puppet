@@ -14,6 +14,7 @@ import type { Permit } from './changes.ts'
 import { askedFor, isAgent, ownerSaid } from './actor.ts'
 import type { AutoKind } from './auto.ts'
 import { AUTO, OWNER_MAY, OWNER_ONLY, episodeRoutes } from './episodeRoutes.ts'
+import { copyRoutes } from './copyRoutes.ts'
 import { InvalidError, NotFoundError } from './errors.ts'
 import { previewPaper } from './paper.ts'
 import { EXPRESSIONS, SAMPLES } from './prompts.ts'
@@ -92,7 +93,7 @@ function statusOf(error: unknown): number {
 }
 
 export function createApp(services: Omit<Services, 'start'>, resultsDir?: string): FastifyInstance {
-  const { client, queue, styles, characters, library, parts, turns, gestures, store, ownerActions, auto, changes, timeline } = services
+  const { client, queue, styles, characters, library, parts, turns, gestures, store, ownerActions, auto, changes, copies, timeline } = services
   const app = Fastify()
   app.decorate('apiRoutes', [])
   app.addHook('onRoute', ({ method, url }) => {
@@ -135,6 +136,16 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   app.addHook('preHandler', async (req) => {
     const { auto: kind } = req.routeOptions.config
     if (kind && req.auto) req.auto.done = await auto.guard(req.auto.slug, kind, req.params as never, req.body)
+  })
+  // Agent có thể làm hỏng tập: chụp lại trước khi ghi. Các việc với chính bản sao lưu thì tự lo.
+  const writesTo = (req: FastifyRequest) => (req.method === 'POST' && /^\/api\/episodes\/:slug\/(?!copies)/.test(req.routeOptions.url ?? '') ? (req.params as { slug: string }).slug : undefined)
+  app.addHook('preHandler', async (req) => {
+    const slug = writesTo(req)
+    if (slug && isAgent(req)) await copies.beforeAgent(slug)
+  })
+  app.addHook('onResponse', async (req, reply) => {
+    const slug = writesTo(req)
+    if (slug && !isAgent(req) && reply.statusCode < 400) copies.ownerTouched(slug)
   })
   app.addHook('onSend', async (req, reply) => {
     const forOwner = byAgent(req) || (isAgent(req) && req.routeOptions.config.ownerMay && ownerSaid(req.headers))
@@ -289,6 +300,7 @@ export function createApp(services: Omit<Services, 'start'>, resultsDir?: string
   })
 
   episodeRoutes(app, services)
+  copyRoutes(app, services)
   transferRoutes(app, services)
   videoRoutes(app, services)
   publishRoutes(app, services)

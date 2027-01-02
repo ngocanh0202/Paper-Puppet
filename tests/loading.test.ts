@@ -17,6 +17,7 @@ const SCREENS: [string, () => Promise<unknown>, object][] = [
   ['cả trang', async () => (await import('../src/web/App.tsx')).App, {}],
   ['Tập phim', async () => (await import('../src/web/studio/StudioTab.tsx')).StudioTab, { data, act, go: nothing }],
   ['Thông tin chi tiết của tập', async () => (await import('../src/web/studio/Details.tsx')).Details, { card: { ...episode, stage: 'Đã xuất', changedAt: '2027-01-02T03:00:00.000Z', built: true }, close: nothing, open: nothing }],
+  ['Bản sao lưu của tập', async () => (await import('../src/web/studio/Copies.tsx')).Copies, { card: episode, act, close: nothing }],
   ['Kịch bản', async () => (await import('../src/web/script/ScriptTab.tsx')).ScriptTab, { data, act }],
   ['Chia sẻ tập', async () => (await import('../src/web/script/Share.tsx')).Share, { episode, live, act }],
   ['Nhận tập', async () => (await import('../src/web/script/Receive.tsx')).Receive, { live, act, data, onOpen: nothing }],

@@ -7,6 +7,7 @@ import { SoundAboutSchema } from '../shared/sound.ts'
 import { MARKS } from '../shared/studio.ts'
 import { AssetStatusSchema, ITEM_KINDS } from '../shared/schema.ts'
 import type { Api, SendFile, Tool } from './episodeTools.ts'
+import { addCopyTools } from './copyTools.ts'
 import { addPublishTools } from './publishTools.ts'
 import { addTransferTools } from './transferTools.ts'
 import { addSettingsTools } from './settingsTools.ts'
@@ -45,6 +46,7 @@ export function addOwnerTools(tool: Tool, api: Pick<Api, 'get' | 'post'> & SendF
 
   addPublishTools(tool, api, owner)
   addTransferTools(tool, api, owner)
+  addCopyTools(tool, api)
   tool('switch_episode_style', 'Đổi cả tập sang style kênh đang chốt, ví dụ từ bản nháp bằng bộ khung giấy sang ComfyUI: vẽ lại mọi nhân vật, nền, đạo cụ của tập. Video dùng hình cũ tới khi chủ kênh duyệt hình mới; nhân vật thay trọn bộ khi đủ biểu cảm. Phải khóa style mới bằng lock_style trước. Sau đó chủ kênh chọn hình gốc, đặt khung mặt, rồi gọi draw_missing để vẽ biểu cảm. keepDraft: true thì thôi đổi, dùng tiếp hình cũ cho thứ chưa thay xong.', {
     slug: Slug, keepDraft: z.boolean().optional(), ownerSaid: OwnerSaid,
   }, false, ({ slug, keepDraft, ownerSaid }) => post(at(slug, 'restyle'), { keepDraft }, ownerSaid))

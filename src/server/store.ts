@@ -153,6 +153,17 @@ export class Store {
     }))
   }
 
+  /** Cố ý thay cả file, kể cả khi file đang hỏng hay đã mất. `rev` luôn tăng, nên ai đang mở bản cũ vẫn bị chặn khi ghi. */
+  replace<T extends { rev: number }>(rel: string, value: T, atLeast = 0): Promise<T> {
+    const path = this.mediaPath(rel)
+    return this.entering(rel, () => this.locked(path, async () => {
+      const now = await this.currentRev(rel, path).catch((e) => { if (e instanceof SyntaxError) return 0; throw e })
+      const next = { ...value, rev: Math.max(now, value.rev, atLeast) + 1 }
+      await this.put(rel, path, next)
+      return next
+    }))
+  }
+
   private async put(rel: string, path: string, value: object): Promise<string> {
     await mkdir(dirname(path), { recursive: true })
     const temp = `${path}.${randomUUID()}.tmp`

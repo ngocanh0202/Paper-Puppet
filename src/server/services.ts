@@ -5,6 +5,7 @@ import { VideoChanges } from './changes.ts'
 import { AutoService } from './auto.ts'
 import { AgentLinks, type AgentOptions } from './agents.ts'
 import { ComfyClient } from './comfy/client.ts'
+import { CopyService } from './copies.ts'
 import { CharacterService } from './characters.ts'
 import { EpisodeService } from './episodes.ts'
 import { FillService } from './fill.ts'
@@ -83,6 +84,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const ownerActions = new OwnerActions(store)
   const transfer = new TransferService(dirname(settings.file), { store, episodes, profiles, characters, library, styles, timeline, renders, turns, sounds }, opts.transfer)
   const trash = new TrashService(store, episodes, renders, speech, transfer)
+  const copies = new CopyService(store, episodes, renders, speech)
   const studio = new StudioService(store, episodes, research, script, board, voice, timeline, shorts, publish, trash, frames)
   const start = async () => {
     await store.sweepTrash()
@@ -108,6 +110,6 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
   const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
-  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, trash, studio, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, sceneReview, notes, changes, ownerActions, auto, publish, transfer, start }
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, trash, copies, studio, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, sceneReview, notes, changes, ownerActions, auto, publish, transfer, start }
 }
 export type Services = ReturnType<typeof createServices>

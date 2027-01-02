@@ -8,6 +8,7 @@ import { NewEpisode, REMEMBERED } from '../script/ScriptTab.tsx'
 import { Share, weight } from '../script/Share.tsx'
 import { minutes } from '../script/common.tsx'
 import { useLive } from '../useLive.ts'
+import { Copies } from './Copies.tsx'
 import { Details } from './Details.tsx'
 import '../script/script.css'
 import './studio.css'
@@ -28,6 +29,8 @@ export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
   const [panel, setPanel] = useState<Panel | null>(null)
   /** Tập đang xem thông tin chi tiết. */
   const [seen, setSeen] = useState<string | null>(null)
+  /** Tập đang xem các bản sao lưu. */
+  const [kept, setKept] = useState<EpisodeCard | null>(null)
   const [look, setLook] = useStored('paper-puppet-studio-look', LOOKS)
   const [filter, setFilter] = useStored('paper-puppet-studio-filter', FILTERS)
   const [text, setText] = useState('')
@@ -44,7 +47,7 @@ export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
   const toggle = (kind: 'new' | 'receive') => setPanel(panel?.kind === kind ? null : { kind })
   const board = look === 'board'
   const { shown, counts } = findEpisodes(episodes, text, board || filter === 'all' ? undefined : filter)
-  const card = (c: EpisodeCard) => <Card key={c.slug} card={c} run={run} open={open} share={() => setPanel({ kind: 'share', card: c })} detail={() => setSeen(c.slug)} {...(board && { drag: (on: boolean) => { setDragged(on ? c : null); setOver(null) } })} />
+  const card = (c: EpisodeCard) => <Card key={c.slug} card={c} run={run} open={open} share={() => setPanel({ kind: 'share', card: c })} detail={() => setSeen(c.slug)} copies={() => setKept(c)} {...(board && { drag: (on: boolean) => { setDragged(on ? c : null); setOver(null) } })} />
   const drop = (mark: Mark) => {
     if (dragged && dragged.mark !== mark) void run(() => api.markEpisode(dragged.slug, mark, dragged.markRev))
     setDragged(null)
@@ -94,6 +97,7 @@ export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
             </div>
           )}
       {inside && <Details key={inside.slug} card={inside} close={() => setSeen(null)} open={() => open(inside.slug, inside.built)} />}
+      {kept && <Copies key={kept.slug} card={kept} act={act} close={() => { setKept(null); void reload() }} />}
       {trash.length > 0 && (
         <details className="bin">
           <summary>Thùng rác ({trash.length})</summary>
@@ -108,7 +112,7 @@ export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
 type Run = (work: () => Promise<unknown>) => Promise<boolean>
 
 /** `drag` chỉ có ở Kanban: báo lúc bắt đầu và lúc thôi kéo. */
-function Card({ card, run, open, share, detail, drag }: { card: EpisodeCard; run: Run; open: (slug: string, built: boolean) => void; share: () => void; detail: () => void; drag?: (on: boolean) => void }) {
+function Card({ card, run, open, share, detail, copies, drag }: { card: EpisodeCard; run: Run; open: (slug: string, built: boolean) => void; share: () => void; detail: () => void; copies: () => void; drag?: (on: boolean) => void }) {
   const { slug, title, name, seconds, estimated, stage, built, shorts, image, broken, mark, markRev } = card
   const [mode, setMode] = useState<'menu' | 'mark' | 'rename' | 'remove' | null>(null)
   const [lost, setLost] = useState<string>()
@@ -159,6 +163,7 @@ function Card({ card, run, open, share, detail, drag }: { card: EpisodeCard; run
             {mode === 'menu' && (
               <div className="tapemenu pop">
                 {!broken && <><button onClick={() => { setMode(null); detail() }}>Thông tin chi tiết</button><button onClick={() => open(slug, false)}>Mở kịch bản</button><button onClick={() => setMode('rename')}>Đổi tên</button><button onClick={() => { setMode(null); share() }}>Chia sẻ</button></>}
+                <button onClick={() => { setMode(null); copies() }}>Bản sao lưu</button>
                 <button className="danger" onClick={() => setMode('remove')}>Xóa</button>
               </div>
             )}
@@ -188,7 +193,7 @@ function Binned({ card: { slug, title, at, recorded, renders, bytes }, run }: { 
       <div><b>{title}</b> <span className="dim">{[at && `xóa ngày ${new Date(at).toLocaleDateString('vi-VN')}`, weight(bytes)].filter(Boolean).join(' · ')}</span></div>
       {asking ? (
         <div role="alertdialog" aria-label={`Xóa hẳn ${title}`}>
-          <p className="warning">Xóa hẳn “{title}”? Không lấy lại được nữa. {gone.length ? `Mất luôn ${gone.join(' và ')}.` : 'Tập này chưa có giọng tự thu hay video nào.'} Video, ảnh bìa đã lưu ra thư mục khác thì vẫn còn.</p>
+          <p className="warning">Xóa hẳn “{title}”, cả các bản sao lưu của nó? Không lấy lại được nữa. {gone.length ? `Mất luôn ${gone.join(' và ')}.` : 'Tập này chưa có giọng tự thu hay video nào.'} Video, ảnh bìa đã lưu ra thư mục khác thì vẫn còn.</p>
           <div className="buttons"><button className="danger" disabled={busy} onClick={() => work(() => api.deleteEpisode(slug))}>Xóa hẳn</button><button autoFocus onClick={() => setAsking(false)}>Thôi</button></div>
         </div>
       ) : <div className="buttons"><button disabled={busy} onClick={() => work(() => api.restoreEpisode(slug))}>Lấy lại</button><button className="danger" disabled={busy} onClick={() => setAsking(true)}>Xóa hẳn</button></div>}

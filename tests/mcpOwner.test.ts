@@ -457,6 +457,14 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect(log.some((x: any) => x.action === `/api/episodes/${slug}/beats/${beat}/approve`)).toBe(true)
 
   expect((await json('list_episodes')).map((e: any) => e.slug)).toContain(slug)
+  // Bản sao lưu: app tự chụp trước khi agent ghi; so, đọc lại, lấy lại, xóa
+  const kept = await json('copy_episode', { slug, name: 'Trước khi sửa' })
+  expect((await json('list_episode_copies', { slug })).copies.map((c: any) => c.id)).toContain(kept.id)
+  expect((await json('compare_episode_copy', { slug, id: kept.id })).parts.length).toBeGreaterThan(3)
+  expect((await json('read_episode_copy', { slug, id: kept.id, part: 'script', only: beat })).beats).toHaveLength(1)
+  expect((await call('restore_episode_copy', { slug, id: kept.id })).isError).toBe(true)
+  expect(await json('restore_episode_copy', { slug, id: kept.id, parts: ['script'], ownerSaid: 'lấy lại lời cũ' })).toMatchObject({ restored: [] })
+  await json('remove_episode_copy', { slug, id: kept.id, ownerSaid: 'xóa bản đó đi' })
   // Quản lý tập: đổi tên, xóa, lấy lại, xóa hẳn
   const spare = (await json('create_episode', { title: 'Tập nháp', topic: 'thử' })).slug
   await json('rename_episode', { slug: spare, title: 'Tập thử', rev: (await json('get_episode', { slug: spare, part: 'research' })).episode.rev, ownerSaid })
