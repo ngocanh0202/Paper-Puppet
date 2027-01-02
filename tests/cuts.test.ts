@@ -156,3 +156,38 @@ test('chỉ kéo ra chứ không kéo vào; không lộ thêm gì hay dùng quá
   expect(kinds(pulled, pulled, pulled)).not.toContain('pulls')
   expect(kinds(pulled, pulled, pulled, pulled)).toContain('pulls')
 })
+
+test('lia sang: trượt liền từ khung ngay trước tới món đồ rồi đứng yên, không hở mép nền', async () => {
+  const cut = { lineId: ids[2], part: 0.5, size: 'can', who: 'Cọc gỗ' }
+  const t = await build([{ lineId: ids[2], size: 'can' }, { ...cut, move: 'lia-sang' }])
+  const [s] = t.scenes
+  const sweep = s!.clips.findLast((c) => c.track === 'camera')!
+  expect(sweep.shot).toEqual({ size: 'can', move: 'lia-sang' })
+  for (const screen of [wide, tall]) {
+    const view = (after: number) => cameraAt(s!, screen, sweep.start + after)
+    const [before, first, half, end] = [view(-0.001), view(0), view(0.45), view(0.9)]
+    expect([first.x, first.y, first.zoom]).toEqual([before.x, before.y, before.zoom].map((n) => expect.closeTo(n, 2)))
+    const far = Math.hypot(end.x - first.x, end.y - first.y)
+    expect(far).toBeGreaterThan(0.02)
+    // Giữa đường thì ở giữa hai khung: đây là lia, không phải cắt.
+    expect(Math.hypot(half.x - first.x, half.y - first.y)).toBeGreaterThan(far * 0.2)
+    expect(Math.hypot(half.x - first.x, half.y - first.y)).toBeLessThan(far * 0.8)
+    expect(end).toEqual(cameraAt({ ...s!, clips: s!.clips.map((c) => (c === sweep ? { ...c, shot: { size: 'can', move: 'yen' } } : c)) }, screen, sweep.start + 0.9))
+    expect(view(1.2)).toEqual(end)
+    for (let x = 0; x < 1; x += 0.05) { const v = view(x); expect(0.5 - Math.abs(v.y - 0.5)).toBeGreaterThanOrEqual(0.5 / v.zoom - 1e-9) }
+  }
+  // Chỉ lúc lia là động, nên khung đứng lâu sau đó vẫn bị tính.
+  const still = await build([{ lineId: ids[2], size: 'can' }, cut])
+  expect(longTakes(t).length).toBe(longTakes(still).length)
+})
+
+test('lia sang cần một khung ở trước, không lia từ hay tới khung qua vai; đặt nhầm trên trang thì thành cắt thường', async () => {
+  const move = 'lia-sang'
+  await expect(build([{ lineId: ids[0], size: 'can', move }])).rejects.toThrow('khung ở trước')
+  await expect(build([{ lineId: ids[1], size: 'qua-vai', who: 'hoang-thao' }, { lineId: ids[2], size: 'can', move }])).rejects.toThrow('qua vai')
+  await expect(kit.board.propose(kit.slug, beat, [{ ...(two() as object), shot: { size: 'toan', move } } as never])).rejects.toThrow('cuts')
+  await build([{ lineId: ids[1], size: 'can', move }])
+  const [saved] = (await kit.board.get(kit.slug)).beats[0]!.current!.scenes
+  expect(tidy(saved!).cuts![0]!.move).toBe(move)
+  expect(tidy({ ...saved!, cuts: [{ lineId: ids[0]!, size: 'can', move }] }).cuts).toEqual([{ lineId: ids[0], size: 'can' }])
+})

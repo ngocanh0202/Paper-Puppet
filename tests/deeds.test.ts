@@ -80,3 +80,16 @@ test('mười lăm giây liền không ai làm gì, kể cả nằm gọn trong 
   expect(notes('quiet', [{ say: say.slice(0, 2) }, { say: say.slice(0, 2) }], 5)).toEqual(['Ý 1 cảnh 1 đến 2 (20 giây)'])
   expect(notes('quiet', [{ say: say.slice(0, 2) }], 5)).toBeUndefined()
 })
+
+test('cách diễn hứa việc gì thì cảnh của ý phải có việc đó, cả người làm lẫn chỗ đổi khác', () => {
+  const acts = [{ who: 'son-tinh', does: 'vẫy tay', changes: 'núi mọc lên giữa sân' }]
+  const lines = [{ id: 'a', speaker: 'son-tinh', kind: 'dialogue' as const, text: 'Dạ.', invented: true }]
+  const told = (scene: Partial<Scene>, stagings = [{ id: 'x', situation: '', conflict: '', punchline: '', lines: [], acts }]) => checkStaging(
+    { cast: [{ slug: 'son-tinh', name: 'Sơn Tinh' }, { slug: 'vua', name: 'Vua Hùng' }], pauseSeconds: 0.4, beats: [{ id: 'b', lines, lineSeconds: { a: 2 }, chosen: 'x', stagings }] },
+    [{ beatId: 'b', scenes: [{ id: 's', background: 'Sân vua', props: ['Núi'], actors: two(), lineIds: ['a'], ...scene }] }],
+  ).find((i) => i.kind === 'promised')?.places.map((p) => p.note)
+  expect(told({})).toEqual(['Sơn Tinh: vẫy tay; núi mọc lên giữa sân'])
+  expect(told({ actors: two({ gesture: 'vay' }) })).toEqual(['núi mọc lên giữa sân'])
+  expect(told({ actors: two({ gesture: 'vay' }), fx: [{ name: 'moc-len', who: 'Núi' }] })).toBeUndefined()
+  expect(told({}, [])).toBeUndefined()
+})

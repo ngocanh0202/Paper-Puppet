@@ -1,6 +1,6 @@
 import { personOf, standIn } from './cast.ts'
 import type { BeatView, Scene, ScriptView } from './episode.ts'
-import { appears, isAct, isPast, isStrike, isTransition } from './fx.ts'
+import { FX, appears, isAct, isPast, isStrike, isTransition } from './fx.ts'
 import { nameKey, voices } from './names.ts'
 import { STILL } from './paper/gesture.ts'
 import { sameProp } from './seats.ts'
@@ -48,13 +48,14 @@ export const STAGING_KINDS = {
   sudden: 'Đồ vật bỗng hiện ra hoặc biến mất giữa hai cảnh cùng chỗ. Cho nó có mặt từ cảnh trước, hoặc cho thấy nó tới, nó đi bằng cách nào',
   moved: 'Người đang đứng một bên, sang cảnh sau cùng chỗ lại ở bên khác mà không ai thấy họ đi. Giữ nguyên position, hoặc thêm go, enter',
   hop: 'Cùng nhóm người, đang dở chuyện mà nền đổi sang nơi khác. Dùng lại đúng nền cũ (trời đổi thì vẽ bản nền cùng bố cục), hoặc cho thấy họ đi tới nơi mới',
+  promised: 'Cách diễn đã chọn ghi một việc (acts) mà không cảnh nào của ý làm việc đó, hoặc không thấy thứ gì đổi khác. Thêm vào cảnh, hoặc đổi cách diễn cho khớp',
   quiet: 'Hơn 15 giây liền không ai làm gì ngoài nói. Cho ai đó đang dở tay một việc, cầm, đưa, đi lại, hoặc phản ứng',
 } as const
 export type StagingKind = keyof typeof STAGING_KINDS
 export interface StagingPlace { beatId: string; sceneId: string; where: string; note?: string }
 export interface StagingIssue { kind: StagingKind; message: string; places: StagingPlace[] }
 
-type Script = Pick<ScriptView, 'cast' | 'pauseSeconds'> & { beats: Pick<BeatView, 'id' | 'lines' | 'lineSeconds'>[] }
+type Script = Pick<ScriptView, 'cast' | 'pauseSeconds'> & { beats: (Pick<BeatView, 'id' | 'lines' | 'lineSeconds'> & Partial<Pick<BeatView, 'stagings' | 'chosen'>>)[] }
 interface Shown { scene: Scene; beat: Script['beats'][number]; place: StagingPlace; number: number }
 
 /** Độ dài từng khung hình của cảnh, ước lượng theo số chữ. */
@@ -191,6 +192,18 @@ export function checkStaging(script: Script, board: { beatId: string; scenes: Sc
     if (risen.length) add('magic', s, risen.join(', '))
     const unseenAt = (lineId: string | undefined, end: boolean) => { const { size, who } = frameAt(s, lineId, end); return CLOSE.includes(size ?? '') && !scene.props.some((p) => sameProp(p, who)) }
     if (scene.fx?.some((f) => (isStrike(f.name) || isAct(f.name)) && unseenAt(f.lineId, f.at === 'end')) || scene.actors.some((a) => a.gestureAt && a.gesture !== STILL && unseenAt(a.gestureAt, false))) add('hidden', s)
+  }
+  for (const beat of script.beats) {
+    const mine = all.filter((s) => s.beat === beat)
+    const acts = beat.stagings?.find((s) => s.id === beat.chosen)?.acts
+    if (!mine.length || !acts?.length) continue
+    const fx = mine.flatMap(({ scene }) => scene.fx ?? [])
+    const moves = (slug: string) => mine.some(({ scene }) => scene.actors.some((a) => person(a.character) === person(slug) && ((a.gesture && a.gesture !== STILL) || a.go || a.enter || a.on || !RESTING.has(a.pose))))
+      || fx.some((f) => (isStrike(f.name) || isAct(f.name)) && [f.who, f.foe].some((x) => x !== undefined && person(x) === person(slug)))
+    // Đồ vật chuyển động, trời mưa gió, hay nền khác đi đều là cảnh vật có đổi.
+    const changed = fx.some((f) => isStrike(f.name) || isAct(f.name) || FX[f.name].group === 'overlay') || new Set(mine.map(({ scene }) => nameKey(scene.background))).size > 1
+    const missing = acts.flatMap(({ who, does, changes }) => { const parts = [...(moves(who) ? [] : [`${nameOf(who)}: ${does}`]), ...(changes && !changed ? [changes] : [])]; return parts.length ? [parts.join('; ')] : [] })
+    if (missing.length) add('promised', mine[0]!, missing.join(' | '))
   }
   const known = new Set<string>()
   all.forEach((s, i) => {

@@ -46,6 +46,7 @@ ${bullets(profile.research)}
     `# Bước 3. Viết lời thoại
 - Ít nhất ${wordsAMinute * 10} chữ lời đọc (khoảng 10 phút), chia thành 8-15 ý. Viết đủ, đừng tóm tắt, đừng ghi "vân vân". Dài quá một lần trả lời thì dừng ở cuối một ý và chờ tôi nhắn "tiếp".
 - 15 giây đầu phải có chuyện lạ, một người gặp rắc rối, hoặc một câu hỏi. Đừng mở bằng lời chào hay năm sinh.
+- Trước lời của mỗi ý, ghi một dòng "Việc thấy được": ai làm gì bằng tay chân, và vì thế đồ vật hay cảnh vật đổi khác ra sao (núi mọc lên, nước dâng, bát vỡ). Lời bám vào việc đó, đừng để mấy người chỉ đứng nói.
 - Diễn chứ đừng thuật: ít nhất 80% là nhân vật nói qua lại. Người dẫn chuyện không bình luận sau đối thoại.
 - Mỗi ý là một rắc rối cụ thể. Mọi người trong cảnh coi nó là nghiêm túc và cãi nhau về nó từ 8 lượt trở lên. Tình huống vui nhất là có người đang giấu một điều và nó sắp lộ; càng chữa càng hỏng.
 - Người ta ít trả lời thẳng: hỏi lại, lảng đi, hiểu nhầm, nói dối, ngắt lời. Câu sau bám vào chữ của câu trước. Câu một chữ xen với câu hơn 15 chữ.

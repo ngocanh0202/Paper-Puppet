@@ -152,14 +152,17 @@ export class ScriptService {
       const beat = this.beat(s, beatId)
       s.cast = withHost(s.cast, host)
       const settled = addCast(s, cast, host?.slug)
-      for (const { lines: sent, reply, ...staging } of stagings) {
+      for (const { lines: sent, reply, acts, ...staging } of stagings) {
         const lines = spokenBy(sent, s.cast, settled)
         if (!lines.length || lines.length > MAX_LINES) throw new InvalidError(`Mỗi cách diễn cần từ 1 đến ${MAX_LINES} câu`)
         if (lines.some((l) => !l.text.trim())) throw new InvalidError('Có câu chưa có chữ')
         if (beat.note && !reply?.trim()) throw new InvalidError(`Chủ kênh có nhận xét: "${beat.note}". Hãy sửa theo và ghi reply cho từng cách diễn`)
         checkLines(lines, s.cast)
         checkClaims(lines, beat)
-        beat.stagings.push({ ...staging, id: newId(), lines: withNewIds(lines.map(settle)), ...(reply && { reply }) })
+        const does = acts?.map((a) => ({ ...a, who: settled(a.who) }))
+        const stranger = does?.find((a) => !s.cast.some((c) => c.slug === a.who))
+        if (stranger) throw new InvalidError(`"${stranger.who}" có việc phải làm (acts) nhưng chưa có trong danh sách nhân vật (cast) của tập`)
+        beat.stagings.push({ ...staging, ...(does && { acts: does }), id: newId(), lines: withNewIds(lines.map(settle)), ...(reply && { reply }) })
       }
       clearAnswered(beat, answeredNote)
     })

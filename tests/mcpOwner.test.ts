@@ -476,8 +476,8 @@ test('chế độ tự động qua MCP: bật bằng lời chủ kênh, tự duy
   expect((await call('set_auto_mode', { slug, on: true })).isError).toBe(true)
   await json('set_auto_mode', { slug, on: true, until: 'script', ownerSaid: 'làm tự động tới hết kịch bản nhé' })
   const { beats: [{ id: beat }] } = await json('choose_angle', { slug, angleId: 'g1', rev })
-  const said = { situation: 'a', conflict: 'b', punchline: 'c', lines: [{ kind: 'narration', speaker: 'nguoi-dan-chuyen', text: 'Nước rút.', invented: false }] }
-  const { stagings, next } = await json('propose_stagings', { slug, beat, stagings: [said] })
+  const said = { situation: 'a', conflict: 'b', punchline: 'c', acts: [{ who: 'linh-nam-han', does: 'chỉ xuống sông', changes: 'bãi cọc lộ ra' }], lines: [{ kind: 'narration', speaker: 'nguoi-dan-chuyen', text: 'Nước rút.', invented: false }] }
+  const { stagings, next } = await json('propose_stagings', { slug, beat, stagings: [said], cast: [soldier] })
   expect(next).toMatch(/tự duyệt/)
   let s = await json('get_episode', { slug, part: 'script' })
   await json('choose_staging', { slug, beat, stagingId: stagings[0], rev: s.rev })

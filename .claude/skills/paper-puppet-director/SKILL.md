@@ -44,38 +44,39 @@ Thêm người, tình tiết hay câu đùa vào tập đã xong: đọc mục 2
 ```
 
 7. ✋ Dừng. Mời chủ kênh chọn **Sửa** hoặc **Bỏ qua** ở tab Kịch bản, bước Lời, mục "Góp ý cả tập".
-8. `pup ep show <tập>`, phần `review`: chỉ làm góp ý có `decision: "fix"` và chưa có `reply`. Sửa lời thì gửi cách diễn mới (`pup ep stage`); sai sự kiện thì tra nguồn rồi `pup ep fact`. Thêm, bỏ, gộp hay đổi thứ tự ý là việc của chủ kênh: nói rõ cách xếp mới rồi mời họ sửa trên trang, hoặc họ bảo làm thay thì dùng `set_beats` có `ownerSaid`. Xong thì `pup ep done <tập> <id góp ý>` với `{"reply": "đã sửa thế nào"}`.
+8. `pup ep show <tập>`, phần `review`: chỉ làm góp ý có `decision: "fix"` và chưa có `reply`. Sửa lời thì gửi cách diễn mới kèm `acts` (`pup ep stage`); sai sự kiện thì tra nguồn rồi `pup ep fact`. Thêm, bỏ, gộp hay đổi thứ tự ý là việc của chủ kênh: nói rõ cách xếp mới rồi mời họ sửa trên trang, hoặc họ bảo làm thay thì dùng `set_beats` có `ownerSaid`. Xong thì `pup ep done <tập> <id góp ý>` với `{"reply": "đã sửa thế nào"}`.
 9. `skip` là đã quyết, đừng nêu lại ở lượt sau. `stale: true` nghĩa là lời đã đổi sau lượt góp ý: đọc lại rồi mới dựa vào nó.
 
 ## 2. Đạo diễn hình
 Mỗi ý là một tiểu phẩm: **đặt tình huống, đẩy lên, vỡ ra**. Chia cảnh theo ba nhịp đó, không chia đều theo số câu.
 
 - **Sang cảnh mới khi có gì đó đổi:** đổi chỗ, đổi người, lộ ra thông tin mới. Cùng một cuộc nói chuyện thì ở lại một cảnh và đổi khung bằng `cuts`.
-- **Nhịp:** lúc đối thoại căng thì đổi khung 2-4 giây một lần; đoạn lắng thì để yên 4-8 giây (`check_render` có nhắc khung quá dài). Càng gần lúc vỡ chuyện cắt càng nhanh, rồi dừng hẳn 1-2 giây ở mặt người vừa bị lộ.
+- **Nhịp:** lúc đối thoại căng thì đổi khung 2-4 giây một lần; đoạn lắng thì để yên 4-8 giây. Càng gần lúc vỡ chuyện cắt càng nhanh, rồi dừng hẳn 1-2 giây ở mặt người vừa bị lộ.
 - **`cuts` của cảnh:** `[{"lineId": "<câu>", "size": "can"}, {"lineId": "<câu>", "at": "end", "size": "can", "who": "<người nghe>"}]`, tối đa 12 chỗ. Bỏ `who` là nhìn người nói. `"part": 0.5` là cắt giữa câu; lời kể dài thì app tự cắt. Một cuộc cãi nhau: mở `trung` cho thấy chỗ đứng → `can` người hỏi → `can` người nghe khi câu hỏi vừa dứt, trước khi họ trả lời → `qua-vai` khi giằng co.
 - **Toàn cảnh** (`toan`) để người xem biết đang ở đâu: mở ý mới, đổi chỗ, hoặc cho thấy một người bé xíu trước chuyện quá lớn.
 - **Cận cảnh** (`can`, kèm `who`) cho phản ứng, cho lúc nhận ra mình sai, cho người đang giấu chuyện. Đối thoại thì xen `can`, `trung`, `qua-vai`. Ở `can` không thấy tay, đạo cụ: đang có việc thì dùng `trung`, `toan`, xong việc mới `can`.
 - **Đặc tả** (`dac-ta`, kèm `who` là người hoặc tên đạo cụ): đôi mắt trước câu chốt, cái nồi sắp trào. Cả tập ba bốn lần.
 - **Qua vai** (`qua-vai`, `who` là người đối diện ống kính): hai người căng với nhau. Đổi `who` theo người đang nói. Cần đúng hai người ở hai bên.
 - **Gần và xa** (`depth`): `gan` cho người nghe lén, `xa` cho đám đông, người bị bỏ quên.
-- **Chừa chỗ cho đồ trong nền.** Xem hình nền trước khi xếp người. Có ngựa hay đồ to thì hai, ba người là đủ.
+- **Chừa chỗ cho đồ trong nền.** Xem nền trước khi xếp người. Có đồ to thì hai, ba người là đủ.
 - **Không quá ba cảnh liền cùng một cỡ.**
-- **Camera mặc định đứng yên, và phần lớn cảnh nên đứng yên.** **Không dùng `day-vao`** (hình từ từ phóng to), cũng đừng phóng chậm bằng `zoom-in` hay `to` của khối camera: chủ kênh không thích. `lia-trai`, `lia-phai` để đi qua một dãy người, một quang cảnh; `theo` chỉ khi có người chạy; `phong-nhanh` là cú lao vào mặt gây cười, cả tập một hai lần, ngay sau câu sốc; `nghieng` khi chuyện hỏng, loạn.
-- **Kéo ra để lộ (`lo-ra`):** mặt Lính Quèn khoe "một mình tôi cân hết", rồi khung vọt ra thấy cả đám giặc sau lưng. Đặt ở `cuts`, đúng chữ cần lộ: `{"lineId": "<câu>", "part": 0.7, "size": "toan", "move": "lo-ra"}`, khung trước phải hẹp hơn (`can`). Thứ bất ngờ phải có sẵn trong cảnh. Cả tập 2-3 lần.
-- **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Cưỡi ngựa phi ra trận thì thêm `on`, `run: true`.
-- **Lời gọi tên việc gì thì hình phải làm việc đó, ở khung đủ rộng để thấy ai làm.** Cầm, trao tay, né, phản ứng: skill `paper-puppet-interaction` (`read_guide interaction`).
+- **Camera mặc định đứng yên, và phần lớn cảnh nên đứng yên.** **Không dùng `day-vao`** (hình từ từ phóng to), `zoom-in`: chủ kênh không thích. `lia-trai`, `lia-phai` để đi qua một dãy người, một quang cảnh; `theo` chỉ khi có người chạy; `phong-nhanh` là cú lao vào mặt gây cười, cả tập một hai lần, ngay sau câu sốc; `nghieng` khi chuyện hỏng, loạn.
+- **Kéo ra để lộ (`lo-ra`):** mặt Lính Quèn khoe "một mình tôi cân hết", rồi khung vọt ra thấy đám giặc sau lưng. Đặt ở `cuts`: `{"lineId": "<câu>", "part": 0.7, "size": "toan", "move": "lo-ra"}`, khung trước phải hẹp hơn (`can`). Thứ bất ngờ phải có sẵn trong cảnh. Cả tập 2-3 lần.
+- **Lia sang (`lia-sang`):** camera trượt một giây từ khung trước sang người, vật khác **trong cùng cảnh**, khi có người chỉ tay, nhìn theo, hay phép vừa làm vật gì đổi: `{"lineId": "<câu>", "part": 0.5, "size": "can", "who": "Ao sen", "move": "lia-sang"}`. Để khung sau đứng thêm một giây. Đối đáp thì vẫn cắt thẳng; không đi cùng `qua-vai`.
+- **Người chạy:** `go: "out-right"` cho người đó, `shot: {"size": "toan", "move": "theo", "who": "<slug>"}` cho cảnh. Cưỡi ngựa thì thêm `on`, `run: true`.
+- **Lời gọi tên việc gì thì hình làm việc đó, khung đủ rộng để thấy ai làm:** skill `paper-puppet-interaction` (`read_guide interaction`).
 - **Cao trào cần nhịp kết:** cho thấy tên đầu sỏ thua ra sao đã.
 - **Dáng kể chuyện trước lời** (`pose`): quỳ khi lạy hay van xin, ngồi bệt khi nản, `cui` khi chào hay xin lỗi (cả đám cúi cùng câu), `tan` khi sắp đánh, `nga` khi sốc, `bo` khi trốn hoặc lết đi vì sợ (có `go` hay `enter` thì tay chân tự bò). Ai ngồi, nằm, cưỡi trên đồ vật thì đặt `on`, đừng cho đứng phía sau đồ vật.
-- **Một trận đánh** cần ít nhất ba cảnh: `toan` hoặc `qua-vai` cho thấy hai bên và ai mạnh hơn; đòn (`don-...`) ở `toan` hoặc `trung` để thấy cả người đánh lẫn người ngã; rồi `can` vào mặt người vừa trúng hoặc người đứng xem. Cả tập một `don-quet`. Cái cười nằm ở sau đòn, nên để yên khoảng 1 giây.
-- **Một người đánh cả đám thì hạ từng người một.** Mỗi kẻ địch một khối `don-...` riêng, cách nhau 1,5-2 giây; kẻ sau `enter` lao vào khi kẻ trước vừa ngã. Khối kéo tới hết cảnh thì người ngã nằm yên. Kẻ cuối cùng chưa bị đánh đã tự ngã vì sợ.
+- **Một trận đánh** cần ít nhất ba cảnh: `toan` hoặc `qua-vai` cho thấy hai bên và ai mạnh hơn; đòn (`don-...`) ở `toan` hoặc `trung` để thấy cả người đánh lẫn người ngã; rồi `can` vào mặt người vừa trúng hoặc người đứng xem. Cả tập một `don-quet`. Sau đòn để yên khoảng 1 giây cho kịp cười.
+- **Một người đánh cả đám thì hạ từng người một.** Mỗi kẻ địch một khối `don-...` riêng, cách nhau 1,5-2 giây; kẻ sau `enter` lao vào khi kẻ trước vừa ngã. Khối kéo tới hết cảnh thì người ngã nằm yên. Kẻ cuối tự ngã vì sợ.
 - **Vũ khí gãy lúc đang đánh trúng:** đặt `gay-tren-tay` cùng câu với đòn, `who` là người đánh; cảnh sau đổi sang bản tay không. Nhổ cây rồi đánh: `nho-len`, hết khối thì đổi sang bản cầm cây đó.
-- **Chạy vào báo tin, rồi chạy ra.** Người nghe (tướng, vua) đứng `right` hoặc `center`, quay mặt về khán giả để thấy họ biến sắc; người báo tin `enter` từ một bên, đứng nghiêng nhìn người nghe (mặc định, đừng đặt `look: "lung"`: người xem mất mặt người đang nói), `go` ra đúng bên vừa vào, `goAt` là câu người nghe đáp lại, `run: true`. Cảnh cần ít nhất hai câu, dài 4 giây trở lên. Thêm tiếng chân ở đầu cảnh.
-- **Quay lưng thì mất mặt.** Dùng khi giấu chuyện, khi bỏ đi, khi lính đứng xem tướng cãi nhau. Đừng để ai quay lưng lúc nói câu chốt, đừng để host quay lưng lúc kể với khán giả, và không quá một người quay lưng trong một cảnh. Chỉ nhân vật bộ khung giấy có hình quay lưng.
+- **Chạy vào báo tin, rồi chạy ra.** Người nghe (tướng, vua) đứng `right` hoặc `center` để thấy họ biến sắc; người báo tin `enter` từ một bên, nhìn người nghe (đừng đặt `look: "lung"`), `go` ra đúng bên vừa vào, `goAt` là câu người nghe đáp lại, `run: true`. Cảnh cần ít nhất hai câu, dài 4 giây trở lên. Thêm tiếng chân ở đầu cảnh.
+- **Quay lưng thì mất mặt.** Dùng khi giấu chuyện, bỏ đi, đứng xem người khác cãi nhau. Đừng quay lưng lúc nói câu chốt, lúc host kể với khán giả; mỗi cảnh nhiều nhất một người. Chỉ nhân vật bộ khung giấy có hình quay lưng.
 - **Host là cầu nối với khán giả.** Họ quay ra than thì `trung` hoặc `can`, người khác vẫn làm việc phía sau. Lúc chuyện lớn diễn ra thì họ nhỏ ở góc `toan`.
 - **Cái cười thường nằm ở mặt người nghe.** Khoảng một phần ba số chỗ `cuts` nên nhìn người không nói. Sau câu đáng chú ý nhất, cho họ phản ứng **trễ một nhịp** bằng `reacts` (gật, lắc, giật mình, liếc, sững): bảng ở skill `paper-puppet-interaction`, mục 4. Cắt sang mặt họ ở `at: "end"` của chính câu đó thì thấy trọn.
 - **Ánh sáng** tự theo trời của nền (sáng, chiều, đêm, bão, lửa, trong nhà). Chỉ đặt `light` của cảnh khi muốn khác nền.
 - **Giữ trái phải:** hai phe đối đầu thì mỗi phe một bên suốt cả tập, để người xem không lạc.
-- **Hướng mặt kể ai đang nghe ai.** Mặc định mọi người nhìn vào nhau. `look: "thang"` khi nói với khán giả hay đơ ra; quay đi khi giận hoặc giấu chuyện. Quay phắt (`spin`) một lần thôi.
+- **Hướng mặt kể ai đang nghe ai.** Mặc định mọi người nhìn vào nhau. `look: "thang"` khi nói với khán giả hay đơ ra; quay đi khi giận hoặc giấu chuyện. Quay phắt (`spin`) một lần.
 - **Đầu tự quay về phía người đang nói, thân đứng yên**. Muốn khác thì đặt `heads` của người đó: `[{"lineId": "<câu>", "look": "thang"}]` là câu đó ngoảnh ra khán giả; `[]` là không thèm nhìn.
 - **Chuyện phụ phía sau:** hai người trước cãi nhau tỉnh bơ, sau lưng (`depth: "xa"`) có kẻ đang ngã, đang đánh nhau, cả hàng lính cùng cúi. Không ai nhắc tới nó.
 

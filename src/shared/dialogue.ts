@@ -1,4 +1,4 @@
-import { NARRATOR, MAX_NARRATED, type CastMember, type Line } from './episode.ts'
+import { NARRATOR, MAX_NARRATED, type CastMember, type Line, type Staging } from './episode.ts'
 
 /** Dưới mức này thì đếm chưa nói lên điều gì. */
 const ENOUGH = 8
@@ -24,7 +24,7 @@ const PATTERNS: [RegExp, string][] = [
   [/[.!?]\s+(Và|Mà|Nhưng|Chỉ là) [^.?!]{1,30}\.$/u, 'câu cụt bỏ lửng ở cuối để làm duyên'],
 ]
 
-export const DIALOGUE_KINDS = { told: 'Kể nhiều', choppy: 'Câu cụt', short: 'Đối đáp ngắn', quip: 'Đáp chốt', comment: 'Bình phẩm', pattern: 'Khuôn câu', manner: 'Chưa có cách nói', setup: 'Chưa cài trước' } as const
+export const DIALOGUE_KINDS = { told: 'Kể nhiều', choppy: 'Câu cụt', short: 'Đối đáp ngắn', quip: 'Đáp chốt', comment: 'Bình phẩm', pattern: 'Khuôn câu', manner: 'Chưa có cách nói', setup: 'Chưa cài trước', talk: 'Chỉ có nói' } as const
 export type DialogueKind = keyof typeof DIALOGUE_KINDS
 export interface DialogueIssue { kind: DialogueKind; message: string; beatId?: string; lineIds?: string[] }
 
@@ -75,11 +75,17 @@ function unplanted(beats: { lines: Line[] }[]): Line[] {
 }
 
 /** Soát lời bằng những thứ đếm được. Chỉ là lời nhắc: hay dở vẫn phải đọc to lên mới biết. */
-export function checkDialogue({ beats, cast, narrated }: { beats: { id: string; lines: Line[] }[]; cast: CastMember[]; narrated: number }): DialogueIssue[] {
+export function checkDialogue({ beats, cast, narrated }: { beats: { id: string; lines: Line[]; chosen?: string; stagings?: Pick<Staging, 'id' | 'acts'>[] }[]; cast: CastMember[]; narrated: number }): DialogueIssue[] {
   const all = beats.flatMap((b) => b.lines)
   const issues: DialogueIssue[] = []
   if (all.length >= ENOUGH && narrated > MAX_NARRATED) issues.push({ kind: 'told', message: `${percent(narrated)} thời lượng là lời kể, nên dưới ${percent(MAX_NARRATED)}. Chuyện nào diễn được thì cho người trong chuyện nói với nhau` })
   beats.forEach((b, i) => issues.push(...inBeat(b.id, b.lines.filter((l) => l.text.trim()), `Ý ${i + 1}`)))
+  const plans = beats.flatMap(({ chosen, stagings = [] }, i) => { const plan = stagings.find((s) => s.id === chosen); return plan ? [{ name: `Ý ${i + 1}`, acts: plan.acts ?? [] }] : [] })
+  const names = (list: typeof plans) => list.map((p) => p.name).join(', ')
+  const bare = plans.filter((p) => !p.acts.length)
+  const still = plans.filter((p) => p.acts.length && !p.acts.some((a) => a.changes))
+  if (bare.length) issues.push({ kind: 'talk', message: `${names(bare)} chưa ghi ai làm gì bằng tay chân, nên dễ thành mấy người đứng nói. Nghĩ ra việc trước (acts), rồi viết lời bám vào việc đó` })
+  if (still.length) issues.push({ kind: 'talk', message: `${names(still)} có người làm mà không đồ vật, cảnh vật nào đổi khác. Cho một thứ đổi chỗ, đổi chủ, hỏng đi, mọc lên` })
   for (const [pattern, name] of PATTERNS) {
     const lines = all.filter((l) => pattern.test(l.text.trim()))
     if (lines.length >= 2 && lines.length / all.length > PATTERN_SHARE) issues.push({ kind: 'pattern', message: `${lines.length} câu dùng khuôn ${name}, nghe ra ngay là AI viết`, lineIds: lines.map((l) => l.id) })

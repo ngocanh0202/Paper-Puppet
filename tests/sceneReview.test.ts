@@ -11,7 +11,8 @@ let app: FastifyInstance
 let beat: string
 let ids: string[]
 beforeEach(async () => {
-  kit = await startApprovedKit()
+  // Cảnh ở đây dựng để thử việc rà, không diễn theo việc nào đã ghi trước.
+  kit = await startApprovedKit({ acts: null })
   app = createApp(kit)
   const b = (await kit.script.get(kit.slug))!.beats[0]!
   beat = b.id

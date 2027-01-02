@@ -32,6 +32,7 @@ export type EpisodeKit = Awaited<ReturnType<typeof startEpisodeKit>>
 export const soldier = { slug: 'linh-nam-han', name: 'Lính Nam Hán', description: 'a scrawny soldier' }
 export const staging = (text = 'Nước bắt đầu rút.', extra: Partial<StagingInput> = {}): StagingInput => ({
   situation: 'Lính báo tin xấu', conflict: 'Sếp không tin', punchline: 'Cọc chào sếp',
+  acts: [{ who: 'linh-nam-han', does: 'chạy vào, chỉ xuống sông', changes: 'bãi cọc nhô lên khỏi mặt nước' }],
   lines: [
     { kind: 'narration', speaker: NARRATOR, text, invented: false },
     { kind: 'dialogue', speaker: 'linh-nam-han', text: 'Sếp ơi, nước rút rồi ạ.', invented: true },
@@ -44,12 +45,12 @@ export const scene = (lineIds: string[], extra: Partial<SceneInput> = {}): Scene
 })
 
 /** Tập đã có kịch bản và mọi ý đều có lời được duyệt. */
-export async function startApprovedKit(opts: { voiceUrl?: string } = {}) {
+export async function startApprovedKit({ acts, ...opts }: { voiceUrl?: string; acts?: StagingInput['acts'] | null } = {}) {
   const kit = await startEpisodeKit(opts)
   const { slug } = kit
   let s = await kit.script.start(slug, 'g1', {}, (await kit.research.get(slug)).rev)
   for (const { id } of s.beats) {
-    s = await kit.script.propose(slug, id, { stagings: [staging()], cast: [soldier] })
+    s = await kit.script.propose(slug, id, { stagings: [staging(undefined, acts === undefined ? {} : { acts: acts ?? undefined })], cast: [soldier] })
     s = await kit.script.choose(slug, id, s.beats.find((b) => b.id === id)!.stagings[0]!.id, {}, s.rev)
     s = await kit.script.approve(slug, id, true, s.rev)
   }

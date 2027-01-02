@@ -75,6 +75,7 @@ function BeatCard({ beat, index, detail, run }: { beat: BeatView; index: number;
               <b>{s.situation}</b>
               <span>{s.conflict}</span>
               <span className="punch">{s.punchline}</span>
+              {s.acts?.map((a, i) => <span key={i} className="deed">{cast.find((c) => c.slug === a.who)?.name ?? a.who} {a.does}{a.changes && ` → ${a.changes}`}</span>)}
               {s.reply && <span className="dim">Trả lời nhận xét: {s.reply}</span>}
               <span className="peek">{s.lines.map((l, i) => <i key={i}>{l.text}</i>)}</span>
             </button>

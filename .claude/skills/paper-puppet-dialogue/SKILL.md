@@ -13,6 +13,12 @@ Người xem cười vì **tình huống**, không vì câu nào cũng khéo. L�
 
 **Đặt cách nói cho từng người trước**, ở `manner` trong `cast`: `address` là gọi mình, gọi người kia thế nào; `habit` là thói quen khi nói (hay hỏi lại, nói vòng, nói nửa câu rồi thôi); `hides` là điều họ đang giấu hoặc sợ bị lộ. Hai người có cùng cách nói thì đổi một người.
 
+**Nghĩ việc trước, viết câu sau: `acts`.** Kênh này là hình, không phải truyện đọc. Trước khi viết câu nào của một ý, ghi 1-3 việc thấy được:
+- `who`, `does`: ai làm gì **bằng tay chân**. "Lo lắng", "giải thích", "cãi nhau" không phải là việc.
+- `changes`: vì thế **đồ vật hay cảnh vật đổi khác** ra sao. Mỗi ý ít nhất một: núi mọc lên, nước dâng tới sân, bát vỡ, con gà đổi chủ. Truyện có phép thuật thì phép phải làm đổi cảnh ngay trước mắt, không để lời kể nói hộ.
+- Lời bám vào việc đó: người ta vừa làm vừa nói, cãi nhau về thứ đang cầm, hoảng vì thứ vừa đổ. Xóa hết `acts` mà lời vẫn y nguyên nghĩa thì ý đó chỉ có nói, nghĩ lại.
+- Chủ kênh sửa lời, hoặc bạn viết lại theo góp ý, mà việc đổi theo thì gửi cách diễn mới kèm `acts` mới. Cảnh không diễn đúng `acts` thì `check_scenes` nhắc `promised`.
+
 **Dựng tình huống trước, viết câu sau**
 - Mỗi ý **một** rắc rối cụ thể: thiếu một cây cọc, lỡ hứa với hai người. Mọi người trong cảnh coi nó là chuyện nghiêm túc và cãi nhau về nó từ 8 lượt trở lên, chưa giải quyết xong thì chưa đổi chuyện.
 - Cách cười bền nhất: **có người đang giấu một điều và nó sắp lộ**. Cho khán giả biết trước, rồi để người giấu chống đỡ từng câu, càng gỡ càng rối.

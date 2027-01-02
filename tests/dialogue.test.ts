@@ -57,3 +57,10 @@ test('nhắc chuyện cũ mà khán giả chưa từng nghe thì bị nhắc, g�
   expect(check([confess])).toEqual([])
   expect(check([say('me', 'Cơm chín rồi.')], [tell('Hôm ấy trời mưa gió bão bùng.')])).toEqual([])
 })
+
+test('ý chỉ có nói: chưa ghi ai làm gì, hoặc làm mà không thứ gì đổi khác, thì nhắc ngay từ lúc viết lời', () => {
+  const plan = (acts?: { who: string; does: string; changes?: string }[]) => checkDialogue({ beats: [{ id: 'b', lines: quarrel(), chosen: 'x', stagings: [{ id: 'x', ...(acts && { acts }) }] }], cast, narrated: 0 }).filter((i) => i.kind === 'talk')
+  expect(plan()).toMatchObject([{ message: expect.stringContaining('Ý 1') }])
+  expect(plan([{ who: 'me', does: 'đút cơm' }])).toMatchObject([{ message: expect.stringContaining('đổi khác') }])
+  expect(plan([{ who: 'me', does: 'đút cơm', changes: 'bát cơm vơi dần' }])).toEqual([])
+})

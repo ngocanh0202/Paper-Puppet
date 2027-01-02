@@ -39,7 +39,7 @@ export const mapScript = (script: Script, n: Names): Script => ({
   cast: script.cast.map((c) => ({ ...c, slug: person(n)(c.slug), ...given('of', maybe(person(n), c.of)) })),
   beats: script.beats.map((b) => ({
     ...b, lines: mapLines(b.lines, n), ...given('previousLines', b.previousLines && mapLines(b.previousLines, n)),
-    stagings: b.stagings.map((s) => ({ ...s, lines: mapLines(s.lines, n) })),
+    stagings: b.stagings.map((s) => ({ ...s, lines: mapLines(s.lines, n), ...given('acts', s.acts?.map((a) => ({ ...a, who: person(n)(a.who) }))) })),
   })),
 })
 

@@ -10,6 +10,8 @@ Người xem thấy cảnh "yếu" khi che tiếng đi thì cảnh nào cũng nh
 Bạn đề xuất, chủ kênh duyệt; làm thay họ thì cần `ownerSaid`. Tập đã dựng video thì hỏi trước khi sửa và chép câu cho phép vào `asked`. Tập đang bật chế độ tự động thì theo `read_guide auto`.
 
 ## 1. Trước khi viết cảnh: mỗi cảnh một việc đang làm
+Lấy từ `acts` của cách diễn đã chọn (`get_episode` phần `script`): việc nào cũng phải có cảnh diễn nó. Ý cũ chưa có `acts` thì tự nghĩ theo bảng này.
+
 Viết cho mình mỗi cảnh một dòng, đủ bốn cột. Cột nào trống thì nghĩ tiếp, chưa gửi cảnh.
 
 | Cột | Hỏi | Ví dụ |
@@ -33,7 +35,7 @@ Viết cho mình mỗi cảnh một dòng, đủ bốn cột. Cột nào trống
 |---|---|
 | "một giọt nước rơi trúng bát" | đạo cụ "Giọt nước", fx `roi-xuong` gắn câu đó, `who` là "Giọt nước"; cắt `dac-ta` vào cái bát |
 | "ông ấy vẫy tay, núi mọc lên" | `gesture: "ho-xung-phong"` với `gestureAt` là câu đó; đạo cụ "Dãy núi", fx `moc-len`; khung `toan` |
-| "cái ao kia kìa" | ao là **đạo cụ trong cảnh**; người nói `chi-tay` đúng câu; `cuts` ngay câu đó với `who` là tên cái ao, cỡ `can`; rồi cắt về người nghe |
+| "cái ao kia kìa" | ao là **đạo cụ trong cảnh**; người nói `chi-tay` đúng câu; `cuts` ngay câu đó với `who` là tên cái ao, cỡ `can`, `move: "lia-sang"` để camera lia theo tay chỉ; rồi cắt về người nghe |
 | "thần gọi gió", "dâng nước đây" | người đó tự làm: `gesture` hô, gồng kèm `pose: "tan"` ở đúng câu, khung `trung` trở ra; câu sau đồ vật mới đáp lại. Kho thiếu cử chỉ thì `add_gesture`, đừng để đứng yên |
 | "nước dâng lên" | đạo cụ "Sóng nước", fx `moc-len`; người đứng gần thì lùi (`go`) hoặc `so` |
 | "trong giày em có con cá" | đạo cụ "Con cá", fx `nhay-ra`, `who` là "Con cá", `foe` là người đó |
@@ -106,6 +108,7 @@ Cảnh vật cũng là một vai: gió thì chiếu bay, áo ướt thì ai đó
 |---|---|
 | `deed` | lời có động tác mà **đúng câu đó** không ai làm; người khác vẫy tay ở câu khác không tính |
 | `pointed` | lời chỉ vào một thứ mà khung không đưa tới thứ đó |
+| `promised` | `acts` của ý ghi một việc mà không cảnh nào diễn, hoặc không thấy thứ gì đổi khác |
 | `magic` | núi, sóng tự mọc mà không thấy ai ra tay |
 | `hidden` | việc tay chân xảy ra lúc khung đang cận mặt |
 | `sudden`, `moved`, `hop` | đồ vật bỗng có, bỗng mất; người nhảy chỗ; nền đổi giữa chừng |

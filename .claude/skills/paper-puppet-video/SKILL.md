@@ -49,6 +49,7 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 | vẫy, chỉ tay, chém, vuốt râu, vỗ trán... | thêm vào `gestures` của khối nhân vật: `{id, start, duration}`, id ở `list_gestures`, `start` đúng chữ cần nhấn, `duration` 0 là theo độ dài vốn có. Giữ lại các cử chỉ `noi` đang có, vì gửi lên là thay cả danh sách |
 | zoom vào | đừng để hình từ từ phóng to (`day-vao`, `zoom-in`, `to` có `scale` lớn hơn): đổi `size` sang cỡ gần hơn, `move: "yen"`, hoặc thêm khối `camera` để cắt sang cỡ gần hơn giữa cảnh |
 | lùi ra, lia, cận cảnh | sửa `shot` của khối `camera`: `{size, move}`, `who` là người được nhìn. Tốt nhất là ghi từ lúc chia cảnh |
+| lia từ người sang thứ họ chỉ | `cuts` của cảnh có `move: "lia-sang"`, sửa bằng `edit_scenes` rồi `build_timeline`; cách chọn ở skill `paper-puppet-director` |
 | đổi cỡ cảnh giữa chừng | thêm khối `{track: "camera", set: {start, duration, shot, who}}`; khối bắt đầu sau thì thắng |
 | đi tới, bỏ chạy, ra khỏi khung | `path` của khối nhân vật: `{x, start, duration}`; `x` 0-1 là trong khung, 1.25 là ra khỏi bên phải |
 | ngồi, quỳ, nằm, ngã, bò, xuống tấn, đá | `poses` của khối nhân vật: `[{start, pose}]`, mỗi dòng là từ giây nào ở dáng nào; gửi lên là thay cả danh sách. Đi và chạy thì chân tự bước |
@@ -73,7 +74,7 @@ Bản nháp đã có sẵn: người mới vào cảnh thì trượt vào, ngư�
 - Số trong `place` tính theo toàn cảnh: người lớn cao 0.5, chân ở 0.95. Camera phóng lên sau, nên đừng sửa `scale` để ra cận cảnh. Ai to nhỏ sai thì sửa `size` bằng `set_size` rồi `build_timeline`, cả tập đúng theo.
 - `effects` ghi đè cả danh sách: đọc khối bằng `get_timeline` có `sceneId`, chép lại hiệu ứng muốn giữ rồi mới thêm.
 - Câu chốt cần khoảng lặng: tăng `tail` của cảnh lên 0.6-1 giây. Hài hay hỏng vì cắt quá sớm.
-- Mỗi cảnh tối đa hai thứ chuyển động cùng lúc.
+- Mỗi lúc tối đa hai thứ chuyển động, trừ khi cả đám cùng phản ứng với một việc lớn.
 - Trường nằm trong `locked` là chủ kênh đã chỉnh, đừng đụng tới. Cả lô bị từ chối thì bỏ khối đó ra rồi gửi lại.
 
 ## 4. Xem lại
@@ -86,7 +87,7 @@ Rà hết hình: `view_scenes`, mỗi lần cắt khung một tấm, gọi tiế
 Tiếng động của cảnh đã tự vào timeline đúng câu. Thêm nhạc và tiếng khác: `list_sounds`, `add_sound` kèm mô tả. Nhịp cắt, cỡ cảnh, khoảng lặng: skill `paper-puppet-director`. Chỉ dùng file được phép dùng cho video kiếm tiền, ghi đúng nguồn và giấy phép. Nhạc nền chạy qua nhiều cảnh thì `set_music` (tự lặp, tự nhỏ lại khi có người nói), đừng thêm khối `sound` dài. Chủ kênh sắp đăng thì đưa họ `get_credits`.
 
 **Sửa theo ghi chú trên video.** Chủ kênh đánh dấu từng khoảng và viết ghi chú ở tab Dựng video. Khi họ bảo sửa theo ghi chú:
-1. `get_video_notes`: mỗi ghi chú có khoảng giờ theo timeline bây giờ và mọi thứ đang có ở từng cảnh trong đó. Đọc hết trước khi sửa, vì hai ghi chú có thể đụng cùng một cảnh. Nhiều ghi chú cùng một kiểu ("không thấy...", "thêm animation") là lỗi của cả tập: nói với chủ kênh những cảnh khác cũng bị, rồi chờ họ bảo.
+1. `get_video_notes`: mỗi ghi chú có khoảng giờ theo timeline bây giờ và mọi thứ đang có ở từng cảnh trong đó. Đọc hết trước khi sửa, vì hai ghi chú có thể đụng cùng một cảnh. Nhiều ghi chú cùng một kiểu ("không thấy...", "thêm animation") là lỗi của cả tập: kể ra những cảnh khác cũng bị và xin phép một lần để sửa cả loạt.
 2. Sửa đúng điều ghi chú nói, đừng tiện tay đổi chỗ khác. Đổi lời, đổi giọng hay việc nào khác của chủ kênh thì vẫn theo luật `ownerSaid`: ghi chú là lời họ viết, nên chép nguyên văn ghi chú đó.
 3. `replies` có sẵn nghĩa là lần trước họ chưa ưng: làm khác đi. Ghi chú mơ hồ thì hỏi, đừng đoán.
 4. Một kiểu chê lặp lại, hoặc đúng cho mọi tập ("cận mặt quá"), thì đề nghị một câu luật ngắn rồi hỏi; họ đồng ý mới `add_channel_rule`. Từ đó công cụ tự nhắc ở `rules`, và luật thắng skill.

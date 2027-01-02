@@ -81,11 +81,16 @@ export type Research = z.infer<typeof ResearchSchema>
 /** `invented`: chi tiết thêm vào để gây cười, không phải lời khẳng định sự thật. */
 export const LineSchema = z.object({ id: z.string(), kind: z.enum(['narration', 'dialogue']), speaker: z.string(), text: z.string(), invented: z.boolean() })
 export type Line = z.infer<typeof LineSchema>
+/** Một việc thấy được trong ý: ai làm gì bằng tay chân, và vì thế đồ vật hay cảnh vật đổi khác ra sao. */
+export const ActPlanSchema = z.object({ who: z.string().min(1), does: z.string().trim().min(1).max(200), changes: z.string().trim().max(200).optional() })
+export type ActPlan = z.infer<typeof ActPlanSchema>
 export const StagingSchema = z.object({
   id: z.string(),
   situation: z.string(),
   conflict: z.string(),
   punchline: z.string(),
+  /** Nghĩ ra trước khi viết lời. Cách diễn từ bản cũ thì không có. */
+  acts: z.array(ActPlanSchema).max(8).optional(),
   lines: z.array(LineSchema),
   /** Cách diễn này đáp lại nhận xét của chủ kênh ra sao. */
   reply: z.string().optional(),
@@ -181,8 +186,8 @@ export const SceneSoundSchema = z.object({
 export type SceneSound = z.infer<typeof SceneSoundSchema>
 /** Đổi khung hình giữa cảnh, đúng lúc một câu bắt đầu, đọc xong (`at: 'end'`), hoặc đọc được `part` phần của câu. Không nói rõ `who` thì nhìn người nói câu đó. */
 export const SceneCutSchema = z.object({ lineId: z.string(), at: z.enum(['start', 'end']).optional(), part: z.number().min(0.1).max(0.9).optional(), size: ShotSchema.shape.size, who: z.string().optional(),
-  /** Kéo ra từ khung ngay trước để lộ thêm thứ gì, thay vì cắt phắt. */
-  move: z.literal('lo-ra').optional() })
+  /** Đi liền từ khung ngay trước thay vì cắt phắt: kéo ra để lộ thêm, hoặc lia sang người, vật khác. */
+  move: z.enum(['lo-ra', 'lia-sang']).optional() })
 export type SceneCut = z.infer<typeof SceneCutSchema>
 export const SceneSchema = z.object({
   id: z.string(),
