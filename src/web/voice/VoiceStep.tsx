@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loading } from '../Loading.tsx'
 import { NARRATOR, type EpisodeDetail } from '../../shared/episode.ts'
-import { CastVoices } from './CastVoices.tsx'
+import { CastVoices, voiceOption } from './CastVoices.tsx'
+import { OmniVoices } from './OmniVoices.tsx'
 import { Sample, VoiceGuide, VoicePower, voiceState } from './VoicePower.tsx'
-import { plainText, type Take, type TtsView, type VoiceLineView, type VoiceView } from '../../shared/voice.ts'
+import { plainText, voiceLabel, type Take, type TtsView, type VoiceLineView, type VoiceView } from '../../shared/voice.ts'
 import type { Act } from '../App.tsx'
 import { api, media } from '../api.ts'
 import { inShell } from '../shell.ts'
@@ -80,14 +81,14 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
   const { lines } = voice
   // Cùng quy tắc với server: đã có một bản đọc đúng lời thì không đọc thêm.
   const missing = speakable.filter((l) => !l.takes.some((t) => matches(t, l)))
-  // Chưa biết VieNeu ở đâu thì phần hướng dẫn cài bên dưới lo.
-  const canRead = missing.length > 0 && Boolean(tts?.online || tts?.service.folder)
+  // Chưa cài bên nào thì phần hướng dẫn cài bên dưới lo.
+  const canRead = missing.length > 0 && Boolean(tts && (tts.online || tts.service.folder || tts.omni.state === 'on' || tts.omni.folder))
   const readAll = async () => {
     await act(async () => setPickVoice(Boolean((await api.speak(slug, undefined, true)).needsVoice)))
     await reloadTts()
   }
   const actions: LineActions = {
-    recorder, busy, play, begin, finish, target: target.current?.lineId, canSpeak: Boolean(tts?.online),
+    recorder, busy, play, begin, finish, target: target.current?.lineId, canSpeak: Boolean(tts?.online || tts?.omni.state === 'on'),
     upload: (line, file) => void save(line, file, 'upload'),
     choose: (line, takeId) => void act(async () => put(await api.chooseTake(slug, line.lineId, takeId, voice.rev))).then(reload),
     speak: (line) => void act(() => api.speak(slug, [line.lineId])).then(reloadTts),
@@ -100,12 +101,13 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
         <span className="online">{minutes(voice.seconds)}</span>
         <button className={canRead ? '' : 'main'} onClick={() => setStudio(Math.max(0, speakable.findIndex(needsVoice)))}>Thu liên tục</button>
         {tts && tts.waiting > 0
-          ? <span className="busy">{tts.online ? 'Đang đọc' : 'Đang bật giọng AI để đọc'}, còn {tts.waiting} câu <button onClick={() => act(api.cancelSpeaking).then(reloadTts)}>Dừng</button></span>
+          ? <span className="busy">{tts.online || tts.omni.state === 'on' ? 'Đang đọc' : 'Đang bật giọng AI để đọc'}, còn {tts.waiting} câu <button onClick={() => act(api.cancelSpeaking).then(reloadTts)}>Dừng</button></span>
           : canRead && <button className="main" onClick={() => void readAll()}>Đọc hết bằng AI ({missing.length} câu)</button>}
       </div>
       {pickVoice && <p className="notice" role="status">Chưa có giọng nào được chọn. Chờ giọng AI bật xong, chọn một giọng ở ô bên dưới, bấm Nghe thử, rồi bấm lại <b>Đọc hết bằng AI</b>.</p>}
       <Narrator tts={tts} reload={reloadTts} act={act} onVoice={() => setPickVoice(false)} quiet={canRead} lines={lines} slug={slug} />
-      {tts?.online && <CastVoices detail={detail} voice={voice} tts={tts} act={act} put={put} reloadTts={reloadTts} />}
+      {tts && <OmniVoices tts={tts} act={act} reload={reloadTts} />}
+      {tts && tts.voices.length > 0 && <CastVoices detail={detail} voice={voice} tts={tts} act={act} put={put} reloadTts={reloadTts} />}
       {recorder.state === 'denied' && <MicHelp />}
       <div className="takes" {...drop.target}>
         {detail.script.beats.map((beat, i) => (
@@ -155,26 +157,23 @@ function Narrator({ tts, reload: reloadTts, act, lines, slug, onVoice, quiet }: 
 }) {
   const { value: profile, reload } = useLive(() => api.profile(), 5000, [])
   if (!tts || !profile) return <Loading small text="Đang xem giọng AI đã bật chưa" />
-  if (!tts.online) {
-    const { state } = tts.service
-    return (
-      <>
-        <div className="bar"><span><b>Để máy đọc thay</b> <span className={state === 'failed' || state === 'wrong' ? 'warning' : 'dim'} role="status">{voiceState(tts, 'địa chỉ giọng AI')}</span></span><VoicePower tts={tts} act={act} reload={reloadTts} quiet={quiet} /></div>
-        {!tts.service.folder && <VoiceGuide />}
-      </>
-    )
-  }
+  const { state } = tts.service
   const failed = tts.failed.filter((f) => f.slug === slug)
   return (
     <>
-      <div className="bar">
+      {!tts.online && <>
+        <div className="bar"><span><b>Để máy đọc thay</b> <span className={state === 'failed' || state === 'wrong' ? 'warning' : 'dim'} role="status">{voiceState(tts.service, 'vieneu', 'địa chỉ giọng AI')}</span></span><VoicePower engine="vieneu" service={tts.service} act={act} reload={reloadTts} quiet={quiet} /></div>
+        {!tts.service.folder && <VoiceGuide />}
+      </>}
+      {tts.voices.length > 0 && <div className="bar">
         <label>Giọng chung của kênh <select value={profile.narratorVoice ?? ''} onChange={(e) => act(async () => { await api.saveProfile({ ...profile, narratorVoice: e.target.value }); onVoice(); await reload() })}>
           <option value="" disabled>Chọn giọng</option>
-          {tts.voices.map((v) => <option key={v.name} value={v.name}>{v.name}{v.description && ` (${v.description})`}</option>)}
+          {profile.narratorVoice && !tts.voices.some((v) => v.name === profile.narratorVoice) && <option value={profile.narratorVoice}>{voiceLabel(profile.narratorVoice)}</option>}
+          {tts.voices.map((v) => <option key={v.name} value={v.name}>{voiceOption(v)}</option>)}
         </select></label>
         <Sample voice={profile.narratorVoice ?? ''} act={act} />
-        <VoicePower tts={tts} act={act} reload={reloadTts} />
-      </div>
+        {tts.online && <VoicePower engine="vieneu" service={tts.service} act={act} reload={reloadTts} />}
+      </div>}
       {failed.length > 0 && (
         <details className="notice"><summary>{failed.length} câu đọc bị lỗi</summary>
           <ul>{failed.map((f) => <li key={f.lineId}>{lines.find((l) => l.lineId === f.lineId)?.text}: {f.error}</li>)}</ul>
@@ -199,7 +198,7 @@ function Line({ line, name, recorder, busy, target, canSpeak, play, begin, finis
         {line.takes.length > 1 && (
           <select aria-label="Bản thu" value={line.chosen ?? ''} onChange={(e) => choose(line, e.target.value)}>
             {!line.chosen && <option value="" disabled>Chọn bản thu</option>}
-            {line.takes.map((t, i) => <option key={t.id} value={t.id}>Bản {i + 1}: {t.voice ?? SOURCE[t.source]}, {t.seconds.toFixed(1)} giây{matches(t, line) ? '' : ' (lời cũ)'}</option>)}
+            {line.takes.map((t, i) => <option key={t.id} value={t.id}>Bản {i + 1}: {t.voice ? voiceLabel(t.voice) : SOURCE[t.source]}, {t.seconds.toFixed(1)} giây{matches(t, line) ? '' : ' (lời cũ)'}</option>)}
           </select>
         )}
         <label className="file">Tải lên<input type="file" accept={FILES} onChange={(e) => {

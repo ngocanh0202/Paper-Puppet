@@ -1,9 +1,12 @@
 import { NARRATOR, type EpisodeDetail } from '../../shared/episode.ts'
-import { voiceOf, voicesInUse, wantsVoice, type TtsView, type VoiceView } from '../../shared/voice.ts'
+import { isOmni, voiceLabel, voiceOf, voicesInUse, wantsVoice, type TtsView, type TtsVoice, type VoiceView } from '../../shared/voice.ts'
 import type { Act } from '../App.tsx'
 import { api } from '../api.ts'
 import { useKept } from '../useKept.ts'
 import { Sample } from './VoicePower.tsx'
+
+/** Tên giọng OmniVoice đã nằm trong phần mô tả. */
+export const voiceOption = ({ name, description }: TtsVoice) => (isOmni(name) ? `${name.slice(name.indexOf(':') + 1)} (${description})` : `${name}${description && ` (${description})`}`)
 
 /** Mỗi người nói một giọng AI. Ai chưa chọn thì theo người dẫn chuyện, rồi tới giọng chung của kênh. */
 export function CastVoices({ detail, voice, tts, act, put, reloadTts }: {
@@ -33,8 +36,8 @@ export function CastVoices({ detail, voice, tts, act, put, reloadTts }: {
               <small className="dim">{mine.length} câu</small>
               <select aria-label={`Giọng của ${nameOf(who)}`} value={own ?? ''} onChange={(e) => void act(async () => put(await api.castVoices(slug, { [who]: e.target.value || null }, voice.rev)))}>
                 <option value="">{who === NARRATOR ? 'Theo giọng chung của kênh' : 'Theo người dẫn chuyện'}</option>
-                {own && !tts.voices.some((v) => v.name === own) && <option value={own}>{own} (không có trong VieNeu)</option>}
-                {tts.voices.map((v) => <option key={v.name} value={v.name}>{v.name}{v.description && ` (${v.description})`}</option>)}
+                {own && !tts.voices.some((v) => v.name === own) && <option value={own}>{voiceLabel(own)} {isOmni(own) ? '(đã xóa khỏi kho)' : tts.online ? '(không có trong VieNeu)' : ''}</option>}
+                {tts.voices.map((v) => <option key={v.name} value={v.name}>{voiceOption(v)}</option>)}
               </select>
               <Sample voice={using ?? ''} act={act} />
               {other > 0 && <button disabled={tts.waiting > 0} onClick={() => void act(() => api.speakAs(slug, who)).then(reloadTts)}>Đọc lại {other} câu bằng giọng này</button>}

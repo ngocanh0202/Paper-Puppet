@@ -5,7 +5,7 @@ import { SettingsSchema, type Settings, type SettingsView } from '../shared/sett
 import { InvalidError } from './errors.ts'
 import { ConflictError, Store } from './store.ts'
 import { checkVoiceUrl } from './tts.ts'
-import { checkVoiceDir } from './voiceHost.ts'
+import { checkOmniDir, checkVoiceDir } from './voiceHost.ts'
 
 /** Không mở được thư mục dữ liệu. Phải dừng và hỏi, không tự tạo kho mới thay chỗ cũ. */
 export class DataDirError extends Error {}
@@ -46,6 +46,7 @@ export async function openSettings({ file, app, dataDir, resultsDir, appDir }: O
   const read = async () => (await store.read(basename(file), SettingsSchema)) ?? SettingsSchema.parse({})
   let saved = await read()
   checkVoiceUrl(saved.voiceUrl)
+  checkVoiceUrl(saved.omniUrl)
   if (app && dataDir && dataDir !== saved.dataDir) {
     try {
       await checkDataDir(dataDir, appDir)
@@ -71,7 +72,7 @@ const folder = (path: string, name: string) => {
   return resolve(path)
 }
 
-export type SettingsPatch = Partial<Pick<Settings, 'theme' | 'tray' | 'startup' | 'comfyUrl' | 'voiceUrl' | 'voiceDir' | 'resultsDir'>>
+export type SettingsPatch = Partial<Pick<Settings, 'theme' | 'tray' | 'startup' | 'comfyUrl' | 'voiceUrl' | 'voiceDir' | 'omniUrl' | 'omniDir' | 'resultsDir'>>
 
 export class SettingsService {
   /** Thư mục server này đang dùng; đổi xong phải bật lại mới có hiệu lực. */
@@ -86,9 +87,9 @@ export class SettingsService {
   get resultsDir(): string { return this.saved.resultsDir ?? this.opts.resultsDir }
 
   view(): SettingsView {
-    const { rev, theme, tray, startup, comfyUrl, voiceUrl, voiceDir, dataDir, backupDir, lastBackup } = this.saved
+    const { rev, theme, tray, startup, comfyUrl, voiceUrl, voiceDir, omniUrl, omniDir, dataDir, backupDir, lastBackup } = this.saved
     return {
-      rev, theme, tray, startup, comfyUrl, voiceUrl, voiceDir, dataDir: this.dataDir, canMoveData: this.opts.app, resultsDir: this.resultsDir, backupDir, lastBackup, version: VERSION,
+      rev, theme, tray, startup, comfyUrl, voiceUrl, voiceDir, omniUrl, omniDir, dataDir: this.dataDir, canMoveData: this.opts.app, resultsDir: this.resultsDir, backupDir, lastBackup, version: VERSION,
       ...(this.opts.app && dataDir !== this.dataDir && { nextDataDir: dataDir }),
     }
   }
@@ -96,11 +97,13 @@ export class SettingsService {
   async change(patch: SettingsPatch, rev: number): Promise<Settings> {
     const next = { ...patch }
     if (patch.comfyUrl !== undefined) next.comfyUrl = webUrl(patch.comfyUrl, 'ComfyUI')
-    if (patch.voiceUrl !== undefined) {
-      next.voiceUrl = webUrl(patch.voiceUrl, 'giọng AI')
-      checkVoiceUrl(next.voiceUrl)
+    for (const key of ['voiceUrl', 'omniUrl'] as const) {
+      if (patch[key] === undefined) continue
+      next[key] = webUrl(patch[key], key === 'omniUrl' ? 'giọng OmniVoice' : 'giọng AI')
+      checkVoiceUrl(next[key])
     }
     if (patch.voiceDir !== undefined) next.voiceDir = checkVoiceDir(patch.voiceDir)
+    if (patch.omniDir !== undefined) next.omniDir = checkOmniDir(patch.omniDir)
     if (patch.resultsDir !== undefined) next.resultsDir = folder(patch.resultsDir, 'Thư mục kết quả')
     return this.save(next, rev)
   }

@@ -22,9 +22,9 @@ Tập đang bật chế độ tự động thì không phải hỏi từng lần
 ## 1. Giọng
 1. `get_voice` với `missingOnly: true`: câu nào chưa có giọng hoặc giọng đã cũ.
 2. Chủ kênh tự thu thì mời họ mở bước 5.
-3. Đọc bằng VieNeu thì làm theo skill `paper-puppet-voice` (`read_guide voice`): bật giọng, chọn giọng cho từng vai bằng `set_cast_voices`, `speak_lines`, soát câu đáng ngờ.
+3. Đọc bằng giọng AI thì làm theo skill `paper-puppet-voice` (`read_guide voice`): bật giọng, chọn giọng cho từng vai bằng `set_cast_voices`, `speak_lines`, soát câu đáng ngờ.
 
-Chỉ dùng giọng của chủ kênh hoặc giọng được phép. Bản thu của chủ kênh luôn được ưu tiên.
+Chỉ dùng giọng của chủ kênh hoặc giọng được phép. Giọng OmniVoice (tên bắt đầu bằng `omni:`) không dùng cho video kiếm tiền. Bản thu của chủ kênh luôn được ưu tiên.
 
 ## 2. Dựng nháp
 `build_timeline`. Gọi lại được bất cứ lúc nào, chỗ đã chỉnh vẫn giữ. `unplaced` lớn hơn 0: có câu chưa nằm trong cảnh nào, quay lại skill `paper-puppet-script`. `overlaps`: sửa trước khi đi tiếp.

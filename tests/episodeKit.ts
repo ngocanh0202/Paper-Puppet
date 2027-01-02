@@ -22,7 +22,7 @@ export const research = () => ({
 })
 
 /** Hệ thống thật có sẵn một tập đã có tư liệu. */
-export async function startEpisodeKit(opts: { voiceUrl?: string; openPage?: OpenPage } = {}) {
+export async function startEpisodeKit(opts: { voiceUrl?: string; omniUrl?: string; openPage?: OpenPage } = {}) {
   const kit = await startKit(opts)
   const { slug } = await kit.episodes.create(CHANNEL, { title: 'Bạch Đằng', topic: 'Ngô Quyền năm 938' })
   await kit.research.add(slug, research())
@@ -61,7 +61,7 @@ export const scene = (lineIds: string[], extra: Partial<SceneInput> = {}): Scene
 })
 
 /** Tập đã có kịch bản và mọi ý đều có lời được duyệt. */
-export async function startApprovedKit({ acts, ...opts }: { voiceUrl?: string; acts?: StagingInput['acts'] | null } = {}) {
+export async function startApprovedKit({ acts, ...opts }: { voiceUrl?: string; omniUrl?: string; acts?: StagingInput['acts'] | null } = {}) {
   const kit = await startEpisodeKit(opts)
   const { slug } = kit
   let s = await kit.script.start(slug, 'g1', {}, (await kit.research.get(slug)).rev)

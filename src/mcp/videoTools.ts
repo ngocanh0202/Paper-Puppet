@@ -6,7 +6,8 @@ import { extname, isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 import { CAMERA_MOVES, SHOT_SIZES } from '../shared/shot.ts'
 import { MUSIC_VOLUME, MusicInputSchema } from '../shared/music.ts'
-import { SAMPLE_TEXT, type VoiceLineView, type VoiceView } from '../shared/voice.ts'
+import { addOmniTools } from './omniTools.ts'
+import { SAMPLE_TEXT, TtsEngineSchema, type VoiceLineView, type VoiceView } from '../shared/voice.ts'
 import { OwnerSaid } from './ownerTools.ts'
 import { FX, FX_GROUPS, type FxGroup, type FxName } from '../shared/fx.ts'
 import { STANCES, STANCE_NAMES } from '../shared/paper/stance.ts'
@@ -25,6 +26,7 @@ Giọng và dựng video. Mỗi nhân vật một giọng, người dẫn chuy�
 - Trước khi đọc bằng giọng AI, gọi check_voice; đang tắt thì start_voice, hoặc speak_lines với start: true để bật rồi đọc luôn. Chọn giọng cho từng vai: read_guide voice, rồi set_cast_voices. Chủ kênh chưa chọn giọng thì cho nghe vài giọng bằng preview_voice rồi hỏi.
 - Chỉ dùng giọng của chính chủ kênh hoặc giọng được phép dùng. Không nhân bản giọng người khác.
 - Giọng AI chạy trên máy này: gọi check_voice trước speak_lines. Đọc chạy nền, xem tiến độ bằng check_voice. Tắt thì báo chủ kênh cách bật, không tự cài hay tải model.
+- Có hai bên đọc. VieNeu là mặc định, dùng được cho video kiếm tiền. OmniVoice (tên giọng bắt đầu bằng omni:) nhân bản được giọng từ đoạn mẫu nhưng model cấm dùng cho video kiếm tiền: chỉ dùng khi chủ kênh chọn sau khi bạn đã nói rõ điều đó, kể cả ở tập tự động.
 - Video đã dựng là của chủ kênh. Dựng lần đầu thì tự do. Sau đó, trước khi build_timeline, edit_timeline, set_music, speak_lines, add_voice_file hay set_size, nói rõ định đổi gì và hỏi; được đồng ý thì chép nguyên văn câu của họ vào asked. Họ vừa nhờ sửa, hoặc ghi chú trên video, thì dùng luôn câu đó cho đúng những việc trong câu, đừng lấy một câu để sửa thêm chỗ khác. Tập đang bật chế độ tự động thì khỏi hỏi. Sửa xong thì kể lại đã đổi gì.
 - Mọi lần bạn sửa đều được ghi lại, chủ kênh xem và lấy lại được. Không bao giờ sửa thẳng file trong data/, kể cả khi app báo lỗi hay từ chối: app phát hiện và báo chủ kênh.
 - build_timeline dựng nháp từ cảnh và giọng, gọi lại không mất gì: mọi chỗ đã chỉnh vẫn giữ. Chưa có giọng thì dùng độ dài ước tính.
@@ -60,7 +62,11 @@ const Slug = Id.describe('slug của tập')
 /** Khác `ownerSaid`: đây chỉ là được phép sửa, chỗ chủ kênh đã khóa vẫn không đụng được. */
 export const Asked = z.string().trim().min(1).optional().describe('Bắt buộc khi tập đã có timeline: chép nguyên văn câu chủ kênh cho phép hoặc nhờ sửa, kể cả chữ trong ghi chú trên video. Chưa có thì hỏi trước. Chỉ bỏ trống khi dựng lần đầu hoặc tập đang bật chế độ tự động')
 const ShortId = z.string().optional().describe('id của bản short, xem get_episode phần shorts')
-const AUDIO = ['.wav', '.mp3', '.m4a', '.webm', '.ogg']
+export const AUDIO = ['.wav', '.mp3', '.m4a', '.webm', '.ogg']
+export const readAudio = async (path: string) => {
+  if (!isAbsolute(path) || !AUDIO.includes(extname(path).toLowerCase())) throw new Error(`Cần đường dẫn tuyệt đối tới file ${AUDIO.join(', ')}`)
+  return readFile(path).catch(() => { throw new Error(`Không đọc được file ${path}`) })
+}
 
 export const Many = z.array(ManyPatchSchema).max(50).optional().describe('Sửa cùng một thứ ở nhiều cảnh bằng một mục: { track: "prop", ref: "Cây thị", set: { place: { x: 0.12 } } }. place và tall ghi thiếu được, phần không ghi giữ nguyên. sceneIds để giới hạn, bỏ trống là cả tập; remove: true là bỏ hẳn')
 export const Patches = z.array(ClipPatchSchema).optional().describe('Mỗi mục sửa một khối: { sceneId, id, set }. Xóa: { sceneId, id, remove: true }. Thêm: { sceneId, track, set: { start, duration, ref, ... }, after? }. Khoảng nghỉ cuối cảnh: { sceneId, tail }. Giờ tính bằng giây từ đầu cảnh')
@@ -107,11 +113,12 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
     const [{ rev, seconds, recorded, voices, lines }, rules]: [VoiceView, string[]] = await Promise.all([get(at(slug, 'voice')), rulesFor(get, 'giong')])
     return { ...(rules.length && { rules }), rev, seconds: Math.round(seconds), recorded, total: lines.length, voices, speakers: count(lines), lines: lines.filter((l) => !missingOnly || !l.chosen || l.stale).map(lineView) }
   })
-  tool('check_voice', 'Dịch vụ giọng AI có đang chạy không, các giọng có sẵn, còn bao nhiêu câu đang chờ đọc, câu nào bị lỗi. service.state: off (gọi start_voice), starting (chờ chừng 15 giây), on, wrong (địa chỉ trỏ nhầm chương trình khác, đổi voiceUrl), failed (xem error).', {}, true, () => get('/api/tts'))
-  tool('start_voice', 'Bật VieNeu đã cài trên máy này. Trả lời ngay, xem check_voice tới khi state là on. Chưa có thư mục thì hỏi chủ kênh rồi đặt voiceDir bằng change_settings. needsModel nghĩa là phải tải khoảng 0,5 GB: hỏi chủ kênh trước, đồng ý thì gọi lại với download: true và ownerSaid.', {
-    download: z.boolean().optional(), ownerSaid: OwnerSaid.optional(),
-  }, false, ({ download, ownerSaid }) => post('/api/tts/start', { download }, ownerSaid))
-  tool('stop_voice', 'Tắt giọng AI do app bật, và bỏ mọi câu đang chờ đọc. Dịch vụ bật từ ngoài app thì vẫn chạy.', {}, false, () => post('/api/tts/stop'))
+  tool('check_voice', 'Dịch vụ giọng AI có đang chạy không, các giọng có sẵn, còn bao nhiêu câu đang chờ đọc, câu nào bị lỗi. service.state: off (gọi start_voice), starting (chờ chừng 15 giây), on, wrong (địa chỉ trỏ nhầm chương trình khác, đổi voiceUrl), failed (xem error). service là VieNeu, omni là OmniVoice, cùng các trạng thái đó; online chỉ nói về VieNeu. Giọng có tên bắt đầu bằng omni: là của OmniVoice, không dùng cho video kiếm tiền.', {}, true, () => get('/api/tts'))
+  tool('start_voice', 'Bật VieNeu đã cài trên máy này; engine: omnivoice thì bật OmniVoice. Trả lời ngay, xem check_voice tới khi state là on. Chưa có thư mục thì hỏi chủ kênh rồi đặt voiceDir (OmniVoice: omniDir) bằng change_settings. needsModel nghĩa là phải tải khoảng 0,5 GB (OmniVoice: 3,3 GB): hỏi chủ kênh trước, đồng ý thì gọi lại với download: true và ownerSaid.', {
+    engine: TtsEngineSchema.optional(), download: z.boolean().optional(), ownerSaid: OwnerSaid.optional(),
+  }, false, ({ engine, download, ownerSaid }) => post('/api/tts/start', { engine, download }, ownerSaid))
+  tool('stop_voice', 'Tắt giọng AI do app bật, và bỏ mọi câu đang chờ đọc. Bỏ trống engine là tắt cả hai bên. Dịch vụ bật từ ngoài app thì vẫn chạy.', { engine: TtsEngineSchema.optional() }, false, ({ engine }) => post('/api/tts/stop', { engine }))
+  addOmniTools(tool, { get, post, download })
   tool('preview_voice', 'Đọc thử một câu cố định bằng một giọng, lưu ra file tạm để chủ kênh mở nghe. Dùng khi chọn giọng. Bạn không nghe được, đừng tự nhận xét giọng hay dở.', {
     voice: Id.describe('Tên giọng trong check_voice'),
   }, false, async ({ voice }) => {
@@ -185,10 +192,6 @@ export function addVideoTools(tool: Tool, { get, post, upload, download }: Api &
   tool('get_render_queue', 'Mọi video đang xuất và đang chờ, của mọi tập: tên tập, tên video, tiến độ 0-1, theo thứ tự sẽ xuất. Dùng khi chủ kênh hỏi đang xuất cái gì, còn mấy cái.', {}, true, () => get('/api/renders'))
   tool('cancel_all_renders', 'Hủy mọi video đang xuất và đang chờ, của mọi tập. Chỉ khi chủ kênh bảo dừng hết; hủy một video thì dùng cancel_render.', {}, false, () => post('/api/renders/cancel'))
   tool('cancel_render', 'Hủy một bản đang xuất hoặc đang chờ. File đã xuất xong không bị xóa.', { slug: Slug, id: Id }, false, ({ slug, id }) => post(at(slug, `renders/${encodeURIComponent(id)}/cancel`)))
-  const readAudio = async (path: string) => {
-    if (!isAbsolute(path) || !AUDIO.includes(extname(path).toLowerCase())) throw new Error(`Cần đường dẫn tuyệt đối tới file ${AUDIO.join(', ')}`)
-    return readFile(path).catch(() => { throw new Error(`Không đọc được file ${path}`) })
-  }
   tool('list_sounds', 'Kho nhạc và tiếng động: id, tên, nhóm, mô tả, độ dài, giấy phép. Bạn không nghe được nên chọn theo mô tả. Tìm theo tên và mô tả, không cần gõ dấu.', {
     text: z.string().optional(), kind: SoundKindSchema.optional().describe(Object.entries(SOUND_KINDS).map(([k, v]) => `${k}: ${v}`).join(', ')),
   }, true, async ({ text = '', kind }) => {

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { SoundAboutSchema } from '../shared/sound.ts'
 import { MusicInputSchema } from '../shared/music.ts'
+import { NO_MONEY, TtsEngineSchema, VoiceDesignSchema, isOmni } from '../shared/voice.ts'
 import { ClipPatchSchema, ManyPatchSchema } from '../shared/timeline.ts'
 import { touchedBy } from './changes.ts'
 import { isAgent, ownerSaid } from './actor.ts'
@@ -14,7 +15,10 @@ import type { Services } from './services.ts'
 export const MAX_AUDIO_BYTES = 20_000_000
 const Rev = z.number().int()
 const Bodies = {
-  startVoice: z.object({ download: z.boolean().optional() }),
+  startVoice: z.object({ download: z.boolean().optional(), engine: TtsEngineSchema.default('vieneu') }),
+  stopVoice: z.object({ engine: TtsEngineSchema.optional() }),
+  omniVoice: z.object({ name: z.string(), text: z.string().default(''), source: z.enum(['file', 'design']).default('file'), allowed: z.enum(['1']).optional() }),
+  removeOmni: z.object({ name: z.string(), rev: Rev }),
   sample: z.object({ voice: z.string().min(1) }),
   take: z.object({ source: z.enum(['record', 'upload']).default('upload'), text: z.string().optional() }),
   speak: z.object({ lineIds: z.array(z.string()).min(1).optional(), speakers: z.array(z.string()).min(1).optional(), voice: z.string().optional(), start: z.boolean().optional() }),
@@ -48,32 +52,54 @@ const CUT_OWNER_MAY = { config: { ...OWNER_MAY.config, video: 'cut' as const } }
 const BUILD = { config: { video: 'build' as const } }
 
 export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { changes, voice, tts, speech, voiceHost, timeline, frames, renders, moments, sceneReview, notes, sounds } = services
+  const { changes, voice, tts, speech, voiceHost, omniVoices, omniHost, timeline, frames, renders, moments, sceneReview, notes, sounds } = services
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
 
   app.get<Slug>('/api/episodes/:slug/voice', (req) => voice.get(req.params.slug))
   app.get('/api/tts', async () => {
-    const [status, service] = await Promise.all([speech.status(), voiceHost.view()])
-    return { ...status, service }
+    const [status, service, omni] = await Promise.all([speech.status(), voiceHost.view(), omniHost.view()])
+    return { ...status, service, omni }
   })
   app.post('/api/tts/start', OWNER_MAY, (req) => {
-    const { download } = Bodies.startVoice.parse(req.body ?? {})
-    if (download && isAgent(req) && !ownerSaid(req.headers)) throw new InvalidError('Tải model giọng khoảng 0,5 GB: hỏi chủ kênh trước, rồi gửi kèm ownerSaid')
-    return voiceHost.start({ download })
+    const { download, engine } = Bodies.startVoice.parse(req.body ?? {})
+    const host = engine === 'omnivoice' ? omniHost : voiceHost
+    if (download && isAgent(req) && !ownerSaid(req.headers)) throw new InvalidError(`Tải model giọng khoảng ${host.model}: hỏi chủ kênh trước, rồi gửi kèm ownerSaid`)
+    return host.start({ download })
   })
-  app.post('/api/tts/stop', async () => {
+  app.post('/api/tts/stop', async (req) => {
+    const { engine } = Bodies.stopVoice.parse(req.body ?? {})
     // Đang đọc dở mà tắt thì câu còn chờ chỉ báo lỗi hàng loạt.
     speech.cancel()
-    await voiceHost.stop()
-    return voiceHost.view()
+    if (engine !== 'omnivoice') await voiceHost.stop()
+    if (engine !== 'vieneu') await omniHost.stop()
+    return (engine === 'omnivoice' ? omniHost : voiceHost).view()
   })
-  app.get('/api/tts/sample', async (req, reply) => reply.type('audio/wav').send(await tts.sample(Bodies.sample.parse(req.query).voice)))
+  app.get('/api/tts/sample', async (req, reply) => {
+    const { voice } = Bodies.sample.parse(req.query)
+    return reply.type('audio/wav').send(await (isOmni(voice) ? omniVoices : tts).sample(voice))
+  })
+  app.get('/api/omni/voices', () => omniVoices.view())
+  app.get('/api/omni/design', async (req, reply) => reply.type('audio/wav').send(await omniVoices.design(VoiceDesignSchema.parse(req.query))))
+  app.post('/api/omni/voices', { ...OWNER_ONLY, bodyLimit: MAX_AUDIO_BYTES }, (req) => {
+    const { allowed, ...about } = Bodies.omniVoice.parse(req.query)
+    return omniVoices.add(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), { ...about, allowed: Boolean(allowed) })
+  })
+  app.post('/api/omni/voices/remove', OWNER_ONLY, (req) => {
+    const { name, rev } = Bodies.removeOmni.parse(req.body)
+    return omniVoices.remove(name, rev)
+  })
+  const askFirst = () => new InvalidError(`Giọng OmniVoice ${NO_MONEY}, nên phải để chủ kênh chọn. Hỏi họ rồi gọi set_cast_voices kèm ownerSaid, hoặc dùng giọng VieNeu`)
   app.post('/api/tts/cancel', () => ({ cancelled: speech.cancel() }))
-  app.post<Slug>('/api/episodes/:slug/voice/speak', CUT, (req) => changes.track(req.params.slug, req.permit, ({ queued }) => (queued ? { what: [`Đọc lại giọng ${queued} câu`], always: true } : undefined), () => speech.add(req.params.slug, Bodies.speak.parse(req.body ?? {}))))
+  app.post<Slug>('/api/episodes/:slug/voice/speak', CUT, async (req) => {
+    const how = Bodies.speak.parse(req.body ?? {})
+    if (isAgent(req) && how.voice && isOmni(how.voice) && !Object.values((await voice.get(req.params.slug)).voices).includes(how.voice)) throw askFirst()
+    return changes.track(req.params.slug, req.permit, ({ queued }) => (queued ? { what: [`Đọc lại giọng ${queued} câu`], always: true } : undefined), () => speech.add(req.params.slug, how))
+  })
   app.post<Slug>('/api/episodes/:slug/voice/cast', AUTO('voices'), (req) => {
     const { voices, rev } = Bodies.castVoices.parse(req.body)
+    if (isAgent(req) && !ownerSaid(req.headers) && Object.values(voices).some((v) => v && isOmni(v))) throw askFirst()
     return speech.assign(req.params.slug, voices, rev)
   })
   const line = '/api/episodes/:slug/voice/:id'

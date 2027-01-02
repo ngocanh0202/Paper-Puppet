@@ -9,11 +9,13 @@ import { createMcpServer } from '../src/mcp/server.ts'
 import { createApp } from '../src/server/app.ts'
 import { CHANNEL, startKit, type Kit } from './kit.ts'
 import { startFakeGithub, type FakeGithub } from './fakeGithub.ts'
+import { startFakeOmni, type FakeOmni } from './fakeOmni.mjs'
 import { startFakeTts, type FakeTts } from './fakeTts.ts'
 import { sound } from './sounds.ts'
 import { research, scene, soldier, staging } from './episodeKit.ts'
 
 let tts: FakeTts
+let omni: FakeOmni
 let github: FakeGithub
 let kit: Kit
 let app: FastifyInstance
@@ -22,8 +24,9 @@ const used = new Set<string>()
 beforeEach(async () => {
   used.clear()
   tts = await startFakeTts()
+  omni = await startFakeOmni()
   github = await startFakeGithub()
-  kit = await startKit({ voiceUrl: tts.url, app: true, github: github.url, transfer: { tools: { path: [], ngrokUrl: `${github.url}/khong-co` }, port: 0, addresses: () => ['127.0.0.1'] } })
+  kit = await startKit({ voiceUrl: tts.url, omniUrl: omni.url, app: true, github: github.url, transfer: { tools: { path: [], ngrokUrl: `${github.url}/khong-co` }, port: 0, addresses: () => ['127.0.0.1'] } })
   app = createApp(kit, await mkdtemp(join(tmpdir(), 'pup-results-')))
   app.addHook('onResponse', async (req, reply) => { if (reply.statusCode < 400) used.add(`${req.method} ${req.routeOptions.url}`) })
   const [a, b] = InMemoryTransport.createLinkedPair()
@@ -35,6 +38,7 @@ afterEach(async () => {
   await app.close()
   await kit.close()
   await tts.close()
+  await omni.close()
   await github.close()
 })
 const call = async (name: string, args: Record<string, unknown> = {}) => {
@@ -159,6 +163,15 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect((await readFile(heard.file)).subarray(0, 4).toString()).toBe('RIFF')
   expect(await json('start_voice', {})).toMatchObject({ state: 'on', mine: false })
   expect(await json('stop_voice', {})).toMatchObject({ state: 'on', mine: false })
+  // OmniVoice: tạo giọng theo mô tả hoặc từ file, dùng cho một vai, rồi bỏ
+  expect(await json('start_voice', { engine: 'omnivoice' })).toMatchObject({ state: 'on', mine: false })
+  const designed = await json('design_omni_voice', { gender: 'male', age: 'elderly' })
+  expect((await call('add_omni_voice', { name: 'Ông Từ', path: designed.file, source: 'design' })).isError).toBe(true)
+  expect(await json('add_omni_voice', { name: 'Ông Từ', path: designed.file, source: 'design', ownerSaid })).toMatchObject({ voice: 'omni:Ông Từ' })
+  expect((await json('check_voice')).voices.map((v: any) => v.name)).toContain('omni:Ông Từ')
+  const samples = await json('list_omni_voices')
+  expect(samples.voices).toMatchObject([{ name: 'Ông Từ', voice: 'omni:Ông Từ', source: 'design' }])
+  expect(await json('remove_omni_voice', { name: 'Ông Từ', rev: samples.rev, ownerSaid })).toMatchObject({ saved: true })
   const roles = await json('get_voice', { slug })
   const [role] = Object.keys(roles.speakers)
   expect(await json('set_cast_voices', { slug, voices: { [role!]: 'Xuân Vĩnh' }, rev: roles.rev, ownerSaid })).toMatchObject({ saved: true, voices: { [role!]: 'Xuân Vĩnh' } })

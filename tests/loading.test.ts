@@ -11,7 +11,7 @@ const live = { value: null, put: nothing }
 const episode = { slug: 'bach-dang', title: 'Bạch Đằng', topic: '' }
 const data = { meta: { expressions: {}, samples: {} }, jobs: [], candidates: [], active: null, versions: [], channelRev: 0, characters: [], library: { background: [], prop: [] } }
 const item = { name: 'Cọc gỗ', description: '' }
-const settings = { theme: 'dark', dataDir: 'C:/x', resultsDir: 'C:/y', comfyUrl: '', voiceUrl: '' }
+const settings = { theme: 'dark', dataDir: 'C:/x', resultsDir: 'C:/y', comfyUrl: '', voiceUrl: '', omniUrl: '' }
 
 const SCREENS: [string, () => Promise<unknown>, object][] = [
   ['cả trang', async () => (await import('../src/web/App.tsx')).App, {}],
@@ -24,6 +24,7 @@ const SCREENS: [string, () => Promise<unknown>, object][] = [
   ['Nhờ AI khác viết', async () => (await import('../src/web/script/StoryPrompt.tsx')).StoryPrompt, { episode }],
   ['Phác thảo', async () => (await import('../src/web/script/Sketch.tsx')).Sketch, { slug: 'a', beatId: 'b', version: '1' }],
   ['Giọng', async () => (await import('../src/web/voice/VoiceStep.tsx')).VoiceStep, { detail: { episode, script: { beats: [], cast: [] } }, act }],
+  ['Giọng OmniVoice', async () => (await import('../src/web/voice/OmniVoices.tsx')).Shelf, { act, running: true, reload: act }],
   ['Dựng video', async () => (await import('../src/web/video/VideoTab.tsx')).VideoTab, { data, act, go: nothing }],
   ['Đăng video', async () => (await import('../src/web/video/Publish.tsx')).PublishPanel, { slug: 'a', title: 'A', shortId: null, at: 0, seconds: 9, meta: data.meta, act }],
   ['Ảnh bìa', async () => (await import('../src/web/video/Cover.tsx')).CoverEditor, { slug: 'a', card: { id: 'c', version: '1' }, seconds: 9, meta: data.meta, act, onSaved: act }],

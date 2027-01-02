@@ -16,6 +16,8 @@ export function addSettingsTools(tool: Tool, owner: Owner, { get, post }: Pick<A
     startup: z.boolean().optional().describe('App Windows: tự mở khi đăng nhập Windows, ẩn dưới khay nếu tray đang bật'),
     comfyUrl: z.string().optional(), voiceUrl: z.string().optional().describe('Chỉ nhận máy này hoặc máy trong mạng nhà'),
     voiceDir: Folder.optional().describe('Thư mục VieNeu-TTS tải từ GitHub và đã chạy uv sync, để start_voice bật được'),
+    omniUrl: z.string().optional().describe('Địa chỉ giọng OmniVoice, chỉ nhận máy này hoặc máy trong mạng nhà'),
+    omniDir: Folder.optional().describe('Thư mục đã cài OmniVoice, có .venv bên trong'),
     resultsDir: Folder.optional().describe('Nơi share_results ghi kết quả'),
   }, ({ rev, ...patch }) => ['/api/settings', patch])
   owner('use_data_folder', 'Dùng thư mục dữ liệu khác rồi tự bật lại server. Không chép hay dời dữ liệu cũ. Chỉ có trong app desktop, và khi không vẽ, đọc hay xuất.', { dataDir: Folder },
@@ -37,7 +39,7 @@ export function addSettingsTools(tool: Tool, owner: Owner, { get, post }: Pick<A
   tool('connect_agent', 'Nối hoặc ngắt Paper Puppet với một agent khác trên máy này. Agent đó phải mở lại mới thấy công cụ.', {
     agent: z.enum(Object.keys(AGENTS) as [AgentName]), connected: z.boolean(), ownerSaid: OwnerSaid,
   }, false, ({ agent, connected, ownerSaid }) => post(`/api/agents/${agent}`, { connected }, ownerSaid))
-  tool('read_guide', 'Hướng dẫn làm việc chi tiết. Đọc trước khi bắt đầu: style (chọn style, vẽ nhân vật), script (tư liệu, lời, chia cảnh, short), dialogue (viết và sửa lời thoại cho tự nhiên, hết giọng AI), interaction (chia cảnh sao cho nhân vật cầm, đưa, né, phản ứng với đồ vật và cảnh vật), director (góp ý cả tập, nhịp, cỡ cảnh, tiếng động), voice (lồng tiếng bằng VieNeu, chọn giọng từng vai), video (dựng, xuất), continuity (rà cả tập xem lời, nền, đạo cụ, nhân vật có khớp nhau không), publish (ảnh bìa, tiêu đề, mô tả, hashtag), auto (làm nguyên một tập không chờ duyệt).', {
+  tool('read_guide', 'Hướng dẫn làm việc chi tiết. Đọc trước khi bắt đầu: style (chọn style, vẽ nhân vật), script (tư liệu, lời, chia cảnh, short), dialogue (viết và sửa lời thoại cho tự nhiên, hết giọng AI), interaction (chia cảnh sao cho nhân vật cầm, đưa, né, phản ứng với đồ vật và cảnh vật), director (góp ý cả tập, nhịp, cỡ cảnh, tiếng động), voice (lồng tiếng bằng VieNeu hoặc OmniVoice, chọn giọng từng vai), video (dựng, xuất), continuity (rà cả tập xem lời, nền, đạo cụ, nhân vật có khớp nhau không), publish (ảnh bìa, tiêu đề, mô tả, hashtag), auto (làm nguyên một tập không chờ duyệt).', {
     topic: z.enum(['style', 'script', 'dialogue', 'interaction', 'director', 'voice', 'video', 'continuity', 'publish', 'auto']),
   }, true, async ({ topic }) => (await get(`/api/guides/${topic}`)).guide)
 }

@@ -139,7 +139,7 @@ Agent chỉ điều khiển được khi app đang mở. Nối xong, thử nhắ
 | `/paper-puppet:kich-ban` | Tìm tư liệu, viết lời, chia cảnh, cắt short |
 | `/paper-puppet:nhan-vat` | Chọn style, vẽ nhân vật, tạo cử chỉ |
 | `/paper-puppet:dao-dien` | Xem lại cốt truyện, nhịp cắt, tiếng động |
-| `/paper-puppet:long-tieng` | Chọn giọng cho từng nhân vật, đọc cả tập bằng VieNeu |
+| `/paper-puppet:long-tieng` | Chọn giọng cho từng nhân vật, đọc cả tập bằng giọng AI |
 | `/paper-puppet:dung-video` | Dựng và xuất video |
 | `/paper-puppet:dang-video` | Làm ảnh bìa, đặt tiêu đề, viết mô tả và hashtag |
 | `/paper-puppet:loi-thoai` | Viết hoặc sửa lời cho tự nhiên, hết giọng AI |
@@ -282,10 +282,17 @@ Lời kịch bản không bao giờ được gửi ra ngoài mạng nhà bạn.
 
 Chỉ nhân bản giọng của chính bạn hoặc giọng bạn được phép dùng.
 
-**Nghe thử giọng OmniVoice.** Trong ComfyUI Manager, cài `ComfyUI-OmniVoice-TTS`. Nối node *OmniVoice Longform TTS* vào *Save Audio*, chọn `device: xpu`, `dtype: bf16`,
-rồi đọc câu: *Năm 938, quân Nam Hán kéo thuyền sang, và họ rất tự tin.*
+### OmniVoice: giọng của riêng bạn
 
-Model OmniVoice có giấy phép **CC-BY-NC, không cho dùng thương mại**. Đừng dùng giọng này cho video bật kiếm tiền.
+[OmniVoice](https://github.com/k2-fsa/OmniVoice) là lựa chọn thêm cạnh VieNeu: đưa một đoạn ghi âm 3-20 giây là có giọng đó, hoặc tả giọng bằng vài lựa chọn (nam hay nữ, tuổi, cao độ).
+
+> **Không dùng cho video bật kiếm tiền.** Model OmniVoice có giấy phép CC-BY-NC, kể cả khi giọng mẫu là của bạn. App gắn nhãn những câu này và nhắc lại trước khi xuất.
+
+1. Cài một lần: ở bước *Giọng*, mở **Giọng OmniVoice** rồi làm theo *Chưa cài OmniVoice?*. App đưa sẵn lệnh cho card Intel Arc, NVIDIA hoặc máy không có card. Model khoảng 3,3 GB, app hỏi trước khi tải.
+2. Bấm *Bật OmniVoice*, rồi *Thêm từ file* hoặc *Tả giọng bằng chữ*.
+3. Mở *Giọng từng vai* và chọn giọng vừa thêm. Một tập trộn được cả giọng VieNeu lẫn OmniVoice.
+
+Với tiếng Việt, thêm từ file thường ổn định hơn tả bằng chữ. Đoạn mẫu nằm trên máy bạn và không đi theo khi chia sẻ tập; bấm *Xóa* là mất hẳn.
 
 ## Cài đặt, sao lưu, cập nhật
 

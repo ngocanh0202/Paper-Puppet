@@ -13,7 +13,7 @@ import { VERSION } from './settings.ts'
 
 const Rev = z.number().int()
 const Bodies = {
-  change: z.object({ theme: ThemeSchema.optional(), tray: z.boolean().optional(), startup: z.boolean().optional(), comfyUrl: z.string().optional(), voiceUrl: z.string().optional(), voiceDir: z.string().optional(), resultsDir: z.string().optional(), rev: Rev }),
+  change: z.object({ theme: ThemeSchema.optional(), tray: z.boolean().optional(), startup: z.boolean().optional(), comfyUrl: z.string().optional(), voiceUrl: z.string().optional(), voiceDir: z.string().optional(), omniUrl: z.string().optional(), omniDir: z.string().optional(), resultsDir: z.string().optional(), rev: Rev }),
   backup: z.object({ folder: z.string().min(1).optional() }),
   agent: z.object({ connected: z.boolean() }),
   token: z.object({ token: z.string().max(500).nullable() }),

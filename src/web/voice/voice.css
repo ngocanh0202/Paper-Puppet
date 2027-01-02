@@ -37,3 +37,9 @@ kbd { font: inherit; font-size: 12px; background: var(--panel); border: 1px soli
 .cast-voices li b { width: 150px; overflow-wrap: anywhere; }
 .cast-voices li small { width: 56px; }
 .cast-voices select { width: 300px; max-width: 100%; }
+.cast-voices audio { height: 30px; max-width: 100%; }
+.omni-form { display: grid; gap: 10px; margin: 10px 0; max-width: 560px; }
+.omni-form p { margin: 0; }
+.omni-form label:not(.check) { display: grid; gap: 4px; }
+.omni-form button, .omni-form .file { justify-self: start; }
+.omni-form .line { flex-wrap: wrap; margin: 0; }
