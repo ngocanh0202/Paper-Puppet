@@ -1,3 +1,4 @@
+import { moodOf, type Mood } from '../shared/light.ts'
 import { levelOf } from '../shared/music.ts'
 import { cameraAt, type View } from '../shared/camera.ts'
 import { type FrameInput, drawFrame, imageKey, imageKeys, isTurned, needsLegs, posesOf, puppetKey, scenesNear, sheetKeys } from '../shared/draw.ts'
@@ -9,10 +10,9 @@ import { THINGS } from '../shared/paper/things.ts'
 import { nameKey } from '../shared/names.ts'
 import { flameKey } from '../shared/flame.ts'
 import { gaitKey, type GaitPiece } from '../shared/gait.ts'
-import { gallops, mountOf } from '../shared/layout.ts'
+import { gallops, mountOf, shuts } from '../shared/layout.ts'
 import { crowded, spotsOf, type Crowd } from '../shared/crowd.ts'
 import type { Sprite } from '../shared/sprite.ts'
-import { blinks } from '../shared/motion.ts'
 import type { Puppet } from '../shared/puppet.ts'
 import { forShort, isFree, totalSeconds, type Clip, type Moved, type Timeline, type TimelineScene } from '../shared/timeline.ts'
 import { chosenTake, type VideoAssets } from '../shared/voice.ts'
@@ -66,9 +66,11 @@ export class FrameService {
     const names = Object.fromEntries([...characters, ...(script?.cast ?? [])].map((c) => [c.slug, c.name]))
     const faces = Object.fromEntries(characters.flatMap((c) => { const face = c.previous?.faceBox ?? c.faceBox; return face ? [[c.slug, face]] : [] }))
     const images: Record<string, string> = {}
+    const moods: Record<string, Mood> = {}
     for (const { kind, name, options } of [...backgrounds, ...props]) {
       const found = options.find((o) => o.status === 'approved')
       if (found) images[`${kind === 'background' ? 'bg' : 'prop'}:${nameKey(name)}`] = found.cutoutFile ?? found.file
+      if (cut.lively && kind === 'background' && found?.recipe) moods[`bg:${nameKey(name)}`] = moodOf(found.recipe as SceneRecipe)
     }
     for (const { slug: who } of characters) {
       for (const [expression, files] of Object.entries(await this.characters.approvedFiles(who))) {
@@ -100,7 +102,7 @@ export class FrameService {
     const acting = new Map(cut.scenes.flatMap((s) => s.clips.flatMap(posesOf)).filter((c) => puppetKey(c) && images[imageKey(c)!]).map((c) => [puppetKey(c)!, c]))
     const puppets: Record<string, Puppet> = {}
     await Promise.all([...acting].map(async ([key, c]) => {
-      const made = await this.gestures.puppet(c.ref!, c.expression!, isTurned(c) ? c.turn : undefined, wait, needsLegs(c), blinks(c.effects))
+      const made = await this.gestures.puppet(c.ref!, c.expression!, isTurned(c) ? c.turn : undefined, wait, needsLegs(c), shuts(c))
       if (!made) return
       images[key] = made.file
       puppets[key] = made.puppet
@@ -119,7 +121,7 @@ export class FrameService {
       return take ? [[l.lineId, take] as const] : []
     })
     return {
-      names, faces, images, puppets, gestures, missing: [...new Set(missing.values())],
+      names, faces, images, puppets, gestures, ...(cut.lively && { moods }), missing: [...new Set(missing.values())],
       mouths: Object.fromEntries(takes.map(([id, t]) => [id, t.mouth])), voices: Object.fromEntries(takes.map(([id, t]) => [id, t.file])), 
       sounds: Object.fromEntries(sounds.map((s) => [s.id, s.file])), soundSeconds: Object.fromEntries(sounds.map((s) => [s.id, s.seconds])), soundLevels: Object.fromEntries(sounds.map((s) => [s.id, levelOf(s)])),
     }
@@ -220,10 +222,10 @@ export class FrameService {
 
   /** Nạp hình và mọi thứ cần để vẽ những cảnh này, đợi vẽ xong hình quay mặt và tờ mảnh. */
   private async inputFor(slug: string, timeline: Timeline, size: { width: number; height: number }): Promise<{ input: FrameInput; missing: string[] }> {
-    const { images: found, mouths, names, faces, puppets, gestures, missing } = await this.assets(slug, timeline, true)
+    const { images: found, mouths, names, faces, puppets, gestures, moods, missing } = await this.assets(slug, timeline, true)
     const files = Object.fromEntries(Object.entries(found).map(([k, f]) => [k, this.store.mediaPath(f)]))
     const images = await loadSprites(files, imageKeys(timeline))
-    return { input: { timeline, images, mouths, names, faces, puppets, gestures, ...size, draft: missing.length > 0, layer: layers() }, missing }
+    return { input: { timeline, images, mouths, names, faces, puppets, gestures, moods, ...size, draft: missing.length > 0, layer: layers() }, missing }
   }
 
   /** Một cảnh rời, vẽ ở giây `at` của nó. Đủ hình thì không có chữ NHÁP. */

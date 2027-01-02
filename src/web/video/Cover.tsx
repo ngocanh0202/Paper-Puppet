@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { COVER_COLORS, COVER_LOOKS, type CoverColor, type CoverLook, type CoverPart, type CoverPartView, type CoverText, type CoverView } from '../../shared/cover.ts'
+import { COVER_COLORS, COVER_LAYOUTS, COVER_LOOKS, COVER_TONES, type CoverColor, type CoverLayoutKind, type CoverLook, type CoverTone, type CoverPart, type CoverPartView, type CoverText, type CoverView } from '../../shared/cover.ts'
 import type { Box } from '../../shared/draw.ts'
 import type { CoverCard } from '../../shared/publish.ts'
 import { clock } from '../../shared/moment.ts'
@@ -51,6 +51,8 @@ export function CoverEditor({ slug, card, seconds, meta, act, onSaved }: { slug:
       <CoverStage cover={cover} src={api.coverImage(slug, card.id, cover.version)} busy={busy} picked={picked} pick={pick} change={change} />
       <div className="covertools">
         <TimeField key={cover.at} at={cover.at} seconds={seconds} save={(at) => void change(() => ({ at }))} />
+        <Layouts cover={cover} change={change} />
+        <Light cover={cover} change={change} />
         <Slide label="Khung hình gần hay xa" value={cover.view.scale} min={1} max={4} save={(scale) => void change(({ view }) => ({ view: { ...view, scale } }))} />
         <div className="line">
           <select aria-label="Chọn thứ cần chỉnh" value={picked === null ? '' : String(picked)} onChange={(e) => pick(e.target.value === '' ? null : cover.parts.some((p) => p.id === e.target.value) ? e.target.value : Number(e.target.value))}>
@@ -66,7 +68,45 @@ export function CoverEditor({ slug, card, seconds, meta, act, onSaved }: { slug:
         {cover.issues.map((i) => <p key={i} className="warning">{i}</p>)}
         {cover.missing.length > 0 && <p className="warning">Chưa xuất được vì thiếu hình đã duyệt: {cover.missing.join(', ')}</p>}
       </div>
+      {cover.beside.length > 0 && <figure className="besides">
+        <figcaption className="dim">Cỡ trên điện thoại: mẫu này, rồi ảnh bìa của {cover.beside.join(', ')}</figcaption>
+        <img src={api.coverRow(slug, card.id, cover.version)} alt="Mẫu này đặt cạnh ảnh bìa các tập gần nhất" style={{ width: (cover.beside.length + 1) * 174 - 6 }} />
+      </figure>}
     </div>
+  )
+}
+
+type Change = (make: (now: CoverView) => CoverChange) => Promise<unknown>
+/** Bấm là người và chữ được xếp lại một lần, sau đó vẫn kéo tay như thường. */
+function Layouts({ cover, change }: { cover: CoverView; change: Change }) {
+  const [last, setLast] = useState<{ kind: CoverLayoutKind; flip: boolean } | null>(null)
+  const put = (kind: CoverLayoutKind, flip: boolean) => { setLast({ kind, flip }); void change(() => ({ layout: { kind, flip } })) }
+  const things = cover.parts.filter((p) => p.track !== 'fx').length
+  return (
+    <fieldset className="coverpick">
+      <legend>Bố cục có sẵn</legend>
+      {Object.entries(COVER_LAYOUTS).map(([id, x]) => <button key={id} title={x.words} disabled={!things} onClick={() => put(id as CoverLayoutKind, last?.kind === id && last.flip)}>{x.name}</button>)}
+      <button disabled={!last} title="Xếp lại bố cục vừa bấm, người và chữ đổi bên cho nhau" onClick={() => last && put(last.kind, !last.flip)}>Đổi bên trái phải</button>
+    </fieldset>
+  )
+}
+
+/** Nền tối và mờ đi, sau lưng người được chọn có quầng sáng. */
+function Light({ cover, change }: { cover: CoverView; change: Change }) {
+  const { light } = cover
+  const shown = cover.parts.filter((p) => p.track !== 'fx' && !p.hidden)
+  const first = shown.find((p) => p.track === 'actor') ?? shown[0]
+  const set = (more: Partial<NonNullable<CoverView['light']>>) => change((now) => ({ light: { on: first ? [first.id] : [], ...now.light, ...more } }))
+  if (!light) return <button disabled={!first} onClick={() => void set({})}>Làm nổi người đứng trước</button>
+  const toggle = (id: string) => { const on = light.on.includes(id) ? light.on.filter((x) => x !== id) : [...light.on, id]; if (on.length && on.length <= 4) void set({ on }) }
+  return (
+    <fieldset className="coverpick">
+      <legend>Làm nổi</legend>
+      {shown.map((p) => <label className="check" key={p.id}><input type="checkbox" checked={light.on.includes(p.id)} onChange={() => toggle(p.id)} /> {p.name}</label>)}
+      <div className="tones">{Object.entries(COVER_TONES).map(([id, x]) => <button key={id} title={x.words} aria-pressed={light.tone === id} onClick={() => void set({ tone: id as CoverTone })}>{x.name}</button>)}</div>
+      <Slide label="Mạnh hay nhẹ" value={light.strength} min={0} max={1} save={(strength) => void set({ strength })} />
+      <button onClick={() => void change(() => ({ light: null }))}>Thôi làm nổi</button>
+    </fieldset>
   )
 }
 
@@ -156,12 +196,20 @@ function PartFields({ part, meta, set }: { part: CoverPartView; meta: Meta; set:
   )
 }
 
+/** Từng từ, rồi từng cặp từ liền nhau; và đoạn đang tô nếu dài hơn. */
+function wordsOf({ text, hot }: CoverText): string[] {
+  const words = text.split(/\s+/).filter(Boolean)
+  return [...new Set([...words, ...words.slice(1).map((w, i) => `${words[i]} ${w}`), ...(hot ? [hot] : [])])]
+}
+
 function TextFields({ text, set, remove }: { text: CoverText; set: (x: Partial<CoverText>) => void; remove: () => void }) {
   const [draft, setDraft] = useState(text.text)
   return (
     <div className="fields">
       <label>Chữ, xuống dòng bằng Enter<textarea rows={2} maxLength={120} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft.trim() && draft.trim() !== text.text) set({ text: draft }); else setDraft(text.text) }} /></label>
       <label>Màu<select value={text.color} onChange={(e) => set({ color: e.target.value as CoverColor })}>{Object.entries(COVER_COLORS).map(([id, x]) => <option key={id} value={id}>{x.name}</option>)}</select></label>
+      <label>Tô riêng một từ<select value={text.hot ?? ''} onChange={(e) => set({ hot: e.target.value || undefined })}><option value="">Không tô</option>{wordsOf(text).map((w) => <option key={w} value={w}>{w}</option>)}</select></label>
+      {text.hot && <label>Màu của từ đó<select value={text.hotColor} onChange={(e) => set({ hotColor: e.target.value as CoverColor })}>{Object.entries(COVER_COLORS).map(([id, x]) => <option key={id} value={id}>{x.name}</option>)}</select></label>}
       <label>Kiểu<select value={text.look} onChange={(e) => set({ look: e.target.value as CoverLook })}>{Object.entries(COVER_LOOKS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <Slide label="Cỡ chữ" value={text.size} min={0.06} max={0.4} save={(size) => set({ size })} />
       <Slide label="Nghiêng" value={text.rotate} min={-30} max={30} unit="°" save={(rotate) => set({ rotate })} />

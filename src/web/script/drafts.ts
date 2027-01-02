@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Scene, SceneCut } from '../../shared/episode.ts'
 import { sameProp } from '../../shared/seats.ts'
+import { isWider, sizeBefore } from '../../shared/shot.ts'
 
 /** Cách server dọn chữ trước khi lưu. Hai bản dọn xong giống nhau thì coi là một. */
 export type Clean = (text: string) => string
@@ -148,12 +149,14 @@ function followLines(scenes: Scene[]): Scene[] {
 }
 
 /** Giữ những chỗ cắt còn đúng: câu còn trong cảnh, còn hình sau nó, và người được nhìn còn đó. */
-function goodCuts({ cuts = [], lineIds, actors, props }: Scene): SceneCut[] {
+function goodCuts(scene: Scene): SceneCut[] {
+  const { cuts = [], lineIds, actors, props } = scene
   const here = (who?: string) => actors.some((a) => a.character === who)
   return cuts.filter((c) => lineIds.includes(c.lineId) && !(c.at === 'end' && c.lineId === lineIds.at(-1))).map(({ who, size, ...c }) => {
     const seen = here(who) || ((size === 'can' || size === 'dac-ta') && props.some((p) => sameProp(p, who)))
     return { ...c, size: size === 'qua-vai' && (actors.length < 2 || !here(who)) ? 'can' as const : size, ...(who && seen && { who }) }
-  })
+    // Hết rộng hơn khung trước thì không còn gì để kéo ra: thành cắt thường.
+  }).map(({ move, ...c }, _, all) => ({ ...c, ...(move && isWider(c.size, sizeBefore({ ...scene, cuts: all }, c)) && { move }) }))
 }
 
 /** Bỏ những chỗ trỏ tới người hoặc câu không còn trong cảnh: camera về người nói trước, người đi từ đầu cảnh. */
@@ -164,19 +167,19 @@ export function tidy({ cuts: _, ...scene }: Scene): Scene {
   return {
     ...scene,
     ...(cuts.length && { cuts }),
-    ...(shot && { shot: { ...shot, ...look, who: actors.some((a) => a.character === who) ? who : undefined, ...(!actors.length && shot.move === 'theo' && { move: 'yen' as const }) } }),
+    ...(shot && { shot: { ...shot, ...look, who: actors.some((a) => a.character === who) ? who : undefined, ...((!actors.length && shot.move === 'theo') || (shot.move === 'lo-ra' && (!actors.length || !isWider(shot.size, 'can'))) ? { move: 'yen' as const } : {}) } }),
     actors: actors.map((a) => (a.goAt !== undefined && (!a.go || !lineIds.includes(a.goAt)) ? { ...a, goAt: undefined } : a)).map((a) => (a.gestureAt !== undefined && (!a.gesture || !lineIds.includes(a.gestureAt)) ? { ...a, gestureAt: undefined } : a)).map((a) => {
         // Hết lần nào thì về tự quay: danh sách trống lại có nghĩa là đầu đứng yên.
         const heads = a.heads?.filter((h) => lineIds.includes(h.lineId))
         return heads?.length === a.heads?.length ? a : { ...a, heads: heads?.length ? heads : undefined }
-      }),
+      }).map((a) => { const reacts = a.reacts?.filter((r) => lineIds.includes(r.lineId)); return reacts?.length === a.reacts?.length ? a : { ...a, reacts: reacts?.length ? reacts : undefined } }),
   }
 }
 
 /** Thêm một cảnh trống lời ở cuối, giống cảnh trước nhưng không chép tiếng động, hiệu ứng, camera và đường đi. */
 export function newScene(scenes: Scene[], id: string): Scene[] {
   const { sounds, fx, shot, cuts, ...last } = scenes.at(-1)!
-  return [...scenes, { ...last, id, lineIds: [], actors: last.actors.map(({ go, goAt, gestureAt, enter, run, heads, ...a }) => a) }]
+  return [...scenes, { ...last, id, lineIds: [], actors: last.actors.map(({ go, goAt, gestureAt, enter, run, heads, reacts, ...a }) => a) }]
 }
 
 /** Bỏ một cảnh; câu của nó, kèm tiếng và hiệu ứng gắn vào câu, sang cảnh ngay trước, hoặc ngay sau nếu nó đứng đầu. */

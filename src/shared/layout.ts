@@ -57,9 +57,11 @@ export function facingAt(clip: Pick<Clip, 'turn' | 'face' | 'faces' | 'poses'>, 
 export const posesOf = (clip: Clip): Clip[] => [clip, ...(clip.faces ?? []).map(({ turn, face }) => ({ ...clip, turn, face }))].map(sideways).concat(clip.shoulder ? [{ ...clip, turn: BEHIND }] : [])
 /** Đổi dáng hoặc đi lại thì cần bộ rối có chân gập được. */
 export const needsLegs = ({ poses, path, from, fighting }: Pick<Clip, 'poses' | 'path' | 'from' | 'fighting'>) => Boolean(fighting || path || from || poses?.some((p) => p.pose !== 'dung'))
+/** Có lúc nhắm mắt, hoặc nhúc nhích riêng cái đầu: cần bộ rối có hình nhắm mắt. */
+export const shuts = ({ effects, alive, reactions, turn }: { effects?: Clip['effects']; alive?: boolean; reactions?: Clip['reactions']; turn?: string }) => blinks(effects) || (turn !== BEHIND && Boolean(alive || reactions?.length))
 /** Khóa của bộ rối tay rời, chỉ có ở người đang có cử chỉ, đổi dáng hoặc đi lại. */
-export const puppetKey = (clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn' | 'gestures' | 'poses' | 'path' | 'from' | 'fighting' | 'faces'> & { effects?: Clip['effects'] }): string | null =>
-  (clip.track === 'actor' && (clip.gestures?.length || clip.faces?.some((f) => f.head) || needsLegs(clip) || blinks(clip.effects)) ? `puppet:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}${needsLegs(clip) ? '+chan' : ''}${blinks(clip.effects) ? '+mat' : ''}` : null)
+export const puppetKey = (clip: Pick<Clip, 'track' | 'ref' | 'expression' | 'turn' | 'gestures' | 'poses' | 'path' | 'from' | 'fighting' | 'faces'> & { effects?: Clip['effects']; alive?: boolean; reactions?: Clip['reactions'] }): string | null =>
+  (clip.track === 'actor' && (shuts(clip) || clip.gestures?.length || clip.faces?.some((f) => f.head) || needsLegs(clip)) ? `puppet:${clip.ref}:${clip.expression}${isTurned(clip) ? `@${clip.turn}` : ''}${needsLegs(clip) ? '+chan' : ''}${shuts(clip) ? '+mat' : ''}` : null)
 /** Nền và tờ mảnh rối thì dán nguyên; người và đạo cụ thì cắt viền, thêm bóng. */
 export const isCutout = (key: string) => !key.startsWith('bg:') && !key.startsWith('puppet:')
 /** Hình có bị lật ngang không. Người đang quay mặt thì theo hướng nhìn, còn lại theo nút lật. */

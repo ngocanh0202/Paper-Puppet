@@ -38,5 +38,14 @@
 .saveto label { flex: 1 1 320px; display: grid; gap: 3px; font-size: 13px; color: var(--dim); }
 .saved { overflow-wrap: anywhere; }
 .saved button { padding: 1px 8px; }
-@media (max-width: 1250px) { .covered { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1250px) { .covered { grid-template-columns: minmax(0, 1fr); } .covered .covertools { grid-row: auto; grid-column: 1; } }
 @media (max-width: 900px) { .publish { grid-template-columns: minmax(0, 1fr); flex: none; overflow: visible; } }
+.coverpick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.coverpick legend { padding: 0 4px; font-size: 13px; color: var(--dim); }
+.coverpick button { padding: 3px 9px; font-size: 13px; }
+.coverpick > label:not(.check) { flex: 1 0 100%; }
+.coverpick .tones { display: flex; gap: 6px; flex: 1 0 100%; }
+.covered .covertools { grid-row: 1 / span 2; grid-column: 2; }
+.covered .besides { grid-column: 1; margin: 0; padding: 0; background: none; overflow-x: auto; }
+.besides figcaption { font-size: 13px; margin-bottom: 6px; }
+.besides img { display: block; max-width: none; height: auto; aspect-ratio: auto; border-radius: 4px; background: none; }

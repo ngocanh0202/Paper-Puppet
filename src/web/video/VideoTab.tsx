@@ -283,7 +283,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
               sceneName={(i) => `${i + 1}. ${minutes(layoutTimes(timeline)[i]!.start)} ${timeline.scenes[i]!.clips.find((c) => c.track === 'background')?.ref ?? ''}`}
               open={openMusic} add={(id) => void addMusic(id)} change={(cue) => void onMusic((now) => withCue(now, cue))}
               remove={(id) => { openMusic(true); void onMusic((now) => now.filter((m) => m.id !== id).map(plain)) }} close={() => setScoring(null)} />
-            : noting && player ? <NotesPanel notes={notes} draft={draft} setDraft={setDraft} current={noteId} open={openNote} start={startNote} save={saveNote} player={player} total={totalSeconds(timeline)}
+            : noting && player ? <NotesPanel rule={(n, rule) => act(async () => { await api.addRule({ ...rule, ...(!n.shortId && { from: { slug, at: n.from } }) }, (await api.profile()).rev) })} notes={notes} draft={draft} setDraft={setDraft} current={noteId} open={openNote} start={startNote} save={saveNote} player={player} total={totalSeconds(timeline)}
               settle={(n, ok) => void onNotes(() => api.settleVideoNote(slug, n.id, ok, noted!.rev))} remove={(n) => { if (draft?.id === n.id) setDraft(null); void onNotes(() => api.removeVideoNote(slug, n.id, noted!.rev)) }}
               close={() => { setNoting(false); setDraft(null) }} order={`Đọc ghi chú trên video của tập "${episode.title}" (get_video_notes) rồi sửa theo từng ghi chú, xem lại và trả lời từng cái.`} />
             : player && assets && <Inspector timeline={timeline} selected={chosen ?? null} select={select} save={save} act={act} data={data} assets={assets} player={player} size={size}
@@ -309,6 +309,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
             <button aria-pressed={noting} disabled={!player} title="N để ghi chú ngay ở chỗ đang xem" onClick={() => { setAuditing(false); setScoring(null); setDraft(null); setNoting(!noting) }}>Ghi chú{notes.some((n) => n.state !== 'done') && ` (${notes.filter((n) => n.state !== 'done').length})`}</button>
             <button aria-pressed={scoring !== null} onClick={() => openMusic(scoring ? null : true)}>Nhạc nền</button>
             <button aria-pressed={auditing} title="Những lần AI đã sửa video này" onClick={() => { setNoting(false); setDraft(null); setScoring(null); setAuditing(!auditing) }}>AI đã sửa{fresh.length > 0 && ` (${fresh.length} mới)`}</button>
+            <button aria-pressed={Boolean(timeline.lively)} title="Người tự chớp mắt, thở, có bóng dưới chân và ánh sáng theo giờ của cảnh. Đổi cho cả video, hoàn tác được" onClick={() => void step(() => cut.lively(!timeline.lively))}>Hình sống động</button>
             {player && <CopyMark player={player} make={(t) => {
               const i = Math.max(0, layoutTimes(timeline).findLastIndex((x) => x.start <= t + 1e-6))
               const local = t - layoutTimes(timeline)[i]!.start

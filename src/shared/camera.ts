@@ -23,6 +23,8 @@ const FACE = { part: 0.3, middle: FACE_HEIGHT, max: 5 }
 const OVER = { part: 0.8, aside: 0.13 }
 /** Phóng nhanh: đứng yên rồi lao vào trong bấy nhiêu giây. */
 const CRASH = { wait: 0.45, seconds: 0.22 }
+/** Kéo ra để lộ: mất bấy nhiêu giây; ở đầu cảnh thì giữ cận mặt `hold` giây trước đã. */
+export const PULL = { hold: 1, seconds: 0.5 }
 const TILT = { degrees: 5, zoom: 1.17 }
 const PUSH = 1.15
 const PAN = 0.12
@@ -173,6 +175,20 @@ export function viewOf(clip: Clip, scene: TimelineScene, input: Sizes, t: number
     if (!p) return from
     const to = viewOf({ ...clip, place: undefined, to: undefined, shot: { size: size === 'dac-ta' ? 'dac-ta' : 'can', move: 'yen' } }, scene, input, t)
     return { x: lerp(from.x, to.x, p), y: lerp(from.y, to.y, p), zoom: lerp(from.zoom, to.zoom, p) }
+  }
+  if (move === 'lo-ra') {
+    const last = scene.clips.filter((c) => c.track === 'camera' && c !== clip && c.start < clip.start - 1e-6).toSorted((a, b) => a.start - b.start).at(-1)
+    const p = clamp((t - clip.start - (last ? 0 : PULL.hold)) / PULL.seconds)
+    const to = viewOf({ ...clip, shot: { size, move: 'yen' } }, scene, input, t)
+    if (p === 1) return to
+    const from = last ? viewOf(last, scene, input, clip.start) : viewOf({ ...clip, place: undefined, to: undefined, shot: { size: 'can', move: 'yen' } }, scene, input, t)
+    // Vọt ra rồi hãm lại. Độ phóng đi theo tỉ lệ thì mắt thấy đều.
+    const q = 1 - (1 - p) ** 3
+    const zoom = from.zoom * (to.zoom / from.zoom) ** q
+    // Tâm đi cùng nhịp với bề rộng khung, nên mép khung không lúc nào ra ngoài nền.
+    const k = Math.abs(from.zoom - to.zoom) < 1e-6 ? q : (1 / from.zoom - 1 / zoom) / (1 / from.zoom - 1 / to.zoom)
+    const tilt = (from.tilt ?? 0) * (1 - q)
+    return { x: lerp(from.x, to.x, k), y: lerp(from.y, to.y, k), zoom, ...(tilt && { tilt }) }
   }
   if (move === 'nghieng') {
     const flat = viewOf({ ...clip, shot: { size, move: 'yen' } }, scene, input, t)

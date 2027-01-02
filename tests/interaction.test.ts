@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { actAt, topLayer } from '../src/shared/acts.ts'
+import { pathAt } from '../src/shared/camera.ts'
 import type { Scene, SceneActor } from '../src/shared/episode.ts'
 import { checkStaging, type StagingKind } from '../src/shared/staging.ts'
 import { arrange, type Clip, type TimelineScene } from '../src/shared/timeline.ts'
@@ -44,6 +45,28 @@ test('cầm lấy thì tay tự đưa ra đúng lúc; đứng yên tay hoặc đ
   expect(find(arrange(reach(), 0), 'quen').gestures!.filter((g) => g.id === 'dua-ra')).toHaveLength(1)
   expect(find(reach({ acting: { id: 'khong', loop: false } }), 'quen').gestures).toBeUndefined()
   expect(find(reach({ gestures: [], kept: ['gestures'] }), 'quen').gestures).toEqual([])
+})
+
+test('cầm rồi đánh rơi: rơi từ tay xuống đất rồi nằm đó, không bay ngược về tay', () => {
+  const s = stage(prop('bánh', 0.6), actor('quen', 0.3), act('cam-lay', { who: 'quen', foe: 'bánh' }), act('roi-xuong', { who: 'bánh', foe: 'quen', start: 3 }))
+  const [before, after] = [at(s, 'bánh', 2.99)!, at(s, 'bánh', 3)!]
+  expect(after.dx).toBeCloseTo(before.dx, 2)
+  expect(after.dy).toBeCloseTo(before.dy, 2)
+  expect(at(s, 'bánh', 5)).toBeUndefined()
+  expect(topLayer(find(s, 'bánh'), s, 5)).toBe(10)
+})
+
+test('khung dọc: người đi thì món đồ vẫn ở trong tay', () => {
+  const tall = { ...world, width: 900, height: 1600 }
+  const s = stage(prop('bánh', 0.5), actor('quen', 0.3, { path: { x: 0.8, start: 3, duration: 1 }, kept: ['path'] }), act('cam-lay', { who: 'quen', foe: 'bánh' }))
+  const moved = (t: number) => actAt(find(s, 'bánh'), s, tall, t)!.dx
+  const quen = find(s, 'quen')
+  expect(moved(5) - moved(2.5)).toBeCloseTo(pathAt(quen, 5, true).dx - pathAt(quen, 2.5, true).dx)
+})
+
+test('người quay lưng thì món ôm trước ngực nằm sau lưng họ', () => {
+  const s = stage(prop('bánh', 0.6), actor('quen', 0.3, { turn: 'quay-lung' }), act('cam-lay', { who: 'quen', foe: 'bánh' }))
+  expect(topLayer(find(s, 'bánh'), s, 2.5)).toBeLessThan(topLayer(find(s, 'quen'), s, 2.5))
 })
 
 test('mọc lên: chưa thấy trước đó, trồi từ dưới mép khung lên đúng chỗ rồi đứng yên', () => {

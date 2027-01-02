@@ -15,7 +15,7 @@ const FILES: Record<string, string> = { script: 'lời', storyboard: 'cảnh', v
 
 /** Vì sao agent được sửa video lần này. */
 export interface Permit { said?: string; auto?: boolean }
-interface Touched { what: string[]; sceneIds?: string[]; music?: boolean; /** Có gì đổi thật không, với việc không đổi thẳng timeline. */ always?: boolean }
+interface Touched { what: string[]; sceneIds?: string[]; music?: boolean; lively?: boolean; /** Có gì đổi thật không, với việc không đổi thẳng timeline. */ always?: boolean }
 
 /** Đợt gần nhất còn đang tiếp diễn: cùng lời cho phép, và từ đó tới giờ chưa ai khác đụng vào timeline. */
 const goesOn = (last: VideoChange | undefined, { said, auto }: Permit, before: number | undefined): last is VideoChange =>
@@ -31,7 +31,7 @@ export class VideoChanges {
 
   async view(slug: string): Promise<VideoChangesView> {
     const { changes } = await this.read(slug)
-    return { changes: changes.toReversed().map(({ before, after, music, ...c }) => ({ ...c, canRestore: before !== undefined && !c.restored })) }
+    return { changes: changes.toReversed().map(({ before, after, music, lively, ...c }) => ({ ...c, canRestore: before !== undefined && !c.restored })) }
   }
 
   /** Làm `work`; nếu agent (có `permit`) làm video đổi thì ghi lại, kèm bản trước đó. */
@@ -53,12 +53,12 @@ export class VideoChanges {
     return result
   }
 
-  private async add(slug: string, { said, auto }: Permit, { what, sceneIds = [], music }: Touched, revs: { before?: number; after?: number }): Promise<void> {
+  private async add(slug: string, { said, auto }: Permit, { what, sceneIds = [], music, lively }: Touched, revs: { before?: number; after?: number }): Promise<void> {
     const now = new Date().toISOString()
     await this.save(slug, (changes) => {
       const last = changes.at(-1)
-      if (goesOn(last, { said, auto }, revs.before)) Object.assign(last, { until: now, what: union(last.what, what), sceneIds: union(last.sceneIds, sceneIds), ...(music && { music }), ...(revs.after !== undefined && { after: revs.after }) })
-      else changes.push({ id: newId(), at: now, until: now, ...(said && { said }), ...(auto && { auto }), what, sceneIds, ...(music && { music }), ...revs })
+      if (goesOn(last, { said, auto }, revs.before)) Object.assign(last, { until: now, what: union(last.what, what), sceneIds: union(last.sceneIds, sceneIds), ...(music && { music }), ...(lively && { lively }), ...(revs.after !== undefined && { after: revs.after }) })
+      else changes.push({ id: newId(), at: now, until: now, ...(said && { said }), ...(auto && { auto }), what, sceneIds, ...(music && { music }), ...(lively && { lively }), ...revs })
     })
   }
 
@@ -68,7 +68,7 @@ export class VideoChanges {
     if (!change) throw new NotFoundError('Không có đợt sửa này')
     if (change.before === undefined) throw new InvalidError(change.outside ? 'File bị sửa ngoài app nên không có bản trước đó. Lấy lại từ bản sao lưu ở phần Cài đặt' : 'Đợt này không sửa timeline. Giọng thì chọn lại bản thu cũ ở bước Giọng, cỡ người thì đặt lại ở tab Nhân vật')
     if (change.restored) throw new InvalidError('Đợt này đã được lấy lại rồi')
-    const view = await this.timeline.restore(slug, change.before, change.sceneIds, Boolean(change.music), rev)
+    const view = await this.timeline.restore(slug, change.before, change.sceneIds, change, rev)
     await this.save(slug, (changes) => { const now = changes.find((c) => c.id === id); if (now) now.restored = new Date().toISOString() })
     return view
   }

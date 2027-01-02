@@ -1,9 +1,12 @@
 import { STANCE_NAMES } from './paper/stance.ts'
 import { z } from 'zod'
+import { ChannelRuleSchema } from './rules.ts'
 import { HeadTurnSchema } from './paper/turn.ts'
 import type { AutoView } from './auto.ts'
 import { standIn } from './cast.ts'
 import { SceneFxSchema } from './fx.ts'
+import { LightSchema } from './light.ts'
+import { ReactSchema } from './alive.ts'
 import { DepthSchema, GoSchema, SceneShotSchema, ShotSchema } from './shot.ts'
 
 export const NARRATOR = 'nguoi-dan-chuyen'
@@ -35,6 +38,8 @@ export const ProfileSchema = z.object({
   host: HostSchema.nullable().optional(),
   /** Hashtag dùng cho mọi video của kênh, không có dấu #. */
   hashtags: z.array(z.string()).optional(),
+  /** Rút ra từ những lần chủ kênh chê; AI phải theo ở mọi tập sau. */
+  rules: z.array(ChannelRuleSchema).optional(),
 })
 export type Profile = z.infer<typeof ProfileSchema>
 
@@ -159,6 +164,10 @@ export const SceneActorSchema = z.object({
   enter: z.enum(['left', 'right']).optional(),
   /** Vào và ra bằng cách chạy thay vì đi. */
   run: z.boolean().optional(),
+  /** Nghe xong một câu thì gật, lắc, giật mình, liếc, sững người; chậm một nhịp sau khi câu dứt. */
+  reacts: z.array(ReactSchema).max(4).optional(),
+  /** Đứng im phăng phắc: không tự chớp mắt, không thở. */
+  frozen: z.boolean().optional(),
 })
 export type SceneActor = z.infer<typeof SceneActorSchema>
 /** Tiếng động của cảnh. Không có `lineId` là đầu cảnh; `at: 'end'` là ngay khi đọc xong câu. */
@@ -171,7 +180,9 @@ export const SceneSoundSchema = z.object({
 })
 export type SceneSound = z.infer<typeof SceneSoundSchema>
 /** Đổi khung hình giữa cảnh, đúng lúc một câu bắt đầu, đọc xong (`at: 'end'`), hoặc đọc được `part` phần của câu. Không nói rõ `who` thì nhìn người nói câu đó. */
-export const SceneCutSchema = z.object({ lineId: z.string(), at: z.enum(['start', 'end']).optional(), part: z.number().min(0.1).max(0.9).optional(), size: ShotSchema.shape.size, who: z.string().optional() })
+export const SceneCutSchema = z.object({ lineId: z.string(), at: z.enum(['start', 'end']).optional(), part: z.number().min(0.1).max(0.9).optional(), size: ShotSchema.shape.size, who: z.string().optional(),
+  /** Kéo ra từ khung ngay trước để lộ thêm thứ gì, thay vì cắt phắt. */
+  move: z.literal('lo-ra').optional() })
 export type SceneCut = z.infer<typeof SceneCutSchema>
 export const SceneSchema = z.object({
   id: z.string(),
@@ -185,6 +196,8 @@ export const SceneSchema = z.object({
   cuts: z.array(SceneCutSchema).optional(),
   sounds: z.array(SceneSoundSchema).optional(),
   fx: z.array(SceneFxSchema).optional(),
+  /** Ánh sáng riêng của cảnh; bỏ trống là theo trời của nền. */
+  light: LightSchema.optional(),
 })
 export type Scene = z.infer<typeof SceneSchema>
 export const SceneInputSchema = SceneSchema.omit({ id: true })

@@ -47,7 +47,7 @@ const VOLUME = { bed: 0.2, hit: 0.6 }
 const ENTER = { left: 'slide-left', center: 'slide-up', right: 'slide-right' } as const
 
 /** Nội dung các cảnh trước và sau một lần chỉnh. */
-const StepSchema = z.object({ before: z.array(TimelineSceneSchema), after: z.array(TimelineSceneSchema), music: z.object({ before: z.array(MusicCueSchema), after: z.array(MusicCueSchema) }).optional() })
+const StepSchema = z.object({ before: z.array(TimelineSceneSchema), after: z.array(TimelineSceneSchema), music: z.object({ before: z.array(MusicCueSchema), after: z.array(MusicCueSchema) }).optional(), lively: z.object({ before: z.boolean(), after: z.boolean() }).optional() })
 type Step = z.infer<typeof StepSchema>
 export const TimelineDocSchema = TimelineSchema.extend({ undo: z.array(StepSchema), redo: z.array(StepSchema) })
 export type TimelineDoc = Doc
@@ -76,7 +76,7 @@ export class TimelineService {
       const [doc, draft] = await Promise.all([this.read(slug), this.draft(slug)])
       if (!draft.scenes.length) throw new InvalidError('Tập này chưa chia cảnh nào. Hãy chia cảnh ở tab Kịch bản trước')
       if (doc?.basis === draft.basis) return view(doc, draft)
-      const next = doc ? merge(doc, draft) : { rev: 0, basis: draft.basis, pause: draft.pause, scenes: draft.scenes, undo: [], redo: [] }
+      const next = doc ? stamped(merge(doc, draft)) : stamped({ rev: 0, basis: draft.basis, pause: draft.pause, scenes: draft.scenes, lively: true, undo: [], redo: [] })
       if (doc?.scenes.some((s) => isEdited(s) && !next.scenes.some((x) => x.id === s.id))) await this.archive(slug, doc)
       try {
         return view(await this.store.write(this.path(slug), next, doc?.rev ?? 0), draft)
@@ -156,11 +156,20 @@ export class TimelineService {
     })
   }
 
+  /** Bật hoặc tắt chớp mắt, thở, ánh sáng cho cả tập. Là một bước hoàn tác được. */
+  async setLively(slug: string, on: boolean, rev: number): Promise<TimelineView> {
+    return this.change(slug, rev, (doc) => {
+      const before = Boolean(doc.lively)
+      if (before === on) return doc
+      return { ...glow(doc, on), undo: [...doc.undo, { before: [], after: [], lively: { before, after: on } }].slice(-MAX_UNDO), redo: [] }
+    })
+  }
+
   undo(slug: string, rev: number): Promise<TimelineView> {
     return this.change(slug, rev, (doc, draft) => {
       const step = doc.undo.at(-1)
       if (!step) throw new InvalidError('Không còn gì để hoàn tác')
-      return { ...restore(doc, step.before, draft, step.music?.before), undo: doc.undo.slice(0, -1), redo: [...doc.redo, step] }
+      return { ...restore(doc, step.before, draft, step.music?.before, step.lively?.before), undo: doc.undo.slice(0, -1), redo: [...doc.redo, step] }
     })
   }
 
@@ -168,7 +177,7 @@ export class TimelineService {
     return this.change(slug, rev, (doc, draft) => {
       const step = doc.redo.at(-1)
       if (!step) throw new InvalidError('Không có gì để làm lại')
-      return { ...restore(doc, step.after, draft, step.music?.after), undo: [...doc.undo, step], redo: doc.redo.slice(0, -1) }
+      return { ...restore(doc, step.after, draft, step.music?.after, step.lively?.after), undo: [...doc.undo, step], redo: doc.redo.slice(0, -1) }
     })
   }
 
@@ -183,16 +192,16 @@ export class TimelineService {
   }
   keep = (slug: string, timeline: Timeline) => this.archive(slug, { ...timeline, undo: [], redo: [] })
   /** Trả các cảnh `ids` (và nhạc) về như ở bản đã cất. Là một bước hoàn tác được. */
-  async restore(slug: string, version: number, ids: string[], music: boolean, rev: number): Promise<TimelineView> {
+  async restore(slug: string, version: number, ids: string[], { music, lively }: { music?: boolean; lively?: boolean }, rev: number): Promise<TimelineView> {
     const old = await this.store.read(this.versionPath(slug, version), TimelineDocSchema)
     if (!old) throw new InvalidError('Không còn bản cũ của đợt sửa này')
     return this.change(slug, rev, (doc, draft) => {
       const pick = (d: Doc) => structuredClone(d.scenes.filter((s) => ids.includes(s.id) && doc.scenes.some((x) => x.id === s.id)))
       const scenes = pick(old)
-      if (!scenes.length && !music) throw new InvalidError('Những cảnh của đợt sửa này không còn trong video')
+      if (!scenes.length && !music && !lively) throw new InvalidError('Những cảnh của đợt sửa này không còn trong video')
       const before = pick(doc)
-      const next = restore(doc, scenes, draft, music ? old.music ?? [] : undefined)
-      const step: Step = { before, after: pick(next), ...(music && { music: { before: doc.music ?? [], after: next.music ?? [] } }) }
+      const next = restore(doc, scenes, draft, music ? old.music ?? [] : undefined, lively ? Boolean(old.lively) : undefined)
+      const step: Step = { before, after: pick(next), ...(music && { music: { before: doc.music ?? [], after: next.music ?? [] } }), ...(lively && { lively: { before: Boolean(doc.lively), after: Boolean(old.lively) } }) }
       return { ...next, undo: [...doc.undo, step].slice(-MAX_UNDO), redo: [] }
     })
   }
@@ -216,7 +225,7 @@ export class TimelineService {
     const [doc, draft] = await Promise.all([this.read(slug), this.draft(slug)])
     if (!doc) throw new InvalidError('Tập này chưa dựng timeline')
     if (doc.rev !== rev) throw new ConflictError()
-    return view(await this.store.write(this.path(slug), edit(doc, draft), rev), draft)
+    return view(await this.store.write(this.path(slug), stamped(edit(doc, draft)), rev), draft)
   }
 
   /** Dựng thử các cảnh của một ý, kể cả đề xuất đang chờ, khi tập chưa có hình, giọng hay timeline. Không lưu gì. */
@@ -226,8 +235,10 @@ export class TimelineService {
     if (!entry) throw new NotFoundError(`Không có ý "${beatId}" trong kịch bản`)
     const scenes = entry.proposal ?? entry.current
     if (!scenes) throw new InvalidError('Ý này chưa có cảnh để phác thảo')
+    const made = await this.read(slug)
     const { scenes: all, pause } = await this.draft(slug, { ...board, beats: board.beats.map((b) => (b === entry ? { ...b, current: scenes } : b)) })
-    return { timeline: { rev: 0, basis: '', pause, scenes: all.filter((s) => s.beatId === beatId) }, proposal: Boolean(entry.proposal) }
+    // Chưa dựng thì phác thảo đúng như lúc sẽ dựng lần đầu.
+    return { timeline: stamped({ rev: 0, basis: '', pause, scenes: all.filter((s) => s.beatId === beatId), ...((!made || made.lively) && { lively: true }) }), proposal: Boolean(entry.proposal) }
   }
 
   /** Bản nháp dựng hoàn toàn từ kịch bản, cảnh và giọng. Cùng đầu vào thì luôn ra cùng kết quả. */
@@ -361,11 +372,11 @@ function draftScene(scene: Scene, beatId: string, cast: CastMember[], voice: Voi
   const voiceOf = (speaker: string) => (speaker === NARRATOR ? teller : stand(speaker) ?? speaker)
   const { size, move = 'yen', who } = scene.shot ?? { size: scene.actors.length === 1 || scene.actors.length === 2 ? 'trung' as const : 'toan' as const }
   add('camera', 'may-quay', { shot: { size, move }, ...(who && { who }) })
-  const cutTo = ({ lineId, at = 'start', part, size: near, who: target }: SceneCut, id: string) => {
+  const cutTo = ({ lineId, at = 'start', part, size: near, who: target, move }: SceneCut, id: string) => {
     const line = lines.find((l) => l.lineId === lineId)
     if (!line) return
     const seen = target ?? stand(voiceOf(line.speaker))
-    add('camera', 'cat', { shot: { size: near, move: 'yen' }, ...(seen && { who: seen }), anchor: { lineId, at, ...(part !== undefined && { part }), seconds: 0 } }, id)
+    add('camera', 'cat', { shot: { size: near, move: move ?? 'yen' }, ...(seen && { who: seen }), anchor: { lineId, at, ...(part !== undefined && { part }), seconds: 0 } }, id)
   }
   for (const c of scene.cuts ?? []) cutTo(c, `cat.${c.lineId}.${c.part ?? c.at ?? 'start'}`)
   autoCuts(scene, lines).forEach((c, i) => cutTo(c, `${SELF_CUT}.${c.lineId}.${c.at ?? i}`))
@@ -395,7 +406,7 @@ function draftScene(scene: Scene, beatId: string, cast: CastMember[], voice: Voi
     const going = goal === undefined ? undefined : { x: goal, ...(actor.goAt && { lineId: actor.goAt }), run: move === 'theo' && goal !== X[actor.go as 'left'], ...(actor.run && { fast: true }), ...(staged && { turns: true }) }
     // Vào cảnh là đi ngay thì không trượt vào nữa.
     const effects: Effect[] = before.includes(person(character)) || entering || actor.on || (going && !going.lineId) ? [] : [{ name: ENTER[position], start: 0, duration: SLIDE }]
-    add('actor', character, { expression, ...(cradled ? { turn: actor.turn ?? DEFAULT_TURN, face: 'phai' as const } : look === 'lung' ? { turn: BEHIND } : look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(entering && { entering }), ...(actor.on && { on: { prop: actor.on.trim(), ...(cradled && CRADLE.on) } }), ...((actor.pose ?? actor.on) && { posing: cradled ? 'ngoi' as const : actor.pose ?? seat!.pose }), attends: { ...(last && last !== character && { last }), ...((actor.heads || cradled) && { heads: actor.heads ?? [] }) }, ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture), ...(actor.gestureAt && { lineId: actor.gestureAt }) } }), ...(going && { going }), place: place(x, depth.y, Math.min(TALLEST, tallness(sizes.person(character)) * depth.k), position === 'right' && !cradled, cradled ? CRADLE.rotate : 0), layer: depth.layer + i + (look === 'lung' ? 10 : 0), effects })
+    add('actor', character, { expression, ...(cradled ? { turn: actor.turn ?? DEFAULT_TURN, face: 'phai' as const } : look === 'lung' ? { turn: BEHIND } : look !== 'thang' && { turn: actor.turn ?? DEFAULT_TURN, face: look }), ...(entering && { entering }), ...(actor.on && { on: { prop: actor.on.trim(), ...(cradled && CRADLE.on) } }), ...((actor.pose ?? actor.on) && { posing: cradled ? 'ngoi' as const : actor.pose ?? seat!.pose }), attends: { ...(last && last !== character && { last }), ...((actor.heads || cradled) && { heads: actor.heads ?? [] }) }, ...(actor.gesture && { acting: { id: actor.gesture, loop: loops(actor.gesture), ...(actor.gestureAt && { lineId: actor.gestureAt }) } }), ...(actor.reacts?.length && { reacting: actor.reacts }), ...(actor.frozen && { frozen: true }), ...(going && { going }), place: place(x, depth.y, Math.min(TALLEST, tallness(sizes.person(character)) * depth.k), position === 'right' && !cradled, cradled ? CRADLE.rotate : 0), layer: depth.layer + i + (look === 'lung' ? 10 : 0), effects })
   }
   for (const { lineId, seconds, speaker, chosen } of lines) add('voice', lineId, { duration: seconds, speaker: voiceOf(speaker), volume: 1, take: chosen ?? '' })
   for (const { lineId, text, speaker } of lines) add('caption', lineId, { text, ...(speaker !== NARRATOR && { speaker }) })
@@ -413,7 +424,7 @@ function draftScene(scene: Scene, beatId: string, cast: CastMember[], voice: Voi
     const { seconds } = FX[name]
     add('fx', name, { duration: Math.max(1, seconds), ...(target && { who: target }), ...(foe && { foe }), ...(fall !== undefined && { fall }), ...(text && { text }), anchor: { ...(lineId && { lineId }), at, seconds } }, `${name}.${lineId ?? ''}.${at}`)
   }
-  return { id: scene.id, beatId, tail, framed: true, clips, removed: [], locked: [], kept: [] }
+  return { id: scene.id, beatId, tail, framed: true, ...(scene.light && { light: scene.light }), clips, removed: [], locked: [], kept: [] }
 }
 
 /** Ghép bản nháp mới với những gì đã chỉnh trong bản cũ. */
@@ -502,7 +513,14 @@ const take = (clip: Clip, fields: string[]): Partial<ClipFields> => Object.fromE
 
 const isSame = (a: MusicCue | undefined, b: MusicCue) => a !== undefined && (['sound', 'from', 'to', 'volume'] as const).every((k) => a[k] === b[k])
 
-function restore(doc: Doc, scenes: TimelineScene[], draft: Draft, music = doc.music): Doc {
+const glow = <T extends Pick<Timeline, 'lively'>>({ lively: _, ...doc }: T, on: boolean) => ({ ...doc, ...(on && { lively: true }) }) as T
+/** Mọi cảnh mang đúng dấu `lively` của cả timeline, kể cả cảnh mới và cảnh vừa lấy lại từ bản cũ. */
+const stamped = <T extends Timeline>(doc: T): T => ({
+  ...doc, scenes: doc.scenes.map((s) => (Boolean(s.lively) === Boolean(doc.lively) ? s : arrange(glow(s, Boolean(doc.lively)), doc.pause))),
+})
+
+function restore(was: Doc, scenes: TimelineScene[], draft: Draft, music = was.music, lively = Boolean(was.lively)): Doc {
+  const doc = glow(was, lively)
   const ids = doc.scenes.map((s) => s.id)
   // Cảnh có thể đã bị bỏ từ lần đặt nhạc đó.
   const back = { ...doc, ...(music && { music: music.filter((m) => ids.includes(m.from) && ids.includes(m.to)) }), scenes: doc.scenes.map((s) => scenes.find((x) => x.id === s.id) ?? s) }

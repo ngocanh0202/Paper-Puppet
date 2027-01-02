@@ -1,3 +1,4 @@
+import { PULL } from './camera.ts'
 import { boutsOf } from './fight.ts'
 import { isPast, isTransition } from './fx.ts'
 import { poseNow } from './paper/stance.ts'
@@ -17,6 +18,7 @@ function motionOf(clip: Clip, scene: TimelineScene, own: Record<string, Gesture>
   if (clip.track === 'fx') return isPast(clip.ref) ? [] : [at(0, clip.duration)]
   // Cắt khung giữa cảnh: hình đổi ngay lúc đó.
   if (clip.track === 'camera' && clip.start > 0 && !clip.to && (clip.shot?.move ?? 'yen') === 'yen') return [at(0, 0)]
+  if (clip.track === 'camera' && clip.shot?.move === 'lo-ra') return [at(0, (clip.start > 0 ? 0 : PULL.hold) + PULL.seconds)]
   if (clip.track === 'camera') return clip.to || (clip.shot && clip.shot.move !== 'yen' && clip.shot.move !== 'theo') ? [at(0, clip.duration)] : []
   if (!['actor', 'prop', 'background'].includes(clip.track)) return []
   return [
@@ -84,7 +86,7 @@ export function longTakes(timeline: Timeline): LongTake[] {
   return timeline.scenes.flatMap((scene, i) => {
     const { start, seconds } = times[i]!
     const cameras = scene.clips.filter((c) => c.track === 'camera')
-    if (cameras.some((c) => c.to || (c.shot && c.shot.move !== 'yen')) || scene.clips.some((c) => c.path || c.from || c.fighting)) return []
+    if (cameras.some((c) => c.to || (c.shot && c.shot.move !== 'yen' && c.shot.move !== 'lo-ra')) || scene.clips.some((c) => c.path || c.from || c.fighting)) return []
     const cuts = [0, ...cameras.map((c) => c.start).filter((t) => t > 0 && t < seconds).sort((a, b) => a - b), seconds]
     return cuts.slice(1).flatMap((to, k) => {
       const from = cuts[k]!

@@ -214,11 +214,11 @@ export function createMcpServer(baseUrl: string): McpServer {
     return { content: [{ type: 'text' as const, text: takesText(takes, first, count) }, { type: 'image' as const, data: image.toString('base64'), mimeType: 'image/png' }] }
   })
   server.registerTool('view_cover', {
-    description: 'Xem một mẫu ảnh bìa đúng như lúc xuất. small: true là xem ở cỡ trên điện thoại, để biết chữ còn đọc được không.',
-    inputSchema: { slug: Id, id: Id.describe('id của mẫu, ở get_publish'), small: z.boolean().optional() }, annotations: { readOnlyHint: true },
-  }, async ({ slug, id, small }) => {
-    const image = await requestBinary(`${baseUrl}/api/episodes/${encodeURIComponent(slug)}/publish/covers/${encodeURIComponent(id)}/image`)
-    const shown = small ? await sharp(image).resize(168).jpeg({ quality: 90 }).toBuffer() : image
+    description: 'Xem một mẫu ảnh bìa đúng như lúc xuất. small: true là xem ở cỡ trên điện thoại, để biết chữ còn đọc được không. beside: true là đặt cạnh ảnh bìa đang dùng của các tập gần nhất, mẫu này đứng đầu hàng.',
+    inputSchema: { slug: Id, id: Id.describe('id của mẫu, ở get_publish'), small: z.boolean().optional(), beside: z.boolean().optional() }, annotations: { readOnlyHint: true },
+  }, async ({ slug, id, small, beside }) => {
+    const image = await requestBinary(`${baseUrl}/api/episodes/${encodeURIComponent(slug)}/publish/covers/${encodeURIComponent(id)}/${beside ? 'beside' : 'image'}`)
+    const shown = beside ? image : small ? await sharp(image).resize(168).jpeg({ quality: 90 }).toBuffer() : image
     return { content: [{ type: 'image' as const, data: shown.toString('base64'), mimeType: 'image/jpeg' }] }
   })
   server.registerTool('view_image', {

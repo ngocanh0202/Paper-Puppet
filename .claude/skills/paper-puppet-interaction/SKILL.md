@@ -78,10 +78,25 @@ Lời kể việc đã qua, việc ở nơi khác thì không cần diễn lại
 ## 4. Người đứng cạnh không phải tượng
 Mỗi việc lớn thì **mọi người trong khung** có phần của mình, mỗi người một kiểu: một người giật lùi (`go`), một người che đầu (`do-don`), một người tỉnh bơ. Người tỉnh bơ chỉ buồn cười khi người khác đang hoảng.
 
+**Người nghe phản ứng trễ một nhịp** bằng `reacts` của người đó: `[{"lineId": "<câu vừa nghe>", "kind": "sung"}]`. App bắt đầu 0,25 giây sau khi câu dứt và tự nghỉ thêm cho kịp thấy; `part` (0-1) là giữa câu.
+
+| `kind` | Khi nào |
+|---|---|
+| `gat` | đồng ý, dạ vâng cho xong |
+| `lac` | không tin, không chịu, chê |
+| `giat-minh` | tin dữ, bị gọi trúng tên |
+| `liec` | nghe câu đáng ngờ, liếc người nói rồi làm như không có gì |
+| `sung` | câu quá vô lý: đơ một giây rồi chớp mắt hai cái. Buồn cười nhất, để dành |
+
+- Mỗi cảnh **một** phản ứng, trừ khi cả đám cùng giật mình. Chọn theo nghĩa của câu: gật với lời từ chối là sai chuyện.
+- Người đó phải **đang ở trong khung hình** lúc câu dứt: có `cuts` ngay sau đó thì nhìn vào chính họ.
+- `gestureAt` là tay, cùng lúc với câu. `reacts` là đầu và cả người, sau câu. Dùng chung được.
+- Người tự chớp mắt và thở, đừng thêm gì cho việc đó. Tượng, người nín thở, người giả chết thì `frozen: true`.
+
 Cảnh vật cũng là một vai: gió thì chiếu bay, áo ướt thì ai đó than; nước lên thì đồ trôi; con vật đứng cạnh thì ăn vụng, giẫm chân, kêu đúng lúc không nên.
 
 ## 5. Soát
-1. `check_scenes`. Ba lời nhắc thuộc skill này: `idle` (nhiều cảnh liền chỉ đứng nói), `unused` (đạo cụ không ai đụng tới trong cả tập), `deed` (lời có động tác mà cảnh không có). Máy chỉ dò theo chữ và theo `fx`, `gesture`, `go`, `on`: xem từng chỗ, cố ý thì để và nói lý do. Hết nhắc chưa phải là hay.
+1. `check_scenes`. Bốn lời nhắc thuộc skill này: `deaf` (nhiều cảnh đối thoại liền mà người nghe trơ ra), `idle` (nhiều cảnh liền chỉ đứng nói), `unused` (đạo cụ không ai đụng tới trong cả tập), `deed` (lời có động tác mà cảnh không có). Máy chỉ dò theo chữ và theo `fx`, `gesture`, `go`, `on`: xem từng chỗ, cố ý thì để và nói lý do. Hết nhắc chưa phải là hay.
 2. `view_sketch` từng ý, **không đọc lời**: nhìn hình có đoán được đang xảy ra chuyện gì không? Không đoán được thì quay lại mục 1, đừng thêm lời giải thích.
 3. Dựng rồi thì `view_motion` qua từng chỗ có việc: món đồ có tới đúng tay, đúng chữ không, có bị khung cắt mất hay bị người che không.
 4. Mở đầu soát kỹ nhất: 10 giây đầu, tắt tiếng, người lạ có thấy **ai, muốn gì, bị gì cản** không?

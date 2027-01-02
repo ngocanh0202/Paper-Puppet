@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { Nod } from './alive.ts'
 import { GESTURES, HANDS, handAt, poseArms, type ArmPose, type ArmRig, type Gesture, type GestureUse, type Hand, type RigBody } from './paper/gesture.ts'
 import { GROUND, type LegRig } from './paper/legs.ts'
 import type { PersonLayers } from './paper/person.ts'
@@ -118,7 +119,7 @@ export function drawShards(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { piec
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 
 /** Vẽ con rối trong hệ tọa độ của bộ khung. `broken`: đồ cầm tay đã gãy, chỉ còn khúc gốc. */
-export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { pieces, scale, body }: Puppet, [left, right]: [ArmPose, ArmPose], open: boolean, stance?: Stance, shut = false, head?: OtherHead, broken = false): void {
+export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { pieces, scale, body }: Puppet, [left, right]: [ArmPose, ArmPose], open: boolean, stance?: Stance, shut = false, head?: OtherHead, broken = false, nod?: Nod): void {
   const put = (name: string, dx = 0, dy = 0) => {
     const piece = pieces[name]
     if (!piece) return
@@ -204,6 +205,13 @@ export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { piec
     if (stance!.over) both()
   } else put('middle')
   at('body')
+  if (nod) {
+    // Gật, lắc quanh cổ.
+    ctx.save()
+    ctx.translate(neckOf(body) + nod.dx, body.chin + nod.dy)
+    ctx.rotate(nod.turn * (body.turned || nod.dx ? 1 : 0) * RAD)
+    ctx.translate(-neckOf(body), -body.chin)
+  }
   const look = (all: Puppet['pieces']) => (open ? 'open' : shut && all.shut ? 'shut' : 'closed')
   if (head) {
     const { puppet, mirror, spin } = head
@@ -214,6 +222,7 @@ export function drawPuppet(ctx: Context2D, sheet: Pick<Sprite, 'source'>, { piec
     ctx.drawImage(head.sheet.source, sx, sy, w, h, x - neckOf(puppet.body), y, w / puppet.scale, h / puppet.scale)
     ctx.restore()
   } else put(look(pieces))
+  if (nod) ctx.restore()
   at('top')
   ctx.restore()
 }

@@ -185,7 +185,7 @@ export class Player {
     const t = this.time
     this.preload(input, t)
     const { timeline, assets, width, height } = input
-    drawFrame(this.canvas.getContext('2d') as unknown as Context2D, { timeline, images: this.images, mouths: assets.mouths, names: assets.names, faces: assets.faces, puppets: assets.puppets, gestures: assets.gestures, width, height, draft: true, layer, ...(!this.playing && this.whole && { whole: this.whole }) }, t)
+    drawFrame(this.canvas.getContext('2d') as unknown as Context2D, { timeline, images: this.images, mouths: assets.mouths, names: assets.names, faces: assets.faces, puppets: assets.puppets, gestures: assets.gestures, moods: assets.moods, width, height, draft: true, layer, ...(!this.playing && this.whole && { whole: this.whole }) }, t)
     for (const tick of this.ticks) tick(t, this.playing)
   }
 

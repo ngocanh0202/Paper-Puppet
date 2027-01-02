@@ -1,5 +1,6 @@
+import { rulesFor } from './rules.ts'
 import { z } from 'zod'
-import { COVER_COLORS, COVER_LOOKS, CoverPartSchema, CoverTextSchema } from '../shared/cover.ts'
+import { COVER_COLORS, COVER_LAYOUTS, COVER_LOOKS, COVER_TONES, CoverLayoutSchema, CoverPartSchema, CoverTextSchema, type CoverTone } from '../shared/cover.ts'
 import { LensSchema } from '../shared/timeline.ts'
 import type { Api, Tool } from './episodeTools.ts'
 import { OwnerSaid, type Owner } from './ownerTools.ts'
@@ -15,12 +16,15 @@ const Slug = Id.describe('slug của tập')
 const ShortId = z.string().optional().describe('id của bản short; bỏ trống là video dài')
 const Folder = z.string().optional().describe('Đường dẫn đầy đủ của thư mục chủ kênh muốn lưu. Bỏ trống là lưu ở thư mục renders của tập')
 const names = (list: Record<string, { name: string } | string>) => Object.entries(list).map(([k, v]) => `${k} (${typeof v === 'string' ? v.toLowerCase() : v.name.toLowerCase()})`).join(', ')
+const told = (list: Record<string, { name: string; words: string }>) => Object.entries(list).map(([k, v]) => `${k} (${v.words})`).join('; ')
 const Shape = {
   name: z.string().optional().describe('Tên mẫu, ví dụ "Mặt vua hoảng"'),
   at: z.number().min(0).optional().describe('Lấy hình ở giây nào của video dài. Đổi giây thì người và khung nhìn về như trong video, chữ giữ nguyên'),
   view: LensSchema.optional().describe('Khung nhìn: x, y là tâm (0-1), scale là độ phóng, 1 là thấy hết nền'),
   parts: z.record(z.string(), CoverPartSchema.nullable()).optional().describe('Chỉnh từng người, đồ vật. Khóa là slug nhân vật, tên đồ vật, hoặc id trong parts. x, y, scale theo tọa độ của cảnh: người lớn cao 0,5, chân ở 0,95. talking là há miệng. null là trả về như trong video'),
-  texts: z.array(CoverTextSchema).max(6).optional().describe(`Chữ trên ảnh; gửi lên là thay cả danh sách. x, y là tâm khối chữ, size là cỡ chữ so với chiều cao khung (nên từ 0,14). color: ${names(COVER_COLORS)}. look: ${names(COVER_LOOKS)}`),
+  texts: z.array(CoverTextSchema).max(6).optional().describe(`Chữ trên ảnh; gửi lên là thay cả danh sách. x, y là tâm khối chữ, size là cỡ chữ so với chiều cao khung (nên từ 0,14). color: ${names(COVER_COLORS)}. look: ${names(COVER_LOOKS)}. hot là một từ trong dòng được tô màu khác, màu ở hotColor`),
+  layout: CoverLayoutSchema.optional().describe(`Xếp lại một lần theo bố cục có sẵn rồi chỉnh tiếp được; tự đặt chỗ và cỡ chữ, tự bật light. kind: ${told(COVER_LAYOUTS)}. who là nhân vật chính, other là người kia, thứ to hoặc món đồ (slug hoặc tên); bỏ trống thì app chọn. flip đổi bên trái phải`),
+  light: z.strictObject({ on: z.array(Id).min(1).max(4), tone: z.enum(Object.keys(COVER_TONES) as [CoverTone, ...CoverTone[]]).optional(), strength: z.number().min(0).max(1).optional() }).nullable().optional().describe(`Làm nổi người, đồ vật trong on (slug, tên hoặc id): nền tối và mờ đi, sau lưng có quầng sáng. tone: ${told(COVER_TONES)}. strength 0-1, bỏ trống là 0,7. null là thôi`),
 }
 
 export function addPublishTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'post'>, owner: Owner): void {
@@ -28,7 +32,10 @@ export function addPublishTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
   const cover = (id: string, rest = '') => `/covers/${encodeURIComponent(id)}${rest}`
   tool('get_publish', 'Phần để đăng của tập: tiêu đề đang dùng và các gợi ý, mô tả, hashtag, chữ hoàn chỉnh để dán (text), điều nên sửa (issues), các mẫu ảnh bìa, mẫu đang chọn. owner là những phần chủ kênh đã tự viết. Có coverId thì xem kỹ một mẫu: ai ở đâu, chữ gì, thiếu hình nào.', {
     slug: Slug, coverId: z.string().optional(),
-  }, true, ({ slug, coverId }) => get(at(slug, coverId ? cover(coverId) : '')))
+  }, true, async ({ slug, coverId }) => {
+    const [view, rules] = await Promise.all([get(at(slug, coverId ? cover(coverId) : '')), rulesFor(get, 'bia')])
+    return { ...(rules.length && { rules }), ...view }
+  })
   tool('propose_publish', 'Gợi ý tiêu đề, mô tả, hashtag cho video dài hoặc một short. titles thay cả danh sách gợi ý cũ, chủ kênh bấm chọn một cái. Hashtag chỉ gửi cái riêng của tập: hashtag của kênh và phần ghi nguồn nhạc app tự nối. kept là phần chủ kênh đã tự viết nên giữ nguyên.', {
     slug: Slug, shortId: ShortId, titles: z.array(z.object({ text: Id.describe('Tối đa 100 ký tự, nên dưới 60, tên truyện ở đầu'), why: z.string().optional().describe('Vì sao đáng bấm, một câu') })).min(1).max(8).optional(),
     description: z.string().optional(), hashtags: z.array(z.string()).optional(),

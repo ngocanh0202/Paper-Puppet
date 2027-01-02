@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { clock } from '../../shared/moment.ts'
 import type { VideoNoteView } from '../../shared/notes.ts'
+import type { RuleAbout } from '../../shared/rules.ts'
 import type { Player } from './player.ts'
+import { RuleForm } from './RuleForm.tsx'
 
 /** Ghi chú đang viết, hoặc đang sửa nếu có `id`. */
 export interface NoteDraft { id?: string; from: number; to: number; text: string }
@@ -72,16 +74,18 @@ export function NotesRow({ bands, lanes, top, px, total, current, player, change
   )
 }
 
-export function NotesPanel({ notes, draft, setDraft, current, open, start, save, settle, remove, close, player, total, order }: {
+export function NotesPanel({ notes, draft, setDraft, current, open, start, save, settle, remove, close, player, total, order, rule }: {
   notes: VideoNoteView[]; draft: NoteDraft | null; setDraft: (d: NoteDraft | null) => void; current: string | null; open: (id: string) => void
   start: () => void; save: (d: NoteDraft) => void; settle: (n: VideoNoteView, ok: boolean) => void; remove: (n: VideoNoteView) => void
   close: () => void; player: Player; total: number; order: string
+  /** Ghi lời chê thành luật của kênh. */
+  rule: (n: VideoNoteView, rule: { text: string; about: RuleAbout }) => Promise<boolean>
 }) {
   const [copied, setCopied] = useState(false)
   const waiting = notes.filter((n) => n.state !== 'done')
   const done = notes.filter((n) => n.state === 'done')
   const card = (n: VideoNoteView) => (
-    <Card key={n.id} note={n} current={n.id === current} open={open} settle={settle} remove={remove} edit={() => { open(n.id); setDraft({ id: n.id, from: n.from, to: n.to, text: n.text }) }} />
+    <Card key={n.id} note={n} current={n.id === current} open={open} settle={settle} remove={remove} rule={(x) => rule(n, x)} edit={() => { open(n.id); setDraft({ id: n.id, from: n.from, to: n.to, text: n.text }) }} />
   )
   return (
     <div className="inspector notes">
@@ -96,9 +100,10 @@ export function NotesPanel({ notes, draft, setDraft, current, open, start, save,
   )
 }
 
-function Card({ note: n, current, open, settle, remove, edit }: {
-  note: VideoNoteView; current: boolean; open: (id: string) => void; settle: (n: VideoNoteView, ok: boolean) => void; remove: (n: VideoNoteView) => void; edit: () => void
+function Card({ note: n, current, open, settle, remove, edit, rule }: {
+  note: VideoNoteView; current: boolean; open: (id: string) => void; settle: (n: VideoNoteView, ok: boolean) => void; remove: (n: VideoNoteView) => void; edit: () => void; rule: (x: { text: string; about: RuleAbout }) => Promise<boolean>
 }) {
+  const [ruling, setRuling] = useState<'no' | 'open' | 'saved'>('no')
   const box = useRef<HTMLElement>(null)
   useEffect(() => { if (current) box.current?.scrollIntoView({ block: 'nearest' }) }, [current])
   return (
@@ -111,8 +116,10 @@ function Card({ note: n, current, open, settle, remove, edit }: {
         {n.state === 'answered' && <><button className="main" onClick={() => settle(n, true)}>Được rồi</button><button onClick={() => settle(n, false)}>Chưa được</button></>}
         {n.state === 'done' && <button onClick={() => settle(n, false)}>Mở lại</button>}
         {n.found !== 'gone' && n.state !== 'done' && <button onClick={edit}>Sửa</button>}
+        {ruling !== 'open' && <button disabled={ruling === 'saved'} title="AI sẽ đọc luật này trước khi làm mọi tập sau" onClick={() => setRuling('open')}>{ruling === 'saved' ? 'Đã ghi thành luật' : 'Ghi thành luật của kênh'}</button>}
         <button onClick={() => remove(n)}>Xóa</button>
       </div>
+      {ruling === 'open' && <RuleForm text={n.text.slice(0, 200)} name="Ghi luật" save={async (x) => { const ok = await rule(x); if (ok) setTimeout(() => setRuling('saved')); return ok }} close={() => setRuling('no')} />}
     </article>
   )
 }
