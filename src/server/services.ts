@@ -16,6 +16,7 @@ import { VideoNoteService } from './notes.ts'
 import { SceneReviewService } from './sceneReview.ts'
 import { LibraryService } from './library.ts'
 import { OwnerActions } from './ownerActions.ts'
+import { OmniClient, OmniVoiceService } from './omniVoice.ts'
 import { PartService } from './parts.ts'
 import { ProfileService } from './profile.ts'
 import type { OpenPage } from './quotes.ts'
@@ -40,12 +41,12 @@ import type { SettingsService } from './settings.ts'
 import { TtsClient, TtsQueue } from './tts.ts'
 import { UpdateService, type UpdateOptions } from './updates.ts'
 import { VoiceService } from './voice.ts'
-import { VoiceHost } from './voiceHost.ts'
+import { OMNIVOICE, VIENEU, VoiceHost } from './voiceHost.ts'
 
 export { DEFAULT_CHANNEL }
 
 /** `restart`: bật lại server, sau khi đổi thư mục dữ liệu. */
-export function createServices(opts: { settings: SettingsService; restart?: () => void; agents?: AgentOptions; updates?: UpdateOptions; pollMs?: number; voiceCommand?: string[]; transfer?: TransferOptions; openPage?: OpenPage }) {
+export function createServices(opts: { settings: SettingsService; restart?: () => void; agents?: AgentOptions; updates?: UpdateOptions; pollMs?: number; voiceCommand?: string[]; omniCommand?: string[]; transfer?: TransferOptions; openPage?: OpenPage }) {
   const { settings } = opts
   const store = new Store(settings.dataDir)
   const client = new ComfyClient(settings.get().comfyUrl, 'paper-puppet')
@@ -70,8 +71,10 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const shorts = new ShortService(store, script)
   const voice = new VoiceService(store, script)
   const tts = new TtsClient(settings.get().voiceUrl)
-  const voiceHost = new VoiceHost(settings, tts, opts.voiceCommand)
-  const speech = new TtsQueue(tts, voice, episodes, profiles, voiceHost, opts.pollMs)
+  const voiceHost = new VoiceHost(VIENEU, settings, tts, opts.voiceCommand)
+  const omniVoices = new OmniVoiceService(store, new OmniClient(settings.get().omniUrl))
+  const omniHost = new VoiceHost(OMNIVOICE, settings, omniVoices, opts.omniCommand)
+  const speech = new TtsQueue({ vieneu: { client: tts, power: voiceHost }, omnivoice: { client: omniVoices, power: omniHost } }, voice, episodes, profiles, opts.pollMs)
   const timeline = new TimelineService(store, script, board, voice, sounds, turns, gestures, characters, library)
   const frames = new FrameService(store, script, characters, library, voice, timeline, shorts, sounds, turns, gestures, backdrops)
   const renders = new RenderService(store, script, board, voice, timeline, shorts, frames, sounds)
@@ -96,20 +99,22 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const applySettings = () => {
     client.connect(settings.get().comfyUrl)
     tts.connect(settings.get().voiceUrl)
+    omniVoices.client.connect(settings.get().omniUrl)
     voiceHost.follow()
+    omniHost.follow()
   }
   /** Dừng gọn: bản xuất dở được đánh dấu hủy, lượt vẽ dở được nhớ để lần sau vẽ tiếp. */
   const stop = async () => {
     updates.stop()
     await transfer.quit()
     speech.cancel()
-    await voiceHost.stop()
+    await Promise.all([voiceHost.stop(), omniHost.stop()])
     await renders.stop()
     await queue.stop()
   }
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
   const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
-  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, trash, copies, studio, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, sceneReview, notes, changes, ownerActions, auto, publish, transfer, start }
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, trash, copies, studio, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, omniVoices, omniHost, timeline, sounds, frames, renders, moments, sceneReview, notes, changes, ownerActions, auto, publish, transfer, start }
 }
 export type Services = ReturnType<typeof createServices>

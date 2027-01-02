@@ -64,10 +64,15 @@ export function SettingsTab({ settings, put, doctor, act }: { settings: Settings
         state={doctor === null ? 'Đang kiểm tra' : typeof doctor === 'string' ? 'Chưa nối được' : `Đã nối: ${doctor.device}`} ok={doctor !== null && typeof doctor !== 'string'} />
       <Address title="Địa chỉ giọng AI (VieNeu)" value={settings.voiceUrl} save={async (voiceUrl) => { const ok = await save({ voiceUrl }); await reloadTts(); return ok }} state="" ok={false} />
       {!tts && <Loading small text="Đang xem giọng AI đã bật chưa" />}
-      {tts && <Card title="Bật tắt giọng AI" ok={tts.online} about={<>{voiceState(tts, settings.voiceUrl)}{tts.service.folder && <span className="where">Thư mục: {tts.service.folder}</span>}</>}>
-        <VoicePower tts={tts} act={act} reload={async () => { put(await api.settings()); await reloadTts() }} />
+      {tts && <Card title="Bật tắt giọng AI" ok={tts.online} about={<>{voiceState(tts.service, 'vieneu', settings.voiceUrl)}{tts.service.folder && <span className="where">Thư mục: {tts.service.folder}</span>}</>}>
+        <VoicePower engine="vieneu" service={tts.service} act={act} reload={async () => { put(await api.settings()); await reloadTts() }} />
       </Card>}
       {tts && !tts.online && <VoiceGuide />}
+      <Address title="Địa chỉ giọng OmniVoice" value={settings.omniUrl} save={async (omniUrl) => { const ok = await save({ omniUrl }); await reloadTts(); return ok }} state="" ok={false} />
+      {tts && <Card title="Bật tắt OmniVoice" ok={tts.omni.state === 'on'} about={<>{voiceState(tts.omni, 'omnivoice', settings.omniUrl)}. Không bắt buộc, và không dùng cho video kiếm tiền{tts.omni.folder && <span className="where">Thư mục: {tts.omni.folder}</span>}</>}>
+        <VoicePower engine="omnivoice" service={tts.omni} act={act} reload={async () => { put(await api.settings()); await reloadTts() }} />
+      </Card>}
+      {tts && tts.omni.state !== 'on' && !tts.omni.folder && <VoiceGuide engine="omnivoice" />}
 
       <h2>Agent điều khiển qua MCP</h2>
       <p className="dim">Paper Puppet phải đang mở, ẩn dưới khay cũng được, thì agent mới điều khiển được. Nối xong thì mở lại agent đó, gõ <b>/</b> và chọn lệnh có sẵn của Paper Puppet: kich-ban, nhan-vat, dao-dien, dung-video.</p>

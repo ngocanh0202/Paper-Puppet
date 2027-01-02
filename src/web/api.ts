@@ -19,7 +19,7 @@ import type { VideoNotesView } from '../shared/notes.ts'
 import type { SoundAbout, SoundsView } from '../shared/sound.ts'
 import type { ClipPatch, Moved, TimelineView } from '../shared/timeline.ts'
 import type { EpisodeWeight, ShareWay, TransferView, TunnelKind } from '../shared/transfer.ts'
-import type { TtsView, VoiceHostView, VideoAssets, VoiceView } from '../shared/voice.ts'
+import type { OmniVoice, OmniVoicesView, TtsEngine, TtsView, VoiceDesign, VoiceHostView, VideoAssets, VoiceView } from '../shared/voice.ts'
 import type { Filled, DrawSource } from '../server/fill.ts'
 import type { Job } from '../server/jobs.ts'
 
@@ -34,6 +34,12 @@ export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
     super(message)
   }
+}
+
+async function sound(path: string): Promise<Blob> {
+  const res = await fetch(path)
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Chưa nghe thử được. Thử lại')
+  return res.blob()
 }
 
 async function call<T>(path: string, body?: object | Blob, type = 'application/octet-stream'): Promise<T> {
@@ -62,7 +68,7 @@ export interface CoverChange { at?: number; view?: CoverView['view']; parts?: Re
 export type GestureInput = Pick<OwnGesture, 'name' | 'frames' | 'loop' | 'item' | 'empty'>
 export const api = {
   settings: () => call<SettingsView>('/api/settings'),
-  saveSettings: (s: SettingsView, patch: Partial<Pick<SettingsView, 'theme' | 'tray' | 'startup' | 'comfyUrl' | 'voiceUrl' | 'voiceDir' | 'resultsDir'>>) => call<SettingsView>('/api/settings', { ...patch, rev: s.rev }),
+  saveSettings: (s: SettingsView, patch: Partial<Pick<SettingsView, 'theme' | 'tray' | 'startup' | 'comfyUrl' | 'voiceUrl' | 'voiceDir' | 'omniUrl' | 'omniDir' | 'resultsDir'>>) => call<SettingsView>('/api/settings', { ...patch, rev: s.rev }),
   useDataDir: (s: SettingsView, dataDir: string) => call<SettingsView>('/api/settings/data-dir', { dataDir, rev: s.rev }),
   update: () => call<UpdateView>('/api/update'),
   checkUpdate: () => call<UpdateView>('/api/update/check', {}),
@@ -132,13 +138,14 @@ export const api = {
     call<VoiceView>(episode(slug, `/voice/${encodeURIComponent(lineId)}/takes?${new URLSearchParams({ source, text })}`), audio),
   chooseTake: (slug: string, lineId: string, takeId: string, rev: number) => call<VoiceView>(episode(slug, `/voice/${encodeURIComponent(lineId)}/choose`), { takeId, rev }),
   tts: () => call<TtsView>('/api/tts'),
-  startVoice: (download = false) => call<VoiceHostView>('/api/tts/start', { download }),
-  stopVoice: () => call<VoiceHostView>('/api/tts/stop', {}),
-  voiceSample: async (voice: string) => {
-    const res = await fetch(`/api/tts/sample?voice=${encodeURIComponent(voice)}`)
-    if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Chưa nghe thử được. Thử lại')
-    return res.blob()
-  },
+  startVoice: (engine: TtsEngine, download = false) => call<VoiceHostView>('/api/tts/start', { engine, download }),
+  stopVoice: (engine: TtsEngine) => call<VoiceHostView>('/api/tts/stop', { engine }),
+  voiceSample: (voice: string) => sound(`/api/tts/sample?voice=${encodeURIComponent(voice)}`),
+  omniVoices: () => call<OmniVoicesView>('/api/omni/voices'),
+  designVoice: (design: VoiceDesign) => sound(`/api/omni/design?${new URLSearchParams(design)}`),
+  addOmniVoice: (audio: Blob, { allowed, ...about }: Pick<OmniVoice, 'name' | 'text' | 'source'> & { allowed?: boolean }) =>
+    call<OmniVoicesView>(`/api/omni/voices?${new URLSearchParams({ ...about, ...(allowed && { allowed: '1' }) })}`, audio),
+  removeOmniVoice: (name: string, rev: number) => call<OmniVoicesView>('/api/omni/voices/remove', { name, rev }),
   /** `start`: giọng AI đang tắt thì bật lên rồi đọc. */
   speak: (slug: string, lineIds?: string[], start?: boolean) => call<{ queued: number; needsVoice?: boolean }>(episode(slug, '/voice/speak'), { lineIds, start }),
   /** Đọc lại cho khớp giọng đang đặt của một người. */

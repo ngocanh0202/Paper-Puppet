@@ -49,4 +49,6 @@ Tổng 3-5 cái kể cả của kênh. Của tập là tên truyện, tên nhân
 `propose_publish` với `shortId`: tiêu đề ngắn hơn (dưới 40 ký tự), nói câu hỏi mở đầu của đoạn đó. Mô tả một câu, nhắc xem bản đầy đủ. Không cần ảnh bìa.
 
 ## Kết thúc
+`check_render` nhắc tập có câu đọc bằng OmniVoice thì nói rõ với chủ kênh: video này không được bật kiếm tiền.
+
 ✋ Mời chủ kênh mở **Đăng video** chọn tiêu đề và ảnh bìa, nói bạn nghiêng về cái nào và vì sao. Chọn rồi thì `export_cover`; họ muốn lưu chỗ khác thì đưa đúng thư mục họ nói vào `folder`.

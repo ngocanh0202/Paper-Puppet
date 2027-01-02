@@ -1,4 +1,4 @@
-import { SAMPLE_TEXT, plainText, voiceOf, wantsVoice, type TtsStatus, type TtsVoice, type VoiceView } from '../shared/voice.ts'
+import { SAMPLE_TEXT, isOmni, plainText, voiceLabel, voiceOf, wantsVoice, type TtsEngine, type TtsStatus, type TtsVoice, type VoiceView } from '../shared/voice.ts'
 import { NARRATOR } from '../shared/episode.ts'
 import { InvalidError } from './errors.ts'
 import type { EpisodeService } from './episodes.ts'
@@ -18,11 +18,11 @@ export interface SpeakInput {
 const SPEAK_TIMEOUT = 5 * 60_000
 
 export class TtsOfflineError extends Error {
-  constructor(url: string) {
-    super(`Dịch vụ giọng AI chưa chạy ở ${url}. Bấm Bật giọng AI ở bước Giọng hoặc trong Cài đặt, hoặc tự thu giọng`)
+  constructor(url: string, name = 'giọng AI') {
+    super(`Dịch vụ ${name} chưa chạy ở ${url}. Bấm Bật ${name} ở bước Giọng hoặc trong Cài đặt, hoặc tự thu giọng`)
   }
 }
-class BusyError extends Error {}
+export class BusyError extends Error {}
 
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/
 function isPrivate(host: string): boolean {
@@ -38,10 +38,50 @@ export function checkVoiceUrl(url: string): void {
   }
 }
 
+/** Gọi một dịch vụ giọng. Không chạy thì ném `TtsOfflineError`, đang bận thì ném `BusyError`. `name` để báo lỗi. */
+export async function callVoice(baseUrl: string, path: string, init: RequestInit, name?: string): Promise<Response> {
+  let res: Response
+  try {
+    res = await fetch(new URL(path, baseUrl), { ...init, redirect: 'error' })
+  } catch {
+    throw new TtsOfflineError(baseUrl, name)
+  }
+  if (res.status === 429) throw new BusyError()
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
+    throw new Error(`Dịch vụ ${name ?? 'giọng AI'} báo lỗi: ${body.error?.message ?? `HTTP ${res.status}`}`)
+  }
+  return res
+}
+
+/** Nhớ câu nghe thử của từng giọng tới khi tắt app. Đọc hỏng thì lần sau đọc lại. */
+export class Samples {
+  private kept = new Map<string, Promise<Buffer>>()
+  clear = () => this.kept.clear()
+  get(voice: string, read: () => Promise<Buffer>): Promise<Buffer> {
+    const kept = this.kept.get(voice)
+    if (kept) return kept
+    const made = read().catch((e) => { throw e instanceof BusyError ? new InvalidError('Giọng AI đang bận đọc. Đợi đọc xong rồi nghe thử') : e })
+    this.kept.set(voice, made)
+    made.catch(() => this.kept.delete(voice))
+    return made
+  }
+}
+
+/** Một bên đọc giọng: VieNeu hoặc OmniVoice. */
+export interface Speaker {
+  /** Các giọng đọc được ngay lúc này. Dịch vụ tắt thì ném `TtsOfflineError`. */
+  voices(): Promise<TtsVoice[]>
+  probe(): Promise<{ voices: TtsVoice[] | null; wrong: boolean }>
+  speak(text: string, voice: string, signal: AbortSignal): Promise<Buffer>
+}
+/** OmniVoice biết tên giọng cả khi dịch vụ tắt, vì đoạn mẫu do app giữ. */
+export interface OmniSpeaker extends Speaker { known(): Promise<TtsVoice[]> }
+
 /** Gọi server giọng nói kiểu OpenAI của VieNeu-TTS (`apps/openai_speech.py`). */
-export class TtsClient {
+export class TtsClient implements Speaker {
   private baseUrl = ''
-  private samples = new Map<string, Promise<Buffer>>()
+  private samples = new Samples()
 
   constructor(baseUrl: string) {
     this.connect(baseUrl)
@@ -71,14 +111,7 @@ export class TtsClient {
   /** Câu nghe thử của một giọng. Đọc một lần rồi nhớ tới khi tắt app hoặc đổi địa chỉ. */
   async sample(voice: string): Promise<Buffer> {
     if (!(await this.voices()).some((v) => v.name === voice)) throw new InvalidError(`Không có giọng "${voice}"`)
-    const kept = this.samples.get(voice)
-    if (kept) return kept
-    const made = this.speak(SAMPLE_TEXT, voice, AbortSignal.timeout(60_000)).then(sized, (e) => {
-      throw e instanceof BusyError ? new InvalidError('Giọng AI đang bận đọc. Đợi đọc xong rồi nghe thử') : e
-    })
-    this.samples.set(voice, made)
-    made.catch(() => this.samples.delete(voice))
-    return made
+    return this.samples.get(voice, () => this.speak(SAMPLE_TEXT, voice, AbortSignal.timeout(60_000)).then(sized))
   }
 
   async speak(text: string, voice: string, signal: AbortSignal): Promise<Buffer> {
@@ -89,20 +122,7 @@ export class TtsClient {
     return Buffer.from(await res.arrayBuffer())
   }
 
-  private async call(path: string, init: RequestInit): Promise<Response> {
-    let res: Response
-    try {
-      res = await fetch(new URL(path, this.baseUrl), { ...init, redirect: 'error' })
-    } catch {
-      throw new TtsOfflineError(this.baseUrl)
-    }
-    if (res.status === 429) throw new BusyError()
-    if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
-      throw new Error(`Dịch vụ giọng AI báo lỗi: ${body.error?.message ?? `HTTP ${res.status}`}`)
-    }
-    return res
-  }
+  private call = (path: string, init: RequestInit) => callVoice(this.baseUrl, path, init)
 }
 
 /** VieNeu phát tới đâu ghi tới đó nên WAV không có độ dài; trình duyệt cần độ dài đúng. */
@@ -118,7 +138,13 @@ function sized(wav: Buffer): Buffer {
 export interface VoicePower { start(): Promise<unknown>; ready(): Promise<boolean> }
 
 interface Item { slug: string; lineId: string; voice: string }
+const engineOf = (voice: string | undefined): TtsEngine => (voice && isOmni(voice) ? 'omnivoice' : 'vieneu')
 const same = (a: Pick<Item, 'slug' | 'lineId'>, b: Pick<Item, 'slug' | 'lineId'>) => a.slug === b.slug && a.lineId === b.lineId
+
+function check(names: string[], known: TtsVoice[]): void {
+  const unknown = names.find((name) => !known.some((v) => v.name === name))
+  if (unknown !== undefined) throw new InvalidError(`Không có giọng "${voiceLabel(unknown)}"`)
+}
 
 /** Đọc lần lượt từng câu. Hàng đợi chỉ nằm trong bộ nhớ: tắt server thì bấm đọc lại, câu đã xong được bỏ qua. */
 export class TtsQueue {
@@ -126,12 +152,12 @@ export class TtsQueue {
   private failed: (Item & { error: string })[] = []
   private running?: Promise<void>
   private stop = new AbortController()
-  /** Vừa nhờ bật dịch vụ, chờ nó lên rồi mới đọc. */
-  private opening = false
+  /** Vừa nhờ bật những bên này, chờ lên rồi mới đọc. */
+  private opening = new Set<TtsEngine>()
 
   constructor(
-    private readonly client: TtsClient, private readonly voices: VoiceService,
-    private readonly episodes: EpisodeService, private readonly profiles: ProfileService, private readonly power: VoicePower, private readonly retryMs = 2000,
+    private readonly engines: { vieneu: { client: Speaker; power: VoicePower }; omnivoice: { client: OmniSpeaker; power: VoicePower } }, private readonly voices: VoiceService,
+    private readonly episodes: EpisodeService, private readonly profiles: ProfileService, private readonly retryMs = 2000,
   ) {}
 
   /** Bỏ `lineIds` và `speakers` là mọi câu chưa có giọng khớp lời hiện tại. Mỗi câu đọc bằng giọng của người nói. */
@@ -146,34 +172,42 @@ export class TtsQueue {
     const wanted = lines.filter((l) => (!lineIds || lineIds.includes(l.lineId)) && (!only || only.includes(l.speaker)) && (lineIds
       || (only ? wantsVoice(l, voiceFor(l.speaker)) : l.text.trim() && !l.takes.some((t) => plainText(t.text) === plainText(l.text)))))
     const names = new Set(wanted.length ? wanted.map((l) => voiceFor(l.speaker)) : (only ?? [NARRATOR]).map(voiceFor))
-    const opening = Boolean(start) && (await this.client.probe()).voices === null
-    if (opening) await this.power.start()
+    const chosen = [...names].filter((v) => v !== undefined)
+    await this.checkKnown(chosen)
+    const opening = new Set<TtsEngine>()
+    if (start) for (const engine of new Set([...names].map(engineOf))) {
+      const { client, power } = this.engines[engine]
+      if ((await client.probe()).voices) continue
+      await power.start()
+      opening.add(engine)
+    }
     if (names.has(undefined)) {
       // Bật rồi mới có danh sách giọng để chọn.
-      if (opening) return { queued: 0, needsVoice: true }
+      if (opening.has('vieneu')) return { queued: 0, needsVoice: true }
       throw new InvalidError('Chưa chọn giọng đọc cho người dẫn chuyện và những vai chưa có giọng riêng. Hãy chọn ở bước Giọng')
     }
-    if (!opening) await this.checkVoices([...names] as string[])
+    for (const voice of chosen) if (!opening.has(engineOf(voice))) await this.checkVoice(voice)
     const fresh = wanted.map(({ lineId, speaker }) => ({ slug, lineId, voice: voiceFor(speaker)! })).filter((x) => !this.items.some((y) => same(x, y)))
     this.failed = this.failed.filter((x) => !fresh.some((y) => same(x, y)))
     this.items.push(...fresh)
-    if (opening) this.opening = true
+    for (const engine of opening) this.opening.add(engine)
     this.wake()
     return { queued: fresh.length }
   }
 
   /** Đặt giọng cho từng người nói. VieNeu đang tắt thì chưa kiểm được tên giọng, lúc đọc sẽ báo. */
   async assign(slug: string, voices: Record<string, string | null>, rev: number): Promise<VoiceView> {
-    const known = (await this.client.probe()).voices
-    const unknown = known && Object.values(voices).find((v) => v !== null && !known.some((k) => k.name === v))
-    if (unknown) throw new InvalidError(`Không có giọng "${unknown}"`)
+    const names = Object.values(voices).filter((v) => v !== null)
+    await this.checkKnown(names)
+    const known = (await this.engines.vieneu.client.probe()).voices
+    if (known) check(names.filter((v) => !isOmni(v)), known)
     return this.voices.assign(slug, voices, rev)
   }
 
   async status(): Promise<TtsStatus> {
-    const { voices } = await this.client.probe()
+    const [{ voices }, omni] = await Promise.all([this.engines.vieneu.client.probe(), this.engines.omnivoice.client.known()])
     return {
-      online: voices !== null, voices: voices ?? [], waiting: this.items.length,
+      online: voices !== null, voices: [...(voices ?? []), ...omni], waiting: this.items.length,
       failed: this.failed.map(({ slug, lineId, error }) => ({ slug, lineId, error })),
     }
   }
@@ -201,12 +235,13 @@ export class TtsQueue {
   private async run(): Promise<void> {
     for (let item = this.items[0]; item; item = this.items[0]) {
       const { signal } = this.stop
-      if (this.opening) {
+      const engine = engineOf(item.voice)
+      if (this.opening.has(engine)) {
         const stopped = new Promise<false>((r) => signal.addEventListener('abort', () => r(false), { once: true }))
-        const ready = await Promise.race([this.power.ready(), stopped])
-        this.opening = false
+        const ready = await Promise.race([this.engines[engine].power.ready(), stopped])
+        this.opening.delete(engine)
         // Lý do bật không lên đã có ở trạng thái dịch vụ, không lặp lại cho từng câu.
-        if (!ready) this.items = []
+        if (!ready) this.items = this.items.filter((x) => engineOf(x.voice) !== engine)
         continue
       }
       try {
@@ -218,22 +253,26 @@ export class TtsQueue {
     }
   }
 
-  private async checkVoices(names: string[]): Promise<void> {
-    const known = await this.client.voices()
-    const unknown = names.find((name) => !known.some((v) => v.name === name))
-    if (unknown) throw new InvalidError(`Không có giọng "${unknown}"`)
+  /** Giọng OmniVoice gõ sai thì báo ngay, không đợi bật dịch vụ. */
+  private async checkKnown(names: string[]): Promise<void> {
+    const omni = names.filter(isOmni)
+    if (omni.length) check(omni, await this.engines.omnivoice.client.known())
+  }
+  private async checkVoice(voice: string): Promise<void> {
+    check([voice], await this.engines[engineOf(voice)].client.voices())
   }
 
   private async read({ slug, lineId, voice }: Item, signal: AbortSignal): Promise<void> {
+    const source = engineOf(voice)
     while (!signal.aborted) {
       const { text } = await this.voices.line(slug, lineId)
       try {
-        await this.checkVoices([voice])
-        const audio = await this.client.speak(text, voice, signal)
+        await this.checkVoice(voice)
+        const audio = await this.engines[source].client.speak(text, voice, signal)
         if (signal.aborted) return
         // Lời vừa đổi trong lúc đọc thì đọc lại.
         if (plainText((await this.voices.line(slug, lineId)).text) !== plainText(text)) continue
-        await this.voices.add(slug, lineId, audio, { source: 'vieneu', voice, by: 'agent', text })
+        await this.voices.add(slug, lineId, audio, { source, voice, by: 'agent', text, ...(source === 'omnivoice' && { nonCommercial: true }) })
         return
       } catch (e) {
         if (!(e instanceof BusyError)) throw e

@@ -1,17 +1,18 @@
 ---
 name: paper-puppet-voice
-description: Dùng khi chủ kênh muốn lồng tiếng một tập bằng VieNeu, chọn giọng cho từng nhân vật, đổi giọng một vai, đọc lại câu nghe hỏng, hay hỏi vì sao giọng AI không chạy.
+description: Dùng khi chủ kênh muốn lồng tiếng một tập bằng VieNeu hoặc OmniVoice, chọn giọng cho từng nhân vật, đổi giọng một vai, dùng giọng của chính mình làm giọng AI, đọc lại câu nghe hỏng, hay hỏi vì sao giọng AI không chạy.
 ---
 
-# Lồng tiếng bằng VieNeu
+# Lồng tiếng bằng giọng AI
 
-VieNeu đọc ngay trên máy này, mỗi lúc một câu. Làm bằng công cụ MCP `paper-puppet`; trên trang là bước **5. Giọng** của tab Kịch bản. Tập đang bật chế độ tự động thì theo `read_guide auto`: chỗ ✋ bạn tự chọn, bỏ trống `ownerSaid`. **Bạn không nghe được**: chỉ nói điều đo được, đừng khen chê giọng, và luôn nhắc chủ kênh nghe lại.
+Giọng AI đọc ngay trên máy này, mỗi lúc một câu. **VieNeu là mặc định.** OmniVoice là lựa chọn thêm, chỉ dùng khi chủ kênh muốn: mục 6. Làm bằng công cụ MCP `paper-puppet`; trên trang là bước **5. Giọng** của tab Kịch bản. Tập đang bật chế độ tự động thì theo `read_guide auto`: chỗ ✋ bạn tự chọn, bỏ trống `ownerSaid`. **Bạn không nghe được**: chỉ nói điều đo được, đừng khen chê giọng, và luôn nhắc chủ kênh nghe lại.
 
 ## 1. Bật giọng
 `check_voice`. `service.state`:
 - `on`: dùng được. `off`: `start_voice`, chờ chừng 15 giây. `failed`: đọc `error` rồi báo.
 - `wrong`: địa chỉ trỏ nhầm chương trình khác, chủ kênh sửa trong Cài đặt.
 - Chưa có thư mục VieNeu thì hỏi họ để ở đâu. **Không tự cài, không tự tải model.**
+- Có vai dùng giọng `omni:` thì xem thêm `omni.state`, bật bằng `start_voice` với `engine: "omnivoice"`.
 
 ## 2. Chia vai
 1. `get_voice`: `speakers` là ai có bao nhiêu câu, `voices` là giọng đã đặt. Vai đã có giọng thì giữ, đừng đổi khi chủ kênh không bảo.
@@ -57,5 +58,18 @@ Tiếng mới dài ngắn khác tiếng cũ, nên tập đã dựng thì **`buil
 - **Đổi giọng một vai:** `set_cast_voices` vai đó, rồi `speak_lines` với `speakers`, soát và dựng lại như mục 4. Bản cũ vẫn còn, chọn lại được.
 - **Thêm người vào tập đã có giọng:** so `speakers` với `voices` trong `get_voice`. Ai có lời mà chưa có giọng thì app lặng lẽ đọc bằng giọng người dẫn chuyện, nên chọn giọng cho họ như mục 2 **trước khi** `speak_lines`.
 - Video đã xuất không tự đổi: sửa xong thì hỏi có xuất lại không.
+
+## 6. OmniVoice: giọng của riêng kênh
+OmniVoice đọc theo một đoạn mẫu ngắn, nên dùng được giọng của chính chủ kênh.
+
+**Model này cấm dùng cho video kiếm tiền** (giấy phép CC-BY-NC), kể cả khi giọng mẫu là của chủ kênh. Nói rõ điều này và hỏi trước khi dùng, **cả ở tập tự động**: app từ chối khi thiếu `ownerSaid`. Kênh bật kiếm tiền thì dùng VieNeu hoặc chủ kênh tự thu.
+
+1. `list_omni_voices`: kho đang có giọng nào.
+2. Thêm giọng, chọn một cách:
+   - **Từ file** (ổn định hơn): đoạn 3-20 giây, tốt nhất 5-10 giây, một người nói, không nhạc. Hỏi chủ kênh lời trong đoạn, chép đúng từng chữ, và hỏi đó là giọng của ai. `add_omni_voice` với `source: "file"`. Chỉ nhận giọng của chủ kênh hoặc của người đã cho phép; không dùng giọng người nổi tiếng, giọng cắt từ video người khác.
+   - **Tả bằng chữ:** `design_omni_voice` (nam hay nữ, tuổi, cao độ) tạo file nghe thử. Chủ kênh nghe rồi ưng mới `add_omni_voice` với file đó và `source: "design"`. Với tiếng Việt cách này có thể không ổn định, nói trước.
+3. `set_cast_voices` với tên `omni:<tên giọng>`. Một tập trộn được cả hai bên. Đọc, soát, sửa như mục 3 tới 5.
+4. `check_render` nhắc video có câu đọc bằng OmniVoice: chuyển lời nhắc đó cho chủ kênh trước khi xuất. Muốn kiếm tiền từ tập này thì đổi các vai đó sang VieNeu rồi đọc lại hết các câu của vai.
+5. `remove_omni_voice` xóa hẳn đoạn mẫu, không lấy lại được: chỉ làm khi chủ kênh bảo đúng giọng đó.
 
 Chỉ dùng giọng của chủ kênh hoặc giọng được phép. Xong phần giọng thì dựng tiếp theo skill `paper-puppet-video`.

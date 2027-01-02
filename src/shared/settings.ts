@@ -16,6 +16,9 @@ export const SettingsSchema = z.looseObject({
   voiceUrl: z.string().default('http://127.0.0.1:8100'),
   /** Thư mục VieNeu-TTS đã cài, để app tự bật giọng AI. */
   voiceDir: z.string().optional(),
+  omniUrl: z.string().default('http://127.0.0.1:8101'),
+  /** Thư mục đã cài OmniVoice. Không bắt buộc: model của nó cấm dùng cho video kiếm tiền. */
+  omniDir: z.string().optional(),
   /** Chỉ app dùng. Bản mã nguồn lấy từ PAPER_PUPPET_DATA hoặc `data/`. */
   dataDir: z.string().optional(),
   resultsDir: z.string().optional(),
@@ -32,6 +35,8 @@ export interface SettingsView {
   comfyUrl: string
   voiceUrl: string
   voiceDir?: string
+  omniUrl: string
+  omniDir?: string
   /** Thư mục server đang dùng. */
   dataDir: string
   /** Thư mục sẽ dùng sau khi bật lại, nếu vừa đổi. */
