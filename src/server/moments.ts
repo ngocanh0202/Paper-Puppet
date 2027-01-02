@@ -42,6 +42,8 @@ const GAP = 6
 /** Ngắn hơn thế này thì không kịp thấy. */
 const BLINK = 0.15
 const MAX_SPAN = 60
+/** Những giây mà một dải hình chụp. */
+export const stripTimes = ({ from, to, count }: { from: number; to: number; count: number }) => Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1))
 
 /** Trả lời "lúc 1:48 đang có gì", cả với file đã xuất từ trước. */
 export class MomentService {
@@ -110,7 +112,7 @@ export class MomentService {
   async strip(slug: string, { from, to, count, shortId, renderId, width }: Where & { from: number; to: number; count: number; width?: number }): Promise<Buffer> {
     if (to <= from) throw new InvalidError('Giờ kết thúc phải sau giờ bắt đầu')
     if (to - from > MAX_SPAN) throw new InvalidError(`Mỗi lần xem tối đa ${MAX_SPAN} giây`)
-    const times = Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1))
+    const times = stripTimes({ from, to, count })
     const pictures: (Canvas | Image)[] = renderId
       ? await Promise.all((await this.fromFile(slug, renderId, times, width ?? 400)).map((b) => loadImage(b)))
       : await this.frames.shots(slug, times, { shortId, width: width ?? (shortId ? 240 : 400) })

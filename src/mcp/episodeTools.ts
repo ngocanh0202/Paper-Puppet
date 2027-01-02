@@ -2,6 +2,7 @@ import { rulesFor } from './rules.ts'
 import { z } from 'zod'
 import { reaches, type AutoStop, type AutoView } from '../shared/auto.ts'
 import { checkDialogue } from '../shared/dialogue.ts'
+import { REVIEW_STAGES, SceneNoteSchema, type SceneReviewView } from '../shared/sceneReview.ts'
 import { hostScenes, AngleSchema, CastInputSchema, CitationInputSchema, FactInputSchema, POINT_KINDS, PointInputSchema, SceneInputSchema, SourceSchema, StagingInputSchema, type EpisodeDetail, type Research } from '../shared/episode.ts'
 
 export const EPISODE_INSTRUCTIONS = `
@@ -23,6 +24,7 @@ Làm kịch bản (không cần ComfyUI). Bạn đề xuất; chủ kênh chọn
 - Mỗi cảnh ghi shot: size toan, trung, can, dac-ta hoặc qua-vai; move bỏ trống là camera đứng yên. Đối thoại thì thêm cuts để đổi khung mỗi 2-4 giây ngay trong cảnh, hay cắt sang mặt người nghe. Đừng dùng day-vao (hình từ từ phóng to): cần gần hơn thì cắt sang cỡ gần hơn. Người di chuyển thì đặt go, máy không đọc action và motion. Đọc read_guide director để chọn.
 - Nhân vật phải đụng vào thế giới quanh họ: trước khi chia cảnh đọc read_guide interaction. Mỗi cảnh có một việc đang làm; lời gọi tên động tác nào thì hình làm đúng động tác đó; đạo cụ thì có người dùng.
 - Trước khi gửi cảnh, check_scenes thử nhiều ý một lượt. Gửi xong xem hình ngay bằng view_sketch, chưa cần vẽ hay dựng.
+- Bạn là người rà, không phải chủ kênh. Hai lần bắt buộc, app chặn nếu thiếu: chia cảnh xong, trước khi mời duyệt (stage board), và dựng xong, trước khi xuất kể cả bản nháp (stage video). get_scene_review cho biết còn cảnh nào; xem hết khung, sửa chỗ yếu, rồi review_scenes khai riêng từng cảnh. Cảnh đổi là phải rà lại. Đừng mời chủ kênh xem khi left còn lớn hơn 0.
 - Một người đổi hình ở vài cảnh: add_cast với of là người gốc. Lời và giọng vẫn của người gốc.
 - Dừng lại ở ba chỗ: chọn góc kể, duyệt lời, duyệt cảnh; trừ tập đang bật chế độ tự động. Chỉ chia cảnh cho ý đã duyệt lời.
 - Video dài nằm ngang, từ 10 phút trở lên. Bản short dọc cắt từ chính video đó: chọn 2-4 đoạn tự đứng được, có câu mở gây tò mò và câu chốt.`
@@ -139,7 +141,27 @@ export function addEpisodeTools(tool: Tool, { get, post }: Pick<Api, 'get' | 'po
     const { beats } = await post(beatAt(slug, beat, 'scenes'), batch)
     return { ...await saved(slug, 'scenes'), waiting: Boolean(beats.find((b: { beatId: string }) => b.beatId === beat).proposal) }
   })
-  tool('check_scenes', 'Kiểm thử cảnh mà không lưu gì. beats là các cảnh định gửi, nhiều ý một lần; bỏ trống thì kiểm mọi cảnh đang có của tập. problems là lỗi phải sửa mới gửi được. hints là lời nhắc dàn cảnh, xét cả tập: khung hình quá ngắn, người nói không có trong hình, nhiều cảnh liền cùng cỡ, hai bản hình của một người, băng gạc bỗng mất, nhiều cảnh liền chỉ đứng nói, đạo cụ không ai đụng tới, lời có động tác mà hình không làm, người nghe trơ ra, kéo ra để lộ mà không lộ gì. Nhắc thì cân nhắc, cố ý thì bỏ qua.', {
+  tool('check_scenes', 'Kiểm thử cảnh mà không lưu gì. beats là các cảnh định gửi, nhiều ý một lần; bỏ trống thì kiểm mọi cảnh đang có của tập. problems là lỗi phải sửa mới gửi được. hints là lời nhắc dàn cảnh, xét cả tập: khung hình quá ngắn, người nói không có trong hình, nhiều cảnh liền cùng cỡ, hai bản hình của một người, băng gạc bỗng mất, nhiều cảnh liền chỉ đứng nói, đạo cụ không ai đụng tới, lời có động tác mà đúng câu đó không ai làm, lời chỉ vào thứ không thấy trong khung, đồ vật tự mọc mà không ai ra tay, đồ vật hay người bỗng hiện, bỗng mất, nhảy chỗ, nền đổi giữa chừng, quá 15 giây không ai làm gì, việc xảy ra lúc đang cận mặt, người nghe trơ ra, kéo ra để lộ mà không lộ gì. Nhắc thì sửa; cố ý thì phải nói lý do lúc rà cảnh (keep của review_scenes).', {
     slug: Slug, beats: z.array(z.object({ beat: Beat, scenes: z.array(SceneInputSchema) })).min(1).optional(),
   }, true, async ({ slug, beats }) => { const [rules, found] = await Promise.all([rulesFor(get, 'canh'), post(at(slug, '/check-scenes'), { beats })]); return { ...(rules.length && { rules }), ...found } })
+  const Stage = z.enum(REVIEW_STAGES).describe('board: cảnh vừa chia, trước khi duyệt. video: cảnh đã dựng, trước khi xuất')
+  tool('get_scene_review', 'Bảng rà từng cảnh của bạn: left là số cảnh chưa qua. state unseen là chưa xem đủ khung (look nói xem bằng gì), seen là xem rồi chưa rà, fix là bạn đã ghi lỗi chưa sửa, done là qua. hints là lời nhắc của máy cho cảnh đó. Mặc định chỉ trả cảnh chưa qua.', {
+    slug: Slug, stage: Stage, all: z.boolean().optional().describe('Cả cảnh đã qua'),
+  }, true, async ({ slug, stage, all }) => {
+    const view: SceneReviewView = await get(at(slug, `/scene-review?stage=${stage}`))
+    return { ...view, scenes: view.scenes.filter((s) => all || s.state !== 'done') }
+  })
+  tool('review_scenes', 'Khai kết quả rà, tối đa 12 cảnh một lần, chỉ sau khi đã xem hết khung của cảnh đó. Viết điều bạn THẤY trong hình, không chép từ dự định. Cảnh không ai làm gì ngoài nói, lời chỉ vào thứ không thấy, đồ vật tự hiện ra thì ghi problem rồi sửa, đừng cho qua.', {
+    slug: Slug, stage: Stage, scenes: z.array(z.object({
+      ...SceneNoteSchema.shape,
+      doing: SceneNoteSchema.shape.doing.describe('Ai làm gì, với đồ vật hay cảnh vật nào, ở câu nào. Riêng cho từng cảnh'),
+      said: SceneNoteSchema.shape.said.describe('Lời nhắc tới gì, thứ đó thấy ở đâu trong khung hình nào'),
+      joins: SceneNoteSchema.shape.joins.describe('So với cảnh ngay trước: nền, đồ vật, chỗ đứng, dáng có nối tiếp không'),
+      problem: SceneNoteSchema.shape.problem.describe('Còn lỗi phải sửa. Có là cảnh chưa qua'),
+      keep: SceneNoteSchema.shape.keep.describe('Máy còn nhắc mà cố ý để nguyên: vì sao'),
+    })).min(1).max(12),
+  }, false, async ({ slug, ...body }) => {
+    const view: SceneReviewView = await post(at(slug, '/scene-review'), body)
+    return { saved: true, left: view.left, next: view.scenes.filter((s) => s.state !== 'done').slice(0, 12).map(({ id, number, state, look }) => ({ id, number, state, look })) }
+  })
 }

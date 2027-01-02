@@ -163,7 +163,7 @@ Mốc lịch sử thì phải đúng tư liệu; mốc để đùa thì thoải 
 - Cần tiếng mà kho không có: nói rõ cần tiếng gì, ở câu nào, để chủ kênh thêm ở tab **Kho**, phần Âm thanh.
 
 ## 4. Xem lại trước khi mời chủ kênh
-- Rà liền mạch bằng skill `paper-puppet-continuity` (`read_guide continuity`): từng cặp cảnh liền nhau có nối được không, nền có hợp chuyện không.
+- Rà từng cảnh bằng skill `paper-puppet-continuity` (`read_guide continuity`), mục "Rà bắt buộc", trước khi duyệt cảnh và trước khi xuất.
 - Chỉ nhìn hình qua `view_scenes`, không đọc lời: có hiểu đại ý không, có thấy người ta **làm** gì không?
 - Hình có nói lại y hệt lời không? Hình nên thêm điều lời chưa nói.
 - Bản short: câu đầu và hình đầu đứng một mình có gây tò mò không?

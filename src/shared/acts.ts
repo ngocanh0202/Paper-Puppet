@@ -57,6 +57,8 @@ const LEAN = 24
 const GRAB = 0.5
 /** Ôm bằng hai tay nên nằm gần giữa thân hơn đồ vừa nhổ. */
 const HUG = 0.1
+/** Món cao hơn bấy nhiêu phần người mà ôm trước ngực thì che mặt: nắm một tay, đưa ra cạnh người. */
+const LONG = 0.6
 /** Nhảy ra: ở trên không bấy nhiêu giây, cao nhất bấy nhiêu phần của khung. */
 const LEAP = { fly: 0.7, high: 0.26 }
 /** Giữa thân người ở bấy nhiêu phần chiều cao. */
@@ -146,7 +148,8 @@ export function actAt(clip: Clip, scene: TimelineScene, input: Sizes, t: number)
     const p = easeBoth(part(x, 0, GRAB))
     const stand = standOf(by, scene, input)
     const dir = at.x + from.dx >= stand.x ? 1 : -1
-    const goal = { x: stand.x + walkOf(by, input, t).dx + (dir * HUG * stand.scale * input.height) / input.width, y: stand.y - HAND.y * stand.scale + 0.5 * at.scale }
+    const reach = at.scale > LONG * stand.scale ? HAND.x : HUG
+    const goal = { x: stand.x + walkOf(by, input, t).dx + (dir * reach * stand.scale * input.height) / input.width, y: Math.min(stand.y, stand.y - HAND.y * stand.scale + 0.5 * at.scale) }
     return { dx: from.dx + (goal.x - at.x - from.dx) * p, dy: from.dy + (goal.y - at.y - from.dy) * p - 0.2 * p * (1 - p), rotate: from.rotate * (1 - p) }
   }
   if (fx.ref === 'moc-len') {

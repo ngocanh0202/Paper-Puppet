@@ -1,10 +1,13 @@
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { createServer as createTcp, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createApp } from '../src/server/app.ts'
+import { kill } from '../src/server/voiceHost.ts'
 import { startKit, type Kit } from './kit.ts'
 import { startFakeTts } from './fakeTts.ts'
 
@@ -147,3 +150,12 @@ test('API: agent bật được, nhưng tải model thì phải có lời chủ 
   expect(tts.heard).toHaveLength(1)
   expect((await app.inject('/api/tts/sample?voice=Ma')).statusCode).toBe(400)
 }, 40_000)
+
+test('tắt được giọng AI cả khi PATH của app thiếu thư mục hệ thống', async () => {
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+  const gone = once(child, 'exit')
+  const { PATH } = process.env
+  process.env.PATH = ''
+  try { kill(child) } finally { process.env.PATH = PATH }
+  await gone
+})

@@ -30,6 +30,15 @@ test('cầm lấy: món đồ nằm yên, tới tay rồi đi theo người, v�
   expect(topLayer(find(s, 'bánh'), s, 2.5)).toBeGreaterThan(topLayer(find(s, 'quen'), s, 2.5))
 })
 
+test('cầm món dài thì nắm ở dưới và đưa ra cạnh người, không che mặt', () => {
+  const s = stage(prop('chổi', 0.6, { place: place(0.6, 0.5) }), actor('quen', 0.3), act('cam-lay', { who: 'quen', foe: 'chổi' }))
+  const held = at(s, 'chổi', 2.5)!
+  // Mặt rộng chừng 0,15 chiều cao người mỗi bên, tính theo bề ngang khung.
+  expect(0.6 + held.dx - 0.3).toBeGreaterThan((0.18 * 0.5 * world.height) / world.width)
+  // Chân món đồ không thấp hơn đất.
+  expect(0.95 + held.dy).toBeLessThanOrEqual(0.95 + 1e-6)
+})
+
 test('trao tay: người sau lấy từ tay người trước, không phải từ dưới đất', () => {
   const s = stage(prop('bánh', 0.5), actor('quen', 0.2), actor('cu', 0.8), act('cam-lay', { who: 'quen', foe: 'bánh' }), act('cam-lay', { who: 'cu', foe: 'bánh', start: 3 }))
   const [before, after] = [at(s, 'bánh', 2.99)!, at(s, 'bánh', 3)!]

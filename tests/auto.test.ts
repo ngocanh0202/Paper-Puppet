@@ -36,6 +36,13 @@ const script = async () => (await kit.script.get(slug))!
 const board = () => kit.board.get(slug)
 const turnOn = () => ok(at('auto'), { on: true }, { said: 'làm tự động tập này đi' })
 const pickAngle = async () => ok(at('angle'), { angleId: 'g1', rev: (await kit.research.get(slug)).rev })
+/** Agent xem phác thảo và rà từng cảnh của một ý, rồi mới duyệt được. */
+async function look(id: string) {
+  const headers = { 'x-paper-puppet-actor': 'agent' }
+  expect((await app.inject({ url: at(`board/${id}/sketch/sheet?count=16&width=100`), headers })).statusCode).toBe(200)
+  const scenes = (await board()).beats.find((b) => b.beatId === id)!.current!.scenes
+  await ok(at('scene-review'), { stage: 'board', scenes: scenes.map((s) => ({ sceneId: s.id, doing: `Lính báo tin nước rút, chỉ cọc gỗ (${s.id})`, said: 'Nước rút, thấy ở nền', joins: 'Cảnh đầu của ý', keep: 'Cố ý' })) })
+}
 /** Agent viết và chọn lời cho một ý. */
 async function write(id: string, text?: string) {
   await ok(at(`beats/${id}/stagings`), { stagings: [staging(text)], cast: [soldier] })
@@ -81,11 +88,14 @@ test('đi hết lời, cảnh, góp ý và short mà không cần câu nào củ
     // Chưa ai duyệt thì bản gửi sau thay thẳng, và vẫn là phần của agent.
     await ok(at(`beats/${id}/scenes`), { scenes: [scene(lines, { background: 'Trại' })] })
     await ok(at(`board/${id}/scenes`), { scenes: (await board()).beats.find((b) => b.beatId === id)!.current!.scenes.map((s) => ({ ...s, background: 'Trại đêm' })), rev: (await board()).rev })
+    expect((await send(at(`board/${id}/approve`), { approved: true, rev: (await board()).rev })).body.error).toContain('chưa rà xong')
+    await look(id)
     await ok(at(`board/${id}/approve`), { approved: true, rev: (await board()).rev })
     // Xem lại thấy chưa ổn: gửi bản khác rồi tự nhận.
     await ok(at(`beats/${id}/scenes`), { scenes: [scene(lines, { props: [] })] })
     const { proposal } = (await board()).beats.find((b) => b.beatId === id)!
     await ok(at(`board/${id}/accept`), { proposalId: proposal!.id, rev: (await board()).rev })
+    await look(id)
     await ok(at(`board/${id}/approve`), { approved: true, rev: (await board()).rev })
   }
   expect((await board()).beats.every((b) => b.approved)).toBe(true)

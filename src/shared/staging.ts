@@ -1,6 +1,6 @@
 import { personOf, standIn } from './cast.ts'
 import type { BeatView, Scene, ScriptView } from './episode.ts'
-import { isAct, isPast, isStrike, isTransition } from './fx.ts'
+import { appears, isAct, isPast, isStrike, isTransition } from './fx.ts'
 import { nameKey, voices } from './names.ts'
 import { STILL } from './paper/gesture.ts'
 import { sameProp } from './seats.ts'
@@ -18,8 +18,14 @@ const IDLE = 4
 const DEAF = 4
 /** Kéo ra để lộ: mỗi tập nhiều nhất bấy nhiêu lần. */
 const PULLS = 3
+/** Bấy nhiêu giây liền không ai làm gì ngoài nói thì là đọc truyện trước phông nền, dù chỉ nằm trong một cảnh. */
+const QUIET = 15
+const word = (...all: string[]) => new RegExp(`(?<!\\p{L})(?:${all.join('|')})(?!\\p{L})`, 'iu')
 /** Chữ chỉ việc tay chân hoặc đồ vật mà người xem chờ được thấy. Chữ nhiều nghĩa như "đào", "kéo" thì không ghi. */
-const DEED = new RegExp(`(?<!\\p{L})(?:${['rơi (?:xuống|trúng|vào|ra)', 'nhảy (?:ra|lên|xuống)', 'mọc lên', 'nổi lên', 'vẫy tay', 'vung tay', 'đưa đây', 'đưa cho', 'trao cho', 'cầm lấy', 'giật lấy', 'nhặt', 'bê', 'khiêng', 'vác', 'ôm', 'xách', 'quét', 'bóc', 'rót', 'gõ cửa', 'giẫm', 'ném', 'quăng', 'vớt', 'hái'].join('|')})(?!\\p{L})`, 'iu')
+const DEED = word('gọi (?:gió|mưa|sấm|sóng)', 'hô (?:mưa|gió)', 'dâng (?:nước|sóng)', '(?:nhấc|nâng) (?:\\p{L}+ ){0,2}lên', 'đuổi theo', 'bỏ chạy', 'chạy (?:vào|ra|tới|lại)', 'lao (?:vào|tới|ra)', 'xông (?:vào|tới|ra)', 'quỳ', 'bay (?:lên|mất|sang|đi)',
+  'rơi (?:xuống|trúng|vào|ra)', 'nhảy (?:ra|lên|xuống)', 'mọc lên', 'nổi lên', 'vẫy tay', 'vung tay', 'đưa đây', 'đưa cho', 'trao cho', 'cầm lấy', 'giật lấy', 'nhặt', 'bê', 'khiêng', 'vác', 'ôm', 'xách', 'quét', 'bóc', 'rót', 'gõ cửa', 'giẫm', 'ném', 'quăng', 'vớt', 'hái')
+/** Lời đang chỉ tay vào một thứ. Gọi "anh kia", nói "hôm kia" thì không phải. */
+const POINT = word('(?:cái|con|cây|chiếc|quả|ngọn|đống|tảng|hòn|chỗ|đằng|bên|trên|dưới)(?: \\p{L}+){0,2} kia', 'kìa', 'đây này')
 /** Dáng chỉ để ở yên trong cảnh, chưa phải là làm gì. */
 const RESTING = new Set<string | undefined>([undefined, 'dung', 'ngoi', 'nam'])
 
@@ -35,7 +41,14 @@ export const STAGING_KINDS = {
   deaf: 'Nhiều cảnh đối thoại liền nhau mà người nghe không phản ứng gì. Cho ai đó gật, lắc, giật mình, liếc hoặc sững (reacts) ở câu đáng chú ý nhất',
   reveal: 'Camera kéo ra mà không lộ thêm ai hay thứ gì. Thêm người hoặc đồ vật bất ngờ ở quanh đó, hoặc đổi thành cắt thường',
   pulls: 'Kéo ra để lộ quá ba lần trong một tập thì hết bất ngờ. Giữ lại những chỗ đáng nhất',
-  deed: 'Lời nói tới một động tác mà cảnh đó không ai làm gì. Cho hình làm đúng việc đó lúc đọc tới chữ, trừ khi câu đang kể chuyện ở nơi khác',
+  deed: 'Lời nói tới một động tác mà lúc đọc câu đó không ai làm gì. Cho hình làm đúng việc đó, gắn vào đúng câu (gestureAt, goAt, lineId của fx), trừ khi câu đang kể chuyện ở nơi khác',
+  pointed: 'Lời chỉ vào một thứ mà khung hình không đưa người xem tới thứ đó. Thứ đó phải là đạo cụ có trong cảnh, và có một chỗ cắt (who là tên nó) ngay ở câu này',
+  magic: 'Núi, nước, đồ vật tự mọc lên mà trong cảnh không thấy ai ra tay. Cho người gây ra nó gồng, vẫy, hô (gesture, pose tan) ngay trước đó, và có mặt trong khung',
+  hidden: 'Việc tay chân xảy ra lúc khung hình đang sát mặt nên không ai thấy. Để khung trung hoặc toan lúc làm, xong rồi mới cận mặt',
+  sudden: 'Đồ vật bỗng hiện ra hoặc biến mất giữa hai cảnh cùng chỗ. Cho nó có mặt từ cảnh trước, hoặc cho thấy nó tới, nó đi bằng cách nào',
+  moved: 'Người đang đứng một bên, sang cảnh sau cùng chỗ lại ở bên khác mà không ai thấy họ đi. Giữ nguyên position, hoặc thêm go, enter',
+  hop: 'Cùng nhóm người, đang dở chuyện mà nền đổi sang nơi khác. Dùng lại đúng nền cũ (trời đổi thì vẽ bản nền cùng bố cục), hoặc cho thấy họ đi tới nơi mới',
+  quiet: 'Hơn 15 giây liền không ai làm gì ngoài nói. Cho ai đó đang dở tay một việc, cầm, đưa, đi lại, hoặc phản ứng',
 } as const
 export type StagingKind = keyof typeof STAGING_KINDS
 export interface StagingPlace { beatId: string; sceneId: string; where: string; note?: string }
@@ -61,6 +74,52 @@ function framesOf({ scene, beat }: Shown, pause: number): number[] {
 /** Trong cảnh có việc gì xảy ra không, ngoài nói và khua tay theo lời. */
 const isBusy = ({ actors, fx = [] }: Scene) =>
   fx.some((f) => isStrike(f.name) || isAct(f.name)) || actors.some((a) => (a.gesture && a.gesture !== STILL) || a.go || a.enter || a.on || !RESTING.has(a.pose))
+
+/** Mốc nào trong cảnh có người ra tay, đi lại, đồ vật chuyển động: gắn với câu nào. */
+function doings({ scene, beat }: Shown): { lineId?: string; what: 'hand' | 'move' | 'thing' | 'react' }[] {
+  const first = scene.lineIds[0]
+  const speaks = (slug: string) => scene.lineIds.find((id) => beat.lines.find((l) => l.id === id)?.speaker === slug)
+  return [
+    ...scene.actors.flatMap((a) => [
+      ...(a.gesture && a.gesture !== STILL ? [{ lineId: a.gestureAt ?? speaks(a.character) ?? first, what: 'hand' as const }] : []),
+      ...(a.go ? [{ lineId: a.goAt ?? first, what: 'move' as const }] : []), ...(a.enter || a.on ? [{ lineId: first, what: 'move' as const }] : []),
+      ...(a.reacts ?? []).map(({ lineId }) => ({ lineId, what: 'react' as const })),
+    ]),
+    ...(scene.fx ?? []).filter((f) => isStrike(f.name) || isAct(f.name)).map((f) => ({ lineId: f.lineId ?? first, what: 'thing' as const })),
+  ]
+}
+
+/** Khung hình đang dùng lúc câu này bắt đầu, hoặc lúc đọc xong. */
+function frameAt({ scene, beat }: Shown, lineId: string | undefined, end: boolean) {
+  const order = (id: string | undefined, part: number) => Math.max(0, scene.lineIds.indexOf(id ?? '')) + part
+  const now = order(lineId, end ? 1 : 0)
+  const cut = (scene.cuts ?? []).map((c) => ({ ...c, at: order(c.lineId, c.part ?? (c.at === 'end' ? 1 : 0)) })).filter((c) => c.at <= now).sort((a, b) => a.at - b.at).at(-1)
+  return cut ? { size: cut.size, who: cut.who ?? beat.lines.find((l) => l.id === cut.lineId)?.speaker } : { size: scene.shot?.size, who: scene.shot?.who }
+}
+const CLOSE = ['can', 'dac-ta']
+
+/** Việc nối hai cảnh liền nhau của cùng một ý: đồ vật, chỗ đứng, nền. */
+function seams(before: Scene, scene: Scene, known: Set<string>, person: (slug: string) => string) {
+  const fx = scene.fx ?? []
+  const shared = scene.actors.flatMap((now) => { const was = before.actors.find((a) => person(a.character) === person(now.character)); return was ? [{ was, now }] : [] })
+  const samePlace = nameKey(before.background) === nameKey(scene.background)
+  const past = fx.some((f) => isPast(f.name) || f.name === 'bang-gio') || before.fx?.some((f) => isPast(f.name))
+  const turned = past || fx.some((f) => isTransition(f.name))
+  const touched = (s: Scene, prop: string) => s.fx?.some((f) => isAct(f.name) && (sameProp(f.who, prop) || sameProp(f.foe, prop)))
+  const has = (s: Scene, prop: string) => s.props.some((p) => sameProp(p, prop))
+  const close = (s: Scene) => CLOSE.includes(s.shot?.size ?? '') && !s.cuts?.length
+  const comes = (prop: string) => fx.some((f) => (appears(f.name) && sameProp(f.who, prop)) || (f.name === 'cam-lay' && sameProp(f.foe, prop)))
+  const torn = (prop: string) => !known.has(nameKey(prop)) && fx.some((f) => (['bay-len', 'gay-doi'].includes(f.name) && sameProp(f.who, prop)) || (f.name === 'nho-len' && sameProp(f.foe, prop)))
+  const joined = samePlace && !turned && shared.length > 0
+  return {
+    sudden: [
+      ...scene.props.filter((p) => shared.length && !has(before, p) && !past).flatMap((p) => (torn(p) ? [`${p} chưa ai thấy đã bay, gãy`] : joined && !close(before) && !comes(p) ? [`${p} bỗng hiện ra`] : [])),
+      ...before.props.filter((p) => joined && !close(scene) && !has(scene, p) && !touched(before, p)).map((p) => `${p} bỗng biến mất`),
+    ],
+    moved: joined ? shared.filter(({ was, now }) => was.position !== now.position && !was.go && !now.enter).map(({ now }) => now.character) : [],
+    hop: shared.length > 1 && !samePlace && !past && !shared.some(({ was, now }) => now.enter || was.go) ? `${before.background} sang ${scene.background}` : undefined,
+  }
+}
 
 /** Soát cách dàn cảnh bằng những thứ máy thấy được, trước khi vẽ hay dựng. Chỉ là lời nhắc. */
 export function checkStaging(script: Script, board: { beatId: string; scenes: Scene[] }[]): StagingIssue[] {
@@ -117,16 +176,57 @@ export function checkStaging(script: Script, board: { beatId: string; scenes: Sc
   const pulls = all.filter(({ scene }) => scene.shot?.move === 'lo-ra' || scene.cuts?.some((c) => c.move === 'lo-ra'))
   for (const s of pulls) if (s.scene.actors.length < 2 && !s.scene.props.length) add('reveal', s)
   for (const s of pulls.slice(PULLS)) add('pulls', s)
-  for (const s of all) if (!isBusy(s.scene)) {
-    const said = s.beat.lines.filter((l) => s.scene.lineIds.includes(l.id)).flatMap((l) => DEED.exec(l.text)?.[0] ?? [])
+  for (const s of all) {
+    const { scene, beat } = s
+    const done = doings(s)
+    const lines = beat.lines.filter((l) => scene.lineIds.includes(l.id))
+    // Dáng quỳ, ngã, xuống tấn cả cảnh cũng là đang làm.
+    const posed = scene.actors.some((a) => !RESTING.has(a.pose))
+    const said = scene.actors.length && !posed ? lines.filter((l) => !done.some((d) => d.what !== 'react' && d.lineId === l.id)).flatMap((l) => DEED.exec(l.text)?.[0] ?? []) : []
     if (said.length) add('deed', s, said.map((x) => `"${x}"`).join(', '))
+    const points = lines.filter((l) => l.kind === 'dialogue' && !scene.cuts?.some((c) => c.lineId === l.id && c.who !== undefined && person(c.who) !== person(l.speaker)) && !(CLOSE.includes(scene.shot?.size ?? '') && scene.props.some((p) => sameProp(p, scene.shot?.who)))).flatMap((l) => POINT.exec(l.text)?.[0] ?? [])
+    if (points.length) add('pointed', s, points.map((x) => `"${x}"`).join(', '))
+    const acting = posed || done.some((d) => d.what === 'hand')
+    const risen = scene.actors.length && !acting ? (scene.fx ?? []).filter((f) => f.name === 'moc-len').map((f) => f.who ?? '') : []
+    if (risen.length) add('magic', s, risen.join(', '))
+    const unseenAt = (lineId: string | undefined, end: boolean) => { const { size, who } = frameAt(s, lineId, end); return CLOSE.includes(size ?? '') && !scene.props.some((p) => sameProp(p, who)) }
+    if (scene.fx?.some((f) => (isStrike(f.name) || isAct(f.name)) && unseenAt(f.lineId, f.at === 'end')) || scene.actors.some((a) => a.gestureAt && a.gesture !== STILL && unseenAt(a.gestureAt, false))) add('hidden', s)
   }
+  const known = new Set<string>()
+  all.forEach((s, i) => {
+    const before = all[i - 1]
+    if (before?.beat === s.beat) {
+      const { sudden, moved, hop } = seams(before.scene, s.scene, known, person)
+      if (sudden.length) add('sudden', s, sudden.join(', '))
+      if (moved.length) add('moved', s, moved.map(nameOf).join(', '))
+      if (hop) add('hop', s, hop)
+    }
+    for (const p of s.scene.props) known.add(nameKey(p))
+  })
+
+  // Đếm theo giây chứ không theo số cảnh: một cảnh dài không ai nhúc nhích cũng chán như bốn cảnh ngắn.
+  let [calm, from, last]: [number, Shown | undefined, Shown | undefined] = [0, undefined, undefined]
+  const rest = () => {
+    if (from && last && calm >= QUIET) add('quiet', from, `${Math.round(calm)} giây`, from === last ? from.place.where : stretch(from, last))
+    calm = 0
+    from = undefined
+  }
+  for (const s of all) {
+    if (!s.scene.actors.length || s.scene.actors.some((a) => !RESTING.has(a.pose))) { rest(); continue }
+    const done = doings(s)
+    for (const id of s.scene.lineIds) {
+      if (done.some((d) => d.lineId === id)) rest()
+      else { from ??= s; last = s; calm += s.beat.lineSeconds[id] ?? 0 }
+    }
+  }
+  rest()
   const props = new Map<string, { name: string; first: Shown; scenes: number; used: boolean }>()
   for (const s of all) for (const name of s.scene.props) {
     const key = nameKey(name)
     const seen = props.get(key) ?? { name, first: s, scenes: 0, used: false }
-    const { actors, fx = [] } = s.scene
-    const used = actors.some((a) => sameProp(a.on, name)) || fx.some((f) => isAct(f.name) && (sameProp(f.who, name) || sameProp(f.foe, name))) || s.beat.lines.some((l) => s.scene.lineIds.includes(l.id) && voices(name, l.speaker))
+    const { actors, fx = [], cuts = [] } = s.scene
+    // Camera cắt hẳn vào món đó cũng là có việc cho nó.
+    const used = actors.some((a) => sameProp(a.on, name)) || cuts.some((c) => sameProp(c.who, name)) || fx.some((f) => isAct(f.name) && (sameProp(f.who, name) || sameProp(f.foe, name))) || s.beat.lines.some((l) => s.scene.lineIds.includes(l.id) && voices(name, l.speaker))
     props.set(key, { ...seen, scenes: seen.scenes + 1, used: seen.used || used })
   }
   for (const { name, first, scenes, used } of props.values()) if (!used) add('unused', first, scenes > 1 ? `${name}, có ở ${scenes} cảnh` : name)

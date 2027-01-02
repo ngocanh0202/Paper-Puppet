@@ -131,10 +131,10 @@ export class VoiceHost {
   }
 }
 
-/** Python trong `.venv` trên Windows chỉ là cái vỏ mở Python thật, nên phải tắt cả cây. */
+/** Python trong `.venv` trên Windows chỉ là cái vỏ mở Python thật, nên phải tắt cả cây. Gọi bằng đường dẫn đầy đủ vì PATH của app có khi thiếu System32. */
 export function kill({ pid, exitCode }: ChildProcess): void {
   if (pid === undefined || exitCode !== null) return
-  if (process.platform === 'win32') spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => {})
+  if (process.platform === 'win32') spawn(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'), ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => {})
   else process.kill(pid)
 }
 

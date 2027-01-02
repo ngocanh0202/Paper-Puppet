@@ -110,10 +110,20 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('finish_story_point', { slug, id: point, reply: 'Đã gửi cách diễn mới' })
   r = await part('review')
   expect(r.reviews[0]).toMatchObject({ stale: false, points: [{ decision: 'fix', reply: 'Đã gửi cách diễn mới' }] })
-  // Cảnh
+  // Cảnh: agent tự xem và rà từng cảnh thì mới duyệt thay, mới xuất được.
+  const reviewed = async (stage: 'board' | 'video') => {
+    if (stage === 'board') await client.callTool({ name: 'view_sketch', arguments: { slug, beat } })
+    else await client.callTool({ name: 'view_scenes', arguments: { slug } })
+    for (const s of (await json('get_scene_review', { slug, stage, all: true })).scenes) {
+      if (stage === 'video') for (let from = s.from; from < s.to; from += 30) await client.callTool({ name: 'view_motion', arguments: { slug, from, to: Math.min(from + 30, s.to), count: 12 } })
+    }
+    const { scenes } = await json('get_scene_review', { slug, stage })
+    if (scenes.length) expect(await json('review_scenes', { slug, stage, scenes: scenes.map((s: any) => ({ sceneId: s.id, doing: `Lính chạy vào báo tin rồi chạy ra, cảnh ${s.number}`, said: 'Nước rút, thấy ở nền sông', joins: 'Cảnh đầu', keep: 'Cố ý' })) })).toMatchObject({ saved: true, left: 0 })
+  }
   const ids = s.beats[0].lines.map((l: any) => l.id)
   expect(await json('check_scenes', { slug, beats: [{ beat, scenes: [scene(ids, { background: '' })] }] })).toMatchObject({ beats: [{ beatId: beat, problems: [expect.stringContaining('nền')] }] })
   expect((await json('propose_scenes', { slug, beat, scenes: [scene(ids)] })).waiting).toBe(false)
+  await reviewed('board')
   await json('approve', { slug, part: 'storyboard', id: beat, approved: true, rev: (await part('storyboard')).rev, ownerSaid })
   expect((await json('propose_scenes', { slug, beat, scenes: [scene(ids, { background: 'Trại' })] })).waiting).toBe(true)
   let b = await part('storyboard')
@@ -125,6 +135,7 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect(b.beats[0]).toMatchObject({ current: { scenes: [{ background: 'Trại' }] }, note: 'Giữ trại' })
   await json('edit_scenes', { slug, beat, scenes: b.beats[0].current.scenes.map((x: any) => ({ ...x, background: 'Trại đêm', actors: x.actors.map((a: any) => ({ ...a, enter: 'left', look: 'lung', go: 'out-left', goAt: ids.at(-1), run: true })) })), rev: b.rev, ownerSaid })
   await json('write_note', { slug, part: 'storyboard', beat, note: '', rev: (await part('storyboard')).rev, ownerSaid })
+  await reviewed('board')
   await json('approve', { slug, part: 'storyboard', id: beat, approved: true, rev: (await part('storyboard')).rev, ownerSaid })
   expect((await part('storyboard')).beats[0]).toMatchObject({ approved: true, current: { scenes: [{ background: 'Trại đêm' }] } })
   // Short
@@ -230,6 +241,8 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   expect(await json('get_publish', { slug })).toMatchObject({ coverId: face.id, posts: [{ title: 'Bạch Đằng: Sông có giờ tan ca', text: '#BạchĐằng' }] })
   expect((await call('export_cover', { slug, id: face.id })).text).toContain('thiếu hình')
   await json('edit_cover', { slug, id: face.id, parts: Object.fromEntries((await json('get_publish', { slug, coverId: face.id })).parts.map((p: any) => [p.id, { hidden: true }])), rev: (await json('get_publish', { slug })).rev, ownerSaid })
+  expect((await call('start_render', { slug, draft: true })).text).toContain('chưa rà xong')
+  await reviewed('video')
   const movie = await json('start_render', { slug, draft: true, width: 160 })
   await kit.renders.idle()
   expect((await json('list_renders', { slug }))[0]).toMatchObject({ id: movie.id, state: 'done' })

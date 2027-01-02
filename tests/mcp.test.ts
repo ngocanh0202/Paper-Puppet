@@ -87,7 +87,7 @@ test('mọi công cụ làm việc của chủ kênh đều bắt buộc có own
 
 test('công cụ chỉ đọc được đánh dấu để agent không hỏi phép thừa', async () => {
   const readOnly = (await client.listTools()).tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort()
-  expect(readOnly).toEqual(['check_comfyui', 'check_dialogue', 'check_render', 'check_scenes', 'check_voice', 'get_auto_mode', 'get_channel_profile', 'get_character', 'get_credits', 'get_drawing_needs', 'get_episode', 'get_moment', 'get_publish', 'get_settings', 'get_status', 'get_story_prompt', 'get_timeline', 'get_transfer', 'get_update', 'get_video_assets', 'get_video_notes', 'get_voice', 'list_agents', 'list_characters', 'list_episodes', 'list_gestures', 'list_jobs', 'list_library', 'list_my_parts', 'list_owner_actions', 'list_paper_parts', 'list_renders', 'list_sounds', 'list_styles', 'list_turns', 'list_video_changes', 'measure_episode', 'preview_gesture', 'preview_my_part', 'preview_paper', 'preview_turn', 'read_episode', 'read_guide', 'read_video', 'view_cover', 'view_frame', 'view_image', 'view_motion', 'view_scenes', 'view_sketch'])
+  expect(readOnly).toEqual(['check_comfyui', 'check_dialogue', 'check_render', 'check_scenes', 'check_voice', 'get_auto_mode', 'get_channel_profile', 'get_character', 'get_credits', 'get_drawing_needs', 'get_episode', 'get_moment', 'get_publish', 'get_scene_review', 'get_settings', 'get_status', 'get_story_prompt', 'get_timeline', 'get_transfer', 'get_update', 'get_video_assets', 'get_video_notes', 'get_voice', 'list_agents', 'list_characters', 'list_episodes', 'list_gestures', 'list_jobs', 'list_library', 'list_my_parts', 'list_owner_actions', 'list_paper_parts', 'list_renders', 'list_sounds', 'list_styles', 'list_turns', 'list_video_changes', 'measure_episode', 'preview_gesture', 'preview_my_part', 'preview_paper', 'preview_turn', 'read_episode', 'read_guide', 'read_video', 'view_cover', 'view_frame', 'view_image', 'view_motion', 'view_scenes', 'view_sketch'])
 })
 
 test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớt kết nối', async () => {
@@ -102,7 +102,7 @@ test('lỗi trả về dạng kết quả lỗi có lời báo, không làm rớ
 test('chạy thật qua stdio từ thư mục khác', async () => {
   const c = new Client({ name: 'test', version: '1' })
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../scripts/mcp.mjs', import.meta.url))], cwd: tmpdir() }))
-  expect((await c.listTools()).tools).toHaveLength(169)
+  expect((await c.listTools()).tools).toHaveLength(171)
   expect(c.getInstructions()).toContain('chủ kênh')
   expect(c.getInstructions()).toContain('Mỗi nhân vật một giọng')
   expect(c.getInstructions()).not.toContain('Một người dẫn chuyện đọc hết')

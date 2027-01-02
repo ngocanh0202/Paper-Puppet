@@ -5,6 +5,7 @@ import {
   AngleSchema, CastInputSchema, CitationInputSchema, FactInputSchema, LineSchema, PointInputSchema, ProfileSchema, SceneInputSchema, SceneSchema, SourceSchema, StagingInputSchema, StoryPointSchema,
   type EpisodeDetail,
 } from '../shared/episode.ts'
+import { REVIEW_STAGES, SceneNoteSchema } from '../shared/sceneReview.ts'
 import { MARKS } from '../shared/studio.ts'
 import { AutoNoteSchema, AutoStopSchema } from '../shared/auto.ts'
 import type { AutoKind } from './auto.ts'
@@ -16,6 +17,8 @@ import { DEFAULT_CHANNEL, type Services } from './services.ts'
 
 const Rev = z.number().int()
 const Bodies = {
+  sceneStage: z.object({ stage: z.enum(REVIEW_STAGES) }),
+  sceneNotes: z.object({ stage: z.enum(REVIEW_STAGES), scenes: z.array(SceneNoteSchema) }),
   storyPrompt: z.object({ topic: z.string().optional(), wish: z.string().optional(), episode: z.string().optional(), rewrite: z.literal('1').optional() }),
   create: z.object({ title: z.string(), topic: z.string() }),
   rename: z.object({ title: z.string(), rev: Rev }),
@@ -67,7 +70,7 @@ const WROTE = (auto: AutoKind) => ({ config: { auto } })
 export const OWNER_MAY = { config: { ownerMay: true } }
 
 export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { episodes, trash, studio, profiles, research, script, review, board, fill, shorts, auto } = services
+  const { episodes, trash, studio, profiles, research, script, review, board, sceneReview, fill, shorts, auto } = services
   const channel = DEFAULT_CHANNEL.slug
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
@@ -189,6 +192,12 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
   })
 
   app.post<Slug>('/api/episodes/:slug/check-scenes', (req) => board.check(req.params.slug, Bodies.checkScenes.parse(req.body ?? {}).beats))
+  const reviewed = '/api/episodes/:slug/scene-review'
+  app.get<Slug>(reviewed, (req) => sceneReview.get(req.params.slug, Bodies.sceneStage.parse(req.query).stage))
+  app.post<Slug>(reviewed, (req) => {
+    const { stage, scenes } = Bodies.sceneNotes.parse(req.body)
+    return sceneReview.submit(req.params.slug, stage, scenes)
+  })
   const scenesOf = '/api/episodes/:slug/board/:id'
   app.post<Item>(`${scenesOf}/accept`, AUTO('scenes'), (req) => {
     const { proposalId, rev } = Bodies.accept.parse(req.body)
@@ -206,8 +215,10 @@ export function episodeRoutes(app: FastifyInstance, services: Omit<Services, 'st
     const { note, rev } = Bodies.note.parse(req.body)
     return board.setNote(req.params.slug, req.params.id, note, rev)
   })
-  app.post<Item>(`${scenesOf}/approve`, AUTO('scenesOk'), (req) => {
+  app.post<Item>(`${scenesOf}/approve`, AUTO('scenesOk'), async (req) => {
     const { approved, rev } = Bodies.approve.parse(req.body)
+    // Agent duyệt thay thì phải tự xem và rà từng cảnh trước; chủ kênh bấm trên trang thì không.
+    if (approved && isAgent(req)) await sceneReview.mustBeDone(req.params.slug, 'board', (s) => s.beatId === req.params.id)
     return board.approve(req.params.slug, req.params.id, approved, rev)
   })
 }

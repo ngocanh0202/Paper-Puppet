@@ -12,6 +12,7 @@ import { FrameService } from './frames.ts'
 import { JobQueue } from './jobs.ts'
 import { MomentService } from './moments.ts'
 import { VideoNoteService } from './notes.ts'
+import { SceneReviewService } from './sceneReview.ts'
 import { LibraryService } from './library.ts'
 import { OwnerActions } from './ownerActions.ts'
 import { PartService } from './parts.ts'
@@ -74,6 +75,7 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const frames = new FrameService(store, script, characters, library, voice, timeline, shorts, sounds, turns, gestures, backdrops)
   const renders = new RenderService(store, script, board, voice, timeline, shorts, frames, sounds)
   const moments = new MomentService(store, script, frames, renders, sounds, gestures, timeline)
+  const sceneReview = new SceneReviewService(store, script, board, timeline, moments)
   const notes = new VideoNoteService(store, script, shorts, frames, moments)
   const publish = new PublishService(store, episodes, profiles, shorts, frames, renders)
   const auto = new AutoService(store, DEFAULT_CHANNEL.slug, episodes, research, script, board, review, shorts, characters, library, voice, timeline, renders, styles, publish)
@@ -106,6 +108,6 @@ export function createServices(opts: { settings: SettingsService; restart?: () =
   const restart = opts.restart ?? (() => {})
   const agents = new AgentLinks(opts.agents)
   const updates = new UpdateService(dirname(settings.file), settings.inApp, opts.updates)
-  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, trash, studio, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, notes, changes, ownerActions, auto, publish, transfer, start }
+  return { settings, agents, updates, applySettings, restart, stop, store, client, queue, styles, characters, library, parts, turns, gestures, profiles, episodes, trash, studio, research, script, review, board, fill, shorts, voice, tts, speech, voiceHost, timeline, sounds, frames, renders, moments, sceneReview, notes, changes, ownerActions, auto, publish, transfer, start }
 }
 export type Services = ReturnType<typeof createServices>

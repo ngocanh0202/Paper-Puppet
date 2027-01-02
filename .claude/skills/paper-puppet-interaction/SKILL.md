@@ -22,6 +22,8 @@ Viết cho mình mỗi cảnh một dòng, đủ bốn cột. Cột nào trống
 - **Khung đầu giống hệt khung cuối là cảnh chưa có gì xảy ra.** Không quá ba cảnh liền như vậy.
 - **Đạo cụ có mặt thì phải có người dùng**, ít nhất một lần trong tập. Chỉ để cho đẹp thì vẽ luôn vào nền.
 - **Tài phép, việc lạ thì phải có ba nhịp:** người ra tay → vật hiện ra, đổi khác → người đứng xem phản ứng. Đổi sang nền khác không thay được nhịp giữa.
+- **Đồ vật có đời sống qua các cảnh.** Thứ sắp bị bay, bị gãy, bị cầm phải nằm đó từ một, hai cảnh trước. Hết việc thì thấy nó đi đâu. Hiện ra đúng lúc cần rồi mất là giả.
+- **Cùng chỗ thì giữ nền, đồ, chỗ đứng.** Trời đổi thì vẽ bản thứ hai của đúng cái nền đó (cùng bố cục), đổi bằng `chop`, không nhảy sang nền khác.
 - Không phải câu nào cũng cần động tác. Mỗi cảnh **một** việc rõ ràng là đủ; đoạn lắng, đoạn mất mát thì để yên.
 
 ## 2. Lời gọi tên việc gì thì hình làm đúng việc đó
@@ -31,6 +33,8 @@ Viết cho mình mỗi cảnh một dòng, đủ bốn cột. Cột nào trống
 |---|---|
 | "một giọt nước rơi trúng bát" | đạo cụ "Giọt nước", fx `roi-xuong` gắn câu đó, `who` là "Giọt nước"; cắt `dac-ta` vào cái bát |
 | "ông ấy vẫy tay, núi mọc lên" | `gesture: "ho-xung-phong"` với `gestureAt` là câu đó; đạo cụ "Dãy núi", fx `moc-len`; khung `toan` |
+| "cái ao kia kìa" | ao là **đạo cụ trong cảnh**; người nói `chi-tay` đúng câu; `cuts` ngay câu đó với `who` là tên cái ao, cỡ `can`; rồi cắt về người nghe |
+| "thần gọi gió", "dâng nước đây" | người đó tự làm: `gesture` hô, gồng kèm `pose: "tan"` ở đúng câu, khung `trung` trở ra; câu sau đồ vật mới đáp lại. Kho thiếu cử chỉ thì `add_gesture`, đừng để đứng yên |
 | "nước dâng lên" | đạo cụ "Sóng nước", fx `moc-len`; người đứng gần thì lùi (`go`) hoặc `so` |
 | "trong giày em có con cá" | đạo cụ "Con cá", fx `nhay-ra`, `who` là "Con cá", `foe` là người đó |
 | "đưa đây tôi xem" | hai fx `cam-lay` cùng một `foe`: người đưa cầm trước, người nhận cầm ở câu sau |
@@ -96,7 +100,19 @@ Mỗi việc lớn thì **mọi người trong khung** có phần của mình, m
 Cảnh vật cũng là một vai: gió thì chiếu bay, áo ướt thì ai đó than; nước lên thì đồ trôi; con vật đứng cạnh thì ăn vụng, giẫm chân, kêu đúng lúc không nên.
 
 ## 5. Soát
-1. `check_scenes`. Bốn lời nhắc thuộc skill này: `deaf` (nhiều cảnh đối thoại liền mà người nghe trơ ra), `idle` (nhiều cảnh liền chỉ đứng nói), `unused` (đạo cụ không ai đụng tới trong cả tập), `deed` (lời có động tác mà cảnh không có). Máy chỉ dò theo chữ và theo `fx`, `gesture`, `go`, `on`: xem từng chỗ, cố ý thì để và nói lý do. Hết nhắc chưa phải là hay.
+1. `check_scenes`, sửa hết rồi mới để lại chỗ cố ý. Máy chỉ dò theo chữ và theo `fx`, `gesture`, `go`, `on`: hết nhắc chưa phải là hay.
+
+| Nhắc | Nghĩa là |
+|---|---|
+| `deed` | lời có động tác mà **đúng câu đó** không ai làm; người khác vẫy tay ở câu khác không tính |
+| `pointed` | lời chỉ vào một thứ mà khung không đưa tới thứ đó |
+| `magic` | núi, sóng tự mọc mà không thấy ai ra tay |
+| `hidden` | việc tay chân xảy ra lúc khung đang cận mặt |
+| `sudden`, `moved`, `hop` | đồ vật bỗng có, bỗng mất; người nhảy chỗ; nền đổi giữa chừng |
+| `quiet`, `idle` | quá 15 giây, hoặc nhiều cảnh liền, không ai làm gì ngoài nói |
+| `unused`, `deaf` | đạo cụ không ai đụng tới; người nghe trơ ra |
+
 2. `view_sketch` từng ý, **không đọc lời**: nhìn hình có đoán được đang xảy ra chuyện gì không? Không đoán được thì quay lại mục 1, đừng thêm lời giải thích.
 3. Dựng rồi thì `view_motion` qua từng chỗ có việc: món đồ có tới đúng tay, đúng chữ không, có bị khung cắt mất hay bị người che không.
-4. Mở đầu soát kỹ nhất: 10 giây đầu, tắt tiếng, người lạ có thấy **ai, muốn gì, bị gì cản** không?
+4. Khai từng cảnh bằng `review_scenes` theo mục "Rà bắt buộc" của skill `paper-puppet-continuity`. Thiếu thì app không cho duyệt cảnh, không cho xuất.
+5. Mở đầu soát kỹ nhất: 10 giây đầu, tắt tiếng, người lạ có thấy **ai, muốn gì, bị gì cản** không?

@@ -55,7 +55,7 @@ export class StudioService {
 
   /** Giờ sửa của từng tài liệu. Trạng thái bản xuất nằm trong file riêng nên cũng phải tính vào. Đổi nhãn thì tính lại thẻ, nhưng không phải là sửa tập. */
   private async marks(slug: string): Promise<{ key: string; changed: number }> {
-    const files = [...(await this.store.list(`episodes/${slug}`)), ...(await this.store.list(`episodes/${slug}/renders`)).map((f) => `renders/${f}`)].filter((f) => f.endsWith('.json'))
+    const files = [...(await this.store.list(`episodes/${slug}`)), ...(await this.store.list(`episodes/${slug}/renders`)).map((f) => `renders/${f}`)].filter((f) => f.endsWith('.json') && f !== 'scene-review.json')
     const times = await Promise.all(files.map(async (f) => [f, await stat(this.store.mediaPath(`episodes/${slug}/${f}`)).then((s) => s.mtimeMs, () => 0)] as const))
     return { key: times.map((t) => t.join(':')).join('|'), changed: Math.max(0, ...times.map(([f, t]) => (f === 'mark.json' ? 0 : t))) }
   }

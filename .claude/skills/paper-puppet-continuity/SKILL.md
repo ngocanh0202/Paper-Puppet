@@ -7,7 +7,24 @@ description: Dùng khi chủ kênh muốn rà cả tập xem mọi thứ có ăn
 
 `paper-puppet-director` hỏi chuyện có **hay** không. Skill này hỏi chuyện có **khớp** không: người xem có lúc nào phải hỏi "ủa, sao lại ở đây?", "cái đó đâu ra?", "vừa nằm mà?" không.
 
-Làm ở hai lúc: sau khi chia cảnh (sửa còn rẻ), và sau khi dựng, trước khi xuất. Tập đã có ghi chú của chủ kênh thì sửa hết ghi chú rồi mới rà, vì sửa một cảnh hay làm lệch cảnh kế bên.
+Làm ở hai lúc, **cả hai đều bắt buộc**: sau khi chia cảnh (sửa còn rẻ), và sau khi dựng, trước khi xuất. Tập đã có ghi chú của chủ kênh thì sửa hết ghi chú rồi mới rà, vì sửa một cảnh hay làm lệch cảnh kế bên.
+
+## Rà bắt buộc: từng cảnh, hai lần
+Chủ kênh không phải người đi tìm lỗi. App ghi lại bạn đã mở xem khung nào, và **không cho bạn duyệt cảnh hay xuất video (kể cả nháp)** khi còn cảnh chưa rà.
+
+| | Trước khi mời duyệt cảnh | Sau khi dựng, trước khi xuất |
+|---|---|---|
+| `stage` | `board` | `video` |
+| Xem | `view_sketch` từng ý tới khung cuối | `view_scenes` tới khung cuối; cảnh có người đi, cử chỉ, đồ vật động thì thêm `view_motion` khoảng 30 giây một lần với `count: 12` |
+| Khai | `review_scenes` | `review_scenes` |
+
+1. `get_scene_review` với `stage`: còn cảnh nào, phải xem bằng gì, máy nhắc gì (`hints`).
+2. Xem hình **trước**, đọc lời sau. Trả lời cho từng cảnh: ai đang làm gì bằng tay chân? Lời nhắc thứ gì, thứ đó ở đâu trong khung? Đồ vật, nền, chỗ đứng có nối tiếp cảnh trước không?
+3. Trả lời là "đứng nói chuyện", "không thấy", "bỗng có" thì đó là lỗi: **sửa luôn**, xem lại, rồi mới khai. Chưa sửa được ngay thì ghi `problem`.
+4. `review_scenes`: viết điều **thấy** trong hình, riêng cho từng cảnh. Còn `hints` mà cố ý để thì nói vì sao ở `keep`; lý do phải là lý do của câu chuyện, không phải "máy nhắc nhầm" cho xong.
+5. Cảnh đổi, hoặc cảnh ngay trước nó đổi, thì phải xem và rà lại. `left` bằng 0 mới mời chủ kênh.
+
+Ghi chú của chủ kênh nói về một cảnh thì tìm **mọi cảnh khác mắc cùng kiểu** và sửa luôn trong phạm vi họ cho phép, đừng đợi họ ghi từng cái.
 
 ## 1. Lập bảng cả tập
 Video đã dựng thì đọc `read_video`: từng cảnh theo thứ tự phát, có phút giây, nền, người, đạo cụ và lời đang dùng. Chưa dựng thì đọc `read_episode` và `get_episode` phần `storyboard`. Kết quả dài được chia trang: đọc tới trang cuối rồi mới lập bảng. Chưa dựng mà muốn thấy hình thì `view_sketch` từng ý, mỗi lần cắt khung một hình. Chạy `check_scenes` trước để app tìm hộ những chỗ máy đếm được.
@@ -68,7 +85,7 @@ Rồi so **từng cặp cảnh liền nhau**. Lỗi nằm ở giữa hai dòng, 
 **Lời với hình**
 - Che lời lại, nhìn hình: hình có nói ngược lời không? Lời "bỏ chạy" mà hình đứng, lời "đông lắm" mà hình hai người.
 - Lời gọi tên thứ gì thì hình có **đúng thứ đó, đủ lượng đó**: nói "bụi tre" mà tay cầm một cây là sai (món cầm tay `bui-tre` là cả bụi có gốc). Người, vật được nói tới phải nằm trong khung lúc đọc tới chữ đó.
-- Hành động ở trong câu thì xảy ra **đúng lúc** đọc tới chữ đó, không sớm hơn hai giây. `check_scenes` nhắc ở mục `deed` những câu có động tác mà cảnh không có.
+- Hành động ở trong câu thì xảy ra **đúng lúc** đọc tới chữ đó, không sớm hơn hai giây. Các lời nhắc của `check_scenes` nghĩa là gì: bảng ở skill `paper-puppet-interaction`, mục 5.
 
 ## 2b. Thêm chuyện vào tập đã xong
 Tập viết liền từ đầu thường chắc; chỗ thêm sau mới hay lỏng, vì người thêm nghĩ ra câu đùa trước rồi mới tìm chỗ nhét. Làm ngược lại:
@@ -83,7 +100,7 @@ Tập viết liền từ đầu thường chắc; chỗ thêm sau mới hay lỏ
 
 ## 3. Nhờ máy tìm
 `check_render`. Trong `warnings` có những chỗ máy tự thấy, kèm phút giây:
-- người đang ở nền này bỗng sang nền khác mà không có chuyển cảnh;
+- người đang ở nền này bỗng sang nền khác mà không có chuyển cảnh. Có chuyển cảnh thì máy im, nhưng cùng nhóm người đang nói dở mà đổi nền thì vẫn là lỗi (`hop`);
 - người đang nằm bỗng đứng;
 - đạo cụ trùng với thứ nền đã vẽ sẵn;
 - người đè lên đồ vật hay che mặt nhau, kèm số `x` gần nhất hết đè. `tidy_timeline` dời giúp, nhưng chỉ tính trong từng cảnh: xem lại cảnh kế bên;

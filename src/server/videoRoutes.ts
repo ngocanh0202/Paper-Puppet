@@ -7,6 +7,7 @@ import { touchedBy } from './changes.ts'
 import { isAgent, ownerSaid } from './actor.ts'
 import { AUTO, OWNER_MAY, OWNER_ONLY } from './episodeRoutes.ts'
 import { InvalidError } from './errors.ts'
+import { stripTimes } from './moments.ts'
 import { expandMany } from './many.ts'
 import type { Services } from './services.ts'
 
@@ -46,7 +47,7 @@ const CUT_OWNER_MAY = { config: { ...OWNER_MAY.config, video: 'cut' as const } }
 const BUILD = { config: { video: 'build' as const } }
 
 export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'start'>): void {
-  const { changes, voice, tts, speech, voiceHost, timeline, frames, renders, moments, notes, sounds } = services
+  const { changes, voice, tts, speech, voiceHost, timeline, frames, renders, moments, sceneReview, notes, sounds } = services
   type Slug = { Params: { slug: string } }
   type Item = { Params: { slug: string; id: string } }
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
@@ -103,20 +104,30 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
     const { at, short, render, width, v } = Bodies.frame.parse(req.query)
     // Có `v` là địa chỉ đổi theo timeline, nên trình duyệt giữ lại được.
     if (v) reply.header('cache-control', 'private, max-age=86400')
-    return reply.type('image/png').send(await moments.frame(req.params.slug, { at, shortId: short, renderId: render, width }))
+    const picture = await moments.frame(req.params.slug, { at, shortId: short, renderId: render, width })
+    if (isAgent(req) && !short && !render) await sceneReview.sawVideo(req.params.slug, [at])
+    return reply.type('image/png').send(picture)
   })
   app.get<Slug>('/api/episodes/:slug/strip', async (req, reply) => {
     const { short, render, ...span } = Bodies.strip.parse(req.query)
-    return reply.type('image/png').send(await moments.strip(req.params.slug, { ...span, shortId: short, renderId: render }))
+    const picture = await moments.strip(req.params.slug, { ...span, shortId: short, renderId: render })
+    if (isAgent(req) && !short && !render) await sceneReview.sawVideo(req.params.slug, stripTimes(span))
+    return reply.type('image/png').send(picture)
   })
   app.get<Slug>('/api/episodes/:slug/takes', (req) => moments.takes(req.params.slug, Bodies.takes.parse(req.query).short))
   const sketch = '/api/episodes/:slug/board/:id/sketch'
   app.get<Item>(sketch, (req) => moments.sketch(req.params.slug, req.params.id))
-  app.get<Item>(`${sketch}/sheet`, async (req, reply) =>
-    reply.type('image/png').send(await moments.sketchSheet(req.params.slug, req.params.id, Bodies.takeSheet.omit({ short: true }).parse(req.query))))
+  app.get<Item>(`${sketch}/sheet`, async (req, reply) => {
+    const what = Bodies.takeSheet.omit({ short: true }).parse(req.query)
+    const picture = await moments.sketchSheet(req.params.slug, req.params.id, what)
+    if (isAgent(req)) await sceneReview.sawSketch(req.params.slug, req.params.id, what.from, what.count)
+    return reply.type('image/png').send(picture)
+  })
   app.get<Slug>('/api/episodes/:slug/takes/sheet', async (req, reply) => {
     const { short, ...what } = Bodies.takeSheet.parse(req.query)
-    return reply.type('image/png').send(await moments.takeSheet(req.params.slug, { ...what, shortId: short }))
+    const picture = await moments.takeSheet(req.params.slug, { ...what, shortId: short })
+    if (isAgent(req) && !short) await sceneReview.sawTakes(req.params.slug, what.from, what.count)
+    return reply.type('image/png').send(picture)
   })
   app.get<Slug>('/api/episodes/:slug/watch', (req) => {
     const { short, render } = Bodies.watch.parse(req.query)
@@ -143,10 +154,19 @@ export function videoRoutes(app: FastifyInstance, services: Omit<Services, 'star
   app.post<Item>(`${noted}/:id/remove`, OWNER_ONLY, (req) => notes.remove(req.params.slug, req.params.id, Bodies.rev.parse(req.body).rev))
   app.post<Item>(`${noted}/:id/answer`, (req) => notes.answer(req.params.slug, req.params.id, Bodies.answerNote.parse(req.body).reply))
   app.get<Slug>('/api/episodes/:slug/renders', (req) => renders.list(req.params.slug))
-  app.get<Slug>('/api/episodes/:slug/render-check', (req) => renders.check(req.params.slug, Bodies.short.parse(req.query).short))
+  app.get<Slug>('/api/episodes/:slug/render-check', async (req) => {
+    const check = await renders.check(req.params.slug, Bodies.short.parse(req.query).short)
+    const message = await sceneReview.warning(req.params.slug, isAgent(req))
+    return message ? { ...check, warnings: [{ message, go: 'timeline' }, ...check.warnings] } : check
+  })
   app.get<Slug>('/api/episodes/:slug/credits', (req) => renders.credits(req.params.slug, Bodies.short.parse(req.query).short))
   app.post<Slug>('/api/episodes/:slug/renders', async (req) => {
-    const { basis, rev, marks, ...render } = await renders.start(req.params.slug, Bodies.render.parse(req.body))
+    const body = Bodies.render.parse(req.body)
+    if (isAgent(req) && (await timeline.rev(req.params.slug)) !== undefined) {
+      const used = new Set((await frames.timeline(req.params.slug, body.shortId)).scenes.map((s) => s.id))
+      await sceneReview.mustBeDone(req.params.slug, 'video', (s) => used.has(s.id))
+    }
+    const { basis, rev, marks, ...render } = await renders.start(req.params.slug, body)
     return render
   })
   app.post<Item>('/api/episodes/:slug/renders/:id/cancel', async (req) => {
