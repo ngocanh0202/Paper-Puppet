@@ -90,7 +90,7 @@ Thử giao diện thì đặt biến `PAPER_PUPPET_DATA` tới thư mục tạm,
 9. Không tải model hay cài node khi chủ kênh chưa đồng ý.
 10. **MCP làm được mọi việc của tool.** Xem mục dưới.
 11. **Mọi chức năng nằm trong trang và server, không nằm trong vỏ.** Vỏ chỉ lo việc của cửa sổ, để bản trình duyệt và MCP luôn có đủ.
-12. **Không tự phát hành.** Đẩy tag `v*` là phát hành bộ cài: chỉ làm khi chủ kênh bảo. Lời ghi trong tag (`git tag -a`) là phần "Có gì mới" app hiện cho người dùng, nên viết cho người dùng đọc. Thử bộ cài mà không phát hành: `gh workflow run release.yml --ref <nhánh>`.
+12. **Không tự phát hành.** Đẩy tag `v*` là phát hành bộ cài: chỉ làm khi chủ kênh bảo. Lời ghi trong tag (`git tag -a`) là phần "Có gì mới" app hiện cho người dùng, nên viết cho người dùng đọc. Trước khi gắn tag thì `npm run app` rồi `npm run app:smoke`: bài này đóng vai agent đi hết đường từ chủ đề tới MP4, nên luật mới chặn agent thì phải sửa cả `scripts/smoke.mjs`. Thử bộ cài mà không phát hành: `gh workflow run release.yml --ref <nhánh>`.
 
 ## Tạo hay sửa skill thì rà lại toàn bộ bộ skill
 

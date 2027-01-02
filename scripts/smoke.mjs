@@ -67,7 +67,7 @@ try {
   }
   // Server chép bộ tiếng ở phía sau, nên chờ một lúc.
   let sounds = []
-  for (let i = 0; i < 60 && sounds.length < 59; i++) {
+  for (let i = 0; i < 180 && sounds.length < 59; i++) {
     if (i) await new Promise((r) => setTimeout(r, 1000))
     sounds = await listSounds()
   }
@@ -106,6 +106,14 @@ try {
   if (!filled.drawn) throw new Error(`Bộ khung giấy không vẽ được: ${JSON.stringify(filled)}`)
   ok(`bộ khung giấy vẽ ${filled.drawn} hình, còn ${filled.skipped.length} thứ chưa vẽ`)
   await call('build_timeline', { slug })
+  // Agent phải xem hết khung và rà từng cảnh thì app mới cho xuất.
+  const { total } = await json('get_timeline', { slug }).then(({ seconds }) => ({ total: seconds }))
+  await call('view_scenes', { slug, count: 16 })
+  await call('view_motion', { slug, from: 0, to: total, count: 12 })
+  const { scenes } = await json('get_scene_review', { slug, stage: 'video' })
+  const seen = (s, n) => ({ sceneId: s.id, doing: `Bài thử: lính ở cảnh ${n + 1} đứng cạnh bãi cọc`, said: `Lời cảnh ${n + 1} nhắc bãi cọc, thấy ở giữa khung`, joins: `Cảnh ${n + 1} dựng từ ví dụ trong hướng dẫn`, keep: `Cảnh ${n + 1} là ví dụ, để nguyên cho bài thử` })
+  await call('review_scenes', { slug, stage: 'video', scenes: scenes.map(seen) })
+  ok(`rà ${scenes.length} cảnh rồi mới xuất`)
   await call('start_render', { slug, draft: true })
   const video = await until('chưa xuất xong', async () => {
     const [r] = await (await fetch(`${url}/api/episodes/${slug}/renders`)).json()
