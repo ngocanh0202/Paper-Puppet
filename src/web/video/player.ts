@@ -65,6 +65,15 @@ export class Player {
   readonly images = { get: (key: string) => this.sprites.get(fileOf(this.input?.assets, key) ?? '') }
   get faces() { return this.input?.assets.faces }
 
+  /** Cảnh đang xem còn hình chưa nạp xong. */
+  get partial(): boolean {
+    if (!this.input || !this.loading.size) return false
+    const { timeline, assets } = this.input
+    const t = this.time
+    const scene = timeline.scenes[layoutTimes(timeline).findLastIndex((x) => x.start <= t + 1e-6)]
+    return Boolean(scene) && imageKeys({ scenes: [scene!] }).some((key) => this.loading.has(fileOf(assets, key) ?? ''))
+  }
+
   onTick(cb: (t: number, playing: boolean) => void): () => void {
     this.ticks.add(cb)
     return () => void this.ticks.delete(cb)
@@ -208,10 +217,15 @@ export class Player {
       if (!file || this.sprites.has(file) || this.loading.has(file)) continue
       this.loading.add(file)
       loadSprite(media(file), isCutout(key)).then((sprite) => {
+        this.loading.delete(file)
         this.sprites.set(file, sprite)
         if (key.includes('#')) this.forget()
         if (!this.playing) this.draw()
-      }, () => {}).finally(() => this.loading.delete(file))
+      }, () => {
+        this.loading.delete(file)
+        // Không vẽ lại ở đây: vẽ là nạp lại, file hỏng sẽ bị hỏi mãi.
+        for (const tick of this.ticks) tick(this.time, this.playing)
+      })
     }
   }
 }

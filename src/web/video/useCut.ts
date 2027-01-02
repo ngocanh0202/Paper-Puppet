@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MusicCue, MusicInput } from '../../shared/music.ts'
 import type { TimelineView } from '../../shared/timeline.ts'
 import type { Act } from '../App.tsx'
@@ -47,17 +47,20 @@ export function useCut(slug: string, act: Act) {
   const restore = useCallback((id: string) => run((now) => api.restoreVideo(slug, id, now.timeline.rev)), [slug, run])
 
   const building = useRef(false)
+  const [drafting, setDrafting] = useState(false)
   const build = useCallback(async () => {
     if (building.current) return
     building.current = true
+    setDrafting(true)
     try {
       await act(async () => show(await api.buildTimeline(slug)))
     } finally {
       building.current = false
+      setDrafting(false)
     }
   }, [slug, act, show])
   const stale = Boolean(view?.stale)
   useEffect(() => { if (stale) void build() }, [stale, view?.timeline.rev])
-  return { loaded: loaded !== null, view, build, edit, music, lively, undo, redo, restore }
+  return { loaded: loaded !== null, drafting, view, build, edit, music, lively, undo, redo, restore }
 }
 export type Cut = ReturnType<typeof useCut>

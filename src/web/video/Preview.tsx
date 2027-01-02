@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Loading } from '../Loading.tsx'
 import { FRAME } from '../../shared/timeline.ts'
 import { minutes } from '../script/common.tsx'
 import { useHush } from '../sound.ts'
@@ -23,10 +24,12 @@ export function usePlayer(input: PlayerInput | null) {
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
   const [player, setPlayer] = useState<Player | null>(null)
   const [playing, setPlaying] = useState(false)
+  /** Cảnh đang xem còn hình chưa nạp xong. */
+  const [partial, setPartial] = useState(false)
   useEffect(() => {
     if (!canvas) return
     const made = new Player(canvas)
-    made.onTick((_, on) => setPlaying(on))
+    made.onTick((_, on) => { setPlaying(on); setPartial(made.partial) })
     setPlayer(made)
     return () => { made.close(); setPlayer(null) }
   }, [canvas])
@@ -42,16 +45,17 @@ export function usePlayer(input: PlayerInput | null) {
     } else return
     return true
   })
-  return { player, playing, setCanvas }
+  return { player, playing, partial, setCanvas }
 }
 
 /** Khung xem. `children` nằm đè lên hình, dùng cho tay nắm kéo thả. */
-export function Preview({ player, playing, setCanvas, tall, children }: ReturnType<typeof usePlayer> & { tall: boolean; children?: ReactNode }) {
+export function Preview({ player, playing, partial, setCanvas, ready, tall, children }: ReturnType<typeof usePlayer> & { ready: boolean; tall: boolean; children?: ReactNode }) {
   return (
     <div className="preview">
       <div className={tall ? 'screen tall' : 'screen'}>
         <canvas ref={setCanvas} />
         {children}
+        {!ready ? <div className="veil"><Loading text="Đang chuẩn bị hình và tiếng" /></div> : partial && !playing && <div className="veil corner"><Loading small text="Đang tải hình của cảnh" /></div>}
       </div>
       <div className="line">
         <button className="main" onClick={(e) => { e.currentTarget.blur(); playing ? player?.pause() : player?.play() }}>{playing ? 'Dừng' : 'Phát'}</button>

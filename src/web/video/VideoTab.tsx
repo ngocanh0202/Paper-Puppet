@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Loading } from '../Loading.tsx'
 import { NARRATOR, type Episode, type EpisodeDetail } from '../../shared/episode.ts'
 import { FX, FX_GROUPS, FX_NAMES, isFx, type FxGroup, type FxName } from '../../shared/fx.ts'
 import { forShort, layoutTimes, totalSeconds, type Clip, type Timeline, type Track } from '../../shared/timeline.ts'
@@ -43,7 +44,7 @@ export function VideoTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
   const current = episodes?.find((e) => e.slug === slug) ?? episodes?.[0]
   // Nhớ ngay tập đang mở, để agent tạo tập khác không làm trang nhảy đi.
   useEffect(() => { if (current) open(current.slug) }, [current?.slug])
-  if (!episodes) return null
+  if (!episodes) return <Loading text="Đang mở Dựng video" />
   if (!current) return <main className="empty"><p>Chưa có tập nào. Bắt đầu ở tab Kịch bản.</p></main>
   return <Editor key={current.slug} episode={current} episodes={episodes} open={open} data={data} act={act} go={go} />
 }
@@ -260,7 +261,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
           setPublishing(publishing !== null ? null : (shortId ? places.get(`${slug}/long`) : player?.time) ?? 0)
         }}>Đăng video</button>}
       </div>
-      {!cut.loaded ? null : !timeline ? (
+      {!cut.loaded ? <Loading text={`Đang mở ${episode.title}`} /> : !timeline && cut.drafting ? <Loading text="Đang dựng bản nháp" /> : !timeline ? (
         <div className="empty">
           <p>Chưa có timeline. Bản nháp được dựng từ các cảnh đã chia; chưa có giọng hay hình cũng dựng được.</p>
           <button className="main" onClick={() => cut.build()}>Dựng bản nháp</button>
@@ -275,7 +276,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
           }} />}
           <div className="desk" style={{ flexBasis: `${percent}%` }}>
             <SceneList timeline={timeline} detail={detail} player={player} />
-            <Preview {...screen} tall={Boolean(short)}>
+            <Preview {...screen} ready={ready} tall={Boolean(short)}>
               {player && <Stage timeline={timeline} player={player} selected={chosen ?? null} select={select} preview={preview} save={save} {...size} />}
             </Preview>
             {auditing ? <ChangesPanel changes={changes} timeline={timeline} player={player} close={() => setAuditing(false)} restore={(c) => void step(async () => { const next = await cut.restore(c.id); await reloadChanges(); return next })} />
@@ -286,7 +287,7 @@ function Editor({ episode, episodes, open, data, act, go }: { episode: Episode; 
             : noting && player ? <NotesPanel rule={(n, rule) => act(async () => { await api.addRule({ ...rule, ...(!n.shortId && { from: { slug, at: n.from } }) }, (await api.profile()).rev) })} notes={notes} draft={draft} setDraft={setDraft} current={noteId} open={openNote} start={startNote} save={saveNote} player={player} total={totalSeconds(timeline)}
               settle={(n, ok) => void onNotes(() => api.settleVideoNote(slug, n.id, ok, noted!.rev))} remove={(n) => { if (draft?.id === n.id) setDraft(null); void onNotes(() => api.removeVideoNote(slug, n.id, noted!.rev)) }}
               close={() => { setNoting(false); setDraft(null) }} order={`Đọc ghi chú trên video của tập "${episode.title}" (get_video_notes) rồi sửa theo từng ghi chú, xem lại và trả lời từng cái.`} />
-            : player && assets && <Inspector timeline={timeline} selected={chosen ?? null} select={select} save={save} act={act} data={data} assets={assets} player={player} size={size}
+            : !player || !assets ? <div className="inspector"><Loading small text="Đang mở bảng chỉnh" /></div> : <Inspector timeline={timeline} selected={chosen ?? null} select={select} save={save} act={act} data={data} assets={assets} player={player} size={size}
               sounds={sounds ?? []} onSounds={putSounds} overlaps={cut.view!.overlaps} dropped={sound} onDropped={() => setSound(null)} />}
           </div>
           {splitter}

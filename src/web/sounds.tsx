@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Loading } from './Loading.tsx'
 import { SOUND_KINDS, findSounds, type Sound, type SoundAbout, type SoundKind, type SoundsView } from '../shared/sound.ts'
 import type { Act } from './App.tsx'
 import { api, media } from './api.ts'
@@ -124,7 +125,7 @@ export function SoundLibrary({ act }: { act: Act }) {
   const [dropped, setDropped] = useState<File | null>(null)
   const { found, box } = useSoundSearch('sounds', value?.sounds ?? [])
   const drop = useDrop(isAudio, setDropped)
-  if (!value) return null
+  if (!value) return <Loading text="Đang mở kho âm thanh" />
   return (
     <div className={drop.over ? 'page scroll over' : 'page scroll'} {...drop.target}>
       <p className="dim">AI không nghe được, nó chọn tiếng theo tên và mô tả. Mô tả càng rõ thì AI dùng càng đúng chỗ.</p>

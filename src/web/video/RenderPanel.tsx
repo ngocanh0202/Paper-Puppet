@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Loading } from '../Loading.tsx'
 import type { RenderIssue, RenderView } from '../../shared/render.ts'
 import type { Short } from '../../shared/episode.ts'
 import type { Act, Go } from '../App.tsx'
@@ -49,6 +50,7 @@ export function RenderPanel({ slug, rev, shorts, shortId, act, go, jump }: {
         {shorts.length > 1 && <button onClick={() => setAsking({ draft: true, ids: shorts.map((s) => s.id), what: `bản nháp của ${shorts.length} short` })}>Xuất nháp cả {shorts.length} short</button>}
       </div>
       {asking && check && <SaveTo key={asking.what} usual={check.folder} what={asking.what} save={start} close={() => setAsking(null)} />}
+      {!check && <Loading small text="Đang kiểm tra xem video đã xuất được chưa" />}
       {check && check.blockers.length > 0 && <><p className="warning">Chưa xuất thật được. Bản nháp vẫn xuất được, chỗ thiếu hình có khung thế chỗ:</p><ul>{check.blockers.map(issue)}</ul></>}
       {check && check.warnings.length > 0 && <details open={check.warnings.length < 6}><summary>{check.warnings.length} điều nên xem lại</summary><ul>{check.warnings.map(issue)}</ul>
         {check.warnings.some((w) => w.tidy) && <p className="line"><button onClick={() => act(async () => {

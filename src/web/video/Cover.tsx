@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { Loading, SlowImage } from '../Loading.tsx'
 import { COVER_COLORS, COVER_LAYOUTS, COVER_LOOKS, COVER_TONES, type CoverColor, type CoverLayoutKind, type CoverLook, type CoverTone, type CoverPart, type CoverPartView, type CoverText, type CoverView } from '../../shared/cover.ts'
 import type { Box } from '../../shared/draw.ts'
 import type { CoverCard } from '../../shared/publish.ts'
@@ -17,9 +18,11 @@ export function CoverEditor({ slug, card, seconds, meta, act, onSaved }: { slug:
   const [cover, setCover] = useState<CoverView | null>(null)
   const [picked, pick] = useState<Picked>(null)
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     let live = true
-    void act(async () => { const next = await api.cover(slug, card.id); if (live) setCover(next) })
+    setFailed(false)
+    void act(async () => { const next = await api.cover(slug, card.id); if (live) setCover(next) }).then((ok) => { if (live) setFailed(!ok) })
     return () => { live = false }
   }, [slug, card.id, card.version])
   // Lần sửa sau luôn tính trên kết quả của lần trước.
@@ -41,7 +44,7 @@ export function CoverEditor({ slug, card, seconds, meta, act, onSaved }: { slug:
     queue.current = work
     return work
   }
-  if (!cover) return <div className="coverstage" />
+  if (!cover) return failed ? <p className="warning">Chưa mở được mẫu này. Chọn mẫu khác, hoặc đóng phần Đăng video rồi mở lại.</p> : <div className="coverstage"><Loading text="Đang mở mẫu ảnh bìa" /></div>
   const part = typeof picked === 'string' ? cover.parts.find((p) => p.id === picked) : undefined
   const text = typeof picked === 'number' ? cover.texts[picked] : undefined
   const setPart = (id: string, set: CoverPart | null) => change(() => ({ parts: { [id]: set } }))
@@ -164,7 +167,7 @@ function CoverStage({ cover, src, busy, picked, pick, change }: { cover: CoverVi
   const pan = drag && drag.what === null ? `translate(${drag.dx * 100}%, ${drag.dy * 100}%)` : undefined
   return (
     <div className={busy ? 'coverstage busyimage' : 'coverstage'}>
-      <img src={src} alt={`Ảnh bìa ${cover.name}`} draggable={false} style={{ transform: pan }} />
+      <SlowImage src={src} alt={`Ảnh bìa ${cover.name}`} draggable={false} style={{ transform: pan }} />
       <svg ref={svg} viewBox={`0 0 ${W} ${H}`} onPointerDown={down} onPointerMove={move} onPointerUp={() => void up()} onPointerCancel={() => setDrag(null)}>
         {shown && <>
           <rect x={shown.x * W} y={shown.y * H} width={shown.w * W} height={shown.h * H} />

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Loading, SlowImage } from '../Loading.tsx'
 import { LIMITS, parseTags, writeTags, type PostView } from '../../shared/publish.ts'
 import type { Act } from '../App.tsx'
 import { api, type Meta } from '../api.ts'
@@ -20,7 +21,8 @@ export function PublishPanel({ slug, title, shortId, at, seconds, meta, act }: {
   latest.current = view
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const post = view?.posts.find((p) => (p.shortId ?? null) === shortId)
-  if (!view || !post) return null
+  if (!view) return <Loading text="Đang mở phần đăng video" />
+  if (!post) return null
   const edit = (change: { title?: string; description?: string; hashtags?: string[]; coverId?: string }) => {
     const work = queue.current.then(() => act(async () => {
       try {
@@ -44,7 +46,7 @@ export function PublishPanel({ slug, title, shortId, at, seconds, meta, act }: {
           </div>
           {!card ? <p className="dim">Chưa có mẫu nào. Dừng video ở một khoảnh khắc hay rồi bấm nút trên, hoặc nhờ AI: "Làm giúp tôi 3 mẫu ảnh bìa và tiêu đề cho tập {title}".</p> : <>
             <div className="samples">{view.covers.map((c) => (
-              <button key={c.id} aria-current={c.id === card.id} onClick={() => { setOpen(c.id); setSaved(null) }}><img src={image(c)} alt="" loading="lazy" /><span>{c.name}{c.id === view.coverId && ' ✓ đang dùng'}</span></button>
+              <button key={c.id} aria-current={c.id === card.id} onClick={() => { setOpen(c.id); setSaved(null) }}><SlowImage src={image(c)} alt="" loading="lazy" /><span>{c.name}{c.id === view.coverId && ' ✓ đang dùng'}</span></button>
             ))}</div>
             <CoverEditor key={card.id} slug={slug} card={card} seconds={seconds} meta={meta} act={act} onSaved={reload} />
             <div className="line actions">

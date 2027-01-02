@@ -4,6 +4,9 @@
 @keyframes stamp { from { opacity: 0; transform: rotate(-12deg) scale(1.9); } 60% { opacity: 1; transform: rotate(-4deg) scale(.95); } }
 @keyframes drop { from { opacity: 0; transform: translateY(-26px) rotate(-3deg); } }
 @keyframes pop { from { opacity: 0; transform: scale(.96); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes swing { from { transform: rotate(-11deg); } to { transform: rotate(11deg); } }
+@keyframes breathe { from { opacity: .12; } to { opacity: .4; } }
 @keyframes ring { from { opacity: 1; } to { opacity: 0; } }
 .enter { animation: enter .18s var(--out); }
 .stamped { animation: stamp .26s cubic-bezier(.2, .9, .3, 1); }

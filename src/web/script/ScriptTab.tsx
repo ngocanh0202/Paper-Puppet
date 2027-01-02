@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Loading } from '../Loading.tsx'
 import { MAX_NARRATED, type Episode, type Host, type Profile } from '../../shared/episode.ts'
 import { clock } from '../../shared/moment.ts'
 import { parseTags, writeTags } from '../../shared/publish.ts'
@@ -44,7 +45,7 @@ export function ScriptTab({ data, act, at }: { data: Data; act: Act; at?: number
   useEffect(() => {
     if (current) open(current.slug)
   }, [current?.slug])
-  if (!episodes) return null
+  if (!episodes) return <Loading text="Đang mở Kịch bản" />
   const { share, incoming } = transfer.value ?? {}
   const toggle = (name: Panel) => setPanel(panel === name ? null : name)
   const picker = (
@@ -83,7 +84,7 @@ function EpisodePage({ episode, data, act, at, picker, end, sheet, auto, onAuto 
   const [picked, setStep] = useKept<Step | null>(`${episode.slug}/step`, () => null)
   // Nơi khác trong trang bảo mở đúng một bước.
   useEffect(() => { if (at) setStep(at as Step) }, [at])
-  if (!detail) return <><div className="bar">{picker}<span className="dim">Đang mở {episode.title}</span></div><div className="under">{sheet}</div></>
+  if (!detail) return <><div className="bar">{picker}</div><div className="under">{sheet}</div><Loading text={`Đang mở ${episode.title}`} /></>
   const { script, board, shorts } = detail
   const step = picked ?? (!script ? 1 : board.beats.some((b) => b.current) ? 3 : 2)
   const count = (list: { approved: boolean }[]) => `${list.filter((x) => x.approved).length}/${list.length}`
@@ -151,8 +152,9 @@ const NEW_HOST: Host = { name: '', description: '', personality: '' }
 function ProfileForm({ act, onDone }: { act: Act; onDone: () => void }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [tags, setTags] = useState<string | null>(null)
-  useEffect(() => void act(async () => setProfile(await api.profile())), [])
-  if (!profile) return null
+  // Hỏng thì lỗi đã báo ở đầu trang: đóng khung lại, đừng để chờ mãi.
+  useEffect(() => void act(async () => setProfile(await api.profile())).then((ok) => { if (!ok) onDone() }), [])
+  if (!profile) return <Loading small text="Đang mở hồ sơ kênh" />
   const set = (patch: Partial<Profile>) => setProfile({ ...profile, ...patch })
   const host = (patch: Partial<Host>) => set({ host: { ...profile.host!, ...patch } })
   const clean = (list: string[]) => list.map((x) => x.trim()).filter(Boolean)

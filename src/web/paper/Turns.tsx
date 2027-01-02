@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react'
+import { Loading } from '../Loading.tsx'
 import { MANNEQUIN } from '../../shared/paper/look.ts'
 import type { PersonRecipe } from '../../shared/paper/person.ts'
 import { BEHIND, ANGLE, DEFAULT_TURN, MAX_MOVE, TURNS, TURN_PARTS, type OwnTurn, type OwnTurnsView, type Turn, type TurnPart } from '../../shared/paper/turn.ts'
@@ -110,7 +111,7 @@ export function TurnLibrary({ act, characters, moods }: { act: Act; characters: 
   /** Kiểu đang sửa như lúc mở ra, để biết có ai sửa nó trong lúc đó. */
   const opened = useRef<object>({})
   const [busy, setBusy] = useState(false)
-  if (!value) return null
+  if (!value) return <Loading text="Đang mở các kiểu quay" />
   const start = (from: { id?: string; name: string; turn: Turn }) => {
     opened.current = { name: from.name, ...from.turn }
     setOpen({ n: open.n + 1, ...from })

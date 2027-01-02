@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Loading, SlowImage } from '../Loading.tsx'
 import { findEpisodes, MARK_NAMES, MARKS, type EpisodeCard, type Mark, type TrashCard } from '../../shared/studio.ts'
 import type { Act, Data, Go } from '../App.tsx'
 import { api } from '../api.ts'
@@ -30,7 +31,7 @@ export function StudioTab({ data, act, go }: { data: Data; act: Act; go: Go }) {
   const [dragged, setDragged] = useState<EpisodeCard | null>(null)
   const [over, setOver] = useState<Mark | null>(null)
   const transfer = useLive(() => api.transfer(), panel && panel.kind !== 'new' ? 700 : 3000, [])
-  if (!value) return null
+  if (!value) return <Loading text="Đang mở Tập phim" />
   const { episodes, trash } = value
   const run = (work: () => Promise<unknown>) => act(async () => { try { await work() } finally { await reload() } })
   const open = (slug: string, built: boolean) => {
@@ -124,7 +125,7 @@ function Card({ card, run, open, share, drag }: { card: EpisodeCard; run: Run; o
   return (
     <li ref={box} className="tape" draggable={Boolean(drag) && !mode && !busy} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', shown); drag?.(true) }} onDragEnd={() => drag?.(false)} onKeyDown={(e) => { if (e.key === 'Escape') setMode(null) }}>
       <button className="cover" onClick={() => open(slug, built)} disabled={Boolean(broken)} aria-label={`Mở ${shown}`}>
-        {image && image !== lost ? <img src={image} alt="" draggable={false} loading="lazy" onError={() => setLost(image)} /> : <span className="nocover" aria-hidden="true">{shown.trim()[0]?.toUpperCase()}</span>}
+        {image && image !== lost ? <SlowImage key={slug} src={image} alt="" draggable={false} loading="lazy" onError={() => setLost(image)} /> : <span className="nocover" aria-hidden="true">{shown.trim()[0]?.toUpperCase()}</span>}
         {seconds !== null && <span className="length" title={estimated ? 'Độ dài ước tính, vì chưa đủ giọng' : 'Độ dài video'}>{estimated && '≈ '}{minutes(seconds)}</span>}
       </button>
       <div className="about">

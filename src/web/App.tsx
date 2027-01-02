@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Loading } from './Loading.tsx'
 import type { Character, ItemKind, LibraryItem, StyleCandidate, StyleSet } from '../shared/schema.ts'
 import { ApiError, api, type Doctor, type Job, type Meta, type StyleVersion } from './api.ts'
 import { CharacterTab } from './CharacterTab.tsx'
@@ -169,7 +170,7 @@ export function App() {
         </details>
       )}
       <div key={tab} className="screenful enter">
-      {tab === 'settings' ? settings && <SettingsTab settings={settings} put={putSettings} doctor={doctor} act={act} /> : data && (tab === 'studio' ? <StudioTab data={data} act={act} go={go} /> : tab === 'script' ? <ScriptTab data={data} act={act} at={step} /> : tab === 'video' ? <VideoTab data={data} act={act} go={go} /> : tab === 'style'
+      {tab === 'settings' ? settings ? <SettingsTab settings={settings} put={putSettings} doctor={doctor} act={act} /> : <Loading text="Đang mở cài đặt" /> : !data ? <Loading text={`Đang mở ${NAMES[tab]}`} /> : (tab === 'studio' ? <StudioTab data={data} act={act} go={go} /> : tab === 'script' ? <ScriptTab data={data} act={act} at={step} /> : tab === 'video' ? <VideoTab data={data} act={act} go={go} /> : tab === 'style'
         ? <StyleTab data={data} act={act} isDrawing={(id) => active.some((j) => j.target.kind === 'style' && j.target.candidateId === id)} />
         : tab === 'library' ? <LibraryTab data={data} act={act} active={active} />
           : <CharacterTab data={data} act={act} active={active} />)}
