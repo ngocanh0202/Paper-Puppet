@@ -16,7 +16,7 @@ export function SaveTo({ usual, what, save, close }: { usual: string; what: stri
       <label>Lưu {what} vào thư mục<input required value={folder} readOnly={inShell} title={folder} onChange={(e) => setFolder(e.target.value)} /></label>
       {inShell && <button type="button" onClick={change}>Đổi thư mục</button>}
       {folder !== usual && <button type="button" onClick={() => setFolder(usual)}>Về thư mục mặc định</button>}
-      <button className="main" disabled={busy}>Xuất</button>
+      <button className="main" disabled={busy}>{busy ? 'Đang chuẩn bị' : 'Xuất'}</button>
       <button type="button" onClick={close}>Thôi</button>
     </form>
   )

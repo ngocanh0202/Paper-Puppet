@@ -52,3 +52,22 @@
 .kanban .tape .about { padding: 12px 12px 0; }
 .kanban .tape h3 { font-size: 14px; }
 .kanban .tape > .buttons, .kanban .tape .ask { grid-column: 1 / -1; padding: 10px 12px 12px; }
+/* Thông tin chi tiết của một tập. */
+.details { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); box-shadow: 0 8px 24px var(--shade); }
+.details::backdrop { background: var(--shade); }
+.details .inside { padding: 18px 20px; }
+.details .line { margin: 0; justify-content: space-between; flex-wrap: wrap; }
+.details h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.details h3 { min-width: 0; margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.details p { margin: 4px 0 10px; }
+.details section { margin: 14px 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.details .folder { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; }
+.details .folder > span { flex: 1 1 260px; min-width: 0; }
+.details .path { overflow-wrap: anywhere; user-select: text; }
+.details a { color: var(--warn); }
+.details dl { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px 12px; margin: 10px 0 0; }
+.details dt { color: var(--dim); }
+.details dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.details dd button { padding: 2px 9px; font-size: 13px; }
+.details .about { display: block; max-height: 180px; overflow-y: auto; white-space: pre-wrap; }
+.details .tags { display: block; margin: 4px 0; }

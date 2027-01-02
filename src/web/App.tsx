@@ -6,6 +6,7 @@ import { CharacterTab } from './CharacterTab.tsx'
 import { LibraryTab } from './LibraryTab.tsx'
 import { StudioTab } from './studio/StudioTab.tsx'
 import { ScriptTab } from './script/ScriptTab.tsx'
+import { Exporting } from './video/Exporting.tsx'
 import { VideoTab } from './video/VideoTab.tsx'
 import { SettingsTab } from './SettingsTab.tsx'
 import { hush } from './sound.ts'
@@ -155,6 +156,7 @@ export function App() {
       {drawing && typeof doctor === 'string' && !offline && settings && settings.comfyUrl !== quiet && (
         <div className="notice closable"><span>Chưa nối được ComfyUI ở {settings.comfyUrl}. Hãy mở ComfyUI, hoặc <button onClick={() => go('settings')}>Sửa địa chỉ</button></span><button aria-label="Tắt thông báo này" title="Tắt thông báo này" onClick={() => hideComfy(settings.comfyUrl)}>✕</button></div>
       )}
+      <Exporting act={act} />
       {offline && <p className="notice" role="alert">{offline}</p>}
       {message && <p className="notice" role="alert">{message} <button onClick={() => setMessage('')}>Đóng</button></p>}
       {drawing && connected && doctor.problems.length > 0 && (

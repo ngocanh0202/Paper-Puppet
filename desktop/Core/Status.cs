@@ -3,7 +3,20 @@ using System.Text.Json;
 namespace PaperPuppet.Core;
 
 public sealed record RenderedVideo(string Id, string Title, double Seconds, string State);
-public sealed record RunningVideo(string Title, double Progress);
+/// <summary><c>Waiting</c>: còn mấy video chờ sau video này.</summary>
+public sealed record RunningVideo(string Title, double Progress, string Episode = "", int Waiting = 0)
+{
+    public string Percent => $"{Math.Floor(Progress * 100)}%";
+    /// <summary>Một dòng ở góc cửa sổ và ở icon dưới khay. Tên tập dài thì cắt bớt cho vừa.</summary>
+    public string Brief
+    {
+        get
+        {
+            var name = Episode.Length > 40 ? Episode[..39].TrimEnd() + "…" : Episode;
+            return $"Đang xuất {(name == "" ? Title : name)}, {Percent}{(Waiting > 0 ? $", còn {Waiting} video chờ" : "")}";
+        }
+    }
+}
 /// <summary>Bộ cài đã tải và đúng mã. Mỗi lần nhờ cài một <c>Id</c> mới.</summary>
 public sealed record ReadyInstaller(string File, int Id);
 public sealed record NewVersion(string Version, ReadyInstaller? Install);

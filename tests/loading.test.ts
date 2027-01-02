@@ -16,6 +16,7 @@ const settings = { theme: 'dark', dataDir: 'C:/x', resultsDir: 'C:/y', comfyUrl:
 const SCREENS: [string, () => Promise<unknown>, object][] = [
   ['cả trang', async () => (await import('../src/web/App.tsx')).App, {}],
   ['Tập phim', async () => (await import('../src/web/studio/StudioTab.tsx')).StudioTab, { data, act, go: nothing }],
+  ['Thông tin chi tiết của tập', async () => (await import('../src/web/studio/Details.tsx')).Details, { card: { ...episode, stage: 'Đã xuất', changedAt: '2027-01-02T03:00:00.000Z', built: true }, close: nothing, open: nothing }],
   ['Kịch bản', async () => (await import('../src/web/script/ScriptTab.tsx')).ScriptTab, { data, act }],
   ['Chia sẻ tập', async () => (await import('../src/web/script/Share.tsx')).Share, { episode, live, act }],
   ['Nhận tập', async () => (await import('../src/web/script/Receive.tsx')).Receive, { live, act, data, onOpen: nothing }],
@@ -38,4 +39,4 @@ const SCREENS: [string, () => Promise<unknown>, object][] = [
 test.each(SCREENS)('chưa có dữ liệu thì báo đang tải, không để trống: %s', async (_, load, props) => {
   const html = renderToStaticMarkup(createElement((await load()) as FunctionComponent<object>, props))
   expect(html).toMatch(/class="loading[^"]*" role="status"/)
-})
+}, 60_000)

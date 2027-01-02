@@ -11,8 +11,10 @@ import { clock, marksOf } from '../shared/moment.ts'
 import type { Crowd } from '../shared/crowd.ts'
 import { personOf } from '../shared/cast.ts'
 import { brokenLinks, longTakes, lostPeople, sameLooking, stillParts, type LongTake, type LostPerson } from '../shared/watch.ts'
-import { RenderSchema, type Render, type RenderCheck, type RenderIssue, type RenderView } from '../shared/render.ts'
+import { EpisodeSchema } from '../shared/episode.ts'
+import { RenderSchema, type QueuedRender, type Render, type RenderCheck, type RenderIssue, type RenderView } from '../shared/render.ts'
 import { creditOf } from '../shared/music.ts'
+import type { StatusView } from '../shared/settings.ts'
 import type { Sound } from '../shared/sound.ts'
 import { heardIn } from '../shared/fight.ts'
 import { FPS, clipEnd, forShort, layoutTimes, totalSeconds, type Timeline } from '../shared/timeline.ts'
@@ -38,7 +40,7 @@ const THREADS = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 3)))
 const TSX = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href
 const DIED = 'Server đã tắt giữa chừng. Hãy xuất lại'
 
-interface Task { slug: string; render: Render; input: WorkerInput; voices: Record<string, string>; sounds: Record<string, string>; soundSeconds?: Record<string, number>; soundLevels?: Record<string, number>; chunkSeconds: number; threads: number; abort: AbortController; saving: Promise<void> }
+interface Task { slug: string; /** Tên tập lúc bấm xuất. */ episode: string; render: Render; input: WorkerInput; voices: Record<string, string>; sounds: Record<string, string>; soundSeconds?: Record<string, number>; soundLevels?: Record<string, number>; chunkSeconds: number; threads: number; abort: AbortController; saving: Promise<void> }
 
 const linesOf = (t: Timeline) => new Set(t.scenes.flatMap((s) => s.clips.filter((c) => c.track === 'voice').map((c) => c.ref)))
 /** Chỉ tính hình và giọng mà timeline này thật sự dùng. */
@@ -160,6 +162,7 @@ export class RenderService {
     const width = Math.round((wanted ?? (shortId ? 1080 : 1920)) / 2) * 2
     const height = Math.round((shortId ? (width * 16) / 9 : (width * 9) / 16) / 2) * 2
     const title = shortId ? (await this.shorts.get(slug)).shorts.find((s) => s.id === shortId)!.title : 'Video dài'
+    const episode = (await this.store.read(`episodes/${slug}/episode.json`, EpisodeSchema))?.title ?? slug
     const id = newId()
     const render = await this.store.write<Render>(this.path(slug, id), {
       rev: 0, id, shortId, title, draft, ...(folder && { folder }), state: 'waiting', progress: 0, width, height, seconds: totalSeconds(timeline),
@@ -167,7 +170,7 @@ export class RenderService {
     }, 0)
     const absolute = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([k, f]) => [k, this.store.mediaPath(f)]))
     this.tasks.push({
-      slug, render, voices: absolute(assets.voices), sounds: absolute(assets.sounds), soundSeconds: assets.soundSeconds, soundLevels: assets.soundLevels, abort: new AbortController(), saving: Promise.resolve(), threads: speed.threads ?? THREADS, chunkSeconds: speed.chunkSeconds ?? CHUNK_SECONDS,
+      slug, episode, render, voices: absolute(assets.voices), sounds: absolute(assets.sounds), soundSeconds: assets.soundSeconds, soundLevels: assets.soundLevels, abort: new AbortController(), saving: Promise.resolve(), threads: speed.threads ?? THREADS, chunkSeconds: speed.chunkSeconds ?? CHUNK_SECONDS,
       input: { timeline, files: absolute(assets.images), mouths: assets.mouths, names: assets.names, faces: assets.faces, puppets: assets.puppets, gestures: assets.gestures, moods: assets.moods, width, height, draft },
     })
     const saved = structuredClone(render)
@@ -215,6 +218,21 @@ export class RenderService {
     await this.update(task, { state: 'cancelled' })
   }
 
+  /** Dừng mọi bản đang xuất và đang chờ, của mọi tập. Trả về số bản đã hủy. */
+  async cancelAll(): Promise<number> {
+    const open = this.open()
+    // Dừng hết trước rồi mới ghi, nếu không bản kế tiếp kịp bắt đầu.
+    for (const { abort } of open) abort.abort()
+    await Promise.all(open.map((task) => this.update(task, { state: 'cancelled' })))
+    return open.length
+  }
+
+  /** Bản vừa hủy còn nằm trong `tasks` cho tới khi luồng của nó dừng hẳn. */
+  private open = () => this.tasks.filter((t) => !t.abort.signal.aborted)
+
+  /** Mọi bản chưa xong của mọi tập, theo thứ tự sẽ xuất. */
+  queue = (): QueuedRender[] => this.open().map(({ slug, episode, render: { id, title, draft, state, progress, seconds } }) => ({ id, slug, episode, title, draft, state, progress, seconds }))
+
   idle = async (): Promise<void> => { while (this.running) await this.running }
 
   async stop(): Promise<void> {
@@ -225,9 +243,9 @@ export class RenderService {
   /** Bản xuất vừa xong hoặc vừa hỏng, tính từ lúc bật server. Bản bị hủy thì không tính. */
   last: { id: string; title: string; seconds: number; state: 'done' | 'failed' } | null = null
 
-  current(): { title: string; progress: number } | null {
-    const render = this.tasks[0]?.render
-    return render ? { title: render.title, progress: render.progress } : null
+  current(): StatusView['render'] {
+    const [now, ...rest] = this.queue()
+    return now ? { episode: now.episode, title: now.title, progress: now.progress, waiting: rest.length } : null
   }
 
   busyWith = (slug: string) => this.tasks.some((t) => t.slug === slug)

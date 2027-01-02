@@ -276,6 +276,8 @@ test('MCP làm được mọi việc của trang: không đường dẫn API nà
   await json('remove_video_note', { slug, id: noteId, rev: noted.rev, ownerSaid })
   expect((await json('add_cast', { slug, cast: [{ name: 'Linh hồn ông cụ', description: 'a ghost' }] })).cast).toContainEqual(expect.objectContaining({ slug: 'linh-hon-ong-cu' }))
   await json('cancel_render', { slug, id: movie.id })
+  expect(await json('get_render_queue')).toEqual([])
+  expect(await json('cancel_all_renders')).toEqual({ cancelled: 0 })
   // Style và nhân vật
   await json('check_comfyui')
   await json('seed_styles')

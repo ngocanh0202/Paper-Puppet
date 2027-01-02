@@ -31,6 +31,14 @@ public sealed class StatusWatcherTests
     }
 
     [Fact]
+    public void Says_which_video_is_exporting_and_how_many_wait()
+    {
+        Assert.Equal("Đang xuất Bạch Đằng, 42%, còn 2 video chờ", new RunningVideo("Video dài", 0.428, "Bạch Đằng", 2).Brief);
+        Assert.Equal("Đang xuất Bạch Đằng, 0%", new RunningVideo("Video dài", 0, "Bạch Đằng").Brief);
+        Assert.True(new RunningVideo("Video dài", 0, new string('a', 200)).Brief.Length < 64);
+    }
+
+    [Fact]
     public void Runs_only_an_installer_from_its_own_folder_and_only_once()
     {
         var home = Directory.CreateTempSubdirectory("pup cài ").FullName;
