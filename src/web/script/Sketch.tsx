@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Loading } from '../Loading.tsx'
 import type { Take } from '../../server/moments.ts'
 import { checkStaging, type StagingIssue } from '../../shared/staging.ts'
 import type { BoardView, ScriptView } from '../../shared/episode.ts'
@@ -19,12 +20,12 @@ export function Sketch({ slug, beatId, version }: { slug: string; beatId: string
     return () => { left = true }
   }, [slug, beatId, version])
   if (error) return <p className="warning" role="alert">{error}</p>
-  if (!found) return <p className="dim" role="status">Đang phác thảo</p>
+  if (!found) return <Loading small text="Đang phác thảo" />
   const sheets = Math.ceil(found.takes.length / PAGE)
   return (
     <div className="sketch">
       <p className="dim">Mỗi lần cắt khung một hình, nhãn là số cảnh và giờ trong ý. Thứ chưa vẽ thì là hình trơn có tên.</p>
-      {drawn < sheets && <p className="dim" role="status">Đang vẽ thử, lần đầu có thể mất nửa phút</p>}
+      {drawn < sheets && <Loading small text="Đang vẽ thử, lần đầu có thể mất nửa phút" />}
       {Array.from({ length: sheets }, (_, i) => (
         <img key={`${found.version}.${i}`} onLoad={() => setDrawn((n) => n + 1)} onError={() => setError('Chưa vẽ được phác thảo. Bấm Phác thảo hai lần để thử lại.')} src={api.sketchSheet(slug, beatId, i * PAGE + 1, PAGE, found.version)} alt={`Phác thảo khung ${i * PAGE + 1} đến ${Math.min(found.takes.length, (i + 1) * PAGE)}`} />
       ))}

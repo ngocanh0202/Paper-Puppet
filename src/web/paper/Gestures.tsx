@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { Loading } from '../Loading.tsx'
 import { GESTURES, HANDS, LIMITS, MAX_FRAMES, TALK, flipElbow, framePose, gestureSeconds, handAt, keyFrom, reach, type ArmKey, type ArmPose, type Gesture, type GestureFrame, type Hand, type OwnGesture, type OwnGesturesView } from '../../shared/paper/gesture.ts'
 import { MANNEQUIN } from '../../shared/paper/look.ts'
 import type { PersonRecipe } from '../../shared/paper/person.ts'
@@ -284,7 +285,7 @@ export function GestureLibrary({ act, characters }: { act: Act; characters: Char
   const opened = useRef<object>({})
   const [busy, setBusy] = useState(false)
   const { puppet } = usePuppet(MANNEQUIN)
-  if (!value) return null
+  if (!value) return <Loading text="Đang mở các cử chỉ" />
   const start = (from: Omit<Open, 'n'>) => {
     opened.current = shape(from)
     setOpen({ ...from, n: open.n + 1 })

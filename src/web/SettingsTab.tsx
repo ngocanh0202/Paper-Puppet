@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Loading } from './Loading.tsx'
 import type { AgentView } from '../shared/agents.ts'
 import { THEMES, type SettingsView, type Theme } from '../shared/settings.ts'
 import type { Act } from './App.tsx'
@@ -62,6 +63,7 @@ export function SettingsTab({ settings, put, doctor, act }: { settings: Settings
       <Address title="ComfyUI" value={settings.comfyUrl} save={(comfyUrl) => save({ comfyUrl })}
         state={doctor === null ? 'Đang kiểm tra' : typeof doctor === 'string' ? 'Chưa nối được' : `Đã nối: ${doctor.device}`} ok={doctor !== null && typeof doctor !== 'string'} />
       <Address title="Địa chỉ giọng AI (VieNeu)" value={settings.voiceUrl} save={async (voiceUrl) => { const ok = await save({ voiceUrl }); await reloadTts(); return ok }} state="" ok={false} />
+      {!tts && <Loading small text="Đang xem giọng AI đã bật chưa" />}
       {tts && <Card title="Bật tắt giọng AI" ok={tts.online} about={<>{voiceState(tts, settings.voiceUrl)}{tts.service.folder && <span className="where">Thư mục: {tts.service.folder}</span>}</>}>
         <VoicePower tts={tts} act={act} reload={async () => { put(await api.settings()); await reloadTts() }} />
       </Card>}
@@ -69,6 +71,7 @@ export function SettingsTab({ settings, put, doctor, act }: { settings: Settings
 
       <h2>Agent điều khiển qua MCP</h2>
       <p className="dim">Paper Puppet phải đang mở, ẩn dưới khay cũng được, thì agent mới điều khiển được. Nối xong thì mở lại agent đó, gõ <b>/</b> và chọn lệnh có sẵn của Paper Puppet: kich-ban, nhan-vat, dao-dien, dung-video.</p>
+      {!agents && <Loading small text="Đang tìm các agent trên máy" />}
       {agents?.map((a) => (
         <Card key={a.id} title={a.name} about={STATE[a.state]} ok={a.state === 'connected'}>
           {a.canConnect && a.state !== 'connected' && <button className="main" disabled={busy === a.id} onClick={() => during(a.id, async () => putAgents(await api.setAgent(a.id, true)))}>{busy === a.id ? 'Đang nối' : 'Kết nối'}</button>}
@@ -90,7 +93,7 @@ function Updates({ act }: { act: Act }) {
   const { value: u, put } = useLive(() => api.update(), 1500, [])
   const [checking, setChecking] = useState(false)
   const [editing, setEditing] = useState(false)
-  if (!u) return null
+  if (!u) return <Loading small text="Đang xem phiên bản" />
   if (!u.canInstall) return <Card title={`Paper Puppet ${u.current}`} about="Bản mã nguồn: cập nhật bằng git pull rồi chạy lại npm start" />
   const check = async () => {
     setChecking(true)

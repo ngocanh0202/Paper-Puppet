@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react'
+import { Loading } from '../Loading.tsx'
 import { partLook, roughBox } from '../../shared/paper/look.ts'
 import { LOWERS } from '../../shared/paper/body.ts'
 import { OWN_COLORS, OWN_KINDS, SLEEVES, hasSide, whyNotKeep, type OwnArt, type OwnKind, type OwnPart, type OwnPartsView } from '../../shared/paper/own.ts'
@@ -140,7 +141,7 @@ function Card({ part, rev, act, onParts }: { part: OwnPart; rev: number; act: Ac
 /** Phần Món của tôi của tab Kho. */
 export function OwnPartsLibrary({ act }: { act: Act }) {
   const { value, put } = useLive(() => api.parts(), 3000, [])
-  if (!value) return null
+  if (!value) return <Loading text="Đang mở Món của tôi" />
   const parts = value.parts.toSorted((a, b) => ORDER[a.status] - ORDER[b.status] || b.createdAt.localeCompare(a.createdAt))
   return (
     <div className="page scroll">

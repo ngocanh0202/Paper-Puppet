@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Loading } from '../Loading.tsx'
 import type { Episode } from '../../shared/episode.ts'
 import { api } from '../api.ts'
 
@@ -26,6 +27,7 @@ export function StoryPrompt({ episode }: { episode?: Episode }) {
       <label>Muốn thêm gì, không bắt buộc<textarea rows={2} value={wish} placeholder="Lính Quèn đứng phe địch, đi do thám. Cà khịa ông tướng nhiều vào." onChange={(e) => setWish(e.target.value)} /></label>
       {(made?.hasLines || rewrite) && <label className="check"><input type="checkbox" checked={rewrite} onChange={(e) => setRewrite(e.target.checked)} /> Kèm lời thoại đang có, nhờ viết lại cho hay hơn</label>}
       {error && <p className="warning">{error}</p>}
+      {!made && !error && topic.trim() && <Loading small text="Đang soạn lời nhờ" />}
       {made && topic.trim() && (
         <>
           <div className="line"><button className="main" onClick={async () => { await navigator.clipboard.writeText(made.prompt); setCopied(true); setTimeout(() => setCopied(false), 2000) }}>{copied ? 'Đã chép' : 'Chép prompt'}</button></div>

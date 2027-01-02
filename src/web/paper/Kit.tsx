@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
+import { Loading } from '../Loading.tsx'
 import { MOODS } from '../../shared/paper/face.ts'
 import { COLORS, toHex } from '../../shared/paper/paint.ts'
 import { OWN_GROUP, ownParts, ownThings, type OwnKind, type Owns } from '../../shared/paper/own.ts'
@@ -72,7 +73,7 @@ const GROUPS: { name: string; parts: PersonPart[]; colors: PersonColor[] }[] = [
 interface PersonProps { name: string; description: string; from?: PersonRecipe; moods: Record<string, { name: string }>; act: Act; save: Save; onClose: () => void }
 export function PersonKit(props: PersonProps) {
   const mine = useOwns()
-  return mine && <PersonEditor {...props} mine={mine} />
+  return mine ? <PersonEditor {...props} mine={mine} /> : <Loading small text="Đang mở bộ khung giấy" />
 }
 const KIND_AT: Record<Spot, OwnKind> = { mu: 'hat', mat: 'mark', than: 'over', lung: 'back', 'tay-trai': 'hold', 'tay-phai': 'hold' }
 function PersonEditor({ name, description, from, moods, act, save, onClose, mine }: PersonProps & { mine: Owns }) {
@@ -124,7 +125,7 @@ function PickThing({ label, value, empty, owns, onChange }: { label: string; val
 interface ItemProps { item: { name: string; description: string }; from?: object; act: Act; save: Save; onClose: () => void }
 export function ItemKit({ kind, ...props }: ItemProps & { kind: ItemKind }) {
   const mine = useOwns()
-  if (!mine) return null
+  if (!mine) return <Loading small text="Đang mở bộ khung giấy" />
   return kind === 'background' ? <SceneKit {...props} mine={mine} /> : <PropKit {...props} mine={mine} />
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Loading } from '../Loading.tsx'
 import { NARRATOR, type EpisodeDetail } from '../../shared/episode.ts'
 import { CastVoices } from './CastVoices.tsx'
 import { Sample, VoiceGuide, VoicePower, voiceState } from './VoicePower.tsx'
@@ -75,7 +76,7 @@ export function VoiceStep({ detail, act }: { detail: EpisodeDetail; act: Act }) 
   useEffect(() => { document.querySelector('.take[aria-current=true]')?.scrollIntoView({ block: 'nearest' }) }, [current?.lineId])
 
   if (!detail.script) return <p className="dim">Chọn góc kể ở bước Góc kể trước.</p>
-  if (!voice) return <p className="dim">Đang tải giọng</p>
+  if (!voice) return <Loading text="Đang tải giọng" />
   const { lines } = voice
   // Cùng quy tắc với server: đã có một bản đọc đúng lời thì không đọc thêm.
   const missing = speakable.filter((l) => !l.takes.some((t) => matches(t, l)))
@@ -153,7 +154,7 @@ function Narrator({ tts, reload: reloadTts, act, lines, slug, onVoice, quiet }: 
   tts: TtsView | null; reload: () => Promise<unknown>; act: Act; lines: VoiceView['lines']; slug: string; onVoice: () => void; quiet: boolean
 }) {
   const { value: profile, reload } = useLive(() => api.profile(), 5000, [])
-  if (!tts || !profile) return null
+  if (!tts || !profile) return <Loading small text="Đang xem giọng AI đã bật chưa" />
   if (!tts.online) {
     const { state } = tts.service
     return (

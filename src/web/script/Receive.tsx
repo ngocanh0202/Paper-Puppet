@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Loading } from '../Loading.tsx'
 import type { ReceivePlan, TransferView } from '../../shared/transfer.ts'
 import type { Act, Data } from '../App.tsx'
 import { api } from '../api.ts'
@@ -21,7 +22,7 @@ export function Receive({ live: { value, put }, act, data, onOpen }: { live: Liv
     setSending(false)
   }
   const drop = useDrop(isPackage, (f) => void send(f))
-  if (!value) return null
+  if (!value) return <Loading small text="Đang mở phần nhận tập" />
   const { incoming } = value
   const state = incoming?.state
 

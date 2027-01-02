@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Loading } from '../Loading.tsx'
 import type { Episode } from '../../shared/episode.ts'
 import { NGROK_MONTHLY, type ShareWay, type TransferView, type TunnelKind } from '../../shared/transfer.ts'
 import type { Act } from '../App.tsx'
@@ -26,7 +27,7 @@ export function Share({ episode, live, act }: { episode: Pick<Episode, 'slug' | 
   const [folder, setFolder] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const { value: size } = useLive(() => api.weigh(episode.slug), 10_000, [episode.slug])
-  if (!value) return null
+  if (!value) return <Loading small text="Đang mở phần chia sẻ" />
   const { share, tools } = value
   const run = (work: () => Promise<TransferView>) => act(async () => put(await work()))
   if (share && ['packing', 'opening', 'on'].includes(share.state)) return <Running {...{ share, run }} />
@@ -41,7 +42,7 @@ export function Share({ episode, live, act }: { episode: Pick<Episode, 'slug' | 
   }
   return (
     <section className="panel transfer" aria-label="Chia sẻ tập">
-      <h3>Chia sẻ tập “{episode.title}” {total !== null && <small className="dim">{weight(total)}</small>}</h3>
+      <h3>Chia sẻ tập “{episode.title}” <small className="dim">{total !== null ? weight(total) : 'đang tính dung lượng'}</small></h3>
       <p className="dim">Gửi trọn tập: lời, cảnh, hình, giọng, nhạc, timeline. Cài đặt, hồ sơ kênh và các tập khác không đi theo.</p>
       {share?.state === 'failed' && <p className="warning" role="alert">{share.error}</p>}
       {share?.state === 'saved' && share.file && <SavedAt path={share.file} />}
